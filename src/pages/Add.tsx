@@ -1,37 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { api } from '../api';
-import type { AppCtx } from '../ctx';
-import type { EmulatorProfile, Game, ScannedItem } from '../types';
-import { useNavHandler } from '../navBus';
-import { IconFolder, IconPlus } from '../icons';
-
-interface Row {
-  type: 'action' | 'result';
-  label?: string;
-  item?: ScannedItem;
-}
+import { useState } from "react";
+import { api } from "../api";
+import type { AppCtx } from "../ctx";
+import type { EmulatorProfile, Game, ScannedItem } from "../types";
+import { FocusScope } from "../navigation/FocusScope";
+import { isTauri } from "../api";
+import { toast } from "../toast";
+import { IconFolder, IconPlus } from "../icons";
 
 function newId(): string {
   return `${Date.now().toString(16)}${Math.floor(Math.random() * 1e6).toString(16)}`;
 }
 
 export function Add({ ctx }: { ctx: AppCtx }) {
-  const [folder, setFolder] = useState('');
+  const [folder, setFolder] = useState("");
   const [items, setItems] = useState<ScannedItem[]>([]);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [emuChoice, setEmuChoice] = useState<Record<string, string>>({});
-  const [sel, setSel] = useState(0);
-  const [status, setStatus] = useState('');
-  const selRef = useRef<HTMLDivElement | null>(null);
-
-  const rows: Row[] = [
-    { type: 'action', label: 'Choisir un dossier à scanner' },
-    { type: 'action', label: 'Ajouter un exe manuellement' },
-    ...items.map((item) => ({ type: 'result' as const, item })),
-  ];
+  const [status, setStatus] = useState("");
 
   const scan = async (path: string) => {
-    setStatus('Scan en cours...');
+    setStatus("Scan en cours...");
     try {
       const found = await api.scanFolder(path);
       setItems(found);
@@ -41,13 +29,18 @@ export function Add({ ctx }: { ctx: AppCtx }) {
         if (it.suggested_emulator) init[it.path] = it.suggested_emulator;
       }
       setEmuChoice(init);
-      setSel(2);
-    } catch (e) {
-      setStatus(`Erreur: ${e}`);
+    } catch {
+      setStatus("Le dossier n’a pas pu être analysé. Vérifiez son accès.");
     }
   };
 
   const pickFolder = async () => {
+    if (!isTauri) {
+      toast.show(
+        "Ouvrez l’application PC pour parcourir vos fichiers et importer vos jeux.",
+      );
+      return;
+    }
     const p = await api.pickFolder();
     if (p) {
       setFolder(p);
@@ -56,14 +49,20 @@ export function Add({ ctx }: { ctx: AppCtx }) {
   };
 
   const addManual = async () => {
-    const p = await api.pickFile('exe');
+    if (!isTauri) {
+      toast.show(
+        "L’ajout d’un exécutable est disponible dans l’application PC.",
+      );
+      return;
+    }
+    const p = await api.pickFile("exe");
     if (!p) return;
     const name = p.split(/[\\/]/).pop() ?? p;
     const game: Game = {
       id: newId(),
-      title: name.replace(/\.(exe|lnk|bat|cmd)$/i, ''),
+      title: name.replace(/\.(exe|lnk|bat|cmd)$/i, ""),
       path: p,
-      kind: 'native',
+      kind: "native",
       emulator: null,
       cover: null,
       hero: null,
@@ -75,10 +74,9 @@ export function Add({ ctx }: { ctx: AppCtx }) {
       favorite: false,
       playtime_secs: 0,
       last_played: null,
-      added_at: 0,
+      added_at: Math.floor(Date.now() / 1000),
     };
     await ctx.saveGame(game);
-    await ctx.refresh();
     ctx.openGame(game.id);
   };
 
@@ -90,7 +88,7 @@ export function Add({ ctx }: { ctx: AppCtx }) {
       title: item.name,
       path: item.path,
       kind: item.suggested_kind,
-      emulator: item.suggested_kind === 'emulated' ? emuId : null,
+      emulator: item.suggested_kind === "emulated" ? emuId : null,
       cover: null,
       hero: null,
       trailer: null,
@@ -101,112 +99,121 @@ export function Add({ ctx }: { ctx: AppCtx }) {
       favorite: false,
       playtime_secs: 0,
       last_played: null,
-      added_at: 0,
+      added_at: Math.floor(Date.now() / 1000),
     };
     await ctx.saveGame(game);
     setAdded((s) => new Set(s).add(item.path));
-    await ctx.refresh();
   };
 
   const cycleEmu = (item: ScannedItem, dir: 1 | -1) => {
-    if (item.suggested_kind !== 'emulated' || ctx.emulators.length === 0) return;
-    const cur = emuChoice[item.path] ?? item.suggested_emulator ?? ctx.emulators[0].id;
+    if (item.suggested_kind !== "emulated" || ctx.emulators.length === 0)
+      return;
+    const cur =
+      emuChoice[item.path] ?? item.suggested_emulator ?? ctx.emulators[0].id;
     const idx = ctx.emulators.findIndex((e: EmulatorProfile) => e.id === cur);
-    const next = ctx.emulators[(idx + dir + ctx.emulators.length) % ctx.emulators.length];
+    const next =
+      ctx.emulators[(idx + dir + ctx.emulators.length) % ctx.emulators.length];
     setEmuChoice((m) => ({ ...m, [item.path]: next.id }));
   };
 
-  const safeSel = Math.min(sel, rows.length - 1);
-
-  useEffect(() => {
-    selRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [safeSel]);
-
-  useNavHandler(
-    (a) => {
-      if (a === 'down') setSel((s) => Math.min(s + 1, rows.length - 1));
-      else if (a === 'up') setSel((s) => Math.max(s - 1, 0));
-      else if (a === 'confirm') {
-        const row = rows[safeSel];
-        if (!row) return;
-        if (row.type === 'action') {
-          if (row.label?.includes('dossier')) pickFolder();
-          else addManual();
-        } else if (row.item) {
-          addItem(row.item);
-        }
-      } else if (a === 'left' || a === 'right') {
-        const row = rows[safeSel];
-        if (row?.item) cycleEmu(row.item, a === 'right' ? 1 : -1);
-      } else if (a === 'next') ctx.setPage('settings');
-      else if (a === 'prev') ctx.setPage('library');
-      else if (a === 'menu' || a === 'home') ctx.goHome();
-    },
-    [rows.length, safeSel, items, emuChoice, ctx],
-  );
-
   return (
-    <div className="add-wrap">
+    <FocusScope
+      id="add"
+      className="add-wrap console-screen"
+      onAction={(a) => {
+        if (a === "back") {
+          ctx.goHome();
+          return true;
+        }
+      }}
+    >
       <div className="page-heading">
         <h1>Ajouter des jeux</h1>
         <p>
-          Scanne un dossier pour détecter automatiquement tes jeux PC (exes) et tes ROMs (selon les
-          émulateurs configurés).
+          Scanne un dossier pour détecter automatiquement tes jeux PC (exes) et
+          tes ROMs (selon les émulateurs configurés).
         </p>
       </div>
 
       <div className="add-toolbar">
-        <button className="btn accent" onClick={pickFolder}><IconFolder size={15} /> Parcourir un dossier</button>
-        <button className="btn" onClick={addManual}><IconPlus size={15} /> Ajouter un exe</button>
-        {folder && <span className="row-sub" title={folder}>{folder}</span>}
+        <button
+          className="btn accent"
+          onClick={() =>
+            pickFolder().catch(() =>
+              toast.error("Impossible d’ouvrir le dossier."),
+            )
+          }
+        >
+          <IconFolder size={15} /> Parcourir un dossier
+        </button>
+        <button
+          className="btn"
+          onClick={() =>
+            addManual().catch(() => toast.error("Impossible d’ajouter le jeu."))
+          }
+        >
+          <IconPlus size={15} /> Ajouter un exe
+        </button>
+        {folder && (
+          <span className="row-sub" title={folder}>
+            {folder}
+          </span>
+        )}
         {status && <span className="status">{status}</span>}
       </div>
+      {!isTauri && (
+        <p className="empty-inline">
+          Mode navigateur : explorez votre collection. L’import et le lancement
+          des jeux nécessitent l’application PC.
+        </p>
+      )}
       <p className="hint">
-        <strong>A / Entrée</strong> : ajouter · <strong>◄ ►</strong> sur un jeu émulé : changer
-        l'émulateur
+        Sélectionnez un émulateur pour le changer, puis choisissez Ajouter.
       </p>
 
       <div className="scan-list">
-        {rows.map((row, i) => {
-          if (row.type === 'action') {
-            return (
-              <div
-                key={row.label}
-                ref={i === safeSel ? selRef : undefined}
-                className={`scan-row action-row ${i === safeSel ? 'focused' : ''}`}
-              >
-                {row.label?.includes('dossier') ? <IconFolder size={17} /> : <IconPlus size={17} />}
-                {row.label}
-              </div>
-            );
-          }
-          const item = row.item!;
+        {items.map((item) => {
           const isAdded = added.has(item.path);
-          const emu = ctx.emulators.find((e) => e.id === (emuChoice[item.path] ?? item.suggested_emulator));
+          const emu = ctx.emulators.find(
+            (e) => e.id === (emuChoice[item.path] ?? item.suggested_emulator),
+          );
           return (
             <div
               key={item.path}
-              ref={i === safeSel ? selRef : undefined}
-              className={`scan-row ${i === safeSel ? 'focused' : ''} ${isAdded ? 'added' : ''}`}
+              className={`scan-row ${isAdded ? "added" : ""}`}
             >
               <span className="scan-name">{item.name}</span>
               <span className={`badge ${item.suggested_kind}`}>
-                {item.suggested_kind === 'emulated' ? 'ÉMUL' : 'PC'}
+                {item.suggested_kind === "emulated" ? "ÉMUL" : "PC"}
               </span>
-              {item.suggested_kind === 'emulated' && (
-                <span className="scan-emu">◀ {emu?.name ?? 'choisir'} ▶</span>
+              {item.suggested_kind === "emulated" && (
+                <button className="btn" onClick={() => cycleEmu(item, 1)}>
+                  {emu?.name ?? "Choisir l’émulateur"} ↻
+                </button>
               )}
-              <span className="scan-status">{isAdded ? '✓ Ajouté' : 'A = ajouter'}</span>
+              <button
+                className="btn"
+                disabled={isAdded}
+                onClick={() =>
+                  addItem(item).catch(() =>
+                    toast.error("Le jeu n’a pas pu être ajouté."),
+                  )
+                }
+              >
+                {isAdded ? "✓ Ajouté" : "Ajouter"}
+              </button>
             </div>
           );
         })}
         {items.length === 0 && (
           <div className="empty">
-            <div className="big-glyph"><IconFolder size={52} /></div>
+            <div className="big-glyph">
+              <IconFolder size={52} />
+            </div>
             <p>Choisis un dossier pour scanner tes jeux (exes et ROMs).</p>
           </div>
         )}
       </div>
-    </div>
+    </FocusScope>
   );
 }

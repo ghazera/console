@@ -1,39 +1,67 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api';
-import type { AppCtx, Page } from './ctx';
-import type { LibraryData, Profile } from './types';
-import { detectPadKind, useConsoleInput } from './useConsoleInput';
-import { Glyph, IconGamepad } from './icons';
-import { avatarGradient } from './avatars';
-import { Home } from './pages/Home';
-import { Library } from './pages/Library';
-import { Add } from './pages/Add';
-import { Settings } from './pages/Settings';
-import { Detail } from './pages/Detail';
-import { Boot } from './Boot';
-import { ProfileSelect } from './ProfileSelect';
-import { toast } from './toast';
-import { sfx } from './sfx';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api";
+import type { AppCtx, Page } from "./ctx";
+import type { LibraryData, Profile } from "./types";
+import { useConsoleInput, type PadKind } from "./useConsoleInput";
+import {
+  Glyph,
+  IconArrow,
+  IconGamepad,
+  IconHome,
+  IconGrid,
+  IconSettings,
+  IconPlus,
+} from "./icons";
+import { avatarGradient } from "./avatars";
+import { Home } from "./pages/Home";
+import { Library } from "./pages/Library";
+import { Add } from "./pages/Add";
+import { Settings } from "./pages/Settings";
+import { Detail } from "./pages/Detail";
+import { Boot } from "./Boot";
+import { ProfileSelect } from "./ProfileSelect";
+import { Modal } from "./components/Modal";
+import { FocusScope } from "./navigation/FocusScope";
+import { navBus } from "./navBus";
+import { usePreferences } from "./preferences";
+import { toast } from "./toast";
+import { sfx } from "./sfx";
 
-const SECTIONS: { id: Page; label: string }[] = [
-  { id: 'home', label: 'Accueil' },
-  { id: 'library', label: 'Bibliothèque' },
-  { id: 'add', label: 'Ajouter' },
-  { id: 'settings', label: 'Réglages' },
-];
-
+const SECTIONS = [
+  { id: "home", label: "Accueil", icon: IconHome },
+  { id: "library", label: "Bibliothèque", icon: IconGrid },
+  { id: "add", label: "Ajouter", icon: IconPlus },
+  { id: "settings", label: "Réglages", icon: IconSettings },
+] as const;
 function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 5000);
+    const t = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(t);
   }, []);
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return <span className="clock">{hh}:{mm}</span>;
+  return (
+    <time className="clock">
+      {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
 }
-
-/** Pastille de bouton manette, s'adapte Xbox / PlayStation. */
+function ActionGlyph({
+  action,
+  kind,
+}: {
+  action: "confirm" | "back" | "menu";
+  kind: PadKind;
+}) {
+  const p = usePreferences();
+  const btn = ({ 0: "a", 1: "b", 2: "x", 3: "y" } as const)[
+    p.buttonMap[action] as 0 | 1 | 2 | 3
+  ];
+  return btn ? (
+    <Glyph btn={btn} kind={kind} />
+  ) : (
+    <kbd>#{p.buttonMap[action]}</kbd>
+  );
+}
 export default function App() {
   const [lib, setLib] = useState<LibraryData>({
     games: [],
@@ -42,97 +70,126 @@ export default function App() {
     last_profile_id: null,
     settings: { rawg_api_key: null, sound_enabled: true },
   });
+  const lastRunning = useRef("[]");
   const [running, setRunning] = useState<Set<string>>(new Set());
-  const [page, setPageState] = useState<Page>('home');
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [returnPage, setReturnPage] = useState<Page>('home');
-  const gamepads = useConsoleInput();
-  const [backdrop, setBackdrop] = useState<{ current: string | null; previous: string | null }>({
-    current: null,
-    previous: null,
-  });
-  const [booted, setBooted] = useState(false);
-  // null = fermé · 'boot'/'change' = sélection écran · nombre = assignation manette
-  const [profileOverlay, setProfileOverlay] = useState<null | 'boot' | 'change' | number>(null);
-  const [padProfiles, setPadProfiles] = useState<Record<number, string>>({});
-  const knownPads = useRef<Set<number>>(new Set());
-
-  const refresh = useCallback(async () => {
-    try {
-      const [data, run] = await Promise.all([api.getLibrary(), api.getRunning()]);
-      setLib(data);
-      setRunning(new Set(run));
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 3000);
-    return () => clearInterval(t);
-  }, [refresh]);
-
-  // le réglage son s'applique au moteur audio
-  useEffect(() => {
-    sfx.setEnabled(lib.settings.sound_enabled);
-  }, [lib.settings.sound_enabled]);
-
+  const [page, setPageState] = useState<Page>("home"),
+    [detailId, setDetailId] = useState<string | null>(null),
+    [returnPage, setReturnPage] = useState<Page>("home");
+  const { gamepads, source, padKind } = useConsoleInput();
+  const prefs = usePreferences();
+  const [ready, setReady] = useState(false),
+    [loadError, setLoadError] = useState(false),
+    [booted, setBooted] = useState(false);
+  const [profileOverlay, setProfileOverlay] = useState<
+    null | "boot" | "change" | number
+  >(null);
+  const [quick, setQuick] = useState(false);
+  const knownPads = useRef(new Set<number>()),
+    padProfiles = useRef(new Map<number, string>());
   const [toasts, setToasts] = useState(toast.current());
   useEffect(() => toast.subscribe(setToasts), []);
-
+  const refresh = useCallback(async () => {
+    const [data, run] = await Promise.all([api.getLibrary(), api.getRunning()]);
+    lastRunning.current = JSON.stringify(run);
+    setLib((old) =>
+      JSON.stringify(old) === JSON.stringify(data) ? old : data,
+    );
+    setRunning((old) =>
+      old.size === run.length && run.every((id) => old.has(id))
+        ? old
+        : new Set(run),
+    );
+  }, []);
+  const load = useCallback(async () => {
+    try {
+      await refresh();
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setReady(true);
+    }
+  }, [refresh]);
+  // Initial fetch synchronizes the UI with the existing library store.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    void load();
+  }, [load]);
+  useEffect(() => {
+    // No overlapping requests and no full library re-render every few seconds.
+    let live = true,
+      timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const ids = await api.getRunning();
+        if (live && JSON.stringify(ids) !== lastRunning.current)
+          await refresh();
+      } catch {
+        /* Keep last known status; explicit actions report errors. */
+      }
+      if (live) timer = setTimeout(poll, 3000);
+    };
+    timer = setTimeout(poll, 3000);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [refresh]);
+  useEffect(() => {
+    sfx.setEnabled(lib.settings.sound_enabled);
+    sfx.setVolume(prefs.volume / 100);
+    document.documentElement.dataset.motion = prefs.reducedMotion
+      ? "reduced"
+      : "system";
+    document.documentElement.dataset.effects = prefs.effects ? "on" : "off";
+  }, [lib.settings.sound_enabled, prefs]);
   const setPage = useCallback((p: Page) => {
     setPageState(p);
-    if (p !== 'detail') setDetailId(null);
+    if (p !== "detail") setDetailId(null);
   }, []);
-
-  const openGame = useCallback((id: string) => {
-    setDetailId(id);
-    setReturnPage((rp) => (page === 'detail' ? rp : page));
-    setPageState('detail');
-  }, [page]);
-
-  const goHome = useCallback(() => {
-    setPageState('home');
-    setDetailId(null);
-  }, []);
-
-  const backFromDetail = useCallback(() => {
-    setPageState(returnPage === 'detail' ? 'home' : returnPage);
-    setDetailId(null);
-  }, [returnPage]);
-
-  const changeBackdrop = useCallback((url: string | null) => {
-    setBackdrop((b) => (b.current === url ? b : { current: url, previous: b.current }));
-  }, []);
-
-  const padKind = detectPadKind(gamepads[0]?.name ?? '');
-  const currentProfile = lib.profiles.find((p) => p.id === lib.last_profile_id) ?? null;
-
-  // Après le boot : sélection de profil si aucun profil actif
+  const openGame = useCallback(
+    (id: string) => {
+      setDetailId(id);
+      setReturnPage((rp) => (page === "detail" ? rp : page));
+      setPageState("detail");
+    },
+    [page],
+  );
+  const goHome = useCallback(() => setPage("home"), [setPage]);
+  const backFromDetail = useCallback(
+    () => setPage(returnPage === "detail" ? "home" : returnPage),
+    [returnPage, setPage],
+  );
+  const currentProfile =
+    lib.profiles.find((p) => p.id === lib.last_profile_id) ?? null;
+  const requestedInitialProfile = useRef(false);
+  // Profile selection is a lifecycle overlay opened after data initialization.
+  /* oxlint-disable react/set-state-in-effect */
   useEffect(() => {
-    if (booted && !currentProfile && profileOverlay === null) {
-      setProfileOverlay('boot');
-    }
-  }, [booted, currentProfile, profileOverlay]);
-
-  // Nouvelle manette branchée → son joueur choisit un profil
+    if (!booted || loadError) return;
+    if (!requestedInitialProfile.current) {
+      requestedInitialProfile.current = true;
+      if (!prefs.rememberProfile || !currentProfile) setProfileOverlay("boot");
+    } else if (!currentProfile) setProfileOverlay((o) => o ?? "boot");
+  }, [booted, loadError, prefs.rememberProfile, currentProfile]);
+  /* oxlint-enable react/set-state-in-effect */
   useEffect(() => {
+    if (!booted) return;
     for (const g of gamepads) {
       if (!knownPads.current.has(g.id)) {
+        const additional = knownPads.current.size > 0;
         knownPads.current.add(g.id);
-        if (booted && !(g.id in padProfiles)) {
-          setProfileOverlay((o) => (o === null ? g.id : o));
-        }
+        if (additional && currentProfile) setProfileOverlay((o) => o ?? g.id);
       }
+      if (currentProfile && !padProfiles.current.has(g.id))
+        padProfiles.current.set(g.id, currentProfile.id);
     }
-  }, [gamepads, booted, padProfiles]);
-
+  }, [gamepads, booted, currentProfile]);
   const handleSelectProfile = useCallback(
     async (id: string) => {
-      if (typeof profileOverlay === 'number') {
-        setPadProfiles((m) => ({ ...m, [profileOverlay]: id }));
-      } else {
+      if (typeof profileOverlay === "number")
+        padProfiles.current.set(profileOverlay, id);
+      else {
         await api.selectProfile(id);
         await refresh();
       }
@@ -140,31 +197,37 @@ export default function App() {
     },
     [profileOverlay, refresh],
   );
-
   const handleCreateProfile = useCallback(
     async (name: string, avatar: number) => {
       const profile: Profile = {
-        id: `p-${Date.now().toString(16)}${Math.floor(Math.random() * 1e6).toString(16)}`,
+        id: `p-${crypto.randomUUID()}`,
         name,
         avatar,
-        created_at: 0,
+        created_at: Math.floor(Date.now() / 1000),
       };
       await api.saveProfile(profile);
+      if (typeof profileOverlay === "number")
+        padProfiles.current.set(profileOverlay, profile.id);
+      else await api.selectProfile(profile.id);
       await refresh();
-      if (typeof profileOverlay === 'number') {
-        setPadProfiles((m) => ({ ...m, [profileOverlay]: profile.id }));
-        setProfileOverlay(null);
-      } else {
-        await api.selectProfile(profile.id);
-        await refresh();
-        setProfileOverlay(null);
-      }
+      setProfileOverlay(null);
     },
-    [profileOverlay, refresh],
+    [refresh, profileOverlay],
   );
-
-  const openProfileSelect = useCallback(() => setProfileOverlay('change'), []);
-
+  const openProfileSelect = useCallback(() => setProfileOverlay("change"), []);
+  useEffect(() => {
+    navBus.setFallback((a) => {
+      if (a === "home" || a === "menu") setQuick(true);
+      else if (a === "back") {
+        if (page === "detail") backFromDetail();
+        else if (page !== "home") goHome();
+      } else if (a === "prev" || a === "next") {
+        const i = SECTIONS.findIndex((s) => s.id === page);
+        setPage(SECTIONS[(Math.max(i, 0) + (a === "next" ? 1 : 3)) % 4].id);
+      }
+    });
+    return () => navBus.setFallback(() => {});
+  }, [page, backFromDetail, goHome, setPage]);
   const ctx: AppCtx = useMemo(
     () => ({
       games: lib.games,
@@ -182,48 +245,74 @@ export default function App() {
       goHome,
       backFromDetail,
       refresh,
-      saveGame: api.saveGame,
-      removeGame: api.removeGame,
-      saveSettings: api.saveSettings,
-      saveProfile: api.saveProfile,
-      removeProfile: api.removeProfile,
-      selectProfile: api.selectProfile,
+      saveGame: async (g) => {
+        await api.saveGame(g);
+        await refresh();
+      },
+      removeGame: async (id) => {
+        await api.removeGame(id);
+        await refresh();
+      },
+      saveSettings: async (key, sound) => {
+        await api.saveSettings(key, sound);
+        await refresh();
+      },
+      saveProfile: async (p) => {
+        await api.saveProfile(p);
+        await refresh();
+      },
+      removeProfile: async (id) => {
+        await api.removeProfile(id);
+        await refresh();
+      },
+      selectProfile: async (id) => {
+        await api.selectProfile(id);
+        await refresh();
+      },
       openProfileSelect,
-      setBackdrop: changeBackdrop,
     }),
-    [lib, currentProfile, running, gamepads, padKind, page, detailId, setPage, openGame, goHome, backFromDetail, refresh, openProfileSelect, changeBackdrop],
+    [
+      lib,
+      currentProfile,
+      running,
+      gamepads,
+      padKind,
+      page,
+      detailId,
+      setPage,
+      openGame,
+      goHome,
+      backFromDetail,
+      refresh,
+      openProfileSelect,
+    ],
   );
-
+  const finishBoot = useCallback(() => setBooted(true), []);
+  const padInput = !["keyboard", "mouse"].includes(source);
   return (
-    <div className="app">
-      {!booted && <Boot onDone={() => setBooted(true)} />}
+    <FocusScope id="shell" priority={-10} className="app">
+      {!booted && <Boot ready={ready} onDone={finishBoot} />}
       <div className="backdrop">
-        <div className="backdrop-default">
-          <div className="aurora a1" />
-          <div className="aurora a2" />
-          <div className="aurora a3" />
-          <div className="grid-floor" />
-          <div className="grid-horizon" />
-          <div className="backdrop-grain" />
-        </div>
-        {backdrop.previous && (
-          <div key={`p-${backdrop.previous}`} className="backdrop-layer on" style={{ backgroundImage: `url(${backdrop.previous})` }} />
-        )}
-        {backdrop.current && (
-          <div key={`c-${backdrop.current}`} className="backdrop-layer on" style={{ backgroundImage: `url(${backdrop.current})` }} />
-        )}
+        <div className="backdrop-default" />
+        <div className="ambient-orbit" />
       </div>
-
-      <header className="topbar">
-        <div className="brand">
+      <header className="topbar" data-global-nav>
+        <button
+          className="brand"
+          onClick={() => setQuick(true)}
+          aria-label="Ouvrir le menu rapide"
+        >
           <span className="brand-mark">◢</span>
-          HomeConsole
-        </div>
-        <nav className="tabs">
+          <span>
+            home<span className="brand-light">console</span>
+          </span>
+        </button>
+        <nav className="tabs" aria-label="Navigation principale">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
-              className={`tab ${page === s.id ? 'active' : ''}`}
+              className={`tab ${page === s.id ? "active" : ""}`}
+              aria-current={page === s.id ? "page" : undefined}
               onClick={() => setPage(s.id)}
             >
               {s.label}
@@ -231,78 +320,199 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-right">
-          <span className={gamepads.length ? 'pads-indicator on' : 'pads-indicator'}>
-            <IconGamepad size={16} />
+          <button
+            className={`pads-indicator ${gamepads.length ? "on" : ""}`}
+            aria-label="État des manettes"
+            onClick={() => setQuick(true)}
+          >
+            <IconGamepad size={22} />
             {gamepads.length > 0 && <span className="dot-live" />}
-            {gamepads.length > 0 ? `${gamepads.length}` : ''}
-          </span>
+          </button>
           <Clock />
-          <button className="topbar-profile" onClick={openProfileSelect} title="Changer de profil">
+          <button
+            className="topbar-profile"
+            onClick={openProfileSelect}
+            title="Changer de profil"
+            aria-label="Changer de profil"
+          >
             <span
               className="topbar-avatar"
-              style={{ background: currentProfile ? avatarGradient(currentProfile.avatar) : undefined }}
+              style={{
+                background: currentProfile
+                  ? avatarGradient(currentProfile.avatar)
+                  : undefined,
+              }}
             >
-              {currentProfile ? currentProfile.name.charAt(0).toUpperCase() : '?'}
+              {currentProfile?.name.charAt(0).toUpperCase() ?? "?"}
             </span>
-            <span>{currentProfile ? currentProfile.name : 'Profil'}</span>
+            <span>{currentProfile?.name ?? "Profil"}</span>
           </button>
         </div>
       </header>
-
-      <main className="page">
-        {page === 'home' && <Home ctx={ctx} />}
-        {page === 'library' && <Library ctx={ctx} />}
-        {page === 'add' && <Add ctx={ctx} />}
-        {page === 'settings' && <Settings ctx={ctx} />}
-        {page === 'detail' && <Detail ctx={ctx} />}
+      <main
+        className="page"
+        key={page === "detail" ? `${page}-${detailId}` : page}
+      >
+        {loadError ? (
+          <div className="empty">
+            <h1>Votre bibliothèque est indisponible.</h1>
+            <p>
+              Vos données n’ont pas été remplacées. Réessayez de les charger.
+            </p>
+            <button className="btn accent" onClick={load}>
+              Réessayer
+            </button>
+          </div>
+        ) : (
+          ready && (
+            <>
+              {page === "home" && <Home ctx={ctx} />}
+              {page === "library" && <Library ctx={ctx} />}
+              {page === "add" && <Add ctx={ctx} />}
+              {page === "settings" && <Settings ctx={ctx} />}
+              {page === "detail" && <Detail ctx={ctx} />}
+            </>
+          )
+        )}
       </main>
-
       <footer className="hints">
-        <span className="hint-item">
-          <Glyph btn="a" kind={padKind} /> Sélectionner
-        </span>
-        <span className="hint-item">
-          <Glyph btn="b" kind={padKind} /> Retour
-        </span>
-        <span className="hint-item">
-          <span className="glyph wide">LB·RB</span> Onglets
-        </span>
-        <span className="hint-item">
-          <span className="glyph wide">◄►▲▼</span> Naviguer
-        </span>
-        <span className="hint-item">
-          <span className="glyph wide">START</span> Accueil
+        <div className="hint-group">
+          <span className="hint-item">
+            {padInput ? (
+              <ActionGlyph action="confirm" kind={padKind} />
+            ) : (
+              <kbd>Entrée</kbd>
+            )}{" "}
+            Sélectionner
+          </span>
+          <span className="hint-item">
+            {padInput ? (
+              <ActionGlyph action="back" kind={padKind} />
+            ) : (
+              <kbd>Échap</kbd>
+            )}{" "}
+            Retour
+          </span>
+          <span className="hint-item">
+            <kbd>
+              {padInput
+                ? padKind === "playstation"
+                  ? "L1 / R1"
+                  : "LB / RB"
+                : "Q / E"}
+            </kbd>{" "}
+            Onglets
+          </span>
+          {page === "detail" && (
+            <span className="hint-item">
+              {padInput ? (
+                <ActionGlyph action="menu" kind={padKind} />
+              ) : (
+                <kbd>F2</kbd>
+              )}{" "}
+              Options du jeu
+            </span>
+          )}
+        </div>
+        <span className="footer-status">
+          <span className="status-dot" />
+          {padInput ? "Manette" : source === "mouse" ? "Souris" : "Clavier"}
+          <span className="footer-divider">/</span>
+          <kbd>
+            {padInput ? (padKind === "playstation" ? "Options" : "Start") : "H"}
+          </kbd>{" "}
+          Menu rapide
         </span>
       </footer>
-
-      {profileOverlay !== null && booted && (
+      {profileOverlay !== null && booted && !loadError && (
         <ProfileSelect
           profiles={lib.profiles}
           title={
-            typeof profileOverlay === 'number'
-              ? 'Nouvelle manette détectée'
-              : profileOverlay === 'boot'
-                ? 'Qui joue ?'
-                : 'Changer de profil'
+            profileOverlay === "boot"
+              ? "Qui joue aujourd’hui ?"
+              : "À chacun son aventure."
           }
           subtitle={
-            typeof profileOverlay === 'number'
-              ? 'QUEL JOUEUR UTILISE CETTE MANETTE ?'
-              : 'SÉLECTION DU PROFIL'
+            typeof profileOverlay === "number"
+              ? "NOUVELLE MANETTE · CHOISISSEZ UN JOUEUR"
+              : "BIENVENUE CHEZ VOUS"
           }
           onSelect={handleSelectProfile}
           onCreate={handleCreateProfile}
-          onCancel={profileOverlay === 'boot' ? undefined : () => setProfileOverlay(null)}
+          onCancel={
+            profileOverlay === "boot"
+              ? undefined
+              : () => setProfileOverlay(null)
+          }
         />
       )}
-
-      <div className="toasts">
+      {quick && (
+        <Modal
+          title="À portée de main."
+          className="quick-modal"
+          onClose={() => setQuick(false)}
+          priority={25}
+        >
+          <div className="quick-profile">
+            <span
+              className="topbar-avatar"
+              style={{
+                background: currentProfile
+                  ? avatarGradient(currentProfile.avatar)
+                  : undefined,
+              }}
+            >
+              {currentProfile?.name.charAt(0) ?? "?"}
+            </span>
+            <div>
+              <strong>{currentProfile?.name ?? "Bienvenue"}</strong>
+              <p className="muted">
+                {gamepads.length
+                  ? `${gamepads.length} manette(s) connectée(s)`
+                  : "Navigation au clavier et à la souris"}
+              </p>
+            </div>
+            <Clock />
+          </div>
+          <div className="quick-links">
+            {SECTIONS.map((s) => (
+              <button
+                className="setting-row"
+                key={s.id}
+                onClick={() => {
+                  setQuick(false);
+                  setPage(s.id);
+                }}
+              >
+                <span>
+                  <s.icon size={22} />
+                  {s.label}
+                </span>
+                <IconArrow size={18} />
+              </button>
+            ))}
+            <button
+              className="setting-row"
+              onClick={() => {
+                setQuick(false);
+                openProfileSelect();
+              }}
+            >
+              Changer de profil <IconArrow size={18} />
+            </button>
+          </div>
+          <button className="btn accent" onClick={() => setQuick(false)}>
+            Revenir à HomeConsole
+          </button>
+        </Modal>
+      )}
+      <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>
             {t.msg}
           </div>
         ))}
       </div>
-    </div>
+    </FocusScope>
   );
 }

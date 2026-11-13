@@ -1,32 +1,61 @@
-# React + TypeScript + Vite
+# HomeConsole
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **ce checkout ne contient pas `src-tauri`**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.
 
-Currently, two official plugins are available:
+## Développer
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Node.js 24 et npm ont été validés dans l’environnement cloud.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run dev -- --host 0.0.0.0
+npm run build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite utilise le port strict 1420. Dans un navigateur, l’interface utilise la collection de démonstration existante et la conserve localement. Le scan, le choix de fichiers et le lancement effectif nécessitent le backend Tauri. Aucun lancement fictif n’est présenté comme réussi.
+
+## Commandes
+
+| Entrée                              | Fonction                                           |
+| ----------------------------------- | -------------------------------------------------- |
+| Croix directionnelle / stick gauche | Navigation spatiale                                |
+| A Xbox / Croix PlayStation          | Confirmer                                          |
+| B Xbox / Rond PlayStation           | Retour, fermer un panneau                          |
+| LB / L1 et RB / R1                  | Onglet précédent / suivant                         |
+| Start / Options, H ou F1            | Menu rapide                                        |
+| Y / Triangle ou F2                  | Options du jeu sur une fiche, menu rapide ailleurs |
+| X / Carré                           | Effacer dans le clavier virtuel                    |
+| Stick droit vertical                | Défiler dans la zone active                        |
+| Flèches ou Tab / Maj+Tab            | Naviguer au clavier                                |
+| Entrée / Échap                      | Confirmer / retour                                 |
+| Q / E                               | Changer d’onglet hors saisie de texte              |
+
+Les indications suivent la dernière source d’entrée utilisée. Dans Réglages → Manettes & navigation, on peut choisir une manette prioritaire et régler la zone morte, la répétition, les indices de boutons et les axes. Le navigateur doit exposer la manette via `navigator.getGamepads()` ; une première pression peut être nécessaire. Les appareils non standard nécessitent parfois un mapping manuel. Le pont gilrs existant est conservé et ne produit pas de doublons lorsqu’une manette est exposée par le navigateur.
+
+## Architecture
+
+- `src/navigation/FocusScope.tsx` : focus DOM partagé, sélection géométrique, voisins explicites possibles avec `data-left/right/up/down`, exclusions des éléments désactivés, défilement, mémoire par écran et confinement des dialogues.
+- `src/navBus.ts` : commandes normalisées, priorité des overlays et actions globales. Les abonnements restent stables pendant les rafraîchissements.
+- `src/useConsoleInput.ts` : une boucle Gamepad API, détection à chaud, axes, fronts des boutons et répétition des directions ; adaptation des événements natifs.
+- `src/components/Modal.tsx` : panneaux portallés, fond inerte et restauration du focus.
+- `src/components/Artwork.tsx` : jaquettes avec repli et fonds paysage décodés avant transition. Les jaquettes portrait ne servent pas de fond étiré.
+- `src/preferences.ts` : préférences locales versionnées, indépendantes du contrat Rust existant.
+- `src/gameActions.ts` : lancement/arrêt via les commandes IPC existantes et erreurs compréhensibles.
+- `src/index.css` : tokens, compositions responsive et animations respectant `prefers-reduced-motion` et le réglage local.
+
+Les jeux, émulateurs, profils et paramètres natifs continuent d’utiliser l’API existante. Les nouvelles préférences d’affichage et d’entrée sont conservées sur cet appareil (`homeconsole.preferences.v1`). En mode web seulement, la collection utilise `homeconsole.library.v1`. Aucune migration des structures Rust n’est imposée.
+
+## Validation navigateur
+
+```sh
+# Une fois : installer Chromium si le système n’en fournit pas.
+npx playwright install chromium
+npm run test:e2e
+```
+
+La configuration utilise `/usr/bin/chromium` lorsqu’il existe, sinon le Chromium géré par Playwright. `CHROMIUM_PATH` permet de choisir un autre exécutable. Les tests démarrent Vite si nécessaire ; en CI, le port 1420 doit être libre.
+
+La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, une manette **simulée**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
+
+Les jaquettes de démonstration utilisent `cdn.cloudflare.steamstatic.com`. Si ce domaine est bloqué, les cartes procédurales prennent le relais. L’accès à Steam/RAWG, les chemins Windows, les fichiers locaux, le scan, les émulateurs et les manettes physiques restent à vérifier dans l’application native lorsque ses sources sont disponibles.

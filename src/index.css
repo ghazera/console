@@ -2049,7 +2049,7 @@ input.osk-text:focus {
 input.osk-text::placeholder {
   color: var(--text-faint);
 }
-/* Scene composition: scenery, atmospheric light and foreground move independently. */
+/* Shared motion and spatial composition. No scene geometry overlays game artwork. */
 .tab {
   display: inline-flex;
   align-items: center;
@@ -2057,92 +2057,336 @@ input.osk-text::placeholder {
 }
 .tab svg {
   opacity: 0.65;
+  transition:
+    opacity var(--fast),
+    transform var(--normal) var(--ease);
 }
 .tab.active svg {
   color: var(--accent);
   opacity: 1;
+  transform: translateY(-1px);
 }
-.hero-stage {
-  height: clamp(25rem, 49vh, 34rem);
+.page {
+  overflow: hidden;
+  animation: screen-in 260ms var(--ease) both;
+}
+.home {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
+.hero-stage {
+  flex: 0 0 clamp(22rem, 44vh, 31rem);
+  height: auto;
+  min-height: 0;
+  margin-top: 0;
+  overflow: hidden;
+  background: none;
+}
 .hero-copy {
-  padding-top: 3.4rem;
-  width: 52%;
+  padding-top: 2.1rem;
+  padding-bottom: 0;
+  width: 56%;
+  animation: none;
+}
+.hero-info {
+  animation: copy-in 260ms var(--ease) both;
 }
 .home-title {
-  font-size: clamp(3rem, 5.1vw, 5.6rem);
-  max-width: 10ch;
+  font-size: clamp(2.5rem, 3.8vw, 4.3rem);
+  max-width: 18ch;
+  line-height: 1.05;
+  height: 2.1em;
+  margin: 0 0 0.65rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-wrap: balance;
 }
-.hero-copy .hero-description {
-  max-width: 27rem;
+.hero-description {
+  min-height: 2.8em;
+  line-height: 1.4;
+  margin: 1rem 0 1.3rem;
+  max-width: 29rem;
+}
+.hero-number {
+  bottom: 3rem;
 }
 .hero-number > span:first-child {
   display: none;
+}
+.cinematic-art {
+  perspective: 80rem;
+}
+.cinematic-art > img {
+  opacity: 1;
+  object-position: center 35%;
+}
+.cinematic-art .art-current {
+  animation: panorama-in 450ms var(--ease) both;
+}
+.cinematic-art .art-previous {
+  animation: art-retire 320ms ease-out both;
+}
+.fallback-plane {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  transition: opacity 450ms ease;
+}
+.cinematic-art[data-art-ready="true"] .fallback-plane {
+  opacity: 0;
 }
 .atmosphere {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #15313c;
+  background: #0e191e;
 }
-.atmosphere svg {
+.atmosphere-depth {
   position: absolute;
-  width: 104%;
-  height: 106%;
-  top: -3%;
-  left: -2%;
-}
-.scene-distance {
+  inset: -4%;
+  background:
+    radial-gradient(
+      ellipse at 77% 30%,
+      hsl(var(--game-hue) 24% 38% / 0.48),
+      transparent 57%
+    ),
+    radial-gradient(ellipse at 42% 100%, #36525c44, transparent 58%),
+    linear-gradient(115deg, #0b1318 8%, #17282e 65%, #101a20);
   transform: translate(
-    calc(var(--look-x, 0px) * -0.45),
-    calc(var(--look-y, 0px) * -0.45)
+    calc(var(--look-x, 0px) * -0.4),
+    calc(var(--look-y, 0px) * -0.4)
   );
-  transition: transform 0.8s ease-out;
+  transition: transform 700ms ease-out;
 }
-.scene-foreground {
-  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
-  transition: transform 0.6s ease-out;
-}
-.scene-haze {
+.atmosphere-light {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 72% 55%, #b7e8d73d, transparent 45%);
-  animation: atmosphere-light 14s ease-in-out infinite alternate;
+  inset: -5%;
+  background: radial-gradient(
+    ellipse at 73% 42%,
+    hsl(var(--game-hue) 38% 67% / 0.2),
+    transparent 38%
+  );
+  animation: environmental-drift 18s ease-in-out infinite alternate;
 }
-.scene-grain {
+.atmosphere-floor {
   position: absolute;
-  inset: 0;
-  opacity: 0.16;
-  background: repeating-linear-gradient(0deg, transparent 0 3px, #09182322 4px);
+  left: 20%;
+  right: -15%;
+  bottom: -36%;
+  height: 70%;
+  background: radial-gradient(
+    ellipse,
+    hsl(var(--game-hue) 28% 50% / 0.2),
+    transparent 66%
+  );
+  transform: perspective(40rem) rotateX(58deg);
 }
 .cinematic-shade {
   background:
     linear-gradient(
       90deg,
-      #0d1518f5 0%,
-      #0d1518d9 26%,
-      #0d15188a 45%,
-      #0b131805 74%
+      #090e10f5,
+      #090e10c9 27%,
+      #090e1066 49%,
+      #090e1000 76%
     ),
-    linear-gradient(0deg, #090e10 0%, #090e1000 38%, #090e1022);
+    linear-gradient(0deg, #090e10 0%, #090e1000 34%, #090e1018);
+}
+.portrait-stage {
+  position: absolute;
+  width: 21rem;
+  height: 23rem;
+  right: 10%;
+  bottom: 1.5rem;
+  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+  transition:
+    opacity 300ms ease,
+    transform 650ms var(--ease);
+}
+.portrait-ground {
+  position: absolute;
+  inset: auto -20% -1rem;
+  height: 5rem;
+  background: radial-gradient(ellipse, #0009, transparent 68%);
+  transform: rotate(-4deg);
 }
 .hero-portrait {
-  width: 10rem;
-  right: 8%;
+  width: 12rem;
+  right: 3.5rem;
   top: auto;
-  bottom: 3rem;
-  opacity: 0.92;
-  transform: perspective(65rem) rotateY(-14deg) rotateZ(3deg);
+  bottom: 2rem;
+  opacity: 1;
+  transform: perspective(65rem) rotateY(-13deg) rotateZ(2deg);
   box-shadow:
-    0 2rem 5rem #0009,
-    0 0 0 1px #ffffff15;
+    1.4rem 1.8rem 2.8rem #0007,
+    -0.4rem -0.2rem 1.6rem hsl(var(--game-hue) 35% 65% / 0.08),
+    0 0 0 1px #ffffff24;
+  animation: portrait-in 340ms var(--ease) both;
+}
+.hero-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, #ffffff12, transparent 45%, #0002);
+}
+.cinematic-art[data-art-ready="true"] .portrait-stage {
+  opacity: 0;
+  transform: translateY(1rem) scale(0.96);
+}
+.cinematic-art[data-art-ready="true"] .portrait-stage .artwork {
+  visibility: hidden;
+}
+.home-shelves {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--safe);
+  scroll-padding: 1rem;
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #43534b transparent;
+}
+.shelf {
+  min-height: 100%;
+  padding: 0.8rem 0 1.8rem;
+  scroll-snap-align: start;
 }
 .shelf .section-heading {
-  margin-bottom: 1rem;
+  margin-bottom: 0.8rem;
 }
 .section-heading h2 {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
+}
+.shelf-track {
+  padding: 1rem 0.8rem 1.3rem;
+  margin: -1rem -0.8rem -1.3rem;
+  gap: 1.3rem;
+  scroll-padding: 0.8rem;
+}
+.shelf-track > .card-slot {
+  flex-basis: clamp(9rem, 10vw, 15rem);
+}
+.shelf:first-child .cover {
+  aspect-ratio: 3/4;
+}
+.game-card {
+  transition: transform 240ms var(--ease);
+  transform-origin: 50% 80%;
+}
+.card-slot {
+  position: relative;
+  scroll-margin: 1rem;
+}
+.card-slot:hover .game-card {
+  transform: translateY(-0.15rem);
+}
+.card-slot:focus .game-card {
+  transform: translateY(-0.35rem) scale(1.035);
+}
+.cover {
+  transition: box-shadow 260ms var(--ease);
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 1rem 2rem #0008,
+    0 0 1.2rem #b5ed6120;
+  border: 1px solid #e3ffc770;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.card-slot:focus .cover {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  box-shadow: 0 1rem 2.2rem #0008;
+}
+.card-slot:focus .cover::after {
+  opacity: 1;
+}
+.card-slot[data-selected="true"] .game-title {
+  color: var(--text);
+}
+.card-slot:focus .game-title {
+  color: var(--accent);
+}
+.game-title {
+  transition: color 200ms ease;
+}
+.fav-badge {
+  border: 1px solid #ffffff1c;
+  box-shadow: 0 0.2rem 0.5rem #0004;
+  transition: transform 240ms var(--ease);
+}
+.card-slot:focus .fav-badge {
+  transform: translateY(-0.1rem);
+}
+.cover-fallback .fb-initial {
+  opacity: 0.12;
+  font-size: 4rem;
+}
+.cover-fallback .fb-lines {
+  opacity: 0.12;
+}
+.cover-fallback .fb-title {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.library-scroll {
+  scroll-padding: 1rem;
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+}
+.library-tile {
+  min-height: 0;
+  align-self: stretch;
+}
+.hints {
+  position: relative;
+  z-index: 5;
+  background: var(--bg);
+}
+.modal-shade,
+.osk-overlay {
+  backdrop-filter: none;
+  background: #03080ce8;
+}
+.modal-panel,
+.osk {
+  animation: panel-in 240ms var(--ease) both;
+  box-shadow:
+    0 2rem 5rem #0009,
+    0 -1px 0 #ffffff10;
+}
+.quick-modal .modal-panel {
+  animation: guide-in 220ms var(--ease) both;
+}
+.profile-card .profile-avatar-big {
+  transition:
+    transform 240ms var(--ease),
+    box-shadow 240ms ease;
+}
+.profile-card:focus .profile-avatar-big {
+  transform: translateY(-0.4rem) scale(1.035);
+}
+.setting-row,
+.osk-key {
+  transition:
+    background 160ms ease,
+    transform 180ms var(--ease),
+    box-shadow 180ms ease;
+}
+.osk-key:focus {
+  transform: translateY(-2px);
+  box-shadow: 0 0.4rem 0.8rem #0004;
 }
 .osk-key.wide {
   display: flex;
@@ -2150,22 +2394,128 @@ input.osk-text::placeholder {
   align-items: center;
   gap: 0.5rem;
 }
-html[data-effects="off"] .scene-haze {
-  animation: none;
-  opacity: 0.35;
+.departure,
+.departure * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
 }
-html[data-motion="reduced"] .scene-distance,
-html[data-motion="reduced"] .scene-foreground {
+.departure .card-slot .game-card {
   transform: none;
 }
-@keyframes atmosphere-light {
+.departure [autofocus] {
+  outline: none;
+}
+.detail-poster {
+  animation: poster-in 320ms var(--ease) both;
+}
+.detail-body {
+  animation: copy-in 280ms var(--ease) both;
+}
+.boot {
+  background: radial-gradient(ellipse at 50% 58%, #1c2b25, #070c0d 65%);
+}
+.boot-floor {
+  bottom: 2%;
+  left: 15%;
+  width: 70%;
+  height: 25%;
+  background: radial-gradient(ellipse, #b5ed611c, transparent 65%);
+  transform: perspective(35rem) rotateX(60deg);
+}
+.boot-halo {
+  background: radial-gradient(ellipse at 50% 46%, #829f5d18, transparent 48%);
+  animation: environmental-drift 8s ease-in-out infinite alternate;
+}
+.boot-logo {
+  animation: logo-materialize 650ms var(--ease) both;
+}
+.boot-title {
+  animation: copy-in 500ms var(--ease) both;
+  letter-spacing: 0.32em;
+}
+@keyframes panorama-in {
   from {
-    opacity: 0.45;
-    transform: translateX(-1%) scale(1);
+    opacity: 0;
+    transform: scale(1.015);
   }
   to {
-    opacity: 0.9;
-    transform: translateX(1%) scale(1.05);
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes portrait-in {
+  from {
+    opacity: 0.1;
+    transform: perspective(65rem) translateY(0.5rem) rotateY(-17deg)
+      rotateZ(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(65rem) rotateY(-13deg) rotateZ(2deg);
+  }
+}
+@keyframes poster-in {
+  from {
+    opacity: 0.3;
+    transform: translateY(0.5rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes environmental-drift {
+  from {
+    opacity: 0.5;
+    transform: translate3d(-1%, 0, 0) scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(1%, -1%, 0) scale(1.04);
+  }
+}
+@keyframes logo-materialize {
+  from {
+    opacity: 0;
+    transform: perspective(40rem) translateZ(-3rem) rotateY(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(40rem) translateZ(0) rotateY(0);
+  }
+}
+html[data-effects="off"] .atmosphere-light {
+  animation: none;
+}
+html[data-effects="off"] .portrait-stage,
+html[data-motion="reduced"] .portrait-stage,
+html[data-motion="reduced"] .atmosphere-depth {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portrait-stage,
+  .atmosphere-depth {
+    transform: none;
+  }
+}
+@media (max-width: 1100px), (max-height: 740px) {
+  .home {
+    display: block;
+    overflow-y: auto;
+  }
+  .hero-stage {
+    height: 27rem;
+  }
+  .home-shelves {
+    overflow: visible;
+    padding-bottom: 2rem;
+  }
+  .shelf {
+    min-height: 0;
+  }
+  .portrait-stage {
+    right: 0;
   }
 }
 @media (max-width: 760px) {
@@ -2175,17 +2525,49 @@ html[data-motion="reduced"] .scene-foreground {
   }
   .hero-copy {
     width: 100%;
-    padding-top: 2.5rem;
+    padding-top: 2rem;
   }
-  .hero-portrait {
-    right: -2rem;
-    width: 10rem;
-    bottom: 3rem;
-    opacity: 0.35;
+  .home-title {
+    font-size: 2.6rem;
+    max-width: 18ch;
+  }
+  .hero-description {
+    max-width: 27rem;
+  }
+  .portrait-stage {
+    opacity: 0.2;
+    right: -8rem;
+  }
+  .shelf-track > .card-slot {
+    flex-basis: 10rem;
   }
   .cinematic-shade {
     background:
-      linear-gradient(90deg, #0d1518ed, #0d151888 70%, #0d151833),
+      linear-gradient(90deg, #090e10e8, #090e1066),
       linear-gradient(0deg, #090e10, transparent 65%);
   }
+}
+
+.hero-title-slot {
+  height: 9.1rem;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 0.65rem;
+}
+.hero-title-slot .home-title {
+  height: auto;
+  max-height: 2.1em;
+  margin: 0;
+}
+.departure .art-previous {
+  display: none;
+}
+@media (max-width: 760px) {
+  .hero-title-slot {
+    height: 6.2rem;
+  }
+}
+
+.home-shelves {
+  background: linear-gradient(#090e10, transparent 9rem);
 }

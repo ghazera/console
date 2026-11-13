@@ -1,3 +1,4 @@
+import { useDeparture } from "../useDeparture";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { navBus, useNavHandler, type NavAction } from "../navBus";
 
@@ -72,15 +73,6 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
     }
   }
   best?.focus({ preventScroll: true });
-  best?.scrollIntoView({
-    block: "nearest",
-    inline: "nearest",
-    behavior:
-      matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.dataset.motion === "reduced"
-        ? "instant"
-        : "smooth",
-  });
 }
 interface Props {
   id: string;
@@ -103,6 +95,8 @@ export function FocusScope({
   restoreFocus = true,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const returnTarget = useRef<HTMLElement | null>(null);
+  useDeparture(ref, modal || !!className?.includes("console-screen"));
   useNavHandler(
     (a) => {
       const root = ref.current;
@@ -121,23 +115,27 @@ export function FocusScope({
   );
   useLayoutEffect(() => {
     const root = ref.current!;
-    const previous = document.activeElement as HTMLElement | null;
+    // Keep the opener through StrictMode's effect replay: the first setup already
+    // focused the panel, so a second setup must not capture that child as its opener.
+    if (!root.contains(document.activeElement))
+      returnTarget.current = document.activeElement as HTMLElement | null;
+    const previous = returnTarget.current;
     const scope = { el: root, priority };
     scopes.push(scope);
     syncScopes();
     const restore = () => {
       if (
         activeScope() !== scope ||
-        targets(root, !modal).includes(document.activeElement as HTMLElement)
+        targets(root).includes(document.activeElement as HTMLElement)
       )
         return;
       const items = targets(root);
       (
-        items.find((n) => n.dataset.navId === memory.get(id)) ??
-        initialTarget(items)
+        items.find(
+          (n) => !!memory.get(id) && n.dataset.navId === memory.get(id),
+        ) ?? initialTarget(items)
       )?.focus({ preventScroll: true });
     };
-    const frame = requestAnimationFrame(restore);
     const observer = new MutationObserver(restore);
     observer.observe(root, {
       childList: true,
@@ -148,6 +146,13 @@ export function FocusScope({
     const focus = (e: FocusEvent) => {
       const el = e.target as HTMLElement;
       if (el.dataset.navId) memory.set(id, el.dataset.navId);
+      // Immediate reveal keeps spatial navigation reliable during rapid stick repeats.
+      // Containers reserve padding for card elevation and focus rings.
+      el.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        behavior: "instant",
+      });
     };
     const tab = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || activeScope() !== scope) return;
@@ -158,15 +163,16 @@ export function FocusScope({
     };
     root.addEventListener("focusin", focus);
     document.addEventListener("keydown", tab);
+    restore();
     return () => {
-      cancelAnimationFrame(frame);
       observer.disconnect();
       root.removeEventListener("focusin", focus);
       document.removeEventListener("keydown", tab);
       scopes.splice(scopes.indexOf(scope), 1);
       syncScopes();
       if (modal)
-        requestAnimationFrame(() => {
+        queueMicrotask(() => {
+          if (root.isConnected && scopes.some((s) => s.el === root)) return;
           if (
             restoreFocus &&
             previous?.isConnected &&

@@ -40,6 +40,8 @@ Les indications suivent la dernière source d’entrée utilisée. Dans Réglage
 - `src/useConsoleInput.ts` : une boucle Gamepad API, détection à chaud, axes, fronts des boutons et répétition des directions ; adaptation des événements natifs.
 - `src/components/Modal.tsx` : panneaux portallés, fond inerte et restauration du focus.
 - `src/components/Artwork.tsx` : jaquettes avec repli et fonds paysage décodés avant transition. Les jaquettes portrait ne servent pas de fond étiré.
+- `src/artworkCache.ts` : préchargement limité aux panoramas voisins, cache borné et conservation des URL originales. Une réponse tardive ne peut pas remplacer la sélection courante.
+- `src/useDeparture.ts` : sorties visuelles brèves et inertes ; les composants libèrent immédiatement leurs commandes et leur focus. Aucun ajout de dépendance d’animation.
 - `src/preferences.ts` : préférences locales versionnées, indépendantes du contrat Rust existant.
 - `src/gameActions.ts` : lancement/arrêt via les commandes IPC existantes et erreurs compréhensibles.
 - `src/index.css` : tokens, compositions responsive et animations respectant `prefers-reduced-motion` et le réglage local.
@@ -56,6 +58,6 @@ npm run test:e2e
 
 La configuration utilise `/usr/bin/chromium` lorsqu’il existe, sinon le Chromium géré par Playwright. `CHROMIUM_PATH` permet de choisir un autre exécutable. Les tests démarrent Vite si nécessaire ; en CI, le port 1420 doit être libre.
 
-La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, une manette **simulée**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
+La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, une manette **simulée**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Les tests d’immersion vérifient également les réponses d’images retardées ou indisponibles avec des images de test locales, les retours pendant les transitions, le mode de mouvement réduit et la visibilité du focus au-dessus du footer. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
 
 Les jaquettes de démonstration utilisent `cdn.cloudflare.steamstatic.com`. Si ce domaine est bloqué, les cartes procédurales prennent le relais. L’accès à Steam/RAWG, les chemins Windows, les fichiers locaux, le scan, les émulateurs et les manettes physiques restent à vérifier dans l’application native lorsque ses sources sont disponibles.

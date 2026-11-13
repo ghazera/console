@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useDeparture } from "./useDeparture";
 import { navBus } from "./navBus";
 import { usePreferences } from "./preferences";
 export function Boot({
@@ -9,26 +10,20 @@ export function Boot({
   onDone: () => void;
 }) {
   const prefs = usePreferences();
+  const ref = useRef<HTMLDivElement>(null);
+  useDeparture(ref, prefs.intro && !prefs.reducedMotion);
   useEffect(() => {
+    if (ready) return;
     navBus.lock();
     return () => navBus.unlock();
-  }, []);
+  }, [ready]);
   useEffect(() => {
-    if (!ready) return;
-    // The exit begins as soon as data are ready; there is no fake loading timer.
-    const t = setTimeout(
-      onDone,
-      prefs.intro &&
-        !prefs.reducedMotion &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 380
-        : 0,
-    );
-    return () => clearTimeout(t);
-  }, [ready, onDone, prefs.intro, prefs.reducedMotion]);
+    if (ready) onDone();
+  }, [ready, onDone]);
   return (
     <div
-      className={`boot ${ready ? "leaving" : ""}`}
+      ref={ref}
+      className="boot"
       role="status"
       aria-label="Démarrage de HomeConsole"
     >

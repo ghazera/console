@@ -1,7 +1,8 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
 import { CinematicArt } from "../components/Artwork";
+import { preloadArtwork } from "../artworkCache";
 import { formatPlaytime } from "../cover";
 import { IconGrid, IconPlay, IconInfo, IconStop, IconArrow } from "../icons";
 import { FocusScope } from "../navigation/FocusScope";
@@ -24,16 +25,27 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     {
       id: "recent",
       title: "Récents",
-      sub: "Vos dernières aventures",
       games: recent.length ? recent : ctx.games.slice(0, 6),
     },
     {
       id: "favorites",
       title: "Favoris",
-      sub: "Les jeux que vous aimez retrouver",
       games: ctx.games.filter((g) => g.favorite),
     },
   ];
+  useEffect(() => {
+    if (!active) return;
+    const ordered = recent.length ? recent : ctx.games;
+    const index = ordered.findIndex((g) => g.id === active.id);
+    // Only adjacent games; rapid selection cancels work not yet started.
+    const timer = setTimeout(() => {
+      for (const i of [index - 1, index + 1]) {
+        const game = ordered[i];
+        if (game?.hero) void preloadArtwork(game.hero).catch(() => {});
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [active, recent, ctx.games]);
   const choose = (id: string) => {
     setSelected(id);
     sessionStorage.setItem("homeconsole.home.focus", id);
@@ -56,7 +68,8 @@ export function Home({ ctx }: { ctx: AppCtx }) {
             onPointerMove={(e) => {
               if (
                 matchMedia("(prefers-reduced-motion: reduce)").matches ||
-                document.documentElement.dataset.motion === "reduced"
+                document.documentElement.dataset.motion === "reduced" ||
+                document.documentElement.dataset.effects === "off"
               )
                 return;
               const box = e.currentTarget.getBoundingClientRect();
@@ -87,21 +100,22 @@ export function Home({ ctx }: { ctx: AppCtx }) {
               src={active.hero}
               fallback={{ src: active.cover, title: active.title }}
             />
-            <div className="hero-copy" key={active.id}>
-              <h1 className="home-title">{active.title}</h1>
-              <div className="meta-line">
-                <span className="platform-tag">
-                  {active.kind === "native" ? "PC" : "RÉTRO"}
-                </span>
-                <span>
-                  {active.genres.slice(0, 2).join(" · ") ||
-                    "Dans votre bibliothèque"}
-                </span>
-                <span>
-                  {active.players} joueur{active.players > 1 ? "s" : ""}
-                </span>
+            <div className="hero-copy">
+              <div className="hero-info" key={active.id}>
+                <div className="hero-title-slot">
+                  <h1 className="home-title">{active.title}</h1>
+                </div>
+                <div className="meta-line">
+                  <span className="platform-tag">
+                    {active.kind === "native" ? "PC" : "RÉTRO"}
+                  </span>
+                  <span>{active.genres.slice(0, 2).join(" · ")}</span>
+                  <span>
+                    {active.players} joueur{active.players > 1 ? "s" : ""}
+                  </span>
+                </div>
+                <p className="hero-description">{active.description || ""}</p>
               </div>
-              <p className="hero-description">{active.description || ""}</p>
               <div className="home-actions">
                 <button
                   className="btn-play"
@@ -161,6 +175,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                       <button
                         key={g.id}
                         className="card-slot"
+                        data-selected={active.id === g.id}
                         data-nav-id={`${shelf.id}-${g.id}`}
                         data-nav-initial={
                           (shelf.id === "recent" &&

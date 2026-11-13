@@ -2,6 +2,7 @@ import { Atmosphere } from "./Atmosphere";
 import { useEffect, useState } from "react";
 import { CoverFallback } from "./CoverFallback";
 import { assetUrl } from "../cover";
+import { preloadArtwork } from "../artworkCache";
 
 export function Artwork({
   src,
@@ -32,7 +33,7 @@ export function Artwork({
     </div>
   );
 }
-/** Retain the last decoded image until its replacement is ready. Never stretch a portrait cover. */
+/** Two bounded image planes; only the latest selection may publish a decoded image. */
 export function CinematicArt({
   src,
   fallback,
@@ -41,52 +42,66 @@ export function CinematicArt({
   fallback?: { src: string | null; title: string };
 }) {
   const [layers, setLayers] = useState<{
+    request: string | null;
     current: string | null;
     previous: string | null;
-  }>({ current: null, previous: null });
+  }>({ request: src, current: null, previous: null });
+  // Clear stale artwork synchronously on selection, including missing sources.
+  if (layers.request !== src) {
+    setLayers({ request: src, current: null, previous: layers.current });
+  }
   useEffect(() => {
-    if (!src) return;
-    const url = assetUrl(src);
-    if (!url) return;
     let alive = true;
-    const img = new Image();
-    img.src = url;
-    img
-      .decode()
-      .then(() => {
-        if (alive)
-          setLayers((old) =>
-            old.current === url ? old : { current: url, previous: old.current },
-          );
-      })
-      .catch(() => {
-        if (alive)
-          setLayers((old) => ({ current: null, previous: old.current }));
-      });
+    if (src)
+      void preloadArtwork(src)
+        .then((url) => {
+          if (alive) setLayers((old) => ({ ...old, current: url }));
+        })
+        .catch(() => {
+          /* The atmospheric fallback is already visible. */
+        });
+    const retire = setTimeout(() => {
+      if (alive)
+        setLayers((old) => (old.previous ? { ...old, previous: null } : old));
+    }, 450);
     return () => {
       alive = false;
+      clearTimeout(retire);
     };
   }, [src]);
+  const available = layers.request === src && !!layers.current;
   return (
-    <div className="cinematic-art" aria-hidden="true">
-      {fallback && (!src || !layers.current) && (
-        <Atmosphere title={fallback.title} />
+    <div
+      className="cinematic-art"
+      data-art-ready={available}
+      aria-hidden="true"
+    >
+      <div className="fallback-plane">
+        <Atmosphere />
+      </div>
+      {layers.previous && (
+        <img
+          key={`out-${layers.previous}`}
+          className="art-previous"
+          src={layers.previous}
+          alt=""
+        />
       )}
-      {src && layers.previous && (
-        <img className="art-previous" src={layers.previous} alt="" />
-      )}
-      {src && layers.current && (
+      {available && (
         <img
           key={layers.current}
           className="art-current"
-          src={layers.current}
+          src={layers.current!}
           alt=""
         />
       )}
       <div className="cinematic-shade" />
-      {fallback && (!src || !layers.current) && (
-        <div className="hero-portrait">
-          <Artwork src={fallback.src} title={fallback.title} eager />
+      {fallback && (
+        <div className="portrait-stage">
+          <div className="portrait-ground" />
+          <div className="hero-portrait" key={fallback.title}>
+            <Artwork src={fallback.src} title={fallback.title} eager />
+          </div>
         </div>
       )}
     </div>

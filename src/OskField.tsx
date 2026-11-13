@@ -7,6 +7,9 @@ interface Props {
   placeholder?: string;
   maxLength?: number;
   focused?: boolean;
+  navId?: string;
+  navUp?: string;
+  navDown?: string;
   displayOnly?: boolean;
   onSubmit: (v: string) => void;
 }
@@ -15,12 +18,21 @@ export function OskField({
   value,
   placeholder,
   maxLength,
+  navId,
+  navUp,
+  navDown,
   onSubmit,
 }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="osk-field" onClick={() => setOpen(true)}>
+      <button
+        className="osk-field"
+        data-nav-id={navId}
+        data-up={navUp}
+        data-down={navDown}
+        onClick={() => setOpen(true)}
+      >
         <span className="osk-field-label">{label}</span>
         <span className={`osk-field-value ${value ? "" : "placeholder"}`}>
           {value || placeholder || "Non renseigné"}

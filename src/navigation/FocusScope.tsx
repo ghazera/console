@@ -83,6 +83,8 @@ interface Props {
   onAction?: (a: NavAction) => boolean | void;
   label?: string;
   restoreFocus?: boolean;
+  animateExit?: boolean;
+  scroll?: boolean;
 }
 export function FocusScope({
   id,
@@ -93,10 +95,15 @@ export function FocusScope({
   onAction,
   label,
   restoreFocus = true,
+  animateExit = true,
+  scroll = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const returnTarget = useRef<HTMLElement | null>(null);
-  useDeparture(ref, modal || !!className?.includes("console-screen"));
+  useDeparture(
+    ref,
+    animateExit && (modal || !!className?.includes("console-screen")),
+  );
   useNavHandler(
     (a) => {
       const root = ref.current;
@@ -194,6 +201,7 @@ export function FocusScope({
       ref={ref}
       className={className}
       data-focus-scope={id}
+      data-scroll={scroll || modal || undefined}
       role={modal ? "dialog" : undefined}
       aria-modal={modal || undefined}
       aria-label={label}

@@ -1,0 +1,126 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Probe actual arrow-key transitions, then check the resulting directed graph.
+// No duplicated geometry/scoring implementation: this catches islands of unreachable controls.
+async function audit(page: Page, selector: string, global = true) {
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    );
+  });
+  const names = await page.evaluate(
+    ({ selector, global }) => {
+      const root = document.querySelector(selector)!;
+      const buttons = [
+        ...root.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), input:not(:disabled)",
+        ),
+        ...(global
+          ? document.querySelectorAll<HTMLElement>(
+              "[data-global-nav] button:not(:disabled)",
+            )
+          : []),
+      ].filter(
+        (el) =>
+          !el.closest("[inert]") &&
+          el.getClientRects().length &&
+          getComputedStyle(el).visibility !== "hidden",
+      );
+      buttons.forEach((el, i) => (el.dataset.probe = String(i)));
+      return buttons.map(
+        (el) =>
+          el.getAttribute("aria-label") ||
+          el.textContent?.trim().slice(0, 60) ||
+          el.tagName,
+      );
+    },
+    { selector, global },
+  );
+  const graph: number[][] = [];
+  for (let i = 0; i < names.length; i++) {
+    graph[i] = [];
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      await page.locator(`[data-probe="${i}"]`).focus();
+      await page.keyboard.press(key);
+      const next = await page.evaluate(() =>
+        Number((document.activeElement as HTMLElement).dataset.probe ?? -1),
+      );
+      if (next >= 0) graph[i].push(next);
+    }
+  }
+  const seen = new Set([0]),
+    queue = [0];
+  for (let i = 0; i < queue.length; i++)
+    for (const next of graph[queue[i]])
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+  expect(
+    names.filter((_, i) => !seen.has(i)),
+    `Unreachable by directions in ${selector}`,
+  ).toEqual([]);
+  await page.evaluate(() =>
+    document
+      .querySelectorAll("[data-probe]")
+      .forEach((el) => el.removeAttribute("data-probe")),
+  );
+}
+
+test("every rendered control has a directional path across screens, settings and overlays", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "homeconsole.preferences.v1",
+      JSON.stringify({ intro: false, volume: 0 }),
+    ),
+  );
+  await page.goto("/");
+  await expect(page.locator(".profile-card").first()).toBeFocused();
+  await audit(page, ".profile-modal .modal-panel", false);
+  await page.getByRole("button", { name: /Slyker/ }).click();
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
+    lib.games[0].trailer = "/__trailer.webm";
+    localStorage.setItem("homeconsole.library.v1", JSON.stringify(lib));
+  });
+  await page.reload();
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await audit(page, '[data-focus-scope="home"]');
+  await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
+  await audit(page, '[data-focus-scope="library"]');
+  await page.getByRole("button", { name: /Rechercher un jeu/ }).click();
+  await audit(page, ".osk", false);
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Ouvrir Halo Infinite", exact: true })
+    .click();
+  await audit(page, ".detail");
+  await page
+    .getByRole("button", { name: "Options du jeu", exact: true })
+    .click();
+  await audit(page, ".options-modal .modal-panel", false);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await audit(page, '[data-focus-scope="add"]');
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  for (const section of [
+    "Votre espace",
+    "Interface & son",
+    "Manettes & navigation",
+    "Émulateurs",
+    "Métadonnées",
+    "À propos",
+  ]) {
+    await page.getByRole("button", { name: section, exact: true }).click();
+    await audit(page, '[data-focus-scope="settings"]');
+  }
+  await page.keyboard.press("h");
+  await audit(page, ".quick-modal .modal-panel", false);
+});

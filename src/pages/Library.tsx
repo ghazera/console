@@ -59,6 +59,9 @@ export function Library({ ctx }: { ctx: AppCtx }) {
           {FILTERS.map((f, i) => (
             <button
               key={f}
+              data-nav-initial={i === 0 || undefined}
+              data-nav-id={`filter-${i}`}
+              data-down="library-search"
               className={`filter-chip ${i === filter ? "active" : ""}`}
               aria-pressed={i === filter}
               onClick={() => setFilter(i)}
@@ -69,6 +72,7 @@ export function Library({ ctx }: { ctx: AppCtx }) {
         </div>
         <button
           className="btn sort-button"
+          data-down="library-search"
           onClick={() => setSort(sort === "alpha" ? "recent" : "alpha")}
         >
           <IconSort size={18} />{" "}
@@ -78,6 +82,9 @@ export function Library({ ctx }: { ctx: AppCtx }) {
       <div className="library-search">
         <OskField
           label="Rechercher un jeu"
+          navId="library-search"
+          navUp={`filter-${filter}`}
+          navDown={games[0] ? `library-${games[0].id}` : undefined}
           value={search}
           placeholder="Titre du jeu…"
           onSubmit={setSearch}

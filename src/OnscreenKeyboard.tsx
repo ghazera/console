@@ -1,5 +1,11 @@
 import { IconErase, IconShift } from "./icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { navBus } from "./navBus";
 import { FocusScope } from "./navigation/FocusScope";
@@ -26,6 +32,7 @@ export function OnscreenKeyboard({
 }: Props) {
   const [text, setText] = useState(value);
   const input = useRef<HTMLInputElement>(null);
+  const selection = useRef({ start: value.length, end: value.length });
   const [symbols, setSymbols] = useState(false);
   const [shift, setShift] = useState(false);
   const latest = useRef({ text, onChange, onSubmit });
@@ -35,16 +42,43 @@ export function OnscreenKeyboard({
   const update = useCallback(
     (next: string) => {
       const v = Array.from(next).slice(0, maxLength).join("");
+      selection.current = {
+        start: Math.min(selection.current.start, v.length),
+        end: Math.min(selection.current.end, v.length),
+      };
       latest.current.text = v;
       setText(v);
       latest.current.onChange?.(v);
     },
     [maxLength],
   );
-  const erase = useCallback(
-    () => update(Array.from(latest.current.text).slice(0, -1).join("")),
+  const insert = useCallback(
+    (characters: string) => {
+      const current = latest.current.text;
+      const { start, end } = selection.current;
+      const next = current.slice(0, start) + characters + current.slice(end);
+      selection.current = {
+        start: start + characters.length,
+        end: start + characters.length,
+      };
+      update(next);
+    },
     [update],
   );
+  const erase = useCallback(() => {
+    const current = latest.current.text;
+    let { start, end } = selection.current;
+    if (start === end)
+      start -= Array.from(current.slice(0, start)).at(-1)?.length ?? 0;
+    selection.current = { start, end: start };
+    update(current.slice(0, start) + current.slice(end));
+  }, [update]);
+  useLayoutEffect(() => {
+    const start = Math.min(selection.current.start, text.length);
+    const end = Math.min(selection.current.end, text.length);
+    selection.current = { start, end };
+    input.current?.setSelectionRange(start, end);
+  }, [text]);
   useEffect(() => {
     navBus.setTextCapture(true);
     const onKey = (e: KeyboardEvent) => {
@@ -61,6 +95,9 @@ export function OnscreenKeyboard({
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (e.target === input.current && e.key !== "Enter") return;
       if (e.key === "Enter") {
+        // Buttons are activated by the shared input dispatcher. Enter inside the
+        // text field submits; Enter on a virtual letter must type that letter.
+        if (e.target !== input.current) return;
         e.preventDefault();
         if (!e.repeat) latest.current.onSubmit(latest.current.text.trim());
       } else if (e.key === "Backspace") {
@@ -68,7 +105,7 @@ export function OnscreenKeyboard({
         erase();
       } else if (e.key.length === 1) {
         e.preventDefault();
-        update(latest.current.text + e.key);
+        insert(e.key);
         input.current?.focus();
       }
     };
@@ -77,7 +114,7 @@ export function OnscreenKeyboard({
       navBus.setTextCapture(false);
       window.removeEventListener("keydown", onKey);
     };
-  }, [erase, update]);
+  }, [erase, insert]);
   const content = (
     <FocusScope
       id={`keyboard-${title}`}
@@ -86,6 +123,13 @@ export function OnscreenKeyboard({
       label={title}
       className="osk"
       onAction={(a) => {
+        if (a === "confirm" && document.activeElement === input.current) {
+          input.current
+            ?.closest(".osk")
+            ?.querySelector<HTMLButtonElement>(".osk-key")
+            ?.focus();
+          return true;
+        }
         if (a === "back" || a === "home") {
           onCancel();
           return true;
@@ -109,8 +153,24 @@ export function OnscreenKeyboard({
         placeholder="Votre texte…"
         value={text}
         maxLength={maxLength}
-        onChange={(e) => update(e.target.value)}
+        onChange={(e) => {
+          selection.current = {
+            start: e.target.selectionStart ?? e.target.value.length,
+            end: e.target.selectionEnd ?? e.target.value.length,
+          };
+          update(e.target.value);
+        }}
+        onSelect={(e) => {
+          selection.current = {
+            start: e.currentTarget.selectionStart ?? 0,
+            end: e.currentTarget.selectionEnd ?? 0,
+          };
+        }}
         onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            navBus.dispatch(e.key === "ArrowDown" ? "down" : "up");
+          }
           if (e.key === "Escape") {
             e.preventDefault();
             onCancel();
@@ -127,7 +187,7 @@ export function OnscreenKeyboard({
                 className="osk-key"
                 key={ci}
                 onClick={() => {
-                  update(text + (shift ? c.toUpperCase() : c));
+                  insert(shift ? c.toUpperCase() : c);
                   setShift(false);
                 }}
               >
@@ -147,10 +207,7 @@ export function OnscreenKeyboard({
           >
             <IconShift size={18} /> Maj
           </button>
-          <button
-            className="osk-key wide space"
-            onClick={() => update(text + " ")}
-          >
+          <button className="osk-key wide space" onClick={() => insert(" ")}>
             Espace
           </button>
           <button className="osk-key wide" onClick={erase} aria-label="Effacer">
@@ -167,7 +224,8 @@ export function OnscreenKeyboard({
         </button>
       </div>
       <p className="muted small">
-        Clavier physique : saisie directe · Entrée : valider · Échap : annuler
+        Entrée / A / ✕ : touche sélectionnée · Valider : terminer · Échap / B /
+        ○ : retour
       </p>
     </FocusScope>
   );

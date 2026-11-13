@@ -1,3 +1,4 @@
+import { composeBoot } from "./bootSound";
 // Short synthesized cues, shared by pointer, keyboard and controller interactions.
 type Cue =
   | "nav"
@@ -8,14 +9,31 @@ type Cue =
   | "launch"
   | "toggle"
   | "danger"
-  | "home"
-  | "boot";
+  | "home";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let enabled = true,
   volume = 0.4,
   unlocked = false;
 const last = new Map<Cue, number>();
+let bootSession: { start: number; played: boolean; stop?: () => void } | null =
+  null;
+function tryBoot() {
+  const session = bootSession;
+  if (
+    !session ||
+    session.played ||
+    !enabled ||
+    !volume ||
+    ctx?.state !== "running" ||
+    !master
+  )
+    return;
+  const offset = (performance.now() - session.start) / 1000;
+  if (offset >= 3.2) return;
+  session.played = true;
+  session.stop = composeBoot(ctx, master, offset);
+}
 const voices: Record<Cue, [number, number, number][]> = {
   nav: [
     [440, 0.045, 0.09],
@@ -51,11 +69,6 @@ const voices: Record<Cue, [number, number, number][]> = {
   home: [
     [261.63, 0.16, 0.08],
     [392, 0.23, 0.045],
-  ],
-  boot: [
-    [130.81, 0.45, 0.07],
-    [196, 0.55, 0.04],
-    [261.63, 0.65, 0.035],
   ],
 };
 function context() {
@@ -105,7 +118,12 @@ export const sfx = {
     unlocked = true;
     try {
       const audio = context();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      if (audio.state === "suspended")
+        void audio
+          .resume()
+          .then(tryBoot)
+          .catch(() => {});
+      else tryBoot();
     } catch {
       /* No Web Audio support. */
     }
@@ -130,7 +148,20 @@ export const sfx = {
   toggle: () => play("toggle"),
   danger: () => play("danger"),
   home: () => play("home"),
-  boot: () => play("boot"),
+  boot(offset = 0) {
+    bootSession?.stop?.();
+    const session = {
+      start: performance.now() - offset * 1000,
+      played: false,
+    } as NonNullable<typeof bootSession>;
+    bootSession = session;
+    // Browsers may suspend audio until a real gesture; only this live intro may resume it.
+    sfx.unlock();
+    return () => {
+      session.stop?.();
+      if (bootSession === session) bootSession = null;
+    };
+  },
 };
 export function installInteractionAudio() {
   const unlock = () => sfx.unlock();

@@ -179,7 +179,7 @@ test("search, empty filters, profile creation through virtual keyboard and local
   await page.getByRole("button", { name: /Rechercher un jeu/ }).click();
   // Empty submission is intentional and clears a search.
   for (let i = 0; i < 11; i++) await page.keyboard.press("Backspace");
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Valider", exact: true }).click();
   await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
   await page.getByRole("button", { name: "Changer de profil" }).click();
   await page.getByRole("button", { name: /Nouveau profil/ }).click();

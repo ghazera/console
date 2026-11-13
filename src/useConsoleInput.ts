@@ -236,7 +236,7 @@ export function useConsoleInput() {
         return;
       if (
         navBus.isTextCapture() &&
-        (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")
+        (e.key.length === 1 || e.key === "Backspace")
       )
         return;
       const action: NavAction | undefined = (

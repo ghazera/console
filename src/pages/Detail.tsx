@@ -1,3 +1,4 @@
+import { Trailer } from "../components/Trailer";
 import { useState } from "react";
 import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
@@ -36,6 +37,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
     <FocusScope
       id={`detail-${ctx.detailId}`}
       className="detail console-screen"
+      scroll
       onAction={(a) => {
         if (a === "back") {
           ctx.backFromDetail();
@@ -141,13 +143,10 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 </div>
               </div>
               {game.trailer && (
-                <video
-                  className="game-trailer"
+                <Trailer
                   src={game.trailer}
-                  controls
-                  preload="none"
                   poster={game.hero ?? undefined}
-                  aria-label={`Bande-annonce de ${game.title}`}
+                  title={game.title}
                 />
               )}
             </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Boot } from "../Boot";
 import { api } from "../api";
 import type { AppCtx } from "../ctx";
 import type { EmulatorProfile } from "../types";
@@ -38,6 +39,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
   const [mapping, setMapping] = useState(false);
+  const [previewBoot, setPreviewBoot] = useState(false);
   const update = (p: Partial<Preferences>) => {
     try {
       preferences.set(p);
@@ -161,7 +163,10 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                 "Introduction au démarrage",
                 prefs.intro ? "Activée" : "Courte",
                 () => update({ intro: !prefs.intro }),
-                "La transition commence dès que la bibliothèque est prête.",
+                "Passable avec Entrée, A / Croix ou Retour.",
+              )}
+              {row("Revoir l’introduction", "Lancer", () =>
+                setPreviewBoot(true),
               )}
               {row(
                 "Réduire les mouvements",
@@ -352,6 +357,14 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           )}
         </section>
       </div>
+      {previewBoot && (
+        <Boot
+          ready
+          forceIntro
+          soundEnabled={ctx.settings.sound_enabled}
+          onDone={() => setPreviewBoot(false)}
+        />
+      )}
       {mapping && (
         <Modal title="Mapping de la manette" onClose={() => setMapping(false)}>
           <p className="muted">

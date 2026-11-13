@@ -171,7 +171,7 @@ export function Add({ ctx }: { ctx: AppCtx }) {
         Sélectionnez un émulateur pour le changer, puis choisissez Ajouter.
       </p>
 
-      <div className="scan-list">
+      <div className="scan-list" data-scroll>
         {items.map((item) => {
           const isAdded = added.has(item.path);
           const emu = ctx.emulators.find(

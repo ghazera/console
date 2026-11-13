@@ -2571,3 +2571,355 @@ html[data-motion="reduced"] .atmosphere-depth {
 .home-shelves {
   background: linear-gradient(#090e10, transparent 9rem);
 }
+
+/* Startup signature: energy gathers into the HomeConsole mark, then opens the room. */
+.boot-sequence {
+  isolation: isolate;
+  background: #030605;
+  display: grid;
+  place-items: center;
+  perspective: 75rem;
+  color: #eef8e6;
+}
+.boot-cosmos {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.boot-aura {
+  position: absolute;
+  inset: -25%;
+  background: radial-gradient(
+    ellipse at 50% 47%,
+    #b6e98740,
+    #3769401c 27%,
+    transparent 58%
+  );
+  animation: ignition-room 3400ms var(--ease) both;
+}
+.boot-orbit {
+  position: absolute;
+  left: calc(50% - 15rem);
+  top: calc(46% - 15rem);
+  width: 30rem;
+  height: 30rem;
+  border-radius: 50%;
+  border: 1px solid #cbff9f80;
+  box-shadow:
+    inset 0 0 1.5rem #a3f16f12,
+    0 0 1rem #b9ff6c18;
+}
+.orbit-one {
+  animation: ignition-orbit-one 2.1s cubic-bezier(0.16, 0.7, 0.25, 1) both;
+}
+.orbit-two {
+  animation: ignition-orbit-two 2.1s cubic-bezier(0.16, 0.7, 0.25, 1) both;
+}
+.boot-wave {
+  position: absolute;
+  left: calc(50% - 9rem);
+  top: calc(46% - 9rem);
+  width: 18rem;
+  height: 18rem;
+  border-radius: 50%;
+  border: 1px solid #daffb6;
+  box-shadow: 0 0 1rem #b7f77c40;
+  animation: ignition-wave 1.35s 0.95s var(--ease) both;
+}
+.boot-sparks {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+}
+.boot-sparks i {
+  position: absolute;
+  width: 0.16rem;
+  height: 0.16rem;
+  background: #dbffc1;
+  border-radius: 50%;
+  box-shadow: 0 0 0.4rem #caff94;
+  animation: ignition-spark 1.45s calc(0.1s + var(--i) * 0.035s) var(--ease)
+    both;
+}
+.boot-reflection {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 66%;
+  height: 16%;
+  background: radial-gradient(
+    ellipse,
+    #b9ef7924,
+    #5b8d3210 35%,
+    transparent 65%
+  );
+  transform: perspective(30rem) rotateX(60deg);
+  animation: ignition-reflection 3.4s ease both;
+}
+.boot-emblem {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 20rem;
+  height: 20rem;
+  margin: -10rem 0 0 -10rem;
+  display: grid;
+  place-items: center;
+}
+.boot-core {
+  position: absolute;
+  inset: -2rem;
+  background: radial-gradient(
+    circle,
+    #ecffd660,
+    #b4f18014 28%,
+    transparent 59%
+  );
+  animation: ignition-core 2.8s ease both;
+}
+.boot-sigil {
+  position: relative;
+  width: 12rem;
+  height: 12rem;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.2rem #b7ef6f28);
+  animation: ignition-sigil 2.4s cubic-bezier(0.16, 0.75, 0.18, 1) both;
+}
+.sigil-face {
+  animation: ignition-face 1.5s 0.3s ease both;
+}
+.sigil-cut {
+  animation: ignition-face 1.1s 0.7s ease both;
+}
+.sigil-edge {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: ignition-edge 1.5s 0.1s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.boot-wordmark {
+  position: absolute;
+  top: 92%;
+  width: 30rem;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  animation: ignition-wordmark 1.1s 1.5s var(--ease) both;
+}
+.boot-wordmark span {
+  font-weight: 350;
+}
+.boot-bottom {
+  position: absolute;
+  bottom: 2.5rem;
+  left: var(--safe);
+  right: var(--safe);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2rem;
+  font-size: 0.7rem;
+  color: var(--text-faint);
+}
+.boot-bottom > span {
+  margin-right: auto;
+}
+.boot-skip {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.65rem 1rem;
+  border-radius: 0.4rem;
+  color: #ced8c5;
+  font-size: 0.75rem;
+}
+.boot-skip span {
+  opacity: 0.5;
+  font-size: 0.65rem;
+}
+.boot-skip:focus {
+  outline: 1px solid #b5ed6155;
+  outline-offset: 2px;
+  background: #ffffff04;
+}
+.boot-quiet .boot-cosmos,
+.boot-quiet .boot-core {
+  display: none;
+}
+.boot-quiet *,
+.boot-quiet {
+  animation: none !important;
+}
+html[data-effects="off"] .boot-orbit,
+html[data-effects="off"] .boot-sparks {
+  display: none;
+}
+@keyframes ignition-room {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  40% {
+    opacity: 0.8;
+    transform: scale(0.85);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0.65;
+    transform: scale(1.25);
+  }
+}
+@keyframes ignition-orbit-one {
+  0% {
+    opacity: 0;
+    transform: perspective(60rem) rotateX(68deg) rotateY(-25deg) scale(1.7);
+  }
+  25% {
+    opacity: 0.7;
+  }
+  68% {
+    opacity: 0.8;
+    transform: perspective(60rem) rotateX(20deg) rotateY(40deg) scale(0.38);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(60rem) rotateX(0deg) rotateY(90deg) scale(0.2);
+  }
+}
+@keyframes ignition-orbit-two {
+  0% {
+    opacity: 0;
+    transform: perspective(60rem) rotateX(-60deg) rotateY(45deg) scale(1.4);
+  }
+  30% {
+    opacity: 0.5;
+  }
+  70% {
+    opacity: 0.5;
+    transform: perspective(60rem) rotateX(-10deg) rotateY(-40deg) scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(60rem) rotateX(0deg) rotateY(-90deg) scale(0.2);
+  }
+}
+@keyframes ignition-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  12% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(4.5);
+  }
+}
+@keyframes ignition-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 30deg)) translateX(25rem) scale(1);
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 30deg + 25deg)) translateX(2rem)
+      scale(0.3);
+  }
+}
+@keyframes ignition-core {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  44% {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  62% {
+    opacity: 0.55;
+    transform: scale(1.4);
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+}
+@keyframes ignition-sigil {
+  0% {
+    opacity: 0.2;
+    transform: perspective(50rem) translateZ(-20rem) rotateY(-50deg);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(50rem) translateZ(0.4rem) rotateY(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(50rem) translateZ(0) rotateY(0);
+  }
+}
+@keyframes ignition-edge {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.3;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.65;
+  }
+}
+@keyframes ignition-face {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ignition-reflection {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.7;
+  }
+}
+@keyframes ignition-wordmark {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .boot-emblem {
+    transform: scale(0.75);
+  }
+  .boot-bottom {
+    bottom: 2rem;
+  }
+}
+.trailer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.8rem 0 1rem;
+}
+.trailer-controls .btn {
+  font-size: 0.75rem;
+}

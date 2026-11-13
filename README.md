@@ -31,6 +31,10 @@ Vite utilise le port strict 1420. Dans un navigateur, l’interface utilise la c
 | Entrée / Échap                      | Confirmer / retour                                 |
 | Q / E                               | Changer d’onglet hors saisie de texte              |
 
+Dans le clavier visuel, Entrée / A / Croix active la touche sélectionnée ; « Valider » termine la saisie. Entrée depuis le champ de texte valide directement. La saisie physique, le curseur, les sélections, les majuscules, les accents et l’effacement restent disponibles.
+
+Le boot dure 3,4 secondes et peut être passé avec Entrée, A / Croix ou Retour. Réglages → Interface & son → Revoir l’introduction permet de le rejouer. Son et volume suivent les préférences ; le navigateur peut exiger une première interaction pour autoriser l’audio. Aucun son de démarrage n’est joué après la fermeture de l’intro.
+
 Les indications suivent la dernière source d’entrée utilisée. Dans Réglages → Manettes & navigation, on peut choisir une manette prioritaire et régler la zone morte, la répétition, les indices de boutons et les axes. Le navigateur doit exposer la manette via `navigator.getGamepads()` ; une première pression peut être nécessaire. Les appareils non standard nécessitent parfois un mapping manuel. Le pont gilrs existant est conservé et ne produit pas de doublons lorsqu’une manette est exposée par le navigateur.
 
 ## Architecture
@@ -58,6 +62,6 @@ npm run test:e2e
 
 La configuration utilise `/usr/bin/chromium` lorsqu’il existe, sinon le Chromium géré par Playwright. `CHROMIUM_PATH` permet de choisir un autre exécutable. Les tests démarrent Vite si nécessaire ; en CI, le port 1420 doit être libre.
 
-La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, une manette **simulée**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Les tests d’immersion vérifient également les réponses d’images retardées ou indisponibles avec des images de test locales, les retours pendant les transitions, le mode de mouvement réduit et la visibilité du focus au-dessus du footer. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
+La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, des manettes Xbox et PlayStation **simulées**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Un audit des déplacements directionnels contrôle l’accès aux commandes de chaque écran et panneau. Des parcours sans souris couvrent le clavier visuel, les réglages et les bandes-annonces. Les tests d’immersion vérifient également les réponses d’images retardées ou indisponibles avec des images de test locales, les retours pendant les transitions, le mode de mouvement réduit et la visibilité du focus au-dessus du footer. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
 
 Les jaquettes de démonstration utilisent `cdn.cloudflare.steamstatic.com`. Si ce domaine est bloqué, les cartes procédurales prennent le relais. L’accès à Steam/RAWG, les chemins Windows, les fichiers locaux, le scan, les émulateurs et les manettes physiques restent à vérifier dans l’application native lorsque ses sources sont disponibles.

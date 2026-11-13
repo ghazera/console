@@ -292,7 +292,13 @@ export default function App() {
   const padInput = !["keyboard", "mouse"].includes(source);
   return (
     <FocusScope id="shell" priority={-10} className="app">
-      {!booted && <Boot ready={ready} onDone={finishBoot} />}
+      {!booted && (
+        <Boot
+          ready={ready}
+          onDone={finishBoot}
+          soundEnabled={lib.settings.sound_enabled}
+        />
+      )}
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />

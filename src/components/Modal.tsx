@@ -1,0 +1,60 @@
+import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
+import { FocusScope } from "../navigation/FocusScope";
+import type { NavAction } from "../navBus";
+export function Modal({
+  title,
+  children,
+  onClose,
+  className = "",
+  priority = 20,
+  onAction,
+  restoreFocus = true,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose?: () => void;
+  className?: string;
+  priority?: number;
+  onAction?: (a: NavAction) => boolean | void;
+  restoreFocus?: boolean;
+}) {
+  return createPortal(
+    <div
+      className={`modal-shade ${className}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <FocusScope
+        id={`modal-${title}`}
+        modal
+        priority={priority}
+        restoreFocus={restoreFocus}
+        className="modal-panel"
+        label={title}
+        onAction={(a) => {
+          if (onAction?.(a)) return true;
+          if (a === "back" || a === "home") {
+            onClose?.();
+            return true;
+          }
+        }}
+      >
+        <div className="panel-heading">
+          <div>
+            <div className="kicker">HOMECONSOLE</div>
+            <h2>{title}</h2>
+          </div>
+          {onClose && (
+            <button className="icon-btn" aria-label="Fermer" onClick={onClose}>
+              ✕
+            </button>
+          )}
+        </div>
+        {children}
+      </FocusScope>
+    </div>,
+    document.body,
+  );
+}

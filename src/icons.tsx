@@ -1,5 +1,5 @@
 // Icônes SVG maison (style ligne, cohérent). `className` permet les animations CSS.
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from "react";
 
 interface IconProps {
   size?: number;
@@ -16,8 +16,8 @@ function I({ size = 16, className, style, children, fill, stroke }: IconProps) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={fill ?? 'none'}
-      stroke={stroke ?? 'currentColor'}
+      fill={fill ?? "none"}
+      stroke={stroke ?? "currentColor"}
       strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -31,81 +31,182 @@ function I({ size = 16, className, style, children, fill, stroke }: IconProps) {
 }
 
 export const IconPlay = (p: IconProps) => (
-  <I {...p} fill="currentColor" stroke="none"><path d="M7 4.8c0-1.1 1.2-1.8 2.2-1.2l10.4 6.2c1 .6 1 2 0 2.6L9.2 20.2C8.2 20.8 7 20 7 19V4.8z" /></I>
+  <I {...p} fill="currentColor" stroke="none">
+    <path d="M7 4.8c0-1.1 1.2-1.8 2.2-1.2l10.4 6.2c1 .6 1 2 0 2.6L9.2 20.2C8.2 20.8 7 20 7 19V4.8z" />
+  </I>
 );
 
 export const IconStop = (p: IconProps) => (
-  <I {...p} fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="2.5" /></I>
+  <I {...p} fill="currentColor" stroke="none">
+    <rect x="5" y="5" width="14" height="14" rx="2.5" />
+  </I>
 );
 
 export const IconStar = (p: IconProps) => (
-  <I {...p} fill="currentColor" stroke="none"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" /></I>
+  <I {...p} fill="currentColor" stroke="none">
+    <path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
+  </I>
 );
 
 export const IconStarOff = (p: IconProps) => (
-  <I {...p}><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" /></I>
+  <I {...p}>
+    <path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
+  </I>
 );
 
 export const IconRefresh = (p: IconProps) => (
-  <I {...p}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></I>
+  <I {...p}>
+    <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+    <path d="M21 3v6h-6" />
+  </I>
 );
 
 export const IconImage = (p: IconProps) => (
-  <I {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5L7 20" /></I>
+  <I {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5L7 20" />
+  </I>
 );
 
 export const IconTrash = (p: IconProps) => (
-  <I {...p}><path d="M4 7h16" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" /><path d="M6 7l1 13a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1l1-14" /><path d="M10 11v6M14 11v6" /></I>
+  <I {...p}>
+    <path d="M4 7h16" />
+    <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+    <path d="M6 7l1 13a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1l1-14" />
+    <path d="M10 11v6M14 11v6" />
+  </I>
 );
 
 export const IconUsers = (p: IconProps) => (
-  <I {...p}><circle cx="9" cy="8" r="3.4" /><path d="M3.5 20c.6-3.3 2.9-5 5.5-5s4.9 1.7 5.5 5" /><circle cx="17.5" cy="9" r="2.6" /><path d="M16 15.3c2.4.2 4 1.8 4.5 4.7" /></I>
+  <I {...p}>
+    <circle cx="9" cy="8" r="3.4" />
+    <path d="M3.5 20c.6-3.3 2.9-5 5.5-5s4.9 1.7 5.5 5" />
+    <circle cx="17.5" cy="9" r="2.6" />
+    <path d="M16 15.3c2.4.2 4 1.8 4.5 4.7" />
+  </I>
 );
 
 export const IconGamepad = (p: IconProps) => (
-  <I {...p}><path d="M6.5 6h11c2.8 0 4.6 2 4.9 4.8l.5 5.4c.2 1.9-1.3 3.4-3 3.1-1.2-.2-2.1-1-2.7-2.2-.5-.9-1.4-1.4-2.5-1.4h-5.4c-1 0-2 .5-2.5 1.4-.6 1.2-1.5 2-2.7 2.2-1.7.3-3.2-1.2-3-3.1l.5-5.4C2 8 3.7 6 6.5 6z" /><path d="M8 10v4M6 12h4" /><circle cx="15.5" cy="11" r=".6" fill="currentColor" /><circle cx="18" cy="13" r=".6" fill="currentColor" /></I>
+  <I {...p}>
+    <path d="M6.5 6h11c2.8 0 4.6 2 4.9 4.8l.5 5.4c.2 1.9-1.3 3.4-3 3.1-1.2-.2-2.1-1-2.7-2.2-.5-.9-1.4-1.4-2.5-1.4h-5.4c-1 0-2 .5-2.5 1.4-.6 1.2-1.5 2-2.7 2.2-1.7.3-3.2-1.2-3-3.1l.5-5.4C2 8 3.7 6 6.5 6z" />
+    <path d="M8 10v4M6 12h4" />
+    <circle cx="15.5" cy="11" r=".6" fill="currentColor" />
+    <circle cx="18" cy="13" r=".6" fill="currentColor" />
+  </I>
 );
 
 export const IconFolder = (p: IconProps) => (
-  <I {...p}><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></I>
+  <I {...p}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+  </I>
 );
 
 export const IconPlus = (p: IconProps) => (
-  <I {...p}><path d="M12 5v14M5 12h14" /></I>
+  <I {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </I>
 );
 
-export function Glyph({ btn, kind }: { btn: 'a' | 'b' | 'x' | 'y'; kind: 'xbox' | 'playstation' | 'switch' | 'generic' }) {
-  const ps = { a: '✕', b: '○', x: '□', y: '△' } as const;
-  const xb = { a: 'A', b: 'B', x: 'X', y: 'Y' } as const;
-  const label = kind === 'playstation' ? ps[btn] : xb[btn];
-  const cls = btn === 'a' ? 'glyph a' : btn === 'b' ? 'glyph b' : btn === 'x' ? 'glyph x' : 'glyph y';
-  return <span className={cls}>{label}</span>;
+export function Glyph({
+  btn,
+  kind,
+}: {
+  btn: "a" | "b" | "x" | "y";
+  kind: "xbox" | "playstation" | "switch" | "generic";
+}) {
+  const label =
+    kind === "switch"
+      ? { a: "B", b: "A", x: "Y", y: "X" }[btn]
+      : btn.toUpperCase();
+  const psLabel = { a: "Croix", b: "Rond", x: "Carré", y: "Triangle" }[btn];
+  return (
+    <span
+      className={`glyph ${btn}`}
+      aria-label={kind === "playstation" ? psLabel : label}
+    >
+      {kind === "playstation" ? (
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
+          {btn === "a" ? (
+            <path d="m5 5 10 10M15 5 5 15" />
+          ) : btn === "b" ? (
+            <circle cx="10" cy="10" r="6" />
+          ) : btn === "x" ? (
+            <rect x="4" y="4" width="12" height="12" />
+          ) : (
+            <path d="M10 3 18 16H2Z" />
+          )}
+        </svg>
+      ) : (
+        label
+      )}
+    </span>
+  );
 }
+export const IconArrow = (p: IconProps) => (
+  <I {...p}>
+    <path d="M6 18 18 6M6 6h12v12" />
+  </I>
+);
+export const IconBack = (p: IconProps) => (
+  <I {...p}>
+    <path d="m10 5-7 7 7 7M3 12h18" />
+  </I>
+);
 
 export const IconHome = (p: IconProps) => (
-  <I {...p}><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2h-4v-6h-4v6H6a2 2 0 0 1-2-2v-8z" /></I>
+  <I {...p}>
+    <path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2h-4v-6h-4v6H6a2 2 0 0 1-2-2v-8z" />
+  </I>
 );
 
 export const IconGrid = (p: IconProps) => (
-  <I {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" /></I>
+  <I {...p}>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+  </I>
 );
 
 export const IconSettings = (p: IconProps) => (
-  <I {...p}><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></I>
+  <I {...p}>
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </I>
 );
 
 export const IconKey = (p: IconProps) => (
-  <I {...p}><circle cx="8" cy="15" r="4.5" /><path d="M11 12l9-9" /><path d="M17 6l3 3M14 9l3 3" /></I>
+  <I {...p}>
+    <circle cx="8" cy="15" r="4.5" />
+    <path d="M11 12l9-9" />
+    <path d="M17 6l3 3M14 9l3 3" />
+  </I>
 );
 
 export const IconChip = (p: IconProps) => (
-  <I {...p}><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9 1v5M15 1v5M9 18v5M15 18v5M1 9h5M1 15h5M18 9h5M18 15h5" /></I>
+  <I {...p}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+    <path d="M9 1v5M15 1v5M9 18v5M15 18v5M1 9h5M1 15h5M18 9h5M18 15h5" />
+  </I>
 );
 
 export const IconInfo = (p: IconProps) => (
-  <I {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M12 12v5" /></I>
+  <I {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8h.01M12 12v5" />
+  </I>
 );
 
 export const IconSparkle = (p: IconProps) => (
-  <I {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" /></I>
+  <I {...p}>
+    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
+  </I>
 );

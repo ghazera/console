@@ -1,58 +1,47 @@
-import { useEffect, useState } from 'react';
-import { navBus } from './navBus';
-import { sfx } from './sfx';
-
-const TITLE = 'HOMECONSOLE';
-const SUBTITLE = 'SYSTÈME DE JEU';
-
-/**
- * Séquence de démarrage — non skippable : les entrées sont verrouillées
- * dans le bus de navigation pendant toute la séquence (aucune pression
- * n'est rejouée ensuite). 100 % CSS, aucune ressource externe : impossible
- * de bloquer l'application.
- */
-export function Boot({ onDone }: { onDone: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-
+import { useEffect } from "react";
+import { navBus } from "./navBus";
+import { usePreferences } from "./preferences";
+export function Boot({
+  ready,
+  onDone,
+}: {
+  ready: boolean;
+  onDone: () => void;
+}) {
+  const prefs = usePreferences();
   useEffect(() => {
     navBus.lock();
-    sfx.boot();
-    const t1 = setTimeout(() => setLeaving(true), 2500);
-    const t2 = setTimeout(onDone, 3150);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      navBus.unlock();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => navBus.unlock();
   }, []);
-
+  useEffect(() => {
+    if (!ready) return;
+    // The exit begins as soon as data are ready; there is no fake loading timer.
+    const t = setTimeout(
+      onDone,
+      prefs.intro &&
+        !prefs.reducedMotion &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 380
+        : 0,
+    );
+    return () => clearTimeout(t);
+  }, [ready, onDone, prefs.intro, prefs.reducedMotion]);
   return (
-    <div className={leaving ? 'boot leaving' : 'boot'}>
+    <div
+      className={`boot ${ready ? "leaving" : ""}`}
+      role="status"
+      aria-label="Démarrage de HomeConsole"
+    >
       <div className="boot-floor" />
       <div className="boot-halo" />
       <div className="boot-center">
-        <div className="boot-logo-wrap">
-          <div className="boot-logo">
-            <span>◢</span>
-          </div>
-          <div className="boot-sweep" />
-        </div>
-        <div className="boot-title">
-          {TITLE.split('').map((c, i) => (
-            <span key={i} style={{ animationDelay: `${0.55 + i * 0.045}s` }}>
-              {c}
-            </span>
-          ))}
-        </div>
-        <div className="boot-subtitle" style={{ animationDelay: '1.15s' }}>
-          {SUBTITLE}
-        </div>
-        <div className="boot-bar" style={{ animationDelay: '.9s' }}>
-          <div className="boot-fill" />
-        </div>
+        <div className="boot-logo">◢</div>
+        <div className="boot-title">HOMECONSOLE</div>
+        <div className="boot-subtitle">VOTRE PROCHAIN TERRAIN DE JEU</div>
+        {!ready && (
+          <span className="muted">Ouverture de votre bibliothèque…</span>
+        )}
       </div>
-      <div className="boot-version">v0.1</div>
     </div>
   );
 }

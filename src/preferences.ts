@@ -1,0 +1,113 @@
+import type { NavAction } from "./navBus";
+import { useSyncExternalStore } from "react";
+
+export interface Preferences {
+  intro: boolean;
+  reducedMotion: boolean;
+  effects: boolean;
+  volume: number;
+  deadzone: number;
+  repeatDelay: number;
+  repeatRate: number;
+  primaryPad: string;
+  buttonMap: Record<NavAction, number>;
+  axisX: number;
+  axisY: number;
+  scrollAxis: number;
+  sort: "recent" | "alpha";
+  rememberProfile: boolean;
+}
+const defaults: Preferences = {
+  intro: true,
+  reducedMotion: false,
+  effects: true,
+  volume: 40,
+  deadzone: 0.5,
+  repeatDelay: 350,
+  repeatRate: 140,
+  primaryPad: "",
+  buttonMap: {
+    confirm: 0,
+    back: 1,
+    erase: 2,
+    menu: 3,
+    prev: 4,
+    next: 5,
+    home: 9,
+    up: 12,
+    down: 13,
+    left: 14,
+    right: 15,
+  },
+  axisX: 0,
+  axisY: 1,
+  scrollAxis: 3,
+  sort: "recent",
+  rememberProfile: true,
+};
+const storageKey = "homeconsole.preferences.v1";
+function read(): Preferences {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    const result = { ...defaults };
+    for (const key of [
+      "intro",
+      "reducedMotion",
+      "effects",
+      "rememberProfile",
+    ] as const)
+      if (typeof saved[key] === "boolean") result[key] = saved[key];
+    for (const [key, min, max] of [
+      ["volume", 0, 100],
+      ["deadzone", 0.2, 0.85],
+      ["repeatDelay", 150, 1000],
+      ["repeatRate", 60, 500],
+      ["axisX", 0, 7],
+      ["axisY", 0, 7],
+      ["scrollAxis", 0, 7],
+    ] as const) {
+      if (Number.isFinite(saved[key]))
+        result[key] = Math.max(min, Math.min(max, saved[key]));
+    }
+    if (typeof saved.primaryPad === "string")
+      result.primaryPad = saved.primaryPad;
+    if (saved.sort === "recent" || saved.sort === "alpha")
+      result.sort = saved.sort;
+    const entries = Object.entries(saved.buttonMap ?? {});
+    if (
+      entries.length === Object.keys(defaults.buttonMap).length &&
+      entries.every(
+        ([key, value]) =>
+          key in defaults.buttonMap &&
+          Number.isInteger(value) &&
+          Number(value) >= 0 &&
+          Number(value) <= 31,
+      ) &&
+      new Set(entries.map(([, value]) => value)).size === entries.length
+    )
+      result.buttonMap = saved.buttonMap;
+    return result;
+  } catch {
+    return defaults;
+  }
+}
+let current = read();
+const listeners = new Set<() => void>();
+export const preferences = {
+  get: () => current,
+  subscribe: (fn: () => void) => {
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  },
+  set: (patch: Partial<Preferences>) => {
+    const next = { ...current, ...patch };
+    // Persist before publishing state, so a storage failure can be reported by the caller.
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    current = next;
+    listeners.forEach((fn) => fn());
+  },
+};
+export const usePreferences = () =>
+  useSyncExternalStore(preferences.subscribe, preferences.get);

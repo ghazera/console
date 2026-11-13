@@ -1,7 +1,7 @@
-import type { EmulatorProfile, Game, Profile, Settings } from './types';
-import type { PadKind } from './useConsoleInput';
+import type { EmulatorProfile, Game, Profile, Settings } from "./types";
+import type { PadKind } from "./useConsoleInput";
 
-export type Page = 'home' | 'library' | 'add' | 'settings' | 'detail';
+export type Page = "home" | "library" | "add" | "settings" | "detail";
 
 export interface AppCtx {
   games: Game[];
@@ -10,7 +10,7 @@ export interface AppCtx {
   currentProfile: Profile | null;
   settings: Settings;
   running: Set<string>;
-  gamepads: { id: number; name: string }[];
+  gamepads: { id: number; name: string; standard?: boolean }[];
   padKind: PadKind;
   page: Page;
   detailId: string | null;
@@ -22,11 +22,12 @@ export interface AppCtx {
   refresh: () => Promise<void>;
   saveGame: (g: Game) => Promise<void>;
   removeGame: (id: string) => Promise<void>;
-  saveSettings: (rawgKey: string | null, soundEnabled?: boolean) => Promise<void>;
+  saveSettings: (
+    rawgKey: string | null,
+    soundEnabled?: boolean,
+  ) => Promise<void>;
   saveProfile: (p: Profile) => Promise<void>;
   removeProfile: (id: string) => Promise<void>;
   selectProfile: (id: string) => Promise<void>;
   openProfileSelect: () => void;
-  /** Change le fond d'écran dynamique (cover floutée du jeu focalisé). */
-  setBackdrop: (url: string | null) => void;
 }

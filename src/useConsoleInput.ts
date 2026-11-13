@@ -1,195 +1,284 @@
-import { useEffect, useRef, useState } from 'react';
-import { onGamepad } from './api';
-import type { GamepadEvent } from './types';
-import { navBus, type NavAction } from './navBus';
+import { useEffect, useState } from "react";
+import { onGamepad } from "./api";
+import { navBus, type NavAction } from "./navBus";
+import { preferences } from "./preferences";
 
-const BUTTON_MAP: Record<string, NavAction> = {
-  South: 'confirm', // A (Xbox) / Croix (PS)
-  East: 'back', // B (Xbox) / Cercle (PS)
-  North: 'menu', // Y / Triangle
-  Start: 'home',
-  Back: 'back',
-  LeftShoulder: 'prev', // LB
-  RightShoulder: 'next', // RB
-  DPadUp: 'up',
-  DPadDown: 'down',
-  DPadLeft: 'left',
-  DPadRight: 'right',
-};
-
-const STICK_THRESHOLD = 0.55;
-const REPEAT_DELAY_MS = 280; // attente avant répétition
-const REPEAT_RATE_MS = 130; // vitesse de répétition
-
-export type PadKind = 'xbox' | 'playstation' | 'switch' | 'generic';
+export type PadKind = "xbox" | "playstation" | "switch" | "generic";
 
 export function detectPadKind(name: string): PadKind {
   const n = name.toLowerCase();
-  if (n.includes('xbox') || n.includes('xinput') || n.includes('x-elite') || n.includes('core')) return 'xbox';
   if (
-    n.includes('playstation') ||
-    n.includes('dualshock') ||
-    n.includes('dualsense') ||
-    n.includes('ps3') ||
-    n.includes('ps4') ||
-    n.includes('ps5') ||
-    n.includes('sony')
+    n.includes("xbox") ||
+    n.includes("xinput") ||
+    n.includes("x-elite") ||
+    n.includes("core")
   )
-    return 'playstation';
-  if (n.includes('nintendo') || n.includes('switch') || n.includes('joy-con') || n.includes('pro controller'))
-    return 'switch';
-  return 'generic';
+    return "xbox";
+  if (
+    n.includes("playstation") ||
+    n.includes("dualshock") ||
+    n.includes("dualsense") ||
+    n.includes("ps3") ||
+    n.includes("ps4") ||
+    n.includes("ps5") ||
+    n.includes("sony")
+  )
+    return "playstation";
+  if (
+    n.includes("nintendo") ||
+    n.includes("switch") ||
+    n.includes("joy-con") ||
+    n.includes("pro controller")
+  )
+    return "switch";
+  return "generic";
 }
 
+export interface ConnectedPad {
+  id: number;
+  name: string;
+  standard?: boolean;
+}
+export type InputSource = "keyboard" | "mouse" | PadKind;
+const directions = ["up", "down", "left", "right"];
+const nativeMap: Record<string, NavAction> = {
+  South: "confirm",
+  East: "back",
+  West: "erase",
+  North: "menu",
+  Start: "home",
+  Back: "back",
+  LeftShoulder: "prev",
+  RightShoulder: "next",
+  DPadUp: "up",
+  DPadDown: "down",
+  DPadLeft: "left",
+  DPadRight: "right",
+};
+
+/** One polling loop for browser pads and held native directions. Button edges never repeat. */
 export function useConsoleInput() {
-  const [gamepads, setGamepads] = useState<{ id: number; name: string }[]>([]);
-  const stickState = useRef({ x: 0, y: 0 });
-  const stickHeld = useRef<{ dir: NavAction | null; since: number; lastFired: number }>({
-    dir: null,
-    since: 0,
-    lastFired: 0,
-  });
-  const btnLast = useRef<{ action: NavAction; at: number }>({ action: 'up', at: 0 });
-
-  // Directions (stick / DPad) : 1er appui immédiat, puis répétition contrôlée
-  // tant que la direction reste enfoncée.
-  const dispatchDir = (dir: NavAction, held: boolean) => {
-    const now = performance.now();
-    const h = stickHeld.current;
-    if (!held) {
-      if (h.dir === dir) h.dir = null;
-      return;
-    }
-    if (h.dir !== dir) {
-      h.dir = dir;
-      h.since = now;
-      h.lastFired = now;
-      navBus.dispatch(dir);
-      return;
-    }
-    if (now - h.since >= REPEAT_DELAY_MS && now - h.lastFired >= REPEAT_RATE_MS) {
-      h.lastFired = now;
-      navBus.dispatch(dir);
-    }
-  };
-
-  // Boutons : un seul déclenchement par appui (pas de répétition).
-  const dispatchBtn = (action: NavAction) => {
-    const now = performance.now();
-    if (btnLast.current.action === action && now - btnLast.current.at < 250) return;
-    btnLast.current = { action, at: now };
-    navBus.dispatch(action);
-  };
-
+  const [gamepads, setGamepads] = useState<ConnectedPad[]>([]);
+  const [source, setSource] = useState<InputSource>("keyboard");
+  const [padKind, setPadKind] = useState<PadKind>("xbox");
   useEffect(() => {
-    const unlisten = onGamepad((e: GamepadEvent) => {
-      if (e.event_type === 'connected') {
-        setGamepads((g) => [...g.filter((x) => x.id !== e.gamepad_id), { id: e.gamepad_id, name: e.name }]);
+    let frame = 0,
+      disposed = false,
+      signature = "",
+      lastPad = -1;
+    let held: NavAction | null = null,
+      since = 0,
+      fired = 0;
+    let eraseSince = 0,
+      eraseFired = 0;
+    const previousButtons = new Map<number, Set<number>>();
+    const nativePads = new Map<number, ConnectedPad>();
+    const nativePressed = new Set<string>();
+    const nativeAxes = { x: 0, y: 0 };
+    let browserActive = false;
+    const emit = (action: NavAction, name: string) => {
+      const kind = detectPadKind(name);
+      setSource(kind);
+      setPadKind(kind);
+      navBus.dispatch(action);
+    };
+    const repeat = (dir: NavAction | null, now: number, name: string) => {
+      if (!dir) {
+        held = null;
         return;
       }
-      if (e.event_type === 'disconnected') {
-        setGamepads((g) => g.filter((x) => x.id !== e.gamepad_id));
+      const p = preferences.get();
+      if (dir !== held) {
+        held = dir;
+        emit(dir, name);
+        since = fired = performance.now();
+      } else if (now - since >= p.repeatDelay && now - fired >= p.repeatRate) {
+        emit(dir, name);
+        fired = performance.now();
+      }
+    };
+    const repeatErase = (pressed: boolean, now: number, name: string) => {
+      if (!pressed || !navBus.isTextCapture()) {
+        eraseSince = 0;
         return;
       }
-      if (e.event_type === 'button') {
-        const action = BUTTON_MAP[e.name];
-        if (!action) return;
-        if (['up', 'down', 'left', 'right'].includes(action)) {
-          // DPad : gilrs envoie pressed=true en continu tant qu'il est maintenu
-          dispatchDir(action, e.pressed);
-          return;
+      const p = preferences.get();
+      if (!eraseSince) {
+        eraseSince = eraseFired = now;
+      } else if (
+        now - eraseSince >= p.repeatDelay &&
+        now - eraseFired >= p.repeatRate
+      ) {
+        eraseFired = now;
+        emit("erase", name);
+      }
+    };
+    const direction = (x: number, y: number): NavAction | null => {
+      const zone = preferences.get().deadzone;
+      if (Math.max(Math.abs(x), Math.abs(y)) < zone) return null;
+      return Math.abs(x) > Math.abs(y)
+        ? x < 0
+          ? "left"
+          : "right"
+        : y < 0
+          ? "up"
+          : "down";
+    };
+    const unlisten = onGamepad((e) => {
+      if (browserActive) return; // Avoid double input when both bridges expose the same physical pad.
+      if (e.event_type === "connected")
+        nativePads.set(e.gamepad_id, { id: e.gamepad_id, name: e.name });
+      if (e.event_type === "disconnected") {
+        nativePads.delete(e.gamepad_id);
+        nativePressed.clear();
+        nativeAxes.x = nativeAxes.y = 0;
+        held = null;
+      }
+      if (e.event_type === "axis") {
+        if (e.name === "LeftStickX") nativeAxes.x = e.value;
+        if (e.name === "LeftStickY") nativeAxes.y = -e.value; // gilrs Y points upward; browser Y points downward.
+      }
+      if (e.event_type === "button") {
+        const edge = e.pressed && !nativePressed.has(e.name);
+        if (e.pressed) nativePressed.add(e.name);
+        else nativePressed.delete(e.name);
+        const action = nativeMap[e.name];
+        if (edge && action && !directions.includes(action))
+          emit(action, nativePads.get(e.gamepad_id)?.name ?? "");
+      }
+    }).catch(() => () => {});
+    const poll = () => {
+      const now = performance.now();
+      if (disposed) return;
+      const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
+        (p): p is Gamepad => !!p && p.connected,
+      );
+      browserActive = pads.length > 0;
+      const list = browserActive
+        ? pads.map((p) => ({
+            id: p.index,
+            name: p.id,
+            standard: p.mapping === "standard",
+          }))
+        : [...nativePads.values()];
+      const nextSignature = JSON.stringify(list);
+      if (signature !== nextSignature) {
+        signature = nextSignature;
+        setGamepads(list);
+      }
+      const p = preferences.get();
+      const pad =
+        pads.find((g) => `${g.index}:${g.id}` === p.primaryPad) ?? pads[0];
+      for (const id of previousButtons.keys())
+        if (!pads.some((g) => g.index === id)) previousButtons.delete(id);
+      if (pad) {
+        if (lastPad !== pad.index) {
+          held = null;
+          lastPad = pad.index;
         }
-        if (e.pressed) dispatchBtn(action);
-        return;
+        const down = new Set(
+          pad.buttons.flatMap((b, i) => (b.pressed ? [i] : [])),
+        );
+        const previous = previousButtons.get(pad.index) ?? new Set();
+        const map = Object.fromEntries(
+          Object.entries(p.buttonMap).map(([action, index]) => [index, action]),
+        ) as Record<number, NavAction>;
+        for (const i of down)
+          if (!previous.has(i) && map[i] && !directions.includes(map[i]))
+            emit(map[i], pad.id);
+        previousButtons.set(pad.index, down);
+        const dir = down.has(p.buttonMap.up)
+          ? "up"
+          : down.has(p.buttonMap.down)
+            ? "down"
+            : down.has(p.buttonMap.left)
+              ? "left"
+              : down.has(p.buttonMap.right)
+                ? "right"
+                : direction(pad.axes[p.axisX] ?? 0, pad.axes[p.axisY] ?? 0);
+        repeat(dir, now, pad.id);
+        repeatErase(down.has(p.buttonMap.erase), now, pad.id);
+        if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
+          const active = document.activeElement as HTMLElement;
+          const scroller = active?.closest("[data-scroll]");
+          scroller?.scrollBy({
+            top: (pad.axes[p.scrollAxis] ?? 0) * 16,
+            behavior: "instant",
+          });
+          setSource(detectPadKind(pad.id));
+        }
+      } else {
+        lastPad = -1;
+        const dpad = [...nativePressed]
+          .map((n) => nativeMap[n])
+          .find((a) => directions.includes(a));
+        repeat(
+          dpad ?? direction(nativeAxes.x, nativeAxes.y),
+          now,
+          list[0]?.name ?? "",
+        );
+        repeatErase(nativePressed.has("West"), now, list[0]?.name ?? "");
       }
-      if (e.event_type === 'axis' && (e.name === 'LeftStickX' || e.name === 'LeftStickY')) {
-        if (e.name === 'LeftStickX') stickState.current.x = e.value;
-        else stickState.current.y = e.value;
-
-        const { x, y } = stickState.current;
-        const overX = Math.abs(x) > STICK_THRESHOLD;
-        const overY = Math.abs(y) > STICK_THRESHOLD;
-        // diagonales : on ne garde que l'axe dominant pour éviter les doubles déplacements
-        const dx: NavAction | null =
-          overX && (!overY || Math.abs(x) >= Math.abs(y))
-            ? x < 0 ? 'left' : 'right'
-            : null;
-        const dy: NavAction | null =
-          overY && (!overX || Math.abs(y) > Math.abs(x))
-            ? y < 0 ? 'up' : 'down'
-            : null;
-        dispatchDir('left', dx === 'left');
-        dispatchDir('right', dx === 'right');
-        dispatchDir('up', dy === 'up');
-        dispatchDir('down', dy === 'down');
-      }
-    });
-    return () => {
-      unlisten.then((f) => f());
+      frame = requestAnimationFrame(poll);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    // Une vraie saisie en cours (champ HTML) ne doit jamais être interceptée
-    // par les raccourcis globaux — c'est la cause du « H » impossible à taper.
-    const isTyping = (ev: KeyboardEvent) => {
-      const t = ev.target as HTMLElement | null;
-      return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    };
-    const onKey = (ev: KeyboardEvent) => {
-      if (isTyping(ev)) return;
-      // clavier virtuel ouvert : les caractères imprimables vont à la saisie
-      // (listener de l'OSK), Entrée/Échap/flèches continuent d'alimenter la navigation
+    frame = requestAnimationFrame(poll);
+    const key = (e: KeyboardEvent) => {
+      setSource("keyboard");
+      const target = e.target as HTMLElement;
       if (
-        navBus.isTextCapture() &&
-        ev.key.length === 1 &&
-        !ev.ctrlKey &&
-        !ev.metaKey &&
-        !ev.altKey
+        target.matches("input, textarea, select") ||
+        target.isContentEditable ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.isComposing
       )
         return;
-      const map: Record<string, NavAction> = {
-        ArrowUp: 'up',
-        ArrowDown: 'down',
-        ArrowLeft: 'left',
-        ArrowRight: 'right',
-        Enter: 'confirm',
-        ' ': 'confirm',
-        Escape: 'back',
-        q: 'prev',
-        Q: 'prev',
-        e: 'next',
-        E: 'next',
-        h: 'home',
-        H: 'home',
-      };
-      const action = map[ev.key];
+      if (
+        navBus.isTextCapture() &&
+        (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")
+      )
+        return;
+      const action: NavAction | undefined = (
+        {
+          ArrowUp: "up",
+          ArrowDown: "down",
+          ArrowLeft: "left",
+          ArrowRight: "right",
+          Enter: "confirm",
+          " ": "confirm",
+          Escape: "back",
+          q: "prev",
+          e: "next",
+          h: "home",
+          F1: "home",
+          F2: "menu",
+        } as Record<string, NavAction>
+      )[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (action) {
-        ev.preventDefault();
-        if (['up', 'down', 'left', 'right'].includes(action)) dispatchDir(action, true);
-        else dispatchBtn(action);
+        e.preventDefault();
+        if (!e.repeat || directions.includes(action)) navBus.dispatch(action);
       }
     };
-    const onKeyUp = (ev: KeyboardEvent) => {
-      if (isTyping(ev)) return;
-      const map: Record<string, NavAction> = {
-        ArrowUp: 'up',
-        ArrowDown: 'down',
-        ArrowLeft: 'left',
-        ArrowRight: 'right',
-      };
-      const action = map[ev.key];
-      if (action) dispatchDir(action, false);
+    const mouse = () => setSource("mouse");
+    const blur = () => {
+      held = null;
+      nativePressed.clear();
+      nativeAxes.x = nativeAxes.y = 0;
     };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", mouse);
+    window.addEventListener("pointermove", mouse);
+    window.addEventListener("blur", blur);
     return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKeyUp);
+      disposed = true;
+      cancelAnimationFrame(frame);
+      unlisten.then((fn) => fn());
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("pointerdown", mouse);
+      window.removeEventListener("pointermove", mouse);
+      window.removeEventListener("blur", blur);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  return gamepads;
+  return { gamepads, source, padKind };
 }

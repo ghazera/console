@@ -37,7 +37,7 @@ export function Boot({
       <div className="boot-center">
         <div className="boot-logo">◢</div>
         <div className="boot-title">HOMECONSOLE</div>
-        <div className="boot-subtitle">VOTRE PROCHAIN TERRAIN DE JEU</div>
+
         {!ready && (
           <span className="muted">Ouverture de votre bibliothèque…</span>
         )}

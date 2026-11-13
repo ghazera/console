@@ -17,7 +17,7 @@ const DEMO_INFO: Record<string, GameInfo> = {
       "Halo Infinite est un FPS futuriste. Le Master Chief affronte les Écorchés sur Zeta Halo dans une campagne ouverte, avec un multijoueur gratuit compétitif.",
     cover:
       "https://cdn.cloudflare.steamstatic.com/steam/apps/1240440/library_600x900_2x.jpg",
-    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1240440/page_bg_generated_v6b.jpg",
+    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1240440/library_hero.jpg",
     trailer: null,
     rating: 79,
     released: "2021-12-08",
@@ -28,7 +28,7 @@ const DEMO_INFO: Record<string, GameInfo> = {
       "Cyberpunk 2077 est un RPG d'action en monde ouvert situé à Night City. Incarne V, un mercenaire en quête d'un implant légendaire.",
     cover:
       "https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900_2x.jpg",
-    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/page_bg_generated_v6b.jpg",
+    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg",
     trailer: null,
     rating: 86,
     released: "2020-12-10",
@@ -39,7 +39,7 @@ const DEMO_INFO: Record<string, GameInfo> = {
       "Explore les paysages dynamiques du Mexique dans ce festival automobile en monde ouvert. Des centaines de voitures, des courses sans fin.",
     cover:
       "https://cdn.cloudflare.steamstatic.com/steam/apps/1551360/library_600x900_2x.jpg",
-    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1551360/page_bg_generated_v6b.jpg",
+    hero: "https://cdn.cloudflare.steamstatic.com/steam/apps/1551360/library_hero.jpg",
     trailer: null,
     rating: 91,
     released: "2021-11-09",

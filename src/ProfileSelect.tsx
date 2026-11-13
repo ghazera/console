@@ -42,9 +42,9 @@ export function ProfileSelect({
     <Modal
       title={
         mode === "color"
-          ? "Votre couleur, votre univers."
+          ? "Couleur du profil"
           : mode === "name"
-            ? "Comment vous appelle-t-on ?"
+            ? "Nom du profil"
             : title
       }
       className="profile-modal"
@@ -76,7 +76,6 @@ export function ProfileSelect({
                 {p.name.charAt(0).toUpperCase() || "?"}
               </span>
               <span className="profile-name">{p.name}</span>
-              <span className="profile-caption">C’est parti</span>
             </button>
           ))}
           <button className="profile-card add" onClick={() => setMode("color")}>
@@ -84,7 +83,6 @@ export function ProfileSelect({
               <IconPlus size={32} />
             </span>
             <span className="profile-name">Nouveau profil</span>
-            <span className="profile-caption">Un espace à vous</span>
           </button>
         </div>
       )}

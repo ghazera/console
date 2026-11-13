@@ -1,3 +1,4 @@
+import { Atmosphere } from "./Atmosphere";
 import { useEffect, useState } from "react";
 import { CoverFallback } from "./CoverFallback";
 import { assetUrl } from "../cover";
@@ -68,6 +69,9 @@ export function CinematicArt({
   }, [src]);
   return (
     <div className="cinematic-art" aria-hidden="true">
+      {fallback && (!src || !layers.current) && (
+        <Atmosphere title={fallback.title} />
+      )}
       {src && layers.previous && (
         <img className="art-previous" src={layers.previous} alt="" />
       )}

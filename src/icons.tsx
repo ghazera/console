@@ -210,3 +210,25 @@ export const IconSparkle = (p: IconProps) => (
     <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
   </I>
 );
+
+export const IconClose = (p: IconProps) => (
+  <I {...p}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </I>
+);
+export const IconSort = (p: IconProps) => (
+  <I {...p}>
+    <path d="M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" />
+  </I>
+);
+export const IconErase = (p: IconProps) => (
+  <I {...p}>
+    <path d="M9 5h12v14H9l-7-7Z" />
+    <path d="m12 9 6 6m0-6-6 6" />
+  </I>
+);
+export const IconShift = (p: IconProps) => (
+  <I {...p}>
+    <path d="m12 3 9 9h-5v8H8v-8H3Z" />
+  </I>
+);

@@ -1,3 +1,4 @@
+import { IconErase, IconShift } from "./icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { navBus } from "./navBus";
@@ -144,7 +145,7 @@ export function OnscreenKeyboard({
             aria-pressed={shift}
             onClick={() => setShift(!shift)}
           >
-            Maj ⇧
+            <IconShift size={18} /> Maj
           </button>
           <button
             className="osk-key wide space"
@@ -153,7 +154,7 @@ export function OnscreenKeyboard({
             Espace
           </button>
           <button className="osk-key wide" onClick={erase} aria-label="Effacer">
-            ⌫
+            <IconErase size={22} />
           </button>
         </div>
       </div>

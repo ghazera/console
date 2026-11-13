@@ -47,9 +47,10 @@ export const navBus = {
   },
   dispatch(a: NavAction) {
     if (navBus._locked) return;
-    if (["up", "down", "left", "right"].includes(a)) sfx.nav();
-    else if (a === "confirm") sfx.confirm();
-    else if (a === "back") sfx.back();
+    sfx.unlock();
+    if (a === "back") sfx.back();
+    else if (a === "prev" || a === "next") sfx.tab();
+    else if (a === "home" || a === "menu") sfx.open();
     (stack.at(-1)?.handler ?? fallback)(a);
   },
 };

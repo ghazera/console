@@ -25,7 +25,7 @@ import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
 import { usePreferences } from "./preferences";
 import { toast } from "./toast";
-import { sfx } from "./sfx";
+import { sfx, installInteractionAudio } from "./sfx";
 
 const SECTIONS = [
   { id: "home", label: "Accueil", icon: IconHome },
@@ -63,6 +63,7 @@ function ActionGlyph({
   );
 }
 export default function App() {
+  useEffect(installInteractionAudio, []);
   const [lib, setLib] = useState<LibraryData>({
     games: [],
     emulators: [],
@@ -311,11 +312,12 @@ export default function App() {
           {SECTIONS.map((s) => (
             <button
               key={s.id}
+              data-sound="tab"
               className={`tab ${page === s.id ? "active" : ""}`}
               aria-current={page === s.id ? "page" : undefined}
               onClick={() => setPage(s.id)}
             >
-              {s.label}
+              <s.icon size={19} /> {s.label}
             </button>
           ))}
         </nav>
@@ -429,13 +431,13 @@ export default function App() {
           profiles={lib.profiles}
           title={
             profileOverlay === "boot"
-              ? "Qui joue aujourd’hui ?"
-              : "À chacun son aventure."
+              ? "Choisir un profil"
+              : "Changer de profil"
           }
           subtitle={
             typeof profileOverlay === "number"
               ? "NOUVELLE MANETTE · CHOISISSEZ UN JOUEUR"
-              : "BIENVENUE CHEZ VOUS"
+              : ""
           }
           onSelect={handleSelectProfile}
           onCreate={handleCreateProfile}
@@ -448,7 +450,7 @@ export default function App() {
       )}
       {quick && (
         <Modal
-          title="À portée de main."
+          title="Menu rapide"
           className="quick-modal"
           onClose={() => setQuick(false)}
           priority={25}
@@ -485,8 +487,7 @@ export default function App() {
                 }}
               >
                 <span>
-                  <s.icon size={22} />
-                  {s.label}
+                  <s.icon size={22} /> {s.label}
                 </span>
                 <IconArrow size={18} />
               </button>

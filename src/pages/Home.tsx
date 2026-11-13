@@ -23,13 +23,13 @@ export function Home({ ctx }: { ctx: AppCtx }) {
   const shelves = [
     {
       id: "recent",
-      title: "On reprend la partie ?",
+      title: "Récents",
       sub: "Vos dernières aventures",
       games: recent.length ? recent : ctx.games.slice(0, 6),
     },
     {
       id: "favorites",
-      title: "Vos valeurs sûres",
+      title: "Favoris",
       sub: "Les jeux que vous aimez retrouver",
       games: ctx.games.filter((g) => g.favorite),
     },
@@ -53,6 +53,26 @@ export function Home({ ctx }: { ctx: AppCtx }) {
         <>
           <section
             className="hero-stage"
+            onPointerMove={(e) => {
+              if (
+                matchMedia("(prefers-reduced-motion: reduce)").matches ||
+                document.documentElement.dataset.motion === "reduced"
+              )
+                return;
+              const box = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty(
+                "--look-x",
+                `${((e.clientX - box.left) / box.width - 0.5) * 12}px`,
+              );
+              e.currentTarget.style.setProperty(
+                "--look-y",
+                `${((e.clientY - box.top) / box.height - 0.5) * 8}px`,
+              );
+            }}
+            onPointerLeave={(e) => {
+              e.currentTarget.style.setProperty("--look-x", "0px");
+              e.currentTarget.style.setProperty("--look-y", "0px");
+            }}
             style={
               {
                 "--game-hue":
@@ -68,16 +88,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
               fallback={{ src: active.cover, title: active.title }}
             />
             <div className="hero-copy" key={active.id}>
-              <div className="eyebrow">
-                <span className="status-dot" /> VOTRE ESPACE. VOS JEUX.
-              </div>
-              <div className="hero-context">
-                {ctx.running.has(active.id)
-                  ? "Votre partie est en cours"
-                  : active.last_played
-                    ? "Une aventure à continuer"
-                    : "Votre prochaine aventure"}
-              </div>
               <h1 className="home-title">{active.title}</h1>
               <div className="meta-line">
                 <span className="platform-tag">
@@ -91,10 +101,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                   {active.players} joueur{active.players > 1 ? "s" : ""}
                 </span>
               </div>
-              <p className="hero-description">
-                {active.description ||
-                  "Retrouvez le plaisir de jouer. Votre bibliothèque, réunie au même endroit."}
-              </p>
+              <p className="hero-description">{active.description || ""}</p>
               <div className="home-actions">
                 <button
                   className="btn-play"
@@ -117,12 +124,11 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                   data-nav-id="hero-detail"
                   onClick={() => ctx.openGame(active.id)}
                 >
-                  <IconInfo size={20} /> Explorer le jeu
+                  <IconInfo size={20} /> Détails
                 </button>
               </div>
               <p className="hero-playtime">
-                {formatPlaytime(active.playtime_secs) ||
-                  "Une nouvelle histoire vous attend"}
+                {formatPlaytime(active.playtime_secs) || ""}
               </p>
             </div>
             <div className="hero-number">
@@ -140,7 +146,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
               <section className="shelf" key={shelf.id}>
                 <div className="section-heading">
                   <div>
-                    <span className="section-overline">{shelf.sub}</span>
                     <h2>{shelf.title}</h2>
                   </div>
                   <button
@@ -175,16 +180,13 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                         onClick={() => ctx.setPage("library")}
                       >
                         <IconGrid size={34} />
-                        <strong>Votre bibliothèque</strong>
-                        <span>{ctx.games.length} jeux à explorer →</span>
+                        <strong>Bibliothèque</strong>
+                        <span>{ctx.games.length} jeux</span>
                       </button>
                     )}
                   </div>
                 ) : (
-                  <div className="empty-inline">
-                    Vos favoris vous attendront ici. Ajoutez-en depuis la fiche
-                    d’un jeu.
-                  </div>
+                  <div className="empty-inline">Aucun favori.</div>
                 )}
               </section>
             ))}
@@ -193,8 +195,8 @@ export function Home({ ctx }: { ctx: AppCtx }) {
       ) : (
         <div className="empty">
           <IconGrid size={52} />
-          <h1>Le début de votre collection.</h1>
-          <p>Ajoutez votre premier jeu et faites comme chez vous.</p>
+          <h1>Bibliothèque vide</h1>
+          <p>Ajoutez un jeu pour commencer.</p>
           <button className="btn accent" onClick={() => ctx.setPage("add")}>
             Ajouter un jeu
           </button>

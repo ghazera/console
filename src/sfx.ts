@@ -1,136 +1,159 @@
-// Moteur de sons d'interface façon console, 100 % Web Audio (aucun fichier).
-// Les volumes sont volontairement discrets.
-
+// Short synthesized cues, shared by pointer, keyboard and controller interactions.
+type Cue =
+  | "nav"
+  | "confirm"
+  | "back"
+  | "tab"
+  | "open"
+  | "launch"
+  | "toggle"
+  | "danger"
+  | "home"
+  | "boot";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let enabled = true;
-let volume = 0.4;
-
-function ac(): AudioContext | null {
-  if (typeof window === "undefined") return null;
+let enabled = true,
+  volume = 0.4,
+  unlocked = false;
+const last = new Map<Cue, number>();
+const voices: Record<Cue, [number, number, number][]> = {
+  nav: [
+    [440, 0.045, 0.09],
+    [880, 0.025, 0.018],
+  ],
+  confirm: [
+    [392, 0.1, 0.13],
+    [587.33, 0.15, 0.065],
+  ],
+  back: [
+    [330, 0.09, 0.1],
+    [220, 0.13, 0.06],
+  ],
+  tab: [
+    [293.66, 0.09, 0.1],
+    [440, 0.16, 0.06],
+  ],
+  open: [
+    [261.63, 0.12, 0.08],
+    [392, 0.2, 0.07],
+    [523.25, 0.22, 0.035],
+  ],
+  launch: [
+    [130.81, 0.32, 0.11],
+    [261.63, 0.38, 0.08],
+    [392, 0.45, 0.04],
+  ],
+  toggle: [[660, 0.055, 0.055]],
+  danger: [
+    [196, 0.17, 0.07],
+    [146.83, 0.22, 0.04],
+  ],
+  home: [
+    [261.63, 0.16, 0.08],
+    [392, 0.23, 0.045],
+  ],
+  boot: [
+    [130.81, 0.45, 0.07],
+    [196, 0.55, 0.04],
+    [261.63, 0.65, 0.035],
+  ],
+};
+function context() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = volume;
+    master.connect(ctx.destination);
+  }
+  return ctx;
+}
+function play(cue: Cue) {
+  if (!enabled || !volume || !unlocked) return;
+  const now = performance.now();
+  if (now - (last.get(cue) ?? -Infinity) < (cue === "nav" ? 75 : 90)) return;
+  last.set(cue, now);
   try {
-    if (!ctx) {
-      ctx = new AudioContext();
-      master = ctx.createGain();
-      master.gain.value = volume;
-      master.connect(ctx.destination);
-    }
-    if (ctx.state === "suspended") {
-      void ctx.resume().catch(() => {});
-      return null;
-    }
-    return ctx;
+    const audio = context();
+    if (audio.state !== "running") return;
+    voices[cue].forEach(([frequency, duration, gain], index) => {
+      const oscillator = audio.createOscillator(),
+        envelope = audio.createGain();
+      const start = audio.currentTime + (cue === "nav" ? 0 : index * 0.025);
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(
+        frequency * 0.97,
+        start + duration,
+      );
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(gain, start + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(envelope).connect(master!);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        envelope.disconnect();
+      };
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.02);
+    });
   } catch {
-    return null;
+    /* Audio availability never blocks input. */
   }
 }
-
-function tone(
-  freq: number,
-  dur: number,
-  type: OscillatorType,
-  vol: number,
-  delay = 0,
-  slideTo?: number,
-) {
-  if (!enabled) return;
-  const c = ac();
-  if (!c || !master) return;
-  const t0 = c.currentTime + delay;
-  const osc = c.createOscillator();
-  const gain = c.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  gain.gain.setValueAtTime(0, t0);
-  gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(gain).connect(master);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.05);
-}
-
-function sweep(
-  from: number,
-  to: number,
-  dur: number,
-  vol: number,
-  type: OscillatorType = "sine",
-) {
-  if (!enabled) return;
-  const c = ac();
-  if (!c || !master) return;
-  const t0 = c.currentTime;
-  const osc = c.createOscillator();
-  const gain = c.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(from, t0);
-  osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-  gain.gain.setValueAtTime(0, t0);
-  gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.06);
-  osc.connect(gain).connect(master);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.1);
-}
-
 export const sfx = {
+  unlock() {
+    unlocked = true;
+    try {
+      const audio = context();
+      if (audio.state === "suspended") void audio.resume().catch(() => {});
+    } catch {
+      /* No Web Audio support. */
+    }
+  },
   setVolume(value: number) {
     volume = Math.max(0, Math.min(1, value));
-    if (master) master.gain.value = volume;
+    if (master && ctx)
+      master.gain.setTargetAtTime(enabled ? volume : 0, ctx.currentTime, 0.02);
   },
   setEnabled(on: boolean) {
     enabled = on;
+    if (master && ctx)
+      master.gain.setTargetAtTime(on ? volume : 0, ctx.currentTime, 0.01);
   },
-  isEnabled() {
-    return enabled;
-  },
-  /** Tick sec de navigation entre cards */
-  nav: () => tone(880, 0.045, "sine", 0.09),
-  /** Validation / ouverture */
-  confirm: () => {
-    tone(620, 0.07, "triangle", 0.12);
-    tone(930, 0.1, "triangle", 0.11, 0.055);
-  },
-  /** Retour */
-  back: () => {
-    tone(520, 0.07, "triangle", 0.1);
-    tone(370, 0.09, "triangle", 0.09, 0.05);
-  },
-  /** Changement d'onglet : petit balayage */
-  tab: () => sweep(500, 980, 0.12, 0.08),
-  /** Ouverture d'une page de jeu */
-  open: () => {
-    tone(392, 0.08, "sine", 0.11);
-    tone(587, 0.1, "sine", 0.11, 0.06);
-    tone(784, 0.16, "sine", 0.1, 0.12);
-  },
-  /** Lancement d'un jeu : montée énergique */
-  launch: () => {
-    sweep(220, 1400, 0.35, 0.12, "sawtooth");
-    tone(523, 0.09, "triangle", 0.1, 0.05);
-    tone(659, 0.09, "triangle", 0.1, 0.12);
-    tone(784, 0.2, "triangle", 0.12, 0.19);
-  },
-  /** Action secondaire (favori, option) */
-  toggle: () => tone(740, 0.06, "square", 0.05),
-  /** Suppression / danger */
-  danger: () => {
-    tone(196, 0.12, "square", 0.07);
-    tone(147, 0.16, "square", 0.06, 0.09);
-  },
-  /** Retour accueil */
-  home: () => {
-    tone(523, 0.07, "sine", 0.1);
-    tone(392, 0.12, "sine", 0.1, 0.06);
-  },
-  /** Séquence de démarrage de la console */
-  boot: () => {
-    sweep(110, 660, 0.7, 0.1, "sawtooth");
-    tone(220, 0.5, "sine", 0.09, 0.05);
-    tone(277, 0.5, "sine", 0.09, 0.25);
-    tone(330, 0.6, "sine", 0.1, 0.45);
-    tone(440, 0.7, "sine", 0.11, 0.7);
-    tone(880, 0.9, "sine", 0.12, 0.95);
-  },
+  isEnabled: () => enabled,
+  nav: () => play("nav"),
+  confirm: () => play("confirm"),
+  back: () => play("back"),
+  tab: () => play("tab"),
+  open: () => play("open"),
+  launch: () => play("launch"),
+  toggle: () => play("toggle"),
+  danger: () => play("danger"),
+  home: () => play("home"),
+  boot: () => play("boot"),
 };
+export function installInteractionAudio() {
+  const unlock = () => sfx.unlock();
+  const focus = (event: FocusEvent) => {
+    if ((event.target as HTMLElement).matches("button, input, [data-nav]"))
+      sfx.nav();
+  };
+  const click = (event: MouseEvent) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      "button",
+    );
+    if (!target || target.disabled || target.closest("[inert]")) return;
+    const cue = target.dataset.sound as Cue | undefined;
+    play(cue && cue in voices ? cue : "confirm");
+  };
+  document.addEventListener("pointerdown", unlock, true);
+  document.addEventListener("keydown", unlock, true);
+  document.addEventListener("focusin", focus);
+  document.addEventListener("click", click, true);
+  return () => {
+    document.removeEventListener("pointerdown", unlock, true);
+    document.removeEventListener("keydown", unlock, true);
+    document.removeEventListener("focusin", focus);
+    document.removeEventListener("click", click, true);
+  };
+}

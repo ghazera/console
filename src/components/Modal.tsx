@@ -1,3 +1,4 @@
+import { IconClose } from "../icons";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { FocusScope } from "../navigation/FocusScope";
@@ -43,12 +44,16 @@ export function Modal({
       >
         <div className="panel-heading">
           <div>
-            <div className="kicker">HOMECONSOLE</div>
             <h2>{title}</h2>
           </div>
           {onClose && (
-            <button className="icon-btn" aria-label="Fermer" onClick={onClose}>
-              ✕
+            <button
+              className="icon-btn"
+              aria-label="Fermer"
+              data-sound="back"
+              onClick={onClose}
+            >
+              <IconClose size={22} />
             </button>
           )}
         </div>

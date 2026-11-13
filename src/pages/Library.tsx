@@ -1,3 +1,4 @@
+import { IconPlus, IconSort } from "../icons";
 import { useMemo, useState } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
@@ -44,15 +45,13 @@ export function Library({ ctx }: { ctx: AppCtx }) {
     >
       <div className="page-heading library-heading">
         <div>
-          <div className="eyebrow">À CHAQUE ENVIE, SON AVENTURE</div>
           <h1>
-            Votre bibliothèque
+            Bibliothèque
             <span className="heading-count">{ctx.games.length}</span>
           </h1>
-          <p>Tous vos univers, à portée de main.</p>
         </div>
         <button className="btn secondary" onClick={() => ctx.setPage("add")}>
-          ＋ Ajouter un jeu
+          <IconPlus size={20} /> Ajouter un jeu
         </button>
       </div>
       <div className="library-toolbar">
@@ -72,7 +71,8 @@ export function Library({ ctx }: { ctx: AppCtx }) {
           className="btn sort-button"
           onClick={() => setSort(sort === "alpha" ? "recent" : "alpha")}
         >
-          ↕ {sort === "alpha" ? "A → Z" : "Dernière session"}
+          <IconSort size={18} />{" "}
+          {sort === "alpha" ? "A → Z" : "Dernière session"}
         </button>
       </div>
       <div className="library-search">
@@ -113,8 +113,8 @@ export function Library({ ctx }: { ctx: AppCtx }) {
               {search
                 ? "Aucun jeu ne correspond."
                 : filter === 1
-                  ? "Vos futurs coups de cœur."
-                  : "De la place pour de nouvelles aventures."}
+                  ? "Aucun favori"
+                  : "Aucun jeu"}
             </h2>
             <p>
               {filter === 1

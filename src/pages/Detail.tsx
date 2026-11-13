@@ -254,8 +254,7 @@ function GameOptions({
   return (
     <Modal title="Options du jeu" onClose={onClose} className="options-modal">
       <p className="muted">
-        Personnalisez votre jeu. Les changements seront appliqués à
-        l’enregistrement.
+        Les modifications sont appliquées à l’enregistrement.
       </p>
       <div className="options-scroll" data-scroll>
         <OskField

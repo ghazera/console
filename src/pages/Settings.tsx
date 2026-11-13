@@ -83,7 +83,6 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
       }}
     >
       <div className="page-heading">
-        <div className="eyebrow">FAITES COMME CHEZ VOUS</div>
         <h1>Réglages</h1>
       </div>
       <div className="settings-wrap">
@@ -101,7 +100,6 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           ))}
         </nav>
         <section className="settings-panel" data-scroll key={section}>
-          <div className="section-overline">HOMECONSOLE / RÉGLAGES</div>
           <h2>{SECTIONS[section].label}</h2>
           {section === 0 && (
             <>
@@ -339,7 +337,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           {section === 5 && (
             <>
               <div className="about-logo">◢</div>
-              <h3>Votre PC. L’esprit console.</h3>
+              <h3>HomeConsole</h3>
               <p className="muted">
                 HomeConsole réunit vos jeux PC et vos classiques dans un espace
                 conçu pour le salon. Les fonctions de lancement et d’accès aux

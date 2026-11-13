@@ -2049,3 +2049,143 @@ input.osk-text:focus {
 input.osk-text::placeholder {
   color: var(--text-faint);
 }
+/* Scene composition: scenery, atmospheric light and foreground move independently. */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.tab svg {
+  opacity: 0.65;
+}
+.tab.active svg {
+  color: var(--accent);
+  opacity: 1;
+}
+.hero-stage {
+  height: clamp(25rem, 49vh, 34rem);
+  overflow: hidden;
+}
+.hero-copy {
+  padding-top: 3.4rem;
+  width: 52%;
+}
+.home-title {
+  font-size: clamp(3rem, 5.1vw, 5.6rem);
+  max-width: 10ch;
+}
+.hero-copy .hero-description {
+  max-width: 27rem;
+}
+.hero-number > span:first-child {
+  display: none;
+}
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #15313c;
+}
+.atmosphere svg {
+  position: absolute;
+  width: 104%;
+  height: 106%;
+  top: -3%;
+  left: -2%;
+}
+.scene-distance {
+  transform: translate(
+    calc(var(--look-x, 0px) * -0.45),
+    calc(var(--look-y, 0px) * -0.45)
+  );
+  transition: transform 0.8s ease-out;
+}
+.scene-foreground {
+  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+  transition: transform 0.6s ease-out;
+}
+.scene-haze {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 72% 55%, #b7e8d73d, transparent 45%);
+  animation: atmosphere-light 14s ease-in-out infinite alternate;
+}
+.scene-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #09182322 4px);
+}
+.cinematic-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #0d1518f5 0%,
+      #0d1518d9 26%,
+      #0d15188a 45%,
+      #0b131805 74%
+    ),
+    linear-gradient(0deg, #090e10 0%, #090e1000 38%, #090e1022);
+}
+.hero-portrait {
+  width: 10rem;
+  right: 8%;
+  top: auto;
+  bottom: 3rem;
+  opacity: 0.92;
+  transform: perspective(65rem) rotateY(-14deg) rotateZ(3deg);
+  box-shadow:
+    0 2rem 5rem #0009,
+    0 0 0 1px #ffffff15;
+}
+.shelf .section-heading {
+  margin-bottom: 1rem;
+}
+.section-heading h2 {
+  font-size: 1.2rem;
+}
+.osk-key.wide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+html[data-effects="off"] .scene-haze {
+  animation: none;
+  opacity: 0.35;
+}
+html[data-motion="reduced"] .scene-distance,
+html[data-motion="reduced"] .scene-foreground {
+  transform: none;
+}
+@keyframes atmosphere-light {
+  from {
+    opacity: 0.45;
+    transform: translateX(-1%) scale(1);
+  }
+  to {
+    opacity: 0.9;
+    transform: translateX(1%) scale(1.05);
+  }
+}
+@media (max-width: 760px) {
+  .tab {
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .hero-copy {
+    width: 100%;
+    padding-top: 2.5rem;
+  }
+  .hero-portrait {
+    right: -2rem;
+    width: 10rem;
+    bottom: 3rem;
+    opacity: 0.35;
+  }
+  .cinematic-shade {
+    background:
+      linear-gradient(90deg, #0d1518ed, #0d151888 70%, #0d151833),
+      linear-gradient(0deg, #090e10, transparent 65%);
+  }
+}

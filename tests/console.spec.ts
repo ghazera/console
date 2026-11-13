@@ -402,7 +402,7 @@ test("removal requires confirmation, modal cancel restores focus, and empty libr
   });
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Le début de votre collection." }),
+    page.getByRole("heading", { name: "Bibliothèque vide" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Ajouter un jeu", exact: true })
@@ -477,4 +477,45 @@ test("failed preference persistence is reported and never presented as saved", a
   );
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
   await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+});
+
+test("interface audio follows focus and clicks, and respects mute", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    (window as any).audioStarts = 0;
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = create.call(this),
+        start = oscillator.start.bind(oscillator);
+      oscillator.start = (when?: number) => {
+        (window as any).audioStarts++;
+        start(when);
+      };
+      return oscillator;
+    };
+  });
+  await enter(page);
+  const count = () =>
+    page.evaluate(() => (window as any).audioStarts as number);
+  const before = await count();
+  await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
+  await expect.poll(count).toBeGreaterThan(before);
+  // Separate interactions beyond the 75 ms navigation sound debounce.
+  await page.waitForTimeout(100);
+  const focusBefore = await count();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(count).toBeGreaterThan(focusBefore);
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Interface & son", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Sons d’interface/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Sons d’interface/ }),
+  ).toContainText("Désactivés");
+  const muted = await count();
+  await page.getByRole("button", { name: "Accueil", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  expect(await count()).toBe(muted);
 });

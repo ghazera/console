@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { onGamepad } from "./api";
 import { navBus, type NavAction } from "./navBus";
+import { controllers, correctedAxis } from "./controllers";
 import { preferences } from "./preferences";
 
 export type PadKind = "xbox" | "playstation" | "switch" | "generic";
@@ -8,14 +9,14 @@ export type PadKind = "xbox" | "playstation" | "switch" | "generic";
 export function detectPadKind(name: string): PadKind {
   const n = name.toLowerCase();
   if (
-    n.includes("xbox") ||
+    n.includes("xbox") || n.includes("045e") ||
     n.includes("xinput") ||
     n.includes("x-elite") ||
     n.includes("core")
   )
     return "xbox";
   if (
-    n.includes("playstation") ||
+    n.includes("playstation") || n.includes("054c") ||
     n.includes("dualshock") ||
     n.includes("dualsense") ||
     n.includes("ps3") ||
@@ -25,7 +26,7 @@ export function detectPadKind(name: string): PadKind {
   )
     return "playstation";
   if (
-    n.includes("nintendo") ||
+    n.includes("nintendo") || n.includes("057e") ||
     n.includes("switch") ||
     n.includes("joy-con") ||
     n.includes("pro controller")
@@ -73,9 +74,18 @@ export function useConsoleInput() {
       eraseFired = 0;
     const previousButtons = new Map<number, Set<number>>();
     const nativePads = new Map<number, ConnectedPad>();
+    let nativeHost: number | null = null;
     const nativePressed = new Set<string>();
     const nativeAxes = { x: 0, y: 0 };
-    let browserActive = false;
+    let browserActive = false,
+      browserSeen = false;
+    const inputPreferences = () => ({
+      ...preferences.get(),
+      ...controllers
+        .get()
+        .pads.find((c) => c.connected && c.index === controllers.get().host)
+        ?.config,
+    });
     const emit = (action: NavAction, name: string) => {
       const kind = detectPadKind(name);
       setSource(kind);
@@ -87,7 +97,7 @@ export function useConsoleInput() {
         held = null;
         return;
       }
-      const p = preferences.get();
+      const p = inputPreferences();
       if (dir !== held) {
         held = dir;
         emit(dir, name);
@@ -102,7 +112,7 @@ export function useConsoleInput() {
         eraseSince = 0;
         return;
       }
-      const p = preferences.get();
+      const p = inputPreferences();
       if (!eraseSince) {
         eraseSince = eraseFired = now;
       } else if (
@@ -114,7 +124,7 @@ export function useConsoleInput() {
       }
     };
     const direction = (x: number, y: number): NavAction | null => {
-      const zone = preferences.get().deadzone;
+      const zone = inputPreferences().deadzone;
       if (Math.max(Math.abs(x), Math.abs(y)) < zone) return null;
       return Math.abs(x) > Math.abs(y)
         ? x < 0
@@ -125,15 +135,18 @@ export function useConsoleInput() {
           : "down";
     };
     const unlisten = onGamepad((e) => {
-      if (browserActive) return; // Avoid double input when both bridges expose the same physical pad.
-      if (e.event_type === "connected")
+      if (browserSeen) return; // Avoid double input when both bridges expose the same physical pad.
+      if (e.event_type === "connected") {
         nativePads.set(e.gamepad_id, { id: e.gamepad_id, name: e.name });
+        if (nativeHost === null) nativeHost = e.gamepad_id;
+      }
       if (e.event_type === "disconnected") {
         nativePads.delete(e.gamepad_id);
         nativePressed.clear();
         nativeAxes.x = nativeAxes.y = 0;
         held = null;
       }
+      if (e.gamepad_id !== nativeHost) return;
       if (e.event_type === "axis") {
         if (e.name === "LeftStickX") nativeAxes.x = e.value;
         if (e.name === "LeftStickY") nativeAxes.y = -e.value; // gilrs Y points upward; browser Y points downward.
@@ -154,6 +167,18 @@ export function useConsoleInput() {
         (p): p is Gamepad => !!p && p.connected,
       );
       browserActive = pads.length > 0;
+      browserSeen ||= browserActive;
+      controllers.sync(pads);
+      let pairingConsumed = false;
+      for (const candidate of pads) {
+        const before =
+          previousButtons.get(candidate.index) ?? new Set<number>();
+        if (
+          controllers.get().pairing !== null &&
+          candidate.buttons.some((b, i) => b.pressed && !before.has(i))
+        )
+          pairingConsumed = controllers.claim(candidate.index);
+      }
       const list = browserActive
         ? pads.map((p) => ({
             id: p.index,
@@ -166,12 +191,11 @@ export function useConsoleInput() {
         signature = nextSignature;
         setGamepads(list);
       }
-      const p = preferences.get();
-      const pad =
-        pads.find((g) => `${g.index}:${g.id}` === p.primaryPad) ?? pads[0];
+      const p = inputPreferences();
+      const pad = pads.find((g) => g.index === controllers.get().host);
       for (const id of previousButtons.keys())
         if (!pads.some((g) => g.index === id)) previousButtons.delete(id);
-      if (pad) {
+      if (pad && !pairingConsumed) {
         if (lastPad !== pad.index) {
           held = null;
           lastPad = pad.index;
@@ -195,7 +219,20 @@ export function useConsoleInput() {
               ? "left"
               : down.has(p.buttonMap.right)
                 ? "right"
-                : direction(pad.axes[p.axisX] ?? 0, pad.axes[p.axisY] ?? 0);
+                : direction(
+                    correctedAxis(
+                      pad.axes[p.axisX] ?? 0,
+                      p.centerX ?? 0,
+                      p.sensitivity ?? 1,
+                      p.invertX ?? false,
+                    ),
+                    correctedAxis(
+                      pad.axes[p.axisY] ?? 0,
+                      p.centerY ?? 0,
+                      p.sensitivity ?? 1,
+                      p.invertY ?? false,
+                    ),
+                  );
         repeat(dir, now, pad.id);
         repeatErase(down.has(p.buttonMap.erase), now, pad.id);
         if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
@@ -207,7 +244,7 @@ export function useConsoleInput() {
           });
           setSource(detectPadKind(pad.id));
         }
-      } else {
+      } else if (!browserSeen) {
         lastPad = -1;
         const dpad = [...nativePressed]
           .map((n) => nativeMap[n])
@@ -219,6 +256,16 @@ export function useConsoleInput() {
         );
         repeatErase(nativePressed.has("West"), now, list[0]?.name ?? "");
       }
+      if ((browserSeen && !pad) || pairingConsumed) {
+        held = null;
+        lastPad = -1;
+        eraseSince = 0;
+      }
+      for (const candidate of pads)
+        previousButtons.set(
+          candidate.index,
+          new Set(candidate.buttons.flatMap((b, i) => (b.pressed ? [i] : []))),
+        );
       frame = requestAnimationFrame(poll);
     };
     frame = requestAnimationFrame(poll);

@@ -2923,3 +2923,90 @@ html[data-effects="off"] .boot-sparks {
 .trailer-controls .btn {
   font-size: 0.75rem;
 }
+
+/* A single vertical scroll owner keeps the hero and shelf headings together. */
+.home {
+  display: block;
+  overflow-y: auto;
+  scroll-padding: 1rem;
+}
+.hero-stage {
+  height: auto;
+  min-height: 27rem;
+  overflow: visible;
+}
+.hero-copy {
+  padding-bottom: 1.5rem;
+}
+.home-shelves {
+  overflow: visible;
+  padding-bottom: 2rem;
+  scroll-snap-type: none;
+}
+.shelf {
+  min-height: 0;
+  scroll-margin: 1rem;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #52625966 transparent;
+}
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #52625988;
+  border-radius: 8px;
+}
+.controller-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+.controller-list .btn {
+  white-space: normal;
+}
+.trigger-values {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+.trigger-values label {
+  display: flex;
+  gap: 0.7rem;
+}
+.controller-manager .setting-row {
+  gap: 1rem;
+}
+.controller-webgl {
+  height: 350px;
+  width: 100%;
+  max-width: 850px;
+  margin: auto;
+}
+.controller-webgl canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 600px) {
+  .controller-webgl {
+    height: 240px;
+  }
+}
+.axis-plots {
+  display: flex;
+  gap: 1.5rem;
+}
+.axis-plots figure {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.axis-plots svg {
+  width: 90px;
+  height: 90px;
+}

@@ -158,6 +158,11 @@ test("controller only: profiles, shelf, tabs, grid, game options and quick guide
     (window as any).testPad.connected = true;
     (window as any).testPad.id = "Sony DualSense Wireless Controller";
   });
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Manettes & navigation", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Contrôle des menus/ }).click();
   await button(page, 1);
   await expect(page.locator(".glyph.a").first()).toHaveAttribute(
     "aria-label",
@@ -421,15 +426,10 @@ test("custom controller mapping drives actual actions; physical text supports se
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: /Adapter le mapping navigateur/ })
-    .click();
-  const mapping = page.getByRole("dialog", { name: "Mapping de la manette" });
-  await mapping.getByRole("button", { name: /^Confirmer Bouton 0/ }).click();
+  await page.getByRole("button", { name: /^confirm Bouton 0/ }).click();
   await expect(
-    mapping.getByRole("button", { name: /^Confirmer Bouton 1/ }),
+    page.getByRole("button", { name: /^confirm Bouton 1/ }),
   ).toBeVisible();
-  await mapping.getByRole("button", { name: "Fermer", exact: true }).click();
   await page
     .getByRole("button", { name: "Changer de profil", exact: true })
     .click();

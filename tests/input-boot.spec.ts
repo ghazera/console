@@ -206,11 +206,10 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await tabTo(page, "Manettes & navigation");
   await page.keyboard.press("Enter");
-  await tabTo(page, /Adapter le mapping navigateur/);
+  await tabTo(page, "Associer J1");
   await page.keyboard.press("Enter");
-  await tabTo(page, "Rétablir le mapping standard");
+  await tabTo(page, "Annuler l’association");
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Escape");
   await tabTo(page, "Métadonnées");
   await page.keyboard.press("Enter");
   await tabTo(page, /Clé RAWG/);

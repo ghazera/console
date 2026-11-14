@@ -54,6 +54,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     <FocusScope
       id="home"
       className="home console-screen"
+      scroll
       onAction={(a) => {
         if (a === "menu" && active) {
           ctx.openGame(active.id);
@@ -120,6 +121,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="btn-play"
                   data-nav-id="hero-play"
+                  data-down={`recent-${shelves[0].games[0]?.id}`}
                   onClick={() => launchGame(active, ctx)}
                 >
                   {ctx.running.has(active.id) ? (
@@ -136,6 +138,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="btn secondary"
                   data-nav-id="hero-detail"
+                  data-down={`recent-${shelves[0].games[0]?.id}`}
                   onClick={() => ctx.openGame(active.id)}
                 >
                   <IconInfo size={20} /> Détails
@@ -171,11 +174,21 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 </div>
                 {shelf.games.length ? (
                   <div className="shelf-track">
-                    {shelf.games.map((g) => (
+                    {shelf.games.map((g, index) => (
                       <button
                         key={g.id}
                         className="card-slot"
                         data-selected={active.id === g.id}
+                        data-up={
+                          shelf.id === "recent"
+                            ? "hero-play"
+                            : `recent-${shelves[0].games[Math.min(index, shelves[0].games.length - 1)]?.id}`
+                        }
+                        data-down={
+                          shelf.id === "recent" && shelves[1].games.length
+                            ? `favorites-${shelves[1].games[Math.min(index, shelves[1].games.length - 1)].id}`
+                            : undefined
+                        }
                         data-nav-id={`${shelf.id}-${g.id}`}
                         data-nav-initial={
                           (shelf.id === "recent" &&

@@ -23,6 +23,7 @@ import { ProfileSelect } from "./ProfileSelect";
 import { Modal } from "./components/Modal";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
+import { useControllers } from "./controllers";
 import { usePreferences } from "./preferences";
 import { toast } from "./toast";
 import { sfx, installInteractionAudio } from "./sfx";
@@ -53,13 +54,17 @@ function ActionGlyph({
   kind: PadKind;
 }) {
   const p = usePreferences();
+  const pads = useControllers();
+  const buttonMap =
+    pads.pads.find((c) => c.connected && c.index === pads.host)?.config
+      .buttonMap ?? p.buttonMap;
   const btn = ({ 0: "a", 1: "b", 2: "x", 3: "y" } as const)[
-    p.buttonMap[action] as 0 | 1 | 2 | 3
+    buttonMap[action] as 0 | 1 | 2 | 3
   ];
   return btn ? (
     <Glyph btn={btn} kind={kind} />
   ) : (
-    <kbd>#{p.buttonMap[action]}</kbd>
+    <kbd>#{buttonMap[action]}</kbd>
   );
 }
 export default function App() {

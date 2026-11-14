@@ -5,7 +5,7 @@ import { navBus, useNavHandler, type NavAction } from "../navBus";
 const memory = new Map<string, string>();
 const scopes: { el: HTMLElement; priority: number }[] = [];
 const selector =
-  'button:not(:disabled), [data-nav]:not([aria-disabled="true"]), input:not(:disabled), select:not(:disabled)';
+  'summary, button:not(:disabled), [data-nav]:not([aria-disabled="true"]), input:not(:disabled), select:not(:disabled)';
 function targets(root: HTMLElement, global = false): HTMLElement[] {
   const all = [
     ...root.querySelectorAll<HTMLElement>(selector),
@@ -45,7 +45,9 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
   }
   const explicit = active.dataset[direction];
   if (explicit) {
-    nodes.find((n) => n.dataset.navId === explicit)?.focus();
+    nodes
+      .find((n) => n.dataset.navId === explicit)
+      ?.focus({ preventScroll: true });
     return;
   }
   const a = active.getBoundingClientRect();
@@ -153,6 +155,14 @@ export function FocusScope({
     const focus = (e: FocusEvent) => {
       const el = e.target as HTMLElement;
       if (el.dataset.navId) memory.set(id, el.dataset.navId);
+      const hero = el.closest<HTMLElement>(".hero-stage");
+      if (hero) {
+        hero.scrollIntoView({ block: "start", behavior: "instant" });
+        return;
+      }
+      const shelf = el.closest<HTMLElement>(".shelf");
+      if (shelf)
+        shelf.scrollIntoView({ block: "nearest", behavior: "instant" });
       // Immediate reveal keeps spatial navigation reliable during rapid stick repeats.
       // Containers reserve padding for card elevation and focus rings.
       el.scrollIntoView({
@@ -206,6 +216,8 @@ export function FocusScope({
       aria-modal={modal || undefined}
       aria-label={label}
       onPointerMove={(e) => {
+        // Layout/scroll can generate a stationary pointer event; it must not steal keyboard focus.
+        if (!e.movementX && !e.movementY) return;
         const el = (e.target as HTMLElement).closest<HTMLElement>(selector);
         if (
           el &&

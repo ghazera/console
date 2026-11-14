@@ -1,0 +1,202 @@
+import { useSyncExternalStore } from "react";
+import { preferences, type Preferences } from "./preferences";
+import { toast } from "./toast";
+export interface ControllerConfig {
+  profile: string;
+  color: string;
+  deadzone: number;
+  repeatDelay: number;
+  repeatRate: number;
+  sensitivity: number;
+  invertX: boolean;
+  invertY: boolean;
+  centerX: number;
+  centerY: number;
+  axisX: number;
+  axisY: number;
+  scrollAxis: number;
+  vibration: boolean;
+  buttonMap: Preferences["buttonMap"];
+}
+export interface Controller {
+  index: number;
+  name: string;
+  player: number;
+  connected: boolean;
+  config: ControllerConfig;
+}
+const key = "homeconsole.controllers.v1";
+let slots: Record<string, ControllerConfig> = {};
+try {
+  const raw = JSON.parse(localStorage.getItem(key) || "{}");
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) slots = raw;
+} catch {
+  /* local fallback */
+}
+let state: { pads: Controller[]; host: number | null; pairing: number | null } =
+  { pads: [], host: null, pairing: null };
+const listeners = new Set<() => void>();
+const publish = () => {
+  state = { ...state };
+  listeners.forEach((f) => f());
+};
+function defaults(): ControllerConfig {
+  const p = preferences.get();
+  return {
+    profile: "",
+    color: "#b9ee64",
+    deadzone: p.deadzone,
+    repeatDelay: p.repeatDelay,
+    repeatRate: p.repeatRate,
+    axisX: p.axisX,
+    axisY: p.axisY,
+    scrollAxis: p.scrollAxis,
+    buttonMap: { ...p.buttonMap },
+    sensitivity: 1,
+    invertX: false,
+    invertY: false,
+    centerX: 0,
+    centerY: 0,
+    vibration: true,
+  };
+}
+function restored(player: number): ControllerConfig {
+  const base = defaults(),
+    saved = slots[player];
+  if (!saved || typeof saved !== "object") return base;
+  for (const k of ["profile", "color"] as const)
+    if (typeof saved[k] === "string") base[k] = saved[k];
+  if (!/^#[0-9a-f]{6}$/i.test(base.color)) base.color = "#b9ee64";
+  for (const k of ["invertX", "invertY", "vibration"] as const)
+    if (typeof saved[k] === "boolean") base[k] = saved[k];
+  for (const [k, lo, hi] of [
+    ["deadzone", 0.1, 0.8],
+    ["repeatDelay", 150, 1000],
+    ["repeatRate", 60, 500],
+    ["sensitivity", 0.5, 2],
+    ["centerX", -0.3, 0.3],
+    ["centerY", -0.3, 0.3],
+    ["axisX", 0, 7],
+    ["axisY", 0, 7],
+    ["scrollAxis", 0, 7],
+  ] as const)
+    if (Number.isFinite(saved[k]))
+      base[k] = Math.max(lo, Math.min(hi, saved[k]));
+  const map = saved.buttonMap;
+  if (
+    map &&
+    Object.keys(base.buttonMap).every(
+      (k) =>
+        Number.isInteger(map[k as keyof typeof map]) &&
+        map[k as keyof typeof map] >= 0 &&
+        map[k as keyof typeof map] < 32,
+    ) &&
+    new Set(Object.values(map)).size === Object.keys(base.buttonMap).length
+  )
+    base.buttonMap = { ...map };
+  return base;
+}
+export const controllers = {
+  get: () => state,
+  subscribe: (f: () => void) => {
+    listeners.add(f);
+    return () => {
+      listeners.delete(f);
+    };
+  },
+  sync(pads: Gamepad[]) {
+    let changed = false;
+    for (const c of state.pads) {
+      if (
+        c.connected &&
+        !pads.some((p) => p.index === c.index && p.id === c.name)
+      ) {
+        c.connected = false;
+        changed = true;
+      }
+    }
+    if (
+      state.host !== null &&
+      !state.pads.some((c) => c.connected && c.index === state.host)
+    ) {
+      state.host = null;
+      changed = true;
+    }
+    for (const p of pads)
+      if (
+        !state.pads.some(
+          (c) => c.connected && c.index === p.index && c.name === p.id,
+        )
+      ) {
+        const old = state.pads.find(
+          (c) => !c.connected && c.index === p.index && c.name === p.id,
+        );
+        if (old) {
+          old.connected = true;
+          old.config = defaults();
+        } else
+          state.pads.push({
+            index: p.index,
+            name: p.id,
+            connected: true,
+            player: state.pads.length + 1,
+            config: defaults(),
+          });
+        // Only the very first device becomes host automatically. A lost host never hands control to another pad.
+        if (!old && state.pads.length === 1) state.host = p.index;
+        changed = true;
+      }
+
+    if (changed) publish();
+  },
+  host(index: number) {
+    state.host = index;
+    publish();
+  },
+  pair(player: number | null) {
+    state.pairing = player;
+    publish();
+  },
+  claim(index: number) {
+    const c = state.pads.find((c) => c.index === index && c.connected);
+    if (!c || state.pairing === null) return false;
+    const player = state.pairing;
+    const other = state.pads.find((p) => p !== c && p.player === player);
+    if (other) {
+      other.player = c.player;
+      other.config = restored(other.player);
+    }
+    c.player = player;
+    c.config = restored(player);
+    state.pairing = null;
+    publish();
+    return true;
+  },
+  update(index: number, patch: Partial<ControllerConfig>) {
+    const c = state.pads.find((p) => p.index === index && p.connected);
+    if (!c) return;
+    const next = { ...c.config, ...patch };
+    const saved = { ...slots, [c.player]: next };
+    try {
+      localStorage.setItem(key, JSON.stringify(saved));
+      slots = saved;
+      c.config = next;
+      publish();
+    } catch {
+      toast.error("Réglage non enregistré. Stockage indisponible.");
+    }
+  },
+};
+export const useControllers = () =>
+  useSyncExternalStore(controllers.subscribe, controllers.get);
+export function correctedAxis(
+  value: number,
+  center: number,
+  sensitivity: number,
+  inverted: boolean,
+) {
+  return Math.max(
+    -1,
+    Math.min(1, (value - center) * sensitivity * (inverted ? -1 : 1)),
+  );
+}

@@ -18,3 +18,11 @@ Le son du boot a été rendu depuis le synthétiseur `composeBoot` du projet, pu
 `veille-aurores.png`, `veille-constellation.png`, `veille-vagues.png` et `veilles-demo.mp4` montrent le vrai rendu navigateur, capturé avec `node scripts/capture-screensavers.mjs` pendant que Vite tourne. La vidéo est silencieuse : aucune piste audio ajoutée. Elle ne constitue pas un test matériel ni un test Tauri.
 
 La capture des veilles a été renouvelée pour montrer les transitions et le maintien de sortie. L’enregistrement Playwright reste **sans audio**, même si l’application lit maintenant les MP3 : aucune piste n’a été ajoutée à cette vidéo. Les tests `tests/music.spec.ts` vérifient séparément la lecture réelle des trois MP3, les volumes, les fondus, le silence, l’alternance et le refus d’autoplay. Pour reproduire la capture, Playwright doit disposer de FFmpeg ; dans ce cloud, `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright` utilise un lien vers le FFmpeg système. Encoder ensuite le WebM produit avec `ffmpeg -y -i /tmp/homeconsole-video/veilles.webm -an -c:v libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart docs/media/veilles-demo.mp4`.
+
+## Accueil vivant
+
+- `accueil-vivant.png` : capture du rendu réel en 1920 × 1080.
+- `accueil-vivant.mp4` : séquence montrant l’ondulation continue, le flottement du portrait et deux changements de jeu.
+- Capture : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-living-home.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-living/accueil.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/accueil-vivant.mp4`.
+
+La vidéo est silencieuse, sans piste ajoutée. Les images Steam étant indisponibles dans le cloud lors de la capture, le repli existant est visible ; les URLs et la priorité des artworks disponibles n’ont pas été remplacées. La conservation de l’artwork chargé est vérifiée séparément par un test avec une image servie localement.

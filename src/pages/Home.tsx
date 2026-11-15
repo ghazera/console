@@ -21,6 +21,11 @@ export function Home({ ctx }: { ctx: AppCtx }) {
   );
   const active =
     ctx.games.find((g) => g.id === selected) ?? recent[0] ?? ctx.games[0];
+  useEffect(() => {
+    const seed = Array.from(active?.title ?? "HomeConsole").reduce((n, c) => n + c.charCodeAt(0), 0);
+    // Keep a coherent blue/teal palette; game selection changes its temperature gently.
+    window.dispatchEvent(new CustomEvent("homeconsole:ambience", { detail: 165 + seed % 65 }));
+  }, [active?.id, active?.title]);
   const shelves = [
     {
       id: "recent",

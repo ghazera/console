@@ -1,0 +1,73 @@
+import { useEffect, useRef } from "react";
+import { usePreferences } from "../preferences";
+import { drawLivingBackdrop } from "../livingBackdrop";
+
+/** One bounded canvas for the whole home, independent of artwork availability. */
+export function LivingBackdrop({ paused }: { paused: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const targetHue = useRef(174);
+  const elapsed = useRef(4);
+  const prefs = usePreferences();
+
+  useEffect(() => {
+    const canvas = ref.current!;
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0, previous = 0, hue = targetHue.current, pulse = 0;
+    let sleeping = ["entering", "sleeping", "leaving"].includes(document.documentElement.dataset.saver ?? "");
+    const canMove = () => !paused && !sleeping && !document.hidden &&
+      !prefs.reducedMotion && !reduced.matches && prefs.effects;
+    const draw = () => drawLivingBackdrop(context, canvas.width, canvas.height, elapsed.current, hue, pulse);
+    const tick = (now: number) => {
+      if (!canMove()) return;
+      frame = requestAnimationFrame(tick);
+      if (previous && now - previous < 1000 / 30) return;
+      const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 0;
+      previous = now;
+      elapsed.current += dt;
+      // Hue and the response to focus ease into place without restarting the scene.
+      hue += (((targetHue.current - hue + 540) % 360) - 180) * Math.min(1, dt * 0.7);
+      pulse *= Math.exp(-dt * 1.4);
+      draw();
+    };
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      previous = 0;
+      canvas.dataset.motion = canMove() ? "running" : "paused";
+      draw();
+      if (canMove()) frame = requestAnimationFrame(tick);
+    };
+    const resize = () => {
+      const box = canvas.getBoundingClientRect();
+      // Deliberately soft light, capped at 1 MP even on a 4K screen.
+      const ratio = Math.min(1, 1280 / Math.max(1, box.width), 800 / Math.max(1, box.height));
+      canvas.width = Math.max(1, Math.round(box.width * ratio));
+      canvas.height = Math.max(1, Math.round(box.height * ratio));
+      sync();
+    };
+    const selection = (e: Event) => {
+      const value = (e as CustomEvent<number>).detail;
+      if (Number.isFinite(value)) targetHue.current = value;
+      if (canMove()) pulse = 1;
+      else { hue = targetHue.current; draw(); }
+    };
+    const saver = (e: Event) => { sleeping = (e as CustomEvent<string>).detail !== "off"; sync(); };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    window.addEventListener("homeconsole:ambience", selection);
+    window.addEventListener("homeconsole:saver", saver);
+    document.addEventListener("visibilitychange", sync);
+    reduced.addEventListener("change", sync);
+    resize();
+    return () => {
+      cancelAnimationFrame(frame); observer.disconnect();
+      window.removeEventListener("homeconsole:ambience", selection);
+      window.removeEventListener("homeconsole:saver", saver);
+      document.removeEventListener("visibilitychange", sync);
+      reduced.removeEventListener("change", sync);
+    };
+  }, [paused, prefs.effects, prefs.reducedMotion]);
+
+  return <div className="living-backdrop" aria-hidden="true"><canvas ref={ref} /><div className="living-vignette" /></div>;
+}

@@ -3024,18 +3024,9 @@ html[data-effects="off"] .boot-sparks {
 .screensaver.still i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .saver-art i { animation: none; } }
 
-/* Quiet motion lives behind controls: hit targets and focus geometry stay fixed. */
-.home .hero-stage::after {
-  content: ""; position: absolute; inset: -12%; pointer-events: none;
-  background: radial-gradient(ellipse at 72% 35%, hsl(var(--game-hue) 70% 65% / .10), transparent 42%), radial-gradient(ellipse at 25% 75%, #527dff0d, transparent 38%);
-  animation: home-breathe 18s ease-in-out infinite alternate;
-}
-.home .cinematic-art img:not(.art-previous) { animation: panorama-in 450ms var(--ease) both, home-pan 32s ease-in-out infinite alternate; transform-origin: 70% 40%; }
-.home .atmosphere-light { animation: home-breathe 16s ease-in-out infinite alternate; }
-.home .status-dot { animation: home-pulse 4s ease-in-out infinite; }
-@keyframes home-breathe { from { opacity: .4; transform: translate3d(-1%, 0, 0) scale(1); } to { opacity: .95; transform: translate3d(2%, -2%, 0) scale(1.07); } }
-@keyframes home-pan { from { scale: 1.01; translate: 0 0; } to { scale: 1.055; translate: -0.5% 0.4%; } }
-@keyframes home-pulse { 50% { opacity: .5; } }
+/* Artwork retains its reveal; continuous motion belongs to the background scene. */
+.home .cinematic-art img.art-current { animation: panorama-in 450ms var(--ease) both, home-pan 24s ease-in-out infinite alternate; transform-origin: 70% 40%; }
+@keyframes home-pan { from { scale: 1.01; translate: 0 0; } to { scale: 1.065; translate: -0.8% 0.4%; } }
 .app { transition: opacity 900ms ease, scale 1100ms cubic-bezier(.2,.7,.2,1); }
 html[data-saver="entering"] .app, html[data-saver="sleeping"] .app { opacity: .08; scale: 1.025; }
 .screensaver.phase-entering { animation: saver-arrive 1100ms cubic-bezier(.2,.7,.2,1) both; }
@@ -3054,3 +3045,40 @@ html[data-motion="reduced"] .screensaver, html[data-motion="reduced"] .saver-cap
   .home .hero-stage::after, .home .cinematic-art img, .home .atmosphere-light, .home .status-dot, .screensaver, .saver-caption { animation: none !important; }
   .app { transition: opacity 100ms; }
 }
+
+
+/* Living home: one scene continues behind the header, hero and library shelves. */
+.living-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.living-backdrop canvas { display: block; width: 100%; height: 100%; }
+.living-vignette { position: absolute; inset: 0; background: linear-gradient(90deg, #090e1070, transparent 55%), linear-gradient(0deg, #090e1040, transparent 30%); }
+.app:has(.home) .backdrop-default { background: linear-gradient(130deg, #091419, #0b1822 65%, #11192a); }
+.app:has(.home) .ambient-orbit { display: none; }
+/* The old opaque fallback used to conceal the animated world completely. */
+.home .fallback-plane .atmosphere { background: transparent; }
+.home .atmosphere-depth, .home .atmosphere-light, .home .atmosphere-floor { display: none; }
+.home .cinematic-shade { background: linear-gradient(90deg, #091216c9, #09121680 30%, transparent 67%), linear-gradient(0deg, #09121600, #09121600 70%); }
+.home .cinematic-art { mask-image: linear-gradient(180deg, transparent, #000 8%, #000 65%, transparent); }
+.home .portrait-stage { animation: portrait-float 7s ease-in-out infinite alternate; }
+.home .hero-portrait::after { background: linear-gradient(115deg, transparent 20%, #d9f6ff25 43%, transparent 62%); background-size: 260% 100%; animation: portrait-sheen 9s ease-in-out infinite; }
+.home .card-slot:focus-visible .cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; border: 1px solid #e8ffc47a; animation: selection-breathe 3.4s ease-in-out infinite; }
+@keyframes portrait-float { from { translate: 0 -4px; rotate: -.4deg; } to { translate: 0 5px; rotate: .4deg; } }
+@keyframes portrait-sheen { 0%, 20% { background-position: 100% 0; opacity: .2; } 70%, 100% { background-position: 0 0; opacity: .7; } }
+@keyframes selection-breathe { 0%, 100% { opacity: .25; box-shadow: inset 0 0 12px #d2ff9c00; } 50% { opacity: .85; box-shadow: inset 0 0 12px #d2ff9c18; } }
+html[data-motion="reduced"] .home .hero-portrait::after,
+html[data-motion="reduced"] .home .cover::after,
+html[data-effects="off"] .home .hero-portrait::after,
+html[data-effects="off"] .home .cover::after,
+html[data-effects="off"] .home .portrait-stage { animation: none !important; }
+html[data-saver="entering"] .home .hero-portrait::after,
+html[data-saver="sleeping"] .home .hero-portrait::after,
+html[data-saver="entering"] .home .cover::after,
+html[data-saver="sleeping"] .home .cover::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .home .portrait-stage, .home .hero-portrait::after, .home .cover::after { animation: none !important; }
+}
+.app:has(.living-backdrop canvas[data-motion="paused"]) .home .portrait-stage,
+.app:has(.living-backdrop canvas[data-motion="paused"]) .home .hero-portrait::after,
+.app:has(.living-backdrop canvas[data-motion="paused"]) .home .cover::after { animation-play-state: paused !important; }
+
+/* Let finite image reveals finish even while continuous scenery is frozen. */
+.app:has(.living-backdrop canvas[data-motion="paused"]) .home .cinematic-art img.art-current { animation-play-state: running, paused !important; }

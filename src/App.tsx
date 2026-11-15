@@ -1,3 +1,4 @@
+import { LivingBackdrop } from "./components/LivingBackdrop";
 import { Music } from "./components/Music";
 import { playerLibrary } from "./playerLibrary";
 import { Screensaver } from "./components/Screensaver";
@@ -332,6 +333,7 @@ export default function App() {
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
+        {page === "home" && <LivingBackdrop paused={!booted || loadError || profileOverlay !== null || quick || running.size > 0} />}
       </div>
       <header className="topbar" data-global-nav>
         <button

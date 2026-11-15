@@ -1,3 +1,4 @@
+import { choose, adjust } from "./settings-helpers";
 import { test, expect } from '@playwright/test';
 test('real MP3 playback, fade/silence/playlist, independent volume and video inhibition', async ({page}) => {
   await page.addInitScript(() => localStorage.setItem('homeconsole.preferences.v1', JSON.stringify({intro:false, volume:0, musicFade:0.5, musicGap:0.5})));
@@ -11,7 +12,9 @@ test('real MP3 playback, fade/silence/playlist, independent volume and video inh
   expect(await audio.evaluate((a: HTMLAudioElement) => a.loop)).toBe(true);
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
   await page.getByRole('button',{name:'Interface & son',exact:true}).click();
-  await page.getByRole('button',{name:/Volume veille/}).click();
+  await page.getByRole('button',{name:'Musique & audio',exact:true}).click();
+  await adjust(page,/Volume veille/,'35');
+  await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
   await page.getByRole('button',{name:/Aperçu de veille/}).click();
   await expect(audio).toHaveAttribute('data-phase','out');
   await expect(audio).toHaveAttribute('data-phase','gap');
@@ -32,7 +35,8 @@ test('real MP3 playback, fade/silence/playlist, independent volume and video inh
   await expect(page.locator('.music-indicator')).toHaveAttribute('data-audible','false');
   await page.evaluate(() => document.querySelector('video')!.remove());
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
-  await page.getByRole('button',{name:'Musique Activée',exact:true}).click();
+  await page.getByRole('button',{name:'Musique & audio',exact:true}).click();
+  await choose(page,'Musique Activée','Désactivée');
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
   await expect(audio).toHaveCount(1);
   await page.getByRole('button',{name:'Activer la musique',exact:true}).click();

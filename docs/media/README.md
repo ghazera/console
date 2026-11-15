@@ -36,3 +36,16 @@ La vidéo est silencieuse, sans piste ajoutée. Les images Steam étant indispon
 La vidéo montre les sélections de jeux, le changement d’onglet, l’inspection par clic sur le modèle 3D, les boutons reçus, les axes et gâchettes, l’indisponibilité du gyroscope et la sortie par maintien de Share + Options. La musique est réellement lue dans l’application mais l’enregistrement est **silencieux, sans piste audio ajoutée**. Les signaux de la DualSense sont simulés : aucun gyroscope, matériel physique ou moteur de vibration n’est validé. Les artworks indisponibles utilisent le repli existant ; aucun remplacement permanent des médias Steam.
 
 Reproduire avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-controller-test.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-controller-test/demo.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/accueil-et-test-manettes.mp4`.
+
+## Console continue, réglages visuels et nouvelles veilles
+
+- [Accueil sans coupure sombre](accueil-continu.png)
+- [Panneau manettes](reglages-console.png)
+- [Palette des joueurs](palette-joueurs.png)
+- [Galerie des six ambiances](galerie-veilles.png)
+- [Respiration](veille-respiration.png), [Brume vivante](veille-brume.png), [Cellules de lumière](veille-cellules.png)
+- [Parcours animé — MP4](console-organique.mp4)
+
+Capture réelle de l’application dans Chromium : fond continu sur plusieurs pages, jaquettes avec reflet découpé, choix de couleur, curseur au clavier, galerie et trois nouvelles veilles. La DualSense est simulée ; aucune batterie, vibration ou sortie physique n’est validée par cette vidéo. Les captures de réglages ne présentent pas de niveau de batterie fictif. Les artworks indisponibles dans le cloud gardent leur repli, sans modification des URLs Steam.
+
+La vidéo est **silencieuse, sans piste audio ajoutée**. Elle est produite avec `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-organic-console.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-organic/console.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/console-organique.mp4`. La luminosité de veille utilisée pour cette démonstration est 80 % ; elle reste réglable dans l’application.

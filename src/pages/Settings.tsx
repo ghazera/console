@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { ControllerManager } from "../components/ControllerManager";
+import { InterfaceSettings } from "../components/InterfaceSettings";
+import { SettingChoice } from "../components/SettingControls";
 import { Boot } from "../Boot";
 import { api } from "../api";
 import type { AppCtx } from "../ctx";
@@ -7,7 +9,7 @@ import type { EmulatorProfile } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
 import { Modal } from "../components/Modal";
 import { OskField } from "../OskField";
-import { preferences, usePreferences, type Preferences } from "../preferences";
+import { preferences, usePreferences } from "../preferences";
 import { toast } from "../toast";
 import { avatarGradient } from "../avatars";
 import {
@@ -39,23 +41,6 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
   const [previewBoot, setPreviewBoot] = useState(false);
-  const update = (p: Partial<Preferences>) => {
-    try {
-      preferences.set(p);
-    } catch {
-      toast.error("Le réglage n’a pas pu être sauvegardé sur cet appareil.");
-    }
-  };
-  const sound = async () => {
-    try {
-      await ctx.saveSettings(
-        ctx.settings.rawg_api_key,
-        !ctx.settings.sound_enabled,
-      );
-    } catch {
-      toast.error("Le réglage sonore n’a pas pu être enregistré.");
-    }
-  };
   const row = (
     label: string,
     value: string,
@@ -72,6 +57,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
       </b>
     </button>
   );
+  const SectionIcon=SECTIONS[section].icon;
   return (
     <FocusScope
       id="settings"
@@ -95,37 +81,22 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               aria-current={section === i ? "page" : undefined}
               onClick={() => setSection(i)}
             >
-              <s.icon size={22} />
+              <span className="settings-nav-index" aria-hidden="true">0{i+1}</span><s.icon size={22} />
               {s.label}
             </button>
           ))}
         </nav>
         <section className="settings-panel" data-scroll key={section}>
-          <h2>{SECTIONS[section].label}</h2>
+          <div className="settings-section-heading"><SectionIcon size={42}/><h2>{SECTIONS[section].label}</h2></div>
           {section === 0 && (
             <>
-              <p className="muted">
-                Un espace pour chaque joueur. Retrouvez votre profil à chaque
-                démarrage.
-              </p>
               {row(
                 "Changer ou créer un profil",
                 ctx.currentProfile?.name ?? "Choisir",
                 ctx.openProfileSelect,
               )}
-              {row(
-                "Retrouver le dernier profil au démarrage",
-                prefs.rememberProfile ? "Oui" : "Non",
-                () => update({ rememberProfile: !prefs.rememberProfile }),
-              )}
-              {row(
-                "Tri initial de la bibliothèque",
-                prefs.sort === "recent" ? "Dernière session" : "Alphabétique",
-                () =>
-                  update({
-                    sort: prefs.sort === "recent" ? "alpha" : "recent",
-                  }),
-              )}
+              <SettingChoice label="Retrouver le dernier profil au démarrage" value={prefs.rememberProfile} options={[{value:true,label:'Oui'},{value:false,label:'Non'}]} onChange={rememberProfile=>preferences.set({rememberProfile})}/>
+              <SettingChoice label="Tri initial de la bibliothèque" value={prefs.sort} options={[{value:'recent',label:'Dernière session'},{value:'alpha',label:'Alphabétique'}]} onChange={sort=>preferences.set({sort})}/>
               <h3>Gestion des profils</h3>
               {ctx.profiles.map((p) => (
                 <div className="profile-setting" key={p.id}>
@@ -152,72 +123,10 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               ))}
             </>
           )}
-          {section === 1 && (
-            <>
-              <p className="muted">
-                Une expérience à votre rythme. Les préférences sont conservées
-                sur cet appareil.
-              </p>
-              {row(
-                "Introduction au démarrage",
-                prefs.intro ? "Activée" : "Courte",
-                () => update({ intro: !prefs.intro }),
-                "Passable avec Entrée, A / Croix ou Retour.",
-              )}
-              {row("Revoir l’introduction", "Lancer", () =>
-                setPreviewBoot(true),
-              )}
-              {row(
-                "Réduire les mouvements",
-                prefs.reducedMotion ? "Oui" : "Selon le système",
-                () => update({ reducedMotion: !prefs.reducedMotion }),
-              )}
-              {row(
-                "Éclairage d’ambiance",
-                prefs.effects ? "Activé" : "Discret",
-                () => update({ effects: !prefs.effects }),
-              )}
-              {row(
-                "Sons d’interface",
-                ctx.settings.sound_enabled ? "Activés" : "Désactivés",
-                sound,
-              )}
-              <h3>Musiques d’ambiance</h3>
-              {row("Musique", prefs.musicEnabled ? "Activée" : "Désactivée", () => update({musicEnabled: !prefs.musicEnabled}))}
-              {row("Volume accueil", `${prefs.homeMusicVolume} %`, () => update({homeMusicVolume: prefs.homeMusicVolume >= 100 ? 0 : prefs.homeMusicVolume + 5}))}
-              {row("Volume veille", `${prefs.saverMusicVolume} %`, () => update({saverMusicVolume: prefs.saverMusicVolume >= 100 ? 0 : prefs.saverMusicVolume + 5}))}
-              {row("Durée des fondus musicaux", `${prefs.musicFade} s`, () => update({musicFade: prefs.musicFade >= 5 ? 0.5 : prefs.musicFade + 0.5}))}
-              {row("Silence entre musiques", `${prefs.musicGap.toFixed(1)} s`, () => update({musicGap: prefs.musicGap >= 3 ? 0 : Math.min(3, Math.round((prefs.musicGap + 0.5) * 10) / 10)}))}
-              <p className="muted">La musique s’efface pendant les vidéos et les jeux. Les sons d’interface se règlent séparément.</p>
-              <h3>Écran de veille</h3>
-              {row("Maintien pour sortir", `${prefs.saverHold} s`, () => update({saverHold: prefs.saverHold >= 3 ? 1 : prefs.saverHold + 0.5}))}
-              {row("Veille automatique", prefs.saverEnabled ? "Activée" : "Désactivée", () => update({saverEnabled: !prefs.saverEnabled}))}
-              {row("Délai de veille", `${prefs.saverDelay} min`, () => update({saverDelay: ({1: 5, 5: 10, 10: 30} as Record<number, number>)[prefs.saverDelay] ?? 1}))}
-              {row("Ambiance", ["Aurores", "Constellation", "Vagues lumineuses"][prefs.saverTheme], () => update({saverTheme: (prefs.saverTheme + 1) % 3}))}
-              {row("Animation de veille", prefs.saverAnimation ? "Activée" : "Désactivée", () => update({saverAnimation: !prefs.saverAnimation}))}
-              {row("Vitesse de veille", `${prefs.saverSpeed}×`, () => update({saverSpeed: prefs.saverSpeed >= 2 ? 0.5 : prefs.saverSpeed + 0.5}))}
-              {row("Luminosité de veille", `${prefs.saverBrightness} %`, () => update({saverBrightness: prefs.saverBrightness >= 100 ? 20 : prefs.saverBrightness + 20}))}
-              {row("Horloge de veille", prefs.saverClock ? "Visible" : "Masquée", () => update({saverClock: !prefs.saverClock}))}
-              {row("Aperçu de veille", "Ouvrir", () => window.dispatchEvent(new Event("homeconsole:saver-preview")))}
-              {row("Volume des sons", `${prefs.volume} %`, () =>
-                update({ volume: prefs.volume >= 100 ? 0 : prefs.volume + 10 }),
-              )}
-              {row(
-                "Affichage",
-                fullscreen ? "Quitter le plein écran" : "Plein écran",
-                () => {
-                  const action = document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen();
-                  action.catch(() =>
-                    toast.error(
-                      "Le plein écran n’est pas disponible dans cette fenêtre.",
-                    ),
-                  );
-                },
-              )}
-            </>
-          )}
+          {section === 1 && <InterfaceSettings ctx={ctx} fullscreen={fullscreen} onBoot={()=>setPreviewBoot(true)} onFullscreen={()=>{
+            const action=document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+            action.catch(()=>toast.error('Le plein écran n’est pas disponible dans cette fenêtre.'));
+          }}/>}
           {section === 2 && (
             <>
               <ControllerManager ctx={ctx} />

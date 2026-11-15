@@ -80,7 +80,7 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
           try {
             const p=Array.from(navigator.getGamepads()).find(p=>p?.connected && p.index===device.index && p.id===device.name);
             if (!p?.vibrationActuator) { toast.error('Vibrations non exposées par cette manette.'); return; }
-            const result=await p.vibrationActuator.playEffect('dual-rumble',{duration:200,strongMagnitude:.3,weakMagnitude:.3});
+            const result=await p.vibrationActuator.playEffect('dual-rumble',{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100});
             toast.show(result==='complete' ? 'Commande de vibration terminée — confirmez physiquement la sensation.' : 'Vibration interrompue ou non disponible.');
           } catch { toast.error('Vibration non disponible.'); }
         }}>Tester les vibrations</button>

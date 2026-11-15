@@ -1,3 +1,4 @@
+import { choose, adjust } from "./settings-helpers";
 import { test, expect, type Page } from "@playwright/test";
 async function enter(page: Page) {
   await page.goto("/");
@@ -85,17 +86,19 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await expect(page.getByText("J2 : appuyez")).toHaveCount(0);
-  await page.getByRole("button", { name: /J2 · Xbox/ }).click();
-  await page.getByRole("button", { name: /Profil du joueur/ }).click();
+  await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
+  await choose(page,/Profil du joueur/,"Slyker");
   await expect(
     page.getByRole("button", { name: /Profil du joueur/ }),
   ).toContainText("Slyker");
-  await page.getByRole("button", { name: /Zone morte individuelle/ }).click();
+  await page.getByRole('button',{name:'Sticks',exact:true}).click();
+  await adjust(page,/Zone morte individuelle/,'60');
   await expect(
     page.getByRole("button", { name: /Zone morte individuelle/ }),
   ).toContainText("60");
-  await page.getByRole("button", { name: /Contrôle des menus/ }).click();
-  await expect(page.getByRole("button", { name: /J2 · Xbox/ })).toContainText(
+  await page.getByRole('button',{name:'Joueur',exact:true}).click();
+  await choose(page,/Contrôle des menus/,/J2 · Xbox/);
+  await expect(page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ })).toContainText(
     "Hôte",
   );
   await page.evaluate(() => {
@@ -108,14 +111,14 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
   await expect(page.getByText("Hôte déconnecté :")).toBeVisible();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
-  await page.getByRole("button", { name: /J2 · Xbox/ }).click();
+  await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
   await expect(
     page.getByRole("button", { name: /Profil du joueur/ }),
   ).toContainText("Slyker");
-  await expect(
-    page.getByRole("button", { name: /Zone morte individuelle/ }),
-  ).toContainText("60");
-  await expect(page.getByText("Vibrations non exposées")).toBeVisible();
+  await page.getByRole('button',{name:'Sticks',exact:true}).click();
+  await expect(page.getByRole('button',{name:/Zone morte individuelle/})).toContainText('60');
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await expect(page.getByText('Vibrations non exposées')).toBeVisible();
 });
 test("fullscreen hero return and settings navigation stay visible", async ({
   page,
@@ -150,7 +153,7 @@ test("3D models follow live input; calibration and player settings survive reloa
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: /J2 · Xbox/ }).click();
+  await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
   const canvas = page.locator(".controller-webgl canvas");
   await expect(canvas).toBeVisible();
   const before = await canvas.screenshot();
@@ -162,11 +165,13 @@ test("3D models follow live input; calibration and player settings survive reloa
     .poll(async () => !(await canvas.screenshot()).equals(before))
     .toBe(true);
   await expect(page.getByText("Axes : 0.12")).toBeVisible();
-  await page.getByRole("button", { name: /Compenser le drift/ }).click();
+  await page.getByRole('button',{name:'Sticks',exact:true}).click();
+  await page.getByRole('button',{name:/Compenser le drift/}).click();
   await expect(
     page.getByRole("button", { name: /Réinitialiser le centre/ }),
   ).toContainText("0.12 · 0.08");
-  await page.getByRole("button", { name: /Profil du joueur/ }).click();
+  await page.getByRole('button',{name:'Joueur',exact:true}).click();
+  await choose(page,/Profil du joueur/,'Slyker');
   await page.reload();
   await page.getByRole("button", { name: "Passer l’introduction" }).click();
   await page.getByRole("button", { name: /Slyker/ }).click();
@@ -177,10 +182,12 @@ test("3D models follow live input; calibration and player settings survive reloa
     .click();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
-  await page.getByRole("button", { name: /J2 · Xbox/ }).click();
+  await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
+  await page.getByRole('button',{name:'Sticks',exact:true}).click();
   await expect(
     page.getByRole("button", { name: /Réinitialiser le centre/ }),
   ).toContainText("0.12 · 0.08");
+  await page.getByRole('button',{name:'Joueur',exact:true}).click();
   await expect(
     page.getByRole("button", { name: /Profil du joueur/ }),
   ).toContainText("Slyker");

@@ -16,6 +16,9 @@ export interface ControllerConfig {
   axisY: number;
   scrollAxis: number;
   vibration: boolean;
+  rumbleStrength: number;
+  rumbleDuration: number;
+  navigationHaptics: number;
   buttonMap: Preferences["buttonMap"];
 }
 export interface Controller {
@@ -58,6 +61,9 @@ function defaults(): ControllerConfig {
     centerX: 0,
     centerY: 0,
     vibration: true,
+    rumbleStrength: 30,
+    rumbleDuration: 200,
+    navigationHaptics: 15,
   };
 }
 function restored(player: number): ControllerConfig {
@@ -79,6 +85,9 @@ function restored(player: number): ControllerConfig {
     ["axisX", 0, 7],
     ["axisY", 0, 7],
     ["scrollAxis", 0, 7],
+    ["rumbleStrength", 0, 100],
+    ["rumbleDuration", 100, 1000],
+    ["navigationHaptics", 0, 50],
   ] as const)
     if (Number.isFinite(saved[k]))
       base[k] = Math.max(lo, Math.min(hi, saved[k]));
@@ -174,7 +183,7 @@ export const controllers = {
   },
   update(index: number, patch: Partial<ControllerConfig>) {
     const c = state.pads.find((p) => p.index === index && p.connected);
-    if (!c) return;
+    if (!c) return false;
     const next = { ...c.config, ...patch };
     const saved = { ...slots, [c.player]: next };
     try {
@@ -182,8 +191,10 @@ export const controllers = {
       slots = saved;
       c.config = next;
       publish();
+      return true;
     } catch {
       toast.error("Réglage non enregistré. Stockage indisponible.");
+      return false;
     }
   },
 };

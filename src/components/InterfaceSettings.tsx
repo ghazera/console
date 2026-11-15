@@ -1,0 +1,167 @@
+import { useState } from "react";
+import type { AppCtx } from "../ctx";
+import { preferences, usePreferences, type Preferences } from "../preferences";
+import {
+  SettingChoice,
+  SettingRange,
+  SettingRow,
+  SettingsTabs,
+} from "./SettingControls";
+import { SaverPreview } from "./SaverPreview";
+import { AudioOutputSettings } from "./AudioOutputSettings";
+import { saverThemes } from "../saverThemes";
+export function InterfaceSettings({
+  ctx,
+  fullscreen,
+  onFullscreen,
+  onBoot,
+}: {
+  ctx: AppCtx;
+  fullscreen: boolean;
+  onFullscreen: () => void;
+  onBoot: () => void;
+}) {
+  const p = usePreferences();
+  const [section, setSection] = useState(0);
+  const toggle = (
+    label: string,
+    key: keyof Preferences,
+    yes = "Activée",
+    no = "Désactivée",
+  ) => (
+    <SettingChoice
+      label={label}
+      value={p[key] as boolean}
+      options={[
+        { value: true, label: yes },
+        { value: false, label: no },
+      ]}
+      onChange={(v) => preferences.set({ [key]: v })}
+    />
+  );
+  const range = (
+    label: string,
+    key: keyof Preferences,
+    min: number,
+    max: number,
+    step: number,
+    unit: string,
+  ) => (
+    <SettingRange
+      label={label}
+      value={p[key] as number}
+      min={min}
+      max={max}
+      step={step}
+      unit={unit}
+      onChange={(v) => preferences.set({ [key]: v })}
+    />
+  );
+  return (
+    <>
+      <SettingsTabs
+        labels={["Apparence", "Musique & audio", "Écran de veille"]}
+        active={section}
+        onChange={setSection}
+      />
+      <div key={section} className="settings-content">
+        {section === 0 && (
+          <>
+            <p className="muted">
+              Des mouvements doux, des choix lisibles. Chaque modification peut
+              être annulée avant application.
+            </p>
+            {toggle("Introduction au démarrage", "intro", "Activée", "Courte")}
+            <SettingRow
+              label="Revoir l’introduction"
+              value="Lancer"
+              onClick={onBoot}
+            />
+            {toggle(
+              "Réduire les mouvements",
+              "reducedMotion",
+              "Oui",
+              "Selon le système",
+            )}
+            {toggle("Éclairage d’ambiance", "effects", "Activé", "Discret")}
+            <SettingRow
+              label="Affichage"
+              value={fullscreen ? "Quitter le plein écran" : "Plein écran"}
+              onClick={onFullscreen}
+            />
+          </>
+        )}
+        {section === 1 && (
+          <>
+            <h3>Musique de la console</h3>
+            {toggle("Musique", "musicEnabled")}
+            {range("Volume accueil", "homeMusicVolume", 0, 100, 5, " %")}
+            {range("Volume veille", "saverMusicVolume", 0, 100, 5, " %")}
+            {range("Durée des fondus musicaux", "musicFade", 0.5, 5, 0.5, " s")}
+            {range("Silence entre musiques", "musicGap", 0, 3, 0.1, " s")}
+            <p className="muted">
+              Les musiques s’effacent pendant les jeux et les vidéos.
+            </p>
+            <h3>Sons de navigation</h3>
+            <SettingChoice
+              label="Sons d’interface"
+              value={ctx.settings.sound_enabled}
+              options={[
+                { value: true, label: "Activés" },
+                { value: false, label: "Désactivés" },
+              ]}
+              onChange={(v) => ctx.saveSettings(ctx.settings.rawg_api_key, v)}
+            />
+            {range("Volume des sons", "volume", 0, 100, 5, " %")}
+            <AudioOutputSettings />
+          </>
+        )}
+        {section === 2 && (
+          <>
+            <SettingChoice
+              label="Ambiance"
+              value={p.saverTheme}
+              options={saverThemes.map((theme, value) => ({
+                value,
+                label: theme.name,
+                visual: <SaverPreview theme={value} />,
+                description: theme.description,
+              }))}
+              onChange={(saverTheme) => preferences.set({ saverTheme })}
+            />
+            <div className="current-saver">
+              <SaverPreview theme={p.saverTheme} />
+              <div>
+                <h3>{saverThemes[p.saverTheme].name}</h3>
+                <p>Un aperçu de votre ambiance avec les réglages actuels.</p>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    window.dispatchEvent(new Event("homeconsole:saver-preview"))
+                  }
+                >
+                  Aperçu de veille
+                </button>
+              </div>
+            </div>
+            {toggle("Veille automatique", "saverEnabled")}
+            <SettingChoice
+              label="Délai de veille"
+              value={p.saverDelay}
+              options={[1, 5, 10, 30].map((value) => ({
+                value,
+                label: `${value} min`,
+              }))}
+              onChange={(saverDelay) => preferences.set({ saverDelay })}
+            />
+            {range("Maintien pour sortir", "saverHold", 1, 3, 0.5, " s")}
+            {toggle("Animation de veille", "saverAnimation")}
+            {range("Vitesse de veille", "saverSpeed", 0.5, 2, 0.5, "×")}
+            {range("Luminosité de veille", "saverBrightness", 20, 100, 5, " %")}
+            {toggle("Horloge de veille", "saverClock", "Visible", "Masquée")}
+          </>
+        )}
+      </div>
+    </>
+  );
+}

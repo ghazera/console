@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "../toast";
 import { preferences } from "../preferences";
+import { audioOutput } from "../audioOutput";
 import ambient from "../../music/consoleambient.mp3?url";
 import sleepOne from "../../music/veille01.mp3?url";
 import sleepTwo from "../../music/veille02.mp3?url";
@@ -15,6 +16,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     audio.preload = "none";
     audio.volume = 0;
     document.body.append(audio);
+    const output=audioOutput.attach(audio);
     let disposed = false, unlocked = true, pendingPlay = false;
     let index = 0, previousSleep = false, visitedSleep = false;
     let current = "", phase = "steady", phaseStart = performance.now(), from = 0, target = 0;
@@ -24,7 +26,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
       const token = generation;
       pendingPlay = true;
       audio.volume = 0;
-      void audio.play().then(() => {
+      void output.ready.then(() => {if(!disposed && token===generation) return audio.play();}).then(() => {
         if (disposed || token !== generation) return;
         audio.dataset.state = "playing";
         phase = "in"; phaseStart = performance.now(); from = 0;
@@ -75,6 +77,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     }, 50);
     return () => {
       disposed = true; generation++; clearInterval(timer); audio.pause(); audio.removeAttribute("src"); audio.load(); audio.remove();
+      output.detach();
       window.removeEventListener("keydown", unlock, true); window.removeEventListener("pointerdown", unlock, true);
       window.removeEventListener("homeconsole:interaction", unlock);
     };

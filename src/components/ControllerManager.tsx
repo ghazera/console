@@ -1,34 +1,64 @@
 import { ControllerTester } from "./ControllerTester";
-import type { Controller } from "../controllers";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import {
   controllers,
   useControllers,
   type ControllerConfig,
+  type Controller,
 } from "../controllers";
 import type { AppCtx } from "../ctx";
 import { toast } from "../toast";
 import { detectPadKind } from "../useConsoleInput";
+import {
+  SettingChoice,
+  SettingRange,
+  SettingRow,
+  SettingsTabs,
+} from "./SettingControls";
+import { NativeControllerPower } from "./NativeControllerPower";
+import { AudioOutputSettings } from "./AudioOutputSettings";
 const ControllerScene = lazy(() => import("./ControllerScene"));
+const colors = [
+  ["#b9ee64", "Vert aurore"],
+  ["#79bfff", "Bleu glacier"],
+  ["#ff8eb0", "Rose nébuleuse"],
+  ["#f6c66a", "Ambre"],
+  ["#b89aff", "Violet"],
+  ["#eeeeee", "Blanc"],
+];
+const actionNames: Record<string, string> = {
+  confirm: "Confirmer",
+  back: "Retour",
+  erase: "Effacer",
+  menu: "Options",
+  prev: "Onglet précédent",
+  next: "Onglet suivant",
+  home: "Menu rapide",
+  up: "Haut",
+  down: "Bas",
+  left: "Gauche",
+  right: "Droite",
+};
 export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   const state = useControllers();
-  const [testing, setTesting] = useState<Controller | null>(null);
+  const [testing, setTesting] = useState<Controller | null>(null),
+    [selected, select] = useState<number | null>(null),
+    [section, setSection] = useState(0),
+    [angle, rotate] = useState(0);
   const closeTest = useCallback(() => setTesting(null), []);
   useEffect(() => () => controllers.pair(null), []);
-  const [selected, select] = useState<number | null>(null);
-  const [angle, rotate] = useState(0);
+  const c =
+    state.pads.find((p) => p.index === selected && p.connected) ??
+    state.pads.find((p) => p.connected);
   const [live, setLive] = useState<{
     axes: number[];
     buttons: number[];
     rumble: boolean;
   }>({ axes: [], buttons: [], rumble: false });
-  const c =
-    state.pads.find((p) => p.index === selected && p.connected) ??
-    state.pads.find((p) => p.connected);
   useEffect(() => {
     const timer = setInterval(() => {
       const p = Array.from(navigator.getGamepads?.() ?? []).find(
-        (p) => p && p.index === c?.index && p.connected,
+        (p) => p && p.index === c?.index && p.id === c?.name && p.connected,
       );
       setLive({
         axes: p ? [...p.axes] : [],
@@ -37,42 +67,120 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
       });
     }, 50);
     return () => clearInterval(timer);
-  }, [c?.index]);
-  const update = (patch: Partial<ControllerConfig>) => {
-    if (c) controllers.update(c.index, patch);
-  };
-  const row = (label: string, value: string, action: () => void) => (
-    <button className="setting-row" onClick={action}>
-      <strong>{label}</strong>
-      <b>{value}</b>
-    </button>
+  }, [c?.index, c?.name]);
+  const update = (patch: Partial<ControllerConfig>) =>
+    c ? controllers.update(c.index, patch) : false;
+  const range = (
+    label: string,
+    key: keyof ControllerConfig,
+    min: number,
+    max: number,
+    step: number,
+    unit: string,
+  ) => (
+    <SettingRange
+      label={label}
+      value={c!.config[key] as number}
+      min={min}
+      max={max}
+      step={step}
+      unit={unit}
+      onChange={(v) => update({ [key]: v })}
+    />
   );
+  const toggle = (
+    label: string,
+    key: "invertX" | "invertY" | "vibration",
+    yes = "Oui",
+    no = "Non",
+  ) => (
+    <SettingChoice
+      label={label}
+      value={c!.config[key]}
+      options={[
+        { value: true, label: yes },
+        { value: false, label: no },
+      ]}
+      onChange={(v) => update({ [key]: v })}
+    />
+  );
+  const buttonNames =
+    detectPadKind(c?.name ?? "") === "playstation"
+      ? [
+          "Croix",
+          "Rond",
+          "Carré",
+          "Triangle",
+          "L1",
+          "R1",
+          "L2",
+          "R2",
+          "Share / Create",
+          "Options",
+          "L3",
+          "R3",
+          "Haut",
+          "Bas",
+          "Gauche",
+          "Droite",
+          "PS",
+          "Pavé tactile",
+        ]
+      : [
+          "A",
+          "B",
+          "X",
+          "Y",
+          "LB",
+          "RB",
+          "LT",
+          "RT",
+          "View",
+          "Menu",
+          "Stick gauche",
+          "Stick droit",
+          "Haut",
+          "Bas",
+          "Gauche",
+          "Droite",
+          "Xbox",
+        ];
   return (
     <div className="controller-manager">
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
       <p className="muted">
-        Seule la manette hôte contrôle les menus. Le clavier reste disponible.
+        Choisissez une manette, puis un réglage. Seule la manette hôte pilote
+        les menus.
       </p>
       {state.host === null && (
         <p role="status">
           Hôte déconnecté : choisissez une manette pour reprendre les menus.
         </p>
       )}
-      <div className="controller-list">
+      <div className="device-cards">
         {state.pads.map((p) => (
           <button
+            className="device-card"
             key={`${p.index}:${p.name}`}
-            className="btn"
             disabled={!p.connected}
-            onClick={() => select(p.index)}
             aria-pressed={c === p}
+            onClick={() => select(p.index)}
           >
-            J{p.player} · {p.name} ·{" "}
-            {p.connected
-              ? state.host === p.index
-                ? "Hôte"
-                : "Secondaire"
-              : "Déconnectée"}
+            <span className="player-dot" style={{ background: p.config.color }}>
+              J{p.player}
+            </span>
+            <span>
+              <strong>
+                J{p.player} · {p.name}
+              </strong>
+              <small>
+                {p.connected
+                  ? state.host === p.index
+                    ? "Hôte"
+                    : "Secondaire"
+                  : "Déconnectée"}
+              </small>
+            </span>
           </button>
         ))}
       </div>
@@ -81,7 +189,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           Aucune manette navigateur. Appuyez sur un bouton pour la réveiller.
         </p>
       )}
-      <div className="controller-list">
+      <div className="pairing-strip">
+        <span>Associer un joueur</span>
         {[1, 2, 3, 4].map((player) => (
           <button
             className="btn"
@@ -93,7 +202,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
         ))}
       </div>
       {state.pairing !== null && (
-        <div role="status">
+        <div role="status" className="pairing-callout">
           <p>
             J{state.pairing} : appuyez sur un bouton de la manette à associer.
           </p>
@@ -102,238 +211,324 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </button>
         </div>
       )}
-      <p className="muted">
-        Les profils et réglages des joueurs sont conservés. Après reconnexion,
-        réassociez par un bouton : le navigateur ne fournit pas de numéro de
-        série fiable.
-      </p>
       {c && (
-        <>
-          <h3>
-            J{c.player} · {detectPadKind(c.name)} ·{" "}
-            {ctx.profiles.find((p) => p.id === c.config.profile)?.name ??
-              "Invité"}
-          </h3>
-          <button className="btn accent" onClick={() => { controllers.pair(null); setTesting({...c}); }}>Tester la manette</button>
-          {!testing && <Suspense fallback={<p>Chargement du modèle…</p>}>
-            <ControllerScene
-              kind={detectPadKind(c.name)}
-              name={c.name}
-              axes={live.axes}
-              buttons={live.buttons}
-              angle={angle}
-              color={c.config.color}
-              deadzone={c.config.deadzone}
-            />
-          </Suspense>}
-          <div className="controller-list">
-            <button className="btn" onClick={() => rotate(angle - 15)}>
-              Tourner à gauche
-            </button>
-            <button className="btn" onClick={() => rotate(angle + 15)}>
-              Tourner à droite
-            </button>
-            <button className="btn" onClick={() => rotate(0)}>
-              Recentrer la vue
-            </button>
-          </div>
-          <p className="muted">
-            Axes : {live.axes.map((v) => v.toFixed(2)).join(" · ")}
-          </p>
-          <div className="axis-plots">
-            {[0, 1].map((i) => (
-              <figure key={i}>
-                <svg
-                  viewBox="0 0 100 100"
-                  role="img"
-                  aria-label={`Stick ${i ? "droit" : "gauche"}, zone morte et position`}
-                >
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="45"
-                    fill="#10191e"
-                    stroke="#65727a"
-                  />
-                  <path d="M5 50H95M50 5V95" stroke="#65727a" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r={c.config.deadzone * 45}
-                    fill="#b9ee6422"
-                    stroke={c.config.color}
-                  />
-                  <circle
-                    cx={50 + (live.axes[i * 2] ?? 0) * 43}
-                    cy={50 + (live.axes[i * 2 + 1] ?? 0) * 43}
-                    r="4"
-                    fill={c.config.color}
-                  />
-                </svg>
-                <figcaption>Stick {i ? "droit" : "gauche"}</figcaption>
-              </figure>
-            ))}
-          </div>
-          <div className="trigger-values">
-            {[6, 7].map((b, i) => (
-              <label key={b}>
-                {i ? "RT / R2" : "LT / L2"}{" "}
-                <meter min="0" max="1" value={live.buttons[b] ?? 0} />
-                {(live.buttons[b] ?? 0).toFixed(2)}
-              </label>
-            ))}
-          </div>
-          {row(
-            "Contrôle des menus",
-            state.host === c.index ? "Hôte" : "Secondaire",
-            () => controllers.host(c.index),
-          )}
-          {row(
-            "Profil du joueur",
-            ctx.profiles.find((p) => p.id === c.config.profile)?.name ??
-              "Invité",
-            () => {
-              const ids = ["", ...ctx.profiles.map((p) => p.id)];
-              update({
-                profile: ids[(ids.indexOf(c.config.profile) + 1) % ids.length],
-              });
-            },
-          )}
-          {row("Couleur du joueur", c.config.color, () => {
-            const colors = ["#b9ee64", "#79bfff", "#ff8eb0", "#f6c66a"];
-            update({
-              color:
-                colors[(colors.indexOf(c.config.color) + 1) % colors.length],
-            });
-          })}
-          {row(
-            "Zone morte individuelle",
-            `${Math.round(c.config.deadzone * 100)} %`,
-            () =>
-              update({
-                deadzone:
-                  c.config.deadzone >= 0.7
-                    ? 0.1
-                    : Math.round((c.config.deadzone + 0.1) * 10) / 10,
-              }),
-          )}
-          {row("Sensibilité", `${c.config.sensitivity.toFixed(2)}×`, () =>
-            update({
-              sensitivity:
-                c.config.sensitivity >= 2 ? 0.5 : c.config.sensitivity + 0.25,
-            }),
-          )}
-          {row(
-            "Inverser horizontalement",
-            c.config.invertX ? "Oui" : "Non",
-            () => update({ invertX: !c.config.invertX }),
-          )}
-          {row("Inverser verticalement", c.config.invertY ? "Oui" : "Non", () =>
-            update({ invertY: !c.config.invertY }),
-          )}
-          {row("Compenser le drift", "Calibrer au repos", () => {
-            const x = live.axes[c.config.axisX] ?? 0,
-              y = live.axes[c.config.axisY] ?? 0;
-            if (Math.max(Math.abs(x), Math.abs(y)) > 0.3) {
-              toast.error("Relâchez le stick avant de calibrer.");
-              return;
-            }
-            update({ centerX: x, centerY: y });
-            toast.show("Centre du stick enregistré");
-          })}
-          <p className="muted">
-            Relâchez le stick gauche avant la calibration. Le cercle indique la
-            zone morte ; la compensation ne modifie pas les données matérielles.
-          </p>
-          {row(
-            "Réinitialiser le centre",
-            `${c.config.centerX.toFixed(2)} · ${c.config.centerY.toFixed(2)}`,
-            () => update({ centerX: 0, centerY: 0 }),
-          )}
-          {row("Délai individuel", `${c.config.repeatDelay} ms`, () =>
-            update({
-              repeatDelay:
-                c.config.repeatDelay >= 600 ? 200 : c.config.repeatDelay + 50,
-            }),
-          )}
-          {row("Répétition individuelle", `${c.config.repeatRate} ms`, () =>
-            update({
-              repeatRate:
-                c.config.repeatRate >= 240 ? 80 : c.config.repeatRate + 20,
-            }),
-          )}
-          <h3>Mapping individuel</h3>
-          {Object.entries(c.config.buttonMap).map(([action, index]) => (
-            <div key={action}>
-              {row(action, `Bouton ${index}`, () => {
-                const map = { ...c.config.buttonMap };
-                const next = (index + 1) % Math.max(18, live.buttons.length);
-                const other = Object.keys(map).find(
-                  (k) => map[k as keyof typeof map] === next,
-                ) as keyof typeof map | undefined;
-                if (other) map[other] = index;
-                map[action as keyof typeof map] = next;
-                update({ buttonMap: map });
-              })}
-            </div>
-          ))}
-          {(["axisX", "axisY", "scrollAxis"] as const).map((axis, i) => (
-            <div key={axis}>
-              {row(
-                ["Axe horizontal", "Axe vertical", "Axe de défilement"][i],
-                String(c.config[axis]),
-                () =>
-                  update({
-                    [axis]:
-                      (c.config[axis] + 1) % Math.max(1, live.axes.length),
-                  }),
-              )}
-            </div>
-          ))}
-          {live.rumble ? (
-            <>
-              {row(
-                "Vibrations",
-                c.config.vibration ? "Autorisées" : "Désactivées",
-                () => update({ vibration: !c.config.vibration }),
-              )}
-              <button
-                className="btn"
-                disabled={!c.config.vibration}
-                onClick={async () => {
-                  try {
-                    const p = navigator.getGamepads()[c.index];
-                    const result = await p?.vibrationActuator?.playEffect(
-                      "dual-rumble",
-                      {
-                        duration: 200,
-                        strongMagnitude: 0.3,
-                        weakMagnitude: 0.3,
-                      },
-                    );
-                    if (result !== "complete")
-                      toast.error(
-                        "Vibration interrompue ou non prise en charge.",
-                      );
-                  } catch {
-                    toast.error("Vibration non disponible.");
-                  }
-                }}
-              >
-                Tester les vibrations
+        <div className="controller-workspace" key={`${c.index}:${c.name}`}>
+          <aside className="controller-showcase">
+            <h3>
+              J{c.player} ·{" "}
+              {ctx.profiles.find((p) => p.id === c.config.profile)?.name ??
+                "Invité"}
+            </h3>
+            {!testing && (
+              <Suspense fallback={<p>Chargement du modèle…</p>}>
+                <ControllerScene
+                  kind={detectPadKind(c.name)}
+                  name={c.name}
+                  axes={live.axes}
+                  buttons={live.buttons}
+                  angle={angle}
+                  color={c.config.color}
+                  deadzone={c.config.deadzone}
+                />
+              </Suspense>
+            )}
+            <div className="controller-list">
+              <button className="btn" onClick={() => rotate(angle - 15)}>
+                Tourner à gauche
               </button>
-            </>
-          ) : (
-            <p>Vibrations non exposées par cette manette.</p>
-          )}
-        </>
+              <button className="btn" onClick={() => rotate(angle + 15)}>
+                Tourner à droite
+              </button>
+              <button className="btn" onClick={() => rotate(0)}>
+                Recentrer la vue
+              </button>
+            </div>
+            <button
+              className="btn accent test-launch"
+              onClick={() => {
+                controllers.pair(null);
+                setTesting({ ...c });
+              }}
+            >
+              Tester la manette
+            </button>
+            <p className="muted">
+              Un espace isolé pour tester tous les boutons, sticks et gâchettes
+              sans quitter ce menu.
+            </p>
+            <p className="muted">
+              Axes : {live.axes.map((v) => v.toFixed(2)).join(" · ")}
+            </p>
+          </aside>
+          <div className="controller-config">
+            <SettingsTabs
+              labels={["Joueur", "Sticks", "Touches", "Matériel"]}
+              active={section}
+              onChange={setSection}
+            />
+            <div className="settings-content" key={section}>
+              {section === 0 && (
+                <>
+                  <SettingChoice
+                    label="Contrôle des menus"
+                    value={state.host ?? -1}
+                    options={[
+                      ...(state.host === null
+                        ? [{ value: -1, label: "Aucun hôte" }]
+                        : []),
+                      ...state.pads
+                        .filter((p) => p.connected)
+                        .map((p) => ({
+                          value: p.index,
+                          label: `J${p.player} · ${p.name}`,
+                        })),
+                    ]}
+                    onChange={(index) => {
+                      if (index >= 0) controllers.host(index);
+                    }}
+                    note="Choisissez explicitement la manette qui pilote HomeConsole."
+                  />
+                  <SettingChoice
+                    label="Profil du joueur"
+                    value={c.config.profile}
+                    options={[
+                      { value: "", label: "Invité" },
+                      ...ctx.profiles.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        visual: (
+                          <span className="profile-choice-avatar">
+                            {p.name[0]}
+                          </span>
+                        ),
+                      })),
+                    ]}
+                    onChange={(profile) => update({ profile })}
+                  />
+                  <SettingChoice
+                    label="Couleur du joueur"
+                    value={c.config.color}
+                    options={(colors.some(([value]) => value === c.config.color)
+                      ? colors
+                      : [...colors, [c.config.color, "Couleur actuelle"]]
+                    ).map(([value, label]) => ({
+                      value,
+                      label,
+                      visual: (
+                        <span
+                          className="color-choice-swatch"
+                          style={{ background: value }}
+                        />
+                      ),
+                    }))}
+                    onChange={(color) => update({ color })}
+                    note="Couleur dans l’interface. Elle ne commande pas les LED de la manette."
+                  />
+                  <p className="muted">
+                    Ces préférences restent liées au joueur. Après reconnexion,
+                    réassociez la manette : son nom n’est pas un numéro de
+                    série.
+                  </p>
+                </>
+              )}
+              {section === 1 && (
+                <>
+                  <SettingRange
+                    label="Zone morte individuelle"
+                    value={Math.round(c.config.deadzone * 100)}
+                    min={10}
+                    max={80}
+                    step={5}
+                    unit=" %"
+                    onChange={(v) => update({ deadzone: v / 100 })}
+                  />
+                  {range("Sensibilité", "sensitivity", 0.5, 2, 0.05, "×")}
+                  {toggle("Inverser horizontalement", "invertX")}
+                  {toggle("Inverser verticalement", "invertY")}
+                  <SettingRow
+                    label="Compenser le drift"
+                    value="Calibrer au repos"
+                    onClick={() => {
+                      const x = live.axes[c.config.axisX] ?? 0,
+                        y = live.axes[c.config.axisY] ?? 0;
+                      if (Math.max(Math.abs(x), Math.abs(y)) > 0.3) {
+                        toast.error("Relâchez le stick avant de calibrer.");
+                        return;
+                      }
+                      if (update({ centerX: x, centerY: y }))
+                        toast.show("Centre du stick enregistré");
+                    }}
+                  />
+                  <SettingRow
+                    label="Réinitialiser le centre"
+                    value={`${c.config.centerX.toFixed(2)} · ${c.config.centerY.toFixed(2)}`}
+                    onClick={() => {
+                      update({ centerX: 0, centerY: 0 });
+                    }}
+                  />
+                  {range(
+                    "Délai individuel",
+                    "repeatDelay",
+                    150,
+                    1000,
+                    50,
+                    " ms",
+                  )}
+                  {range(
+                    "Répétition individuelle",
+                    "repeatRate",
+                    60,
+                    500,
+                    20,
+                    " ms",
+                  )}
+                  <p className="muted">
+                    Ces réglages corrigent la navigation de HomeConsole, pas les
+                    entrées des jeux externes.
+                  </p>
+                </>
+              )}
+              {section === 2 && (
+                <>
+                  <p className="muted">
+                    Choisissez une touche pour chaque commande. Une touche déjà
+                    attribuée échange sa commande avec la précédente.
+                  </p>
+                  {Object.entries(c.config.buttonMap).map(([action, index]) => (
+                    <SettingChoice
+                      key={action}
+                      label={actionNames[action]}
+                      value={index}
+                      options={Array.from(
+                        { length: Math.max(18, live.buttons.length) },
+                        (_, value) => ({
+                          value,
+                          label: `${buttonNames[value] ?? "Bouton"} · ${value}`,
+                        }),
+                      )}
+                      onChange={(next) => {
+                        const map = { ...c.config.buttonMap };
+                        const other = Object.keys(map).find(
+                          (k) => map[k as keyof typeof map] === next,
+                        ) as keyof typeof map | undefined;
+                        if (other) map[other] = index;
+                        map[action as keyof typeof map] = next;
+                        return update({ buttonMap: map });
+                      }}
+                    />
+                  ))}
+                  {(["axisX", "axisY", "scrollAxis"] as const).map(
+                    (axis, i) => (
+                      <SettingChoice
+                        key={axis}
+                        label={
+                          [
+                            "Axe horizontal",
+                            "Axe vertical",
+                            "Axe de défilement",
+                          ][i]
+                        }
+                        value={c.config[axis]}
+                        options={Array.from(
+                          {
+                            length: Math.max(
+                              c.config[axis] + 1,
+                              live.axes.length,
+                              1,
+                            ),
+                          },
+                          (_, value) => ({ value, label: `Axe ${value}` }),
+                        )}
+                        onChange={(v) => update({ [axis]: v })}
+                      />
+                    ),
+                  )}
+                </>
+              )}
+              {section === 3 && (
+                <>
+                  <h3>Vibrations</h3>
+                  {live.rumble ? (
+                    <>
+                      {range("Retour haptique des menus", "navigationHaptics", 0, 50, 5, " %")}
+                      {toggle(
+                        "Vibrations",
+                        "vibration",
+                        "Autorisées",
+                        "Désactivées",
+                      )}
+                      {range(
+                        "Intensité du test",
+                        "rumbleStrength",
+                        0,
+                        100,
+                        5,
+                        " %",
+                      )}
+                      {range(
+                        "Durée du test",
+                        "rumbleDuration",
+                        100,
+                        1000,
+                        100,
+                        " ms",
+                      )}
+                      <button
+                        className="btn"
+                        disabled={!c.config.vibration}
+                        onClick={async () => {
+                          try {
+                            const p = Array.from(navigator.getGamepads()).find(
+                              (p) =>
+                                p?.index === c.index &&
+                                p.id === c.name &&
+                                p.connected,
+                            );
+                            if (!p?.vibrationActuator) throw new Error();
+                            const result = await p.vibrationActuator.playEffect(
+                              "dual-rumble",
+                              {
+                                duration: c.config.rumbleDuration,
+                                strongMagnitude: c.config.rumbleStrength / 100,
+                                weakMagnitude: c.config.rumbleStrength / 100,
+                              },
+                            );
+                            toast.show(
+                              result === "complete"
+                                ? "Commande terminée — confirmez physiquement la vibration."
+                                : "Vibration interrompue ou non disponible.",
+                            );
+                          } catch {
+                            toast.error("Vibration non disponible.");
+                          }
+                        }}
+                      >
+                        Tester les vibrations
+                      </button>
+                    </>
+                  ) : (
+                    <p>
+                      Vibrations non exposées par cette manette dans cette
+                      fenêtre.
+                    </p>
+                  )}
+                  <NativeControllerPower />
+                  <div className="capability-note">
+                    <h3>LED et mouvements</h3>
+                    <p>
+                      Les LED matérielles et le gyroscope ne sont pas pilotés
+                      par cette intégration. La couleur du joueur est uniquement
+                      visuelle.
+                    </p>
+                  </div>
+                  <AudioOutputSettings />
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
-      <p className="muted">
-        LED matérielle, Bluetooth, HID et manette virtuelle : intégration native
-        requise. La couleur ci-dessus concerne uniquement l’interface. Un
-        périphérique virtuel peut masquer son origine : choisissez explicitement
-        l’hôte.
-      </p>
+      {!c && <NativeControllerPower />}
     </div>
   );
 }

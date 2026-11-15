@@ -1,5 +1,6 @@
 import type { NavAction } from "./navBus";
 import { useSyncExternalStore } from "react";
+import { saverThemes } from "./saverThemes";
 
 export interface Preferences {
   saverEnabled: boolean;
@@ -87,7 +88,7 @@ function read(): Preferences {
       if (typeof saved[key] === "boolean") result[key] = saved[key];
     for (const [key, min, max] of [
       ["saverDelay", 1, 30],
-      ["saverTheme", 0, 2],
+      ["saverTheme", 0, saverThemes.length - 1],
       ["saverSpeed", 0.5, 2],
       ["saverBrightness", 20, 100],
       ["homeMusicVolume", 0, 100],
@@ -108,6 +109,7 @@ function read(): Preferences {
     }
     if (typeof saved.primaryPad === "string")
       result.primaryPad = saved.primaryPad;
+    result.saverTheme = Math.floor(result.saverTheme);
     if (saved.sort === "recent" || saved.sort === "alpha")
       result.sort = saved.sort;
     const entries = Object.entries(saved.buttonMap ?? {});

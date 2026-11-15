@@ -1,3 +1,4 @@
+import { choose } from "./settings-helpers";
 import { test, expect, type Page } from "@playwright/test";
 
 async function enter(page: Page) {
@@ -162,7 +163,7 @@ test("controller only: profiles, shelf, tabs, grid, game options and quick guide
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: /Contrôle des menus/ }).click();
+  await choose(page,/Contrôle des menus/,/Sony DualSense/);
   await button(page, 1);
   await expect(page.locator(".glyph.a").first()).toHaveAttribute(
     "aria-label",
@@ -198,7 +199,7 @@ test("search, empty filters, profile creation through virtual keyboard and local
   await page
     .getByRole("button", { name: "Interface & son", exact: true })
     .click();
-  await page.getByRole("button", { name: /Réduire les mouvements/ }).click();
+  await choose(page, /Réduire les mouvements/, "Oui");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
@@ -426,10 +427,9 @@ test("custom controller mapping drives actual actions; physical text supports se
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: /^confirm Bouton 0/ }).click();
-  await expect(
-    page.getByRole("button", { name: /^confirm Bouton 1/ }),
-  ).toBeVisible();
+  await page.getByRole('button',{name:'Touches',exact:true}).click();
+  await choose(page, /^Confirmer /, 'B · 1');
+  await expect(page.getByRole('button',{name:/^Confirmer /})).toContainText('B · 1');
   await page
     .getByRole("button", { name: "Changer de profil", exact: true })
     .click();
@@ -470,11 +470,12 @@ test("failed preference persistence is reported and never presented as saved", a
   await page
     .getByRole("button", { name: "Interface & son", exact: true })
     .click();
-  await page.getByRole("button", { name: /Réduire les mouvements/ }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "system");
-  await expect(page.getByRole("status")).toContainText(
-    "n’a pas pu être sauvegardé",
-  );
+  await page.getByRole('button',{name:/Réduire les mouvements/}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Oui',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Appliquer',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-motion','system');
+  await expect(page.getByRole('status')).toContainText('n’a pas pu être enregistré');
+  await page.keyboard.press('Escape');
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
   await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
 });
@@ -510,7 +511,8 @@ test("interface audio follows focus and clicks, and respects mute", async ({
   await page
     .getByRole("button", { name: "Interface & son", exact: true })
     .click();
-  await page.getByRole("button", { name: /Sons d’interface/ }).click();
+  await page.getByRole('button',{name:'Musique & audio',exact:true}).click();
+  await choose(page,/Sons d’interface/,'Désactivés');
   await expect(
     page.getByRole("button", { name: /Sons d’interface/ }),
   ).toContainText("Désactivés");

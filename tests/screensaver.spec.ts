@@ -1,3 +1,4 @@
+import { choose } from "./settings-helpers";
 import { test, expect } from "@playwright/test";
 async function enter(page: import('@playwright/test').Page) {
   await page.addInitScript(() => localStorage.setItem('homeconsole.preferences.v1', JSON.stringify({intro:false, saverDelay:1})));
@@ -9,7 +10,8 @@ test('preview consumes wake, restores focus and persists settings', async ({page
   await enter(page);
   await page.getByRole('button', {name:'Réglages', exact:true}).click();
   await page.getByRole('button', {name:'Interface & son', exact:true}).click();
-  await page.getByRole('button', {name:/Ambiance Aurores/}).click();
+  await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
+  await choose(page,/Ambiance Aurores/,/Constellation/);
   const preview = page.getByRole('button', {name:/Aperçu de veille/});
   await preview.click();
   await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
@@ -79,6 +81,7 @@ test('controller hold wakes once, a short press and stick drift do not', async (
   await enter(page);
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
   await page.getByRole('button',{name:'Interface & son',exact:true}).click();
+  await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
   const preview = page.getByRole('button',{name:/Aperçu de veille/});
   await preview.click();
   const region = page.getByRole('region',{name:'Écran de veille'});

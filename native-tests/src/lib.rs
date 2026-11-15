@@ -11,6 +11,18 @@ pub mod scanner;
 mod tests {
     use super::*;
     #[test]
+    fn controller_battery_preserves_unknown_and_validates_measurements() {
+        use models::GamepadPower;
+        let old: models::GamepadInfo = serde_json::from_str(r#"{"id":1,"name":"Pad","is_connected":true}"#).unwrap();
+        assert_eq!(old.power, GamepadPower::Unknown);
+        assert_eq!(GamepadPower::measured(false, 0), GamepadPower::Discharging(0));
+        assert_eq!(GamepadPower::measured(true, 80), GamepadPower::Charging(80));
+        assert_eq!(GamepadPower::measured(false, 255), GamepadPower::Unknown);
+        assert_eq!(serde_json::to_value(GamepadPower::Charging(80)).unwrap(), serde_json::json!({"state":"charging","percent":80}));
+        assert_eq!(serde_json::to_value(GamepadPower::Wired).unwrap(), serde_json::json!({"state":"wired"}));
+        assert_eq!(serde_json::to_value(GamepadPower::Unknown).unwrap(), serde_json::json!({"state":"unknown"}));
+    }
+    #[test]
     fn scans_games_and_roms_but_excludes_installers() {
         let root = std::env::temp_dir().join(format!("scan-{}", models::gen_id()));
         std::fs::create_dir(&root).unwrap();

@@ -48,12 +48,13 @@ export const navBus = {
   },
   dispatch(a: NavAction) {
     window.dispatchEvent(new Event("homeconsole:interaction"));
-    if (idle.activity() || navBus._locked) return;
+    if (idle.activity() || navBus._locked) return false;
     sfx.unlock();
     if (a === "back") sfx.back();
     else if (a === "prev" || a === "next") sfx.tab();
     else if (a === "home" || a === "menu") sfx.open();
     (stack.at(-1)?.handler ?? fallback)(a);
+    return true;
   },
 };
 // Keep a stable subscription; polling data must never reorder the modal stack.

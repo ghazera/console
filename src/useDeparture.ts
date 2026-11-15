@@ -20,9 +20,15 @@ export function useDeparture(
       if (reducedMotion()) return;
       const source =
         root.closest<HTMLElement>(".modal-shade, .osk-overlay") ?? root;
+      // Transparent pages must never paint their old text over the next page.
+      // Only overlays (and the opaque boot) have a visual departure.
+      if (source === root && !source.classList.contains("boot")) return;
       const rect = source.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const clone = source.cloneNode(true) as HTMLElement;
+      // React can remove canvas children before the queued animation starts.
+      const scrollPositions = [source, ...source.querySelectorAll<HTMLElement>("*")]
+        .map(el => ({ top: el.scrollTop, left: el.scrollLeft }));
       // StrictMode replays effects without removing the DOM. Do not animate those cleanups.
       queueMicrotask(() => {
         if (root.isConnected) return;
@@ -53,14 +59,10 @@ export function useDeparture(
         });
         document.body.append(clone);
         // Preserve scrolled panels in their last visual position.
-        const originals = [
-          source,
-          ...source.querySelectorAll<HTMLElement>("*"),
-        ];
         [clone, ...clone.querySelectorAll<HTMLElement>("*")].forEach(
           (el, index) => {
-            el.scrollTop = originals[index].scrollTop;
-            el.scrollLeft = originals[index].scrollLeft;
+            el.scrollTop = scrollPositions[index]?.top ?? 0;
+            el.scrollLeft = scrollPositions[index]?.left ?? 0;
           },
         );
         const animation = clone.animate(

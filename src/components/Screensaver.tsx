@@ -27,7 +27,7 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
   const [time, setTime] = useState(() => new Date());
   useEffect(() => {
     const inhibited = () => blocked || idle.pending > 0 || document.hidden ||
-      !!document.querySelector('[role="dialog"], [aria-busy="true"]') ||
+      Array.from(document.querySelectorAll('[role="dialog"], [aria-busy="true"]')).some(el=>!el.closest('.departure')) ||
       Array.from(document.querySelectorAll("video")).some(v => !v.paused && !v.ended);
     const preview = () => { if (!inhibited()) setPhase("entering"); };
     const activity = (e: Event) => {

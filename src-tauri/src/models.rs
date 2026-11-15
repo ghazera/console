@@ -131,6 +131,27 @@ pub struct GamepadInfo {
     pub id: u64,
     pub name: String,
     pub is_connected: bool,
+    #[serde(default)]
+    pub power: GamepadPower,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(tag = "state", content = "percent", rename_all = "snake_case")]
+pub enum GamepadPower {
+    #[default]
+    Unknown,
+    Wired,
+    Discharging(u8),
+    Charging(u8),
+    Charged,
+}
+
+impl GamepadPower {
+    pub fn measured(charging: bool, percent: u8) -> Self {
+        // Invalid device data must never become a plausible battery reading.
+        if percent > 100 { return Self::Unknown; }
+        if charging { Self::Charging(percent) } else { Self::Discharging(percent) }
+    }
 }
 
 pub fn gen_id() -> String {

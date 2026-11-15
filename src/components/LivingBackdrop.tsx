@@ -2,12 +2,15 @@ import { useEffect, useRef } from "react";
 import { usePreferences } from "../preferences";
 import { drawLivingBackdrop } from "../livingBackdrop";
 
-/** One bounded canvas for the whole home, independent of artwork availability. */
-export function LivingBackdrop({ paused }: { paused: boolean }) {
+/** One continuous, bounded canvas across all routes, independent of artwork availability. */
+export function LivingBackdrop({ paused, page = 'home' }: { paused: boolean; page?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const targetHue = useRef(174);
   const elapsed = useRef(4);
   const prefs = usePreferences();
+  useEffect(() => {
+    if(page!=='home') window.dispatchEvent(new CustomEvent('homeconsole:ambience',{detail:({library:208,settings:185,add:260,detail:220} as Record<string,number>)[page]??174}));
+  },[page]);
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -69,5 +72,5 @@ export function LivingBackdrop({ paused }: { paused: boolean }) {
     };
   }, [paused, prefs.effects, prefs.reducedMotion]);
 
-  return <div className="living-backdrop" aria-hidden="true"><canvas ref={ref} /><div className="living-vignette" /></div>;
+  return <div className="living-backdrop" data-page={page} aria-hidden="true"><canvas ref={ref} /><div className="living-vignette" /></div>;
 }

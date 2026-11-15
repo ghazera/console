@@ -9,6 +9,7 @@ import type {
   LibraryData,
   Profile,
   ScannedItem,
+  NativeGamepad,
 } from "./types";
 
 // Données démo avec de vrais assets Steam pour prévisualiser l'interface.
@@ -174,6 +175,7 @@ async function demo<T>(fn: () => T, persist = true): Promise<T> {
 }
 
 export const api = {
+  nativeGamepads: () => isTauri ? invoke<NativeGamepad[]>('get_native_gamepads') : Promise.resolve([]),
   getLibrary: () =>
     isTauri
       ? invoke<LibraryData>("get_library")
@@ -268,7 +270,7 @@ export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const blocking = !["get_running", "get_library"].includes(command);
+  const blocking = !["get_running", "get_library", "get_native_gamepads"].includes(command);
   if (blocking) idle.pending++;
   try { return await tauriInvoke<T>(command, args); }
   finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }

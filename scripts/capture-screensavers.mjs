@@ -9,7 +9,11 @@ await page.goto('http://127.0.0.1:1420');
 await page.getByRole('button',{name:/Slyker/}).click();
 await page.getByRole('button',{name:'Réglages',exact:true}).click();
 await page.getByRole('button',{name:'Interface & son',exact:true}).click();
-for (const name of ['aurores','constellation','vagues']) {
+await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
+for (const [name,label] of [['aurores','Aurores'],['constellation','Constellation'],['vagues','Vagues lumineuses']]) {
+  await page.getByRole('button',{name:/^Ambiance/}).click();
+  await page.getByRole('dialog').getByRole('button',{name:new RegExp(`^${label}`)}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Appliquer',exact:true}).click();
   await page.getByRole('button',{name:/Aperçu de veille/}).click();
   await page.getByRole('region',{name:'Écran de veille'}).waitFor();
   await page.waitForTimeout(2500);
@@ -20,7 +24,6 @@ for (const name of ['aurores','constellation','vagues']) {
   await page.keyboard.up('Escape');
   await page.getByRole('region',{name:'Écran de veille'}).waitFor({state:'detached'});
   await page.waitForTimeout(700);
-  await page.getByRole('button',{name:/^Ambiance/}).click();
 }
 const video = page.video();
 await context.close();

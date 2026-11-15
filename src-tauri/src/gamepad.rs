@@ -1,4 +1,4 @@
-use crate::models::{GamepadEvent, GamepadInfo};
+use crate::models::{GamepadEvent, GamepadInfo, GamepadPower};
 use gilrs::{Axis, Button, Event, EventType, GamepadId, Gilrs};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -41,22 +41,27 @@ pub fn start(app: AppHandle) {
         for (id, pad) in gilrs.gamepads() {
             let gid = gid_of(id, &mut id_map, &mut next_id);
             if let Ok(mut devices) = connected_clone.lock() {
-                devices.insert(gid, GamepadInfo { id: gid, name: pad.name().to_string(), is_connected: true });
+                devices.insert(gid, info(gid, &pad));
                 emit(&app, "connected", pad.name(), 0.0, true, gid);
             }
         }
+        let mut sampled = std::time::Instant::now();
         loop {
+            if sampled.elapsed() >= std::time::Duration::from_secs(5) {
+                if let Ok(mut devices) = connected_clone.lock() {
+                    for (id, pad) in gilrs.gamepads() {
+                        let gid = gid_of(id, &mut id_map, &mut next_id);
+                        devices.insert(gid, info(gid, &pad));
+                    }
+                }
+                sampled = std::time::Instant::now();
+            }
             match gilrs.next_event() {
                 Some(Event { id, event, .. }) => {
                     match event {
                         EventType::Connected => {
                             let gid = gid_of(id, &mut id_map, &mut next_id);
-                            let pad_name = gilrs.gamepad(id).name().to_string();
-                            let info = GamepadInfo {
-                                id: gid,
-                                name: pad_name,
-                                is_connected: true,
-                            };
+                            let info = info(gid, &gilrs.gamepad(id));
                             if let Ok(mut map) = connected_clone.lock() {
                                 map.insert(gid, info);
                             }
@@ -88,6 +93,17 @@ pub fn start(app: AppHandle) {
             }
         }
     });
+}
+
+fn info(id: u64, pad: &gilrs::Gamepad<'_>) -> GamepadInfo {
+    let power = match pad.power_info() {
+        gilrs::PowerInfo::Unknown => GamepadPower::Unknown,
+        gilrs::PowerInfo::Wired => GamepadPower::Wired,
+        gilrs::PowerInfo::Discharging(p) => GamepadPower::measured(false, p),
+        gilrs::PowerInfo::Charging(p) => GamepadPower::measured(true, p),
+        gilrs::PowerInfo::Charged => GamepadPower::Charged,
+    };
+    GamepadInfo { id, name: pad.name().to_string(), is_connected: pad.is_connected(), power }
 }
 
 fn emit(app: &AppHandle, event_type: &str, name: &str, value: f64, pressed: bool, gid: u64) {

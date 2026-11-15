@@ -281,11 +281,19 @@ test("boot can complete or be skipped, replay follows sound settings, and suspen
     .toBeGreaterThan(before + 6);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await tabTo(page,'Musique & audio');
+  await page.keyboard.press('Enter');
   await tabTo(page, /Sons d’interface/);
   await page.keyboard.press("Enter");
+  await tabTo(page,'Désactivés');
+  await page.keyboard.press('Enter');
+  await tabTo(page,'Appliquer');
+  await page.keyboard.press('Enter');
   await expect(
     page.getByRole("button", { name: /Sons d’interface/ }),
   ).toContainText("Désactivés");
+  await tabTo(page,'Apparence');
+  await page.keyboard.press('Enter');
   await tabTo(page, /Revoir l’introduction/);
   const muted = await page.evaluate(() => (window as any).audioStarts);
   await page.keyboard.press("Enter");

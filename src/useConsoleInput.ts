@@ -92,8 +92,24 @@ export function useConsoleInput() {
       const kind = detectPadKind(name);
       setSource(kind);
       setPadKind(kind);
-      navBus.dispatch(action);
+      if (navBus.dispatch(action) && browserActive) {
+        const device = controllers.get().pads.find(c => c.connected && c.index === controllers.get().host);
+        const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.index === device?.index && p.id === name);
+        const intensity = device?.config.navigationHaptics ?? 0;
+        const now = performance.now();
+        if (device?.config.vibration && intensity > 0 && pad?.vibrationActuator && now - lastHaptic >= 90) {
+          lastHaptic = now;
+          try {
+            void pad.vibrationActuator.playEffect("dual-rumble", {
+              duration: action === "confirm" ? 35 : 18,
+              strongMagnitude: 0,
+              weakMagnitude: intensity / 100,
+            }).catch(() => {});
+          } catch { /* Unsupported actuators leave navigation available. */ }
+        }
+      }
     };
+    let lastHaptic = -Infinity;
     const repeat = (dir: NavAction | null, now: number, name: string) => {
       if (!dir) {
         held = null;

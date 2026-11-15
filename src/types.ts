@@ -1,4 +1,10 @@
 export type GameKind = 'native' | 'emulated';
+export interface NativeGamepad {
+  id:number;
+  name:string;
+  is_connected:boolean;
+  power?: {state:'unknown'|'wired'|'charging'|'discharging'|'charged'; percent?:number};
+}
 
 export interface Game {
   id: string;

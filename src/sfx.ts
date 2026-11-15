@@ -1,6 +1,8 @@
 import { composeBoot } from "./bootSound";
 // Short synthesized cues, shared by pointer, keyboard and controller interactions.
 type Cue =
+  | "saverEnter"
+  | "saverExit"
   | "nav"
   | "confirm"
   | "back"
@@ -35,6 +37,8 @@ function tryBoot() {
   session.stop = composeBoot(ctx, master, offset);
 }
 const voices: Record<Cue, [number, number, number][]> = {
+  saverEnter: [[392, 0.5, 0.05], [261.63, 0.7, 0.04], [196, 0.9, 0.025]],
+  saverExit: [[196, 0.35, 0.04], [293.66, 0.5, 0.04], [392, 0.7, 0.025]],
   nav: [
     [440, 0.045, 0.09],
     [880, 0.025, 0.018],
@@ -114,6 +118,8 @@ function play(cue: Cue) {
   }
 }
 export const sfx = {
+  saverEnter: () => play("saverEnter"),
+  saverExit: () => play("saverExit"),
   unlock() {
     unlocked = true;
     try {

@@ -1,3 +1,4 @@
+import { Music } from "./components/Music";
 import { playerLibrary } from "./playerLibrary";
 import { Screensaver } from "./components/Screensaver";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -326,6 +327,7 @@ export default function App() {
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
+      <Music ready={booted && ready && !loadError} blocked={running.size > 0} />
       <Screensaver blocked={!booted || loadError || profileOverlay !== null || running.size > 0} />
       <div className="backdrop">
         <div className="backdrop-default" />

@@ -16,3 +16,5 @@ Le son du boot a été rendu depuis le synthétiseur `composeBoot` du projet, pu
 ## Veilles configurables
 
 `veille-aurores.png`, `veille-constellation.png`, `veille-vagues.png` et `veilles-demo.mp4` montrent le vrai rendu navigateur, capturé avec `node scripts/capture-screensavers.mjs` pendant que Vite tourne. La vidéo est silencieuse : aucune piste audio ajoutée. Elle ne constitue pas un test matériel ni un test Tauri.
+
+La capture des veilles a été renouvelée pour montrer les transitions et le maintien de sortie. L’enregistrement Playwright reste **sans audio**, même si l’application lit maintenant les MP3 : aucune piste n’a été ajoutée à cette vidéo. Les tests `tests/music.spec.ts` vérifient séparément la lecture réelle des trois MP3, les volumes, les fondus, le silence, l’alternance et le refus d’autoplay. Pour reproduire la capture, Playwright doit disposer de FFmpeg ; dans ce cloud, `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright` utilise un lien vers le FFmpeg système. Encoder ensuite le WebM produit avec `ffmpeg -y -i /tmp/homeconsole-video/veilles.webm -an -c:v libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart docs/media/veilles-demo.mp4`.

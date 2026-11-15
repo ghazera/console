@@ -9,6 +9,12 @@ export interface Preferences {
   saverBrightness: number;
   saverClock: boolean;
   saverAnimation: boolean;
+  musicEnabled: boolean;
+  homeMusicVolume: number;
+  saverMusicVolume: number;
+  musicFade: number;
+  musicGap: number;
+  saverHold: number;
   intro: boolean;
   reducedMotion: boolean;
   effects: boolean;
@@ -32,6 +38,12 @@ const defaults: Preferences = {
   saverBrightness: 70,
   saverClock: true,
   saverAnimation: true,
+  musicEnabled: true,
+  homeMusicVolume: 25,
+  saverMusicVolume: 30,
+  musicFade: 2,
+  musicGap: 0.7,
+  saverHold: 1.5,
   intro: true,
   reducedMotion: false,
   effects: true,
@@ -66,6 +78,7 @@ function read(): Preferences {
     const result = { ...defaults };
     for (const key of [
       "saverEnabled", "saverClock", "saverAnimation",
+      "musicEnabled",
       "intro",
       "reducedMotion",
       "effects",
@@ -77,6 +90,11 @@ function read(): Preferences {
       ["saverTheme", 0, 2],
       ["saverSpeed", 0.5, 2],
       ["saverBrightness", 20, 100],
+      ["homeMusicVolume", 0, 100],
+      ["saverMusicVolume", 0, 100],
+      ["musicFade", 0.5, 5],
+      ["musicGap", 0, 3],
+      ["saverHold", 1, 3],
       ["volume", 0, 100],
       ["deadzone", 0.2, 0.85],
       ["repeatDelay", 150, 1000],

@@ -14,6 +14,14 @@ test('preview consumes wake, restores focus and persists settings', async ({page
   await preview.click();
   await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
+  await page.keyboard.down('Enter');
+  await expect.poll(() => page.getByRole('progressbar').getAttribute('aria-valuenow')).not.toBe('0');
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  await page.keyboard.down('Enter');
+  await expect(page.getByRole('region', {name:'Écran de veille'})).toHaveAttribute('data-phase', 'leaving');
+  await page.keyboard.up('Enter');
   await expect(page.getByRole('region', {name:'Écran de veille'})).toHaveCount(0);
   await expect(preview).toBeFocused();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('homeconsole.preferences.v1')!).saverTheme)).toBe(1);
@@ -25,8 +33,10 @@ test('idle delay and dialog inhibition', async ({page}) => {
   await expect(page.getByRole('region', {name:'Écran de veille'})).toHaveCount(0);
   await page.clock.fastForward(2000);
   await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.clock.fastForward(1000);
+  await page.keyboard.down('Escape');
+  await page.clock.runFor(1600);
+  await page.keyboard.up('Escape');
+  await page.clock.runFor(1500);
   await page.getByRole('button', {name:'Changer de profil', exact:true}).click();
   await page.clock.fastForward(65000);
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -59,4 +69,29 @@ test('favorites belong to the selected player without rewriting the shared favor
   });
   expect(result.shared).toBe(saved);
   expect(result.player).toBe(!saved);
+});
+test('controller hold wakes once, a short press and stick drift do not', async ({page}) => {
+  await page.addInitScript(() => {
+    const pad = {index:0,id:'Xbox test',connected:true,mapping:'standard',axes:[0.05,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    (window as any).wakePad = pad;
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+  });
+  await enter(page);
+  await page.getByRole('button',{name:'Réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Interface & son',exact:true}).click();
+  const preview = page.getByRole('button',{name:/Aperçu de veille/});
+  await preview.click();
+  const region = page.getByRole('region',{name:'Écran de veille'});
+  await expect(region).toHaveAttribute('data-phase','sleeping');
+  await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=true; });
+  await expect.poll(() => page.getByRole('progressbar').getAttribute('aria-valuenow')).not.toBe('0');
+  await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=false; });
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0');
+  await expect(region).toHaveAttribute('data-phase','sleeping');
+  await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=true; });
+  await expect(region).toHaveAttribute('data-phase','leaving');
+  await expect(region).toHaveCount(0);
+  await expect(preview).toBeFocused();
+  await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=false; });
+  await expect(page.locator('.detail')).toHaveCount(0);
 });

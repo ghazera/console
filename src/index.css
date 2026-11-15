@@ -3023,3 +3023,34 @@ html[data-effects="off"] .boot-sparks {
 @keyframes saver-drift { to { transform: translate3d(8vw, 5vh, 0) rotate(12deg) scale(1.12); opacity: .45; } }
 .screensaver.still i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .saver-art i { animation: none; } }
+
+/* Quiet motion lives behind controls: hit targets and focus geometry stay fixed. */
+.home .hero-stage::after {
+  content: ""; position: absolute; inset: -12%; pointer-events: none;
+  background: radial-gradient(ellipse at 72% 35%, hsl(var(--game-hue) 70% 65% / .10), transparent 42%), radial-gradient(ellipse at 25% 75%, #527dff0d, transparent 38%);
+  animation: home-breathe 18s ease-in-out infinite alternate;
+}
+.home .cinematic-art img:not(.art-previous) { animation: panorama-in 450ms var(--ease) both, home-pan 32s ease-in-out infinite alternate; transform-origin: 70% 40%; }
+.home .atmosphere-light { animation: home-breathe 16s ease-in-out infinite alternate; }
+.home .status-dot { animation: home-pulse 4s ease-in-out infinite; }
+@keyframes home-breathe { from { opacity: .4; transform: translate3d(-1%, 0, 0) scale(1); } to { opacity: .95; transform: translate3d(2%, -2%, 0) scale(1.07); } }
+@keyframes home-pan { from { scale: 1.01; translate: 0 0; } to { scale: 1.055; translate: -0.5% 0.4%; } }
+@keyframes home-pulse { 50% { opacity: .5; } }
+.app { transition: opacity 900ms ease, scale 1100ms cubic-bezier(.2,.7,.2,1); }
+html[data-saver="entering"] .app, html[data-saver="sleeping"] .app { opacity: .08; scale: 1.025; }
+.screensaver.phase-entering { animation: saver-arrive 1100ms cubic-bezier(.2,.7,.2,1) both; }
+.screensaver.phase-entering .saver-caption { animation: saver-caption-arrive 1100ms ease both; }
+.screensaver.phase-leaving { animation: saver-depart 800ms cubic-bezier(.4,0,.6,1) both; pointer-events: auto; }
+.wake-progress { margin-top: 14px; width: 180px; height: 3px; background: #ffffff1c; overflow: hidden; border-radius: 3px; }
+.wake-progress i { display: block; width: 100%; height: 100%; background: #d3f4ff; transform-origin: left; box-shadow: 0 0 12px #9ddfff; transition: transform 40ms linear; }
+@keyframes saver-arrive { from { opacity: 0; scale: 1.045; } to { opacity: 1; scale: 1; } }
+@keyframes saver-caption-arrive { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+@keyframes saver-depart { to { opacity: 0; scale: 1.035; } }
+html[data-saver="sleeping"] .home *, html[data-saver="entering"] .home * { animation-play-state: paused !important; }
+html[data-motion="reduced"] .home *, html[data-effects="off"] .home .cinematic-art img,
+html[data-motion="reduced"] .home .hero-stage::after, html[data-effects="off"] .home .hero-stage::after { animation: none !important; }
+html[data-motion="reduced"] .screensaver, html[data-motion="reduced"] .saver-caption, html[data-motion="reduced"] .app { animation: none !important; transition: opacity 100ms; }
+@media (prefers-reduced-motion: reduce) {
+  .home .hero-stage::after, .home .cinematic-art img, .home .atmosphere-light, .home .status-dot, .screensaver, .saver-caption { animation: none !important; }
+  .app { transition: opacity 100ms; }
+}

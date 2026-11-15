@@ -144,6 +144,7 @@ export function useConsoleInput() {
       if (e.event_type === "disconnected") {
         nativePads.delete(e.gamepad_id);
         nativePressed.clear();
+        idle.holding("native", false);
         nativeAxes.x = nativeAxes.y = 0;
         held = null;
       }
@@ -151,6 +152,7 @@ export function useConsoleInput() {
       if (e.event_type === "button" && e.name === "Start" && e.pressed && nativeHost !== null && !nativePads.has(nativeHost)) {
         nativeHost = e.gamepad_id;
         nativePressed.clear();
+        idle.holding("native", false);
         nativeAxes.x = nativeAxes.y = 0;
         return;
       }
@@ -163,6 +165,7 @@ export function useConsoleInput() {
         const edge = e.pressed && !nativePressed.has(e.name);
         if (e.pressed) nativePressed.add(e.name);
         else nativePressed.delete(e.name);
+        idle.holding("native", nativePressed.size > 0);
         const action = nativeMap[e.name];
         if (edge && action && !directions.includes(action))
           emit(action, nativePads.get(e.gamepad_id)?.name ?? "");
@@ -175,6 +178,7 @@ export function useConsoleInput() {
         (p): p is Gamepad => !!p && p.connected,
       );
       browserActive = pads.length > 0;
+      idle.holding("native", !browserActive && nativePressed.size > 0);
       browserSeen ||= browserActive;
       controllers.sync(pads);
       let pairingConsumed = false;
@@ -201,6 +205,7 @@ export function useConsoleInput() {
       }
       const p = inputPreferences();
       const pad = pads.find((g) => g.index === controllers.get().host);
+      idle.holding("gamepad", !!pad?.buttons.some(b => b.pressed));
       for (const id of previousButtons.keys())
         if (!pads.some((g) => g.index === id)) previousButtons.delete(id);
       if (pad && !pairingConsumed) {

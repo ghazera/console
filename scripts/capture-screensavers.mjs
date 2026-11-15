@@ -15,7 +15,10 @@ for (const name of ['aurores','constellation','vagues']) {
   await page.waitForTimeout(2500);
   await page.screenshot({path:`docs/media/veille-${name}.png`});
   await page.waitForTimeout(1500);
-  await page.keyboard.press('Escape');
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(1600);
+  await page.keyboard.up('Escape');
+  await page.getByRole('region',{name:'Écran de veille'}).waitFor({state:'detached'});
   await page.waitForTimeout(700);
   await page.getByRole('button',{name:/^Ambiance/}).click();
 }

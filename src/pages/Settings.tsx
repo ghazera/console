@@ -182,7 +182,15 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                 ctx.settings.sound_enabled ? "Activés" : "Désactivés",
                 sound,
               )}
+              <h3>Musiques d’ambiance</h3>
+              {row("Musique", prefs.musicEnabled ? "Activée" : "Désactivée", () => update({musicEnabled: !prefs.musicEnabled}))}
+              {row("Volume accueil", `${prefs.homeMusicVolume} %`, () => update({homeMusicVolume: prefs.homeMusicVolume >= 100 ? 0 : prefs.homeMusicVolume + 5}))}
+              {row("Volume veille", `${prefs.saverMusicVolume} %`, () => update({saverMusicVolume: prefs.saverMusicVolume >= 100 ? 0 : prefs.saverMusicVolume + 5}))}
+              {row("Durée des fondus musicaux", `${prefs.musicFade} s`, () => update({musicFade: prefs.musicFade >= 5 ? 0.5 : prefs.musicFade + 0.5}))}
+              {row("Silence entre musiques", `${prefs.musicGap.toFixed(1)} s`, () => update({musicGap: prefs.musicGap >= 3 ? 0 : Math.min(3, Math.round((prefs.musicGap + 0.5) * 10) / 10)}))}
+              <p className="muted">La musique s’efface pendant les vidéos et les jeux. Les sons d’interface se règlent séparément.</p>
               <h3>Écran de veille</h3>
+              {row("Maintien pour sortir", `${prefs.saverHold} s`, () => update({saverHold: prefs.saverHold >= 3 ? 1 : prefs.saverHold + 0.5}))}
               {row("Veille automatique", prefs.saverEnabled ? "Activée" : "Désactivée", () => update({saverEnabled: !prefs.saverEnabled}))}
               {row("Délai de veille", `${prefs.saverDelay} min`, () => update({saverDelay: ({1: 5, 5: 10, 10: 30} as Record<number, number>)[prefs.saverDelay] ?? 1}))}
               {row("Ambiance", ["Aurores", "Constellation", "Vagues lumineuses"][prefs.saverTheme], () => update({saverTheme: (prefs.saverTheme + 1) % 3}))}

@@ -47,6 +47,7 @@ export const navBus = {
     };
   },
   dispatch(a: NavAction) {
+    window.dispatchEvent(new Event("homeconsole:interaction"));
     if (idle.activity() || navBus._locked) return;
     sfx.unlock();
     if (a === "back") sfx.back();

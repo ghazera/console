@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { idle } from "./idle";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   EmulatorProfile,
@@ -257,5 +258,18 @@ export const api = {
 
 export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
   if (!isTauri) return Promise.resolve(() => {});
-  return listen<GamepadEvent>("gamepad", (event) => cb(event.payload));
+  return listen<GamepadEvent>("gamepad", (event) => cb(event.payload)).then(async unlisten => {
+    try {
+      const pads = await invoke<{id: number; name: string}[]>("get_native_gamepads");
+      pads.forEach(p => cb({event_type: "connected", name: p.name, gamepad_id: p.id, pressed: false, value: 0}));
+    } catch { /* An older backend may only supply events. */ }
+    return unlisten;
+  });
+}
+
+async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const blocking = !["get_running", "get_library"].includes(command);
+  if (blocking) idle.pending++;
+  try { return await tauriInvoke<T>(command, args); }
+  finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }
 }

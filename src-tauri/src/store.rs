@@ -30,23 +30,34 @@ fn default_sound() -> bool {
 pub struct Store {
     path: PathBuf,
     pub data: LibraryData,
+    load_error: Option<String>,
 }
 
 impl Store {
     pub fn load(path: PathBuf) -> Self {
-        let data = fs::read_to_string(&path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_else(|| LibraryData {
-                emulators: default_emulators(),
-                ..Default::default()
-            });
-        Self { path, data }
+        let (data, load_error) = match fs::read_to_string(&path) {
+            Ok(text) => match serde_json::from_str(&text) {
+                Ok(data) => (data, None),
+                Err(e) => (LibraryData::default(), Some(format!("Bibliothèque illisible, fichier préservé : {e}"))),
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (LibraryData { emulators: default_emulators(), ..Default::default() }, None),
+            Err(e) => (LibraryData::default(), Some(format!("Bibliothèque inaccessible : {e}"))),
+        };
+        Self { path, data, load_error }
+    }
+    pub fn check(&self) -> Result<(), String> {
+        self.load_error.clone().map_or(Ok(()), Err)
     }
 
     pub fn save(&self) -> Result<(), String> {
+        self.check()?;
         let json = serde_json::to_string_pretty(&self.data).map_err(|e| e.to_string())?;
-        fs::write(&self.path, json).map_err(|e| e.to_string())
+        let pending = self.path.with_extension("pending.json");
+        fs::write(&pending, json).map_err(|e| e.to_string())?;
+        if self.path.exists() {
+            fs::copy(&self.path, self.path.with_extension("backup.json")).map_err(|e| e.to_string())?;
+        }
+        fs::rename(&pending, &self.path).map_err(|e| e.to_string())
     }
 }
 

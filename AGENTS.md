@@ -14,10 +14,12 @@ Console de jeu maison : launcher de jeux PC + émulation, UI style PlayStation/X
 - `cd src-tauri && cargo build` : build backend
 - `npx tauri build` : installeur Windows
 
-## Toolchain Windows (important)
-Rust est installé en toolchain `x86_64-pc-windows-gnu` (pas de MSVC).
-Le linker est llvm-mingw, configuré dans `src-tauri/.cargo/config.toml`.
-`src-tauri/linklibs/` contient des alias `libgcc.a`/`libgcc_eh.a` pour llvm-mingw — ne pas supprimer.
+## Toolchain Windows
+La configuration portable utilise la toolchain installée ; MSVC est recommandé pour l’installeur Windows (Build Tools C++ et WebView2 requis).
+Pour un linker GNU personnalisé, définir `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER` localement. Ne pas versionner de chemin absolu propre à une machine.
+`src-tauri/linklibs/` conserve les archives historiques — ne pas supprimer.
+`cargo test --locked --manifest-path native-tests/Cargo.toml` teste les modules natifs sans GTK/WebKit. Cela ne remplace pas la compilation et le test Tauri sur le système cible.
+Voir `docs/native-and-screensaver.md` pour les fonctionnalités et limites vérifiées.
 
 ## Structure backend
 - `models.rs` : Game, EmulatorProfile, ScannedItem, GamepadEvent (Game a des champs `hero`/`trailer` optionnels)

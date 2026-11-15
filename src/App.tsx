@@ -1,5 +1,8 @@
+import { playerLibrary } from "./playerLibrary";
+import { Screensaver } from "./components/Screensaver";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api";
+import { api, isTauri } from "./api";
+import { listen } from "@tauri-apps/api/event";
 import type { AppCtx, Page } from "./ctx";
 import type { LibraryData, Profile } from "./types";
 import { useConsoleInput, type PadKind } from "./useConsoleInput";
@@ -76,6 +79,20 @@ export default function App() {
     last_profile_id: null,
     settings: { rawg_api_key: null, sound_enabled: true },
   });
+  useEffect(() => {
+    if (!isTauri) return;
+    const subscription = listen<{id: string; success: boolean}>("game-exited", async ({payload}) => {
+      if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
+      const focus = document.activeElement as HTMLElement | null;
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        await getCurrentWindow().unminimize();
+        await getCurrentWindow().setFocus();
+        focus?.focus({preventScroll: true});
+      } catch { toast.show("Jeu terminé. Revenez à HomeConsole avec Alt+Tab."); }
+    });
+    return () => { void subscription.then(unlisten => unlisten()); };
+  }, []);
   const lastRunning = useRef("[]");
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [page, setPageState] = useState<Page>("home"),
@@ -236,7 +253,7 @@ export default function App() {
   }, [page, backFromDetail, goHome, setPage]);
   const ctx: AppCtx = useMemo(
     () => ({
-      games: lib.games,
+      games: playerLibrary.apply(currentProfile?.id ?? null, lib.games),
       emulators: lib.emulators,
       profiles: lib.profiles,
       currentProfile,
@@ -252,7 +269,12 @@ export default function App() {
       backFromDetail,
       refresh,
       saveGame: async (g) => {
-        await api.saveGame(g);
+        const original = lib.games.find(game => game.id === g.id);
+        if (currentProfile) {
+          playerLibrary.favorite(currentProfile.id, g.id, g.favorite);
+          setLib(old => ({...old}));
+          await api.saveGame({...g, favorite: original?.favorite ?? false});
+        } else await api.saveGame(g);
         await refresh();
       },
       removeGame: async (id) => {
@@ -304,6 +326,7 @@ export default function App() {
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
+      <Screensaver blocked={!booted || loadError || profileOverlay !== null || running.size > 0} />
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />

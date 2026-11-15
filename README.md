@@ -1,6 +1,8 @@
+> Application native et veille : voir [le guide et les limites de validation](docs/native-and-screensaver.md).
+
 # HomeConsole
 
-Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **ce checkout ne contient pas `src-tauri`**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.
+Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **les sources `src-tauri` sont présentes**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.
 
 ## Développer
 

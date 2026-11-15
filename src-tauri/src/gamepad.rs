@@ -2,11 +2,18 @@ use crate::models::{GamepadEvent, GamepadInfo};
 use gilrs::{Axis, Button, Event, EventType, GamepadId, Gilrs};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+
+pub type Devices = Arc<Mutex<HashMap<u64, GamepadInfo>>>;
+#[tauri::command]
+pub fn get_native_gamepads(devices: tauri::State<Devices>) -> Result<Vec<GamepadInfo>, String> {
+    Ok(devices.lock().map_err(|e| e.to_string())?.values().cloned().collect())
+}
 
 pub fn start(app: AppHandle) {
     let connected: Arc<Mutex<HashMap<u64, GamepadInfo>>> = Arc::new(Mutex::new(HashMap::new()));
     let connected_clone = connected.clone();
+    app.manage(connected);
 
     std::thread::spawn(move || {
         let mut gilrs = match Gilrs::new() {
@@ -31,6 +38,13 @@ pub fn start(app: AppHandle) {
             g
         };
 
+        for (id, pad) in gilrs.gamepads() {
+            let gid = gid_of(id, &mut id_map, &mut next_id);
+            if let Ok(mut devices) = connected_clone.lock() {
+                devices.insert(gid, GamepadInfo { id: gid, name: pad.name().to_string(), is_connected: true });
+                emit(&app, "connected", pad.name(), 0.0, true, gid);
+            }
+        }
         loop {
             match gilrs.next_event() {
                 Some(Event { id, event, .. }) => {
@@ -46,7 +60,7 @@ pub fn start(app: AppHandle) {
                             if let Ok(mut map) = connected_clone.lock() {
                                 map.insert(gid, info);
                             }
-                            emit(&app, "connected", "", 0.0, true, gid);
+                            emit(&app, "connected", gilrs.gamepad(id).name(), 0.0, true, gid);
                         }
                         EventType::Disconnected => {
                             let gid = id_map.get(&id).copied().unwrap_or(0);

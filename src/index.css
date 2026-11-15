@@ -3010,3 +3010,16 @@ html[data-effects="off"] .boot-sparks {
   width: 90px;
   height: 90px;
 }
+
+.screensaver { position: fixed; inset: 0; z-index: 10000; background: #030713; color: #e6f5ff; overflow: hidden; }
+.saver-art { position: absolute; inset: 0; filter: brightness(var(--saver-brightness)); }
+.saver-art i { position: absolute; width: 75vw; height: 35vh; left: calc(-30% + var(--i) * 5%); top: calc(5% + var(--i) * 3%); border-radius: 50%; background: linear-gradient(110deg, transparent, #18cfa92a, #7465ff44, transparent); transform: rotate(-25deg); animation: saver-drift var(--saver-duration) ease-in-out infinite alternate; animation-delay: calc(var(--i) * -2s); }
+.saver-1 .saver-art i { width: 4px; height: 4px; left: calc(5% + var(--i) * 5%); top: calc(8% + mod(var(--i) * 37, 80) * 1%); background: #cfeaff; box-shadow: 0 0 18px 3px #65b9ff66, 80px 120px #8fb7dd, -60px 240px #beb2e6; }
+.saver-2 .saver-art i { background: transparent; border: 1px solid #66bfe855; width: 110vw; height: 55vh; left: -5%; top: calc(20% + var(--i) * 2%); }
+.saver-caption { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-shadow: 0 2px 30px #000; }
+.saver-caption span { font-size: 14px; letter-spacing: .5em; opacity: .65; }
+.saver-caption time { font-size: clamp(72px, 10vw, 180px); font-weight: 200; letter-spacing: -.06em; }
+.saver-caption p { margin-top: 30px; opacity: .5; font-size: 16px; }
+@keyframes saver-drift { to { transform: translate3d(8vw, 5vh, 0) rotate(12deg) scale(1.12); opacity: .45; } }
+.screensaver.still i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .saver-art i { animation: none; } }

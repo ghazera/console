@@ -2,6 +2,13 @@ import type { NavAction } from "./navBus";
 import { useSyncExternalStore } from "react";
 
 export interface Preferences {
+  saverEnabled: boolean;
+  saverDelay: number;
+  saverTheme: number;
+  saverSpeed: number;
+  saverBrightness: number;
+  saverClock: boolean;
+  saverAnimation: boolean;
   intro: boolean;
   reducedMotion: boolean;
   effects: boolean;
@@ -18,6 +25,13 @@ export interface Preferences {
   rememberProfile: boolean;
 }
 const defaults: Preferences = {
+  saverEnabled: true,
+  saverDelay: 5,
+  saverTheme: 0,
+  saverSpeed: 1,
+  saverBrightness: 70,
+  saverClock: true,
+  saverAnimation: true,
   intro: true,
   reducedMotion: false,
   effects: true,
@@ -51,6 +65,7 @@ function read(): Preferences {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     const result = { ...defaults };
     for (const key of [
+      "saverEnabled", "saverClock", "saverAnimation",
       "intro",
       "reducedMotion",
       "effects",
@@ -58,6 +73,10 @@ function read(): Preferences {
     ] as const)
       if (typeof saved[key] === "boolean") result[key] = saved[key];
     for (const [key, min, max] of [
+      ["saverDelay", 1, 30],
+      ["saverTheme", 0, 2],
+      ["saverSpeed", 0.5, 2],
+      ["saverBrightness", 20, 100],
       ["volume", 0, 100],
       ["deadzone", 0.2, 0.85],
       ["repeatDelay", 150, 1000],

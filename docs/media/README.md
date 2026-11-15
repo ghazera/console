@@ -12,3 +12,7 @@ Le son du boot a été rendu depuis le synthétiseur `composeBoot` du projet, pu
 
 ![Xbox](controllers.png)
 ![PlayStation](playstation.png)
+
+## Veilles configurables
+
+`veille-aurores.png`, `veille-constellation.png`, `veille-vagues.png` et `veilles-demo.mp4` montrent le vrai rendu navigateur, capturé avec `node scripts/capture-screensavers.mjs` pendant que Vite tourne. La vidéo est silencieuse : aucune piste audio ajoutée. Elle ne constitue pas un test matériel ni un test Tauri.

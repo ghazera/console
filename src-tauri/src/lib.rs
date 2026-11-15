@@ -33,6 +33,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            gamepad::get_native_gamepads,
             commands::get_library,
             commands::save_game,
             commands::remove_game,

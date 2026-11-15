@@ -1,3 +1,4 @@
+import { idle } from "./idle";
 import { useLayoutEffect, useRef } from "react";
 import { sfx } from "./sfx";
 
@@ -46,7 +47,7 @@ export const navBus = {
     };
   },
   dispatch(a: NavAction) {
-    if (navBus._locked) return;
+    if (idle.activity() || navBus._locked) return;
     sfx.unlock();
     if (a === "back") sfx.back();
     else if (a === "prev" || a === "next") sfx.tab();

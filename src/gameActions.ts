@@ -21,9 +21,9 @@ export async function launchGame(game: Game, ctx: AppCtx) {
       await api.launchGame(game.id);
     }
     await ctx.refresh();
-  } catch {
+  } catch (error) {
     toast.error(
-      "Impossible de lancer ou d’arrêter ce jeu. Vérifiez son chemin et son émulateur dans Options du jeu.",
+      `Impossible de lancer ou d’arrêter ce jeu. Vérifiez son chemin et son émulateur dans Options du jeu. ${String(error)}`,
     );
   } finally {
     pending.delete(game.id);

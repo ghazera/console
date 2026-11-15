@@ -1,3 +1,4 @@
+import { idle } from "./idle";
 import { useEffect, useState } from "react";
 import { onGamepad } from "./api";
 import { navBus, type NavAction } from "./navBus";
@@ -146,6 +147,13 @@ export function useConsoleInput() {
         nativeAxes.x = nativeAxes.y = 0;
         held = null;
       }
+      // Explicit recovery only: Start on another native pad when the host is absent.
+      if (e.event_type === "button" && e.name === "Start" && e.pressed && nativeHost !== null && !nativePads.has(nativeHost)) {
+        nativeHost = e.gamepad_id;
+        nativePressed.clear();
+        nativeAxes.x = nativeAxes.y = 0;
+        return;
+      }
       if (e.gamepad_id !== nativeHost) return;
       if (e.event_type === "axis") {
         if (e.name === "LeftStickX") nativeAxes.x = e.value;
@@ -238,7 +246,7 @@ export function useConsoleInput() {
         if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
           const active = document.activeElement as HTMLElement;
           const scroller = active?.closest("[data-scroll]");
-          scroller?.scrollBy({
+          if (!idle.activity()) scroller?.scrollBy({
             top: (pad.axes[p.scrollAxis] ?? 0) * 16,
             behavior: "instant",
           });

@@ -182,6 +182,15 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                 ctx.settings.sound_enabled ? "Activés" : "Désactivés",
                 sound,
               )}
+              <h3>Écran de veille</h3>
+              {row("Veille automatique", prefs.saverEnabled ? "Activée" : "Désactivée", () => update({saverEnabled: !prefs.saverEnabled}))}
+              {row("Délai de veille", `${prefs.saverDelay} min`, () => update({saverDelay: ({1: 5, 5: 10, 10: 30} as Record<number, number>)[prefs.saverDelay] ?? 1}))}
+              {row("Ambiance", ["Aurores", "Constellation", "Vagues lumineuses"][prefs.saverTheme], () => update({saverTheme: (prefs.saverTheme + 1) % 3}))}
+              {row("Animation de veille", prefs.saverAnimation ? "Activée" : "Désactivée", () => update({saverAnimation: !prefs.saverAnimation}))}
+              {row("Vitesse de veille", `${prefs.saverSpeed}×`, () => update({saverSpeed: prefs.saverSpeed >= 2 ? 0.5 : prefs.saverSpeed + 0.5}))}
+              {row("Luminosité de veille", `${prefs.saverBrightness} %`, () => update({saverBrightness: prefs.saverBrightness >= 100 ? 20 : prefs.saverBrightness + 20}))}
+              {row("Horloge de veille", prefs.saverClock ? "Visible" : "Masquée", () => update({saverClock: !prefs.saverClock}))}
+              {row("Aperçu de veille", "Ouvrir", () => window.dispatchEvent(new Event("homeconsole:saver-preview")))}
               {row("Volume des sons", `${prefs.volume} %`, () =>
                 update({ volume: prefs.volume >= 100 ? 0 : prefs.volume + 10 }),
               )}

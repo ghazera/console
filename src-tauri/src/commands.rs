@@ -11,7 +11,9 @@ type LauncherState<'r> = State<'r, Launcher>;
 
 #[tauri::command]
 pub fn get_library(store: StoreState) -> Result<LibraryData, String> {
-    Ok(store.lock().map_err(|e| e.to_string())?.data.clone())
+    let s = store.lock().map_err(|e| e.to_string())?;
+    s.check()?;
+    Ok(s.data.clone())
 }
 
 #[tauri::command]
@@ -21,6 +23,8 @@ pub fn save_game(store: StoreState, mut game: Game) -> Result<(), String> {
     }
     let mut s = store.lock().map_err(|e| e.to_string())?;
     if let Some(existing) = s.data.games.iter_mut().find(|g| g.id == game.id) {
+        game.playtime_secs = existing.playtime_secs;
+        game.last_played = existing.last_played;
         *existing = game;
     } else {
         s.data.games.push(game);
@@ -84,8 +88,18 @@ pub fn stop_game(launcher: LauncherState, id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn get_running(launcher: LauncherState) -> Vec<String> {
-    launcher.running_ids()
+pub fn get_running(launcher: LauncherState, store: StoreState, app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    use tauri::Emitter;
+    let mut s = store.lock().map_err(|e| e.to_string())?;
+    let (running, done) = launcher.collect()?;
+    for (id, seconds, success) in &done {
+        if let Some(game) = s.data.games.iter_mut().find(|g| &g.id == id) {
+            game.playtime_secs = game.playtime_secs.saturating_add(*seconds);
+        }
+        let _ = app.emit("game-exited", serde_json::json!({"id": id, "success": success}));
+    }
+    if !done.is_empty() { s.save()?; }
+    Ok(running)
 }
 
 #[tauri::command]
@@ -149,6 +163,7 @@ pub fn remove_profile(store: StoreState, id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn select_profile(store: StoreState, id: String) -> Result<(), String> {
     let mut s = store.lock().map_err(|e| e.to_string())?;
+    if !s.data.profiles.iter().any(|p| p.id == id) { return Err("Profil introuvable".into()); }
     s.data.last_profile_id = Some(id);
     s.save()
 }

@@ -14,11 +14,21 @@ Un seul hôte navigateur émet des commandes. Dès qu'une manette navigateur a �
 
 ## Choix technique et intégrations restantes
 
-Aucun fork DS4Windows n’est ajouté. Three.js est la seule dépendance graphique, justifiée par la demande de modèles en véritable volume et de contrôles physiques reconnaissables. Le frontend garde l'API IPC existante. Sur `homeconsole-refonte`, `src-tauri` est absent (contrairement à `main` inspectée précédemment) ; l'absence de `target` est normale.
+Aucun fork DS4Windows n’est ajouté. Three.js est la seule dépendance graphique, justifiée par la demande de modèles en véritable volume et de contrôles physiques reconnaissables. Le frontend garde l'API IPC existante. Les sources `src-tauri` ont depuis été restaurées depuis main ; `target` reste exclu du dépôt. Voir [le fonctionnement natif et ses limites](native-and-screensaver.md).
 
 Un backend natif maintenu devra fournir : identifiant matériel durable lorsqu'il existe, capacités par périphérique, événements de connexion, sorties haptiques, commandes LED, calibration matérielle et arbitrage des périphériques virtuels. `gilrs` peut fournir les entrées multiplateformes ; les fonctions avancées Sony/HID nécessitent des implémentations spécifiques et des permissions explicites. Bluetooth, HID, LED et création d'une manette virtuelle ne sont pas disponibles dans cette version. La couleur est celle du joueur dans l'interface.
 
 La calibration actuelle est un recentrage logiciel au repos ; la sensibilité et l'inversion s'appliquent aux axes de navigation de HomeConsole, pas aux jeux externes. La vibration proposée est un essai court et signale les rejets du navigateur. Aucun matériel physique n'a été testé.
+
+## Test isolé
+
+Réglages → Manettes & navigation → sélectionner une manette → **Tester la manette**. Les entrées de toutes les manettes sont captées avant les mappings, la navigation, les associations et le défilement ; seule la manette sélectionnée alimente les mesures. Boutons, gâchettes et axes affichent leurs valeurs brutes, sans appliquer la zone morte ni la compensation du drift. Chaque bouton reçu est marqué pour suivre le test. Une nouvelle pression sélectionne son inspecteur ; cliquer sur le modèle 3D ou la liste sélectionne aussi l’inspecteur, sans fabriquer de signal matériel. La liste reste utilisable au clavier si WebGL n’est pas disponible.
+
+Pour sortir, utiliser Échap / Fermer, ou maintenir **View + Menu** (Xbox) / **Share + Options** (PlayStation) pendant deux secondes sur un mapping standard. Les commandes doivent ensuite être relâchées avant de retrouver la navigation ; un bouton encore enfoncé ne déclenche pas une action dans les menus. Sur un mapping non standard, utiliser le clavier ou la souris. Une déconnexion conserve le test ouvert et impose une reprise explicite : le nom de modèle ne permet pas de garantir l’identité physique après reconnexion. Si l’index a changé, fermer le test puis sélectionner la manette reconnectée.
+
+Les vibrations utilisent uniquement l’actuateur réellement exposé par le navigateur ; la fin de la commande n’est pas une preuve de vibration physique. Les boutons système peuvent être interceptés par Windows. **Gyroscope / Sixaxis, batterie et LED matérielle ne sont pas exposés par ce test.** Gamepad API et le pont gilrs actuel ne fournissent pas les mouvements ; un adaptateur natif spécifique au périphérique, avec calibration et validation USB/Bluetooth, serait nécessaire. Ne pas confondre la rotation manuelle du modèle avec un capteur, ni utiliser l’orientation du PC/téléphone comme mesure de la manette.
+
+`tests/controller-tester.spec.ts` utilise des périphériques simulés Xbox et DualSense pour vérifier l’isolation, les valeurs analogiques, les boutons 3D cliquables, la sortie maintenue, la consommation des entrées et la reconnexion. Ce sont des tests navigateur, pas une validation matérielle.
 
 ## Médias
 
@@ -28,4 +38,4 @@ Les captures et vidéos se trouvent dans `docs/media`. La démonstration utilise
 
 Les tests couvrent le retour Hero → Récents → Favoris → Hero, des fenêtres de faible hauteur, un zoom CSS à 150 %, le plein écran, les associations explicites, la perte de l'hôte et la reconnexion. Les suites existantes vérifient également clavier physique/visuel, navigation directionnelle, dialogues, animations et IPC simulé. Les impulsions de manette simulées attendent deux frames du navigateur afin d'être réellement échantillonnées.
 
-Résultat de validation : build TypeScript/Vite et lint réussis. La dernière suite complète a validé 32 scénarios ; le 33e a été corrigé pour sélectionner explicitement le profil après rechargement, puis validé par une relance ciblée. Les deux MP4 ont été décodés sans erreur ; le boot contient une piste H.264 et une piste AAC. Le module 3D déclenche l'avertissement Vite de taille de chunk (>500 ko bruts), mais il est séparé et chargé uniquement à l'ouverture du gestionnaire.
+Résultat de validation : build TypeScript/Vite et lint réussis ; 50 scénarios Playwright validés dans la suite complète, dont quatre pour le test isolé. Les quatre tests de manette sont relancés après l’ajustement de la grille pour la télévision. Le module 3D déclenche l'avertissement Vite de taille de chunk (>500 ko bruts, environ 132 ko gzip), mais il est séparé et chargé uniquement à l'ouverture du gestionnaire. Ces résultats concernent le navigateur et des entrées simulées ; ils ne remplacent pas un essai Tauri ou matériel sur le PC cible.

@@ -26,3 +26,13 @@ La capture des veilles a été renouvelée pour montrer les transitions et le ma
 - Capture : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-living-home.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-living/accueil.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/accueil-vivant.mp4`.
 
 La vidéo est silencieuse, sans piste ajoutée. Les images Steam étant indisponibles dans le cloud lors de la capture, le repli existant est visible ; les URLs et la priorité des artworks disponibles n’ont pas été remplacées. La conservation de l’artwork chargé est vérifiée séparément par un test avec une image servie localement.
+
+## Accueil interactif et test isolé des manettes
+
+- [Nouvel accueil](accueil-interactif.png)
+- [Test de la DualSense simulée](test-manette.png)
+- [Démonstration — MP4](accueil-et-test-manettes.mp4)
+
+La vidéo montre les sélections de jeux, le changement d’onglet, l’inspection par clic sur le modèle 3D, les boutons reçus, les axes et gâchettes, l’indisponibilité du gyroscope et la sortie par maintien de Share + Options. La musique est réellement lue dans l’application mais l’enregistrement est **silencieux, sans piste audio ajoutée**. Les signaux de la DualSense sont simulés : aucun gyroscope, matériel physique ou moteur de vibration n’est validé. Les artworks indisponibles utilisent le repli existant ; aucun remplacement permanent des médias Steam.
+
+Reproduire avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-controller-test.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-controller-test/demo.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/accueil-et-test-manettes.mp4`.

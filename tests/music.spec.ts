@@ -6,6 +6,7 @@ test('real MP3 playback, fade/silence/playlist, independent volume and video inh
   const audio = page.locator('audio[data-homeconsole-music]');
   await expect(audio).toHaveAttribute('data-track','consoleambient');
   await expect(audio).toHaveAttribute('data-state','playing');
+  await expect(page.locator('.music-indicator')).toHaveAttribute('data-audible','true');
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.1);
   expect(await audio.evaluate((a: HTMLAudioElement) => a.loop)).toBe(true);
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
@@ -28,11 +29,16 @@ test('real MP3 playback, fade/silence/playlist, independent volume and video inh
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.volume)).toBeCloseTo(0.25, 2);
   await page.evaluate(() => { const video=document.createElement('video'); Object.defineProperty(video,'paused',{get:()=>false}); document.body.append(video); });
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
+  await expect(page.locator('.music-indicator')).toHaveAttribute('data-audible','false');
   await page.evaluate(() => document.querySelector('video')!.remove());
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
   await page.getByRole('button',{name:'Musique Activée',exact:true}).click();
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
   await expect(audio).toHaveCount(1);
+  await page.getByRole('button',{name:'Activer la musique',exact:true}).click();
+  await expect(page.locator('.music-indicator')).toHaveAttribute('data-audible','true');
+  await page.getByRole('button',{name:'Désactiver la musique',exact:true}).click();
+  await expect(page.locator('.music-indicator')).toHaveAttribute('data-audible','false');
 });
 test('autoplay rejection stays silent and retries only after interaction', async ({page}) => {
   const errors: string[] = [];

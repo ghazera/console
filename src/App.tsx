@@ -1,3 +1,6 @@
+import { controllerTest } from "./controllerTest";
+import { TabNavigation } from "./components/TabNavigation";
+import { MusicIndicator } from "./components/MusicIndicator";
 import { LivingBackdrop } from "./components/LivingBackdrop";
 import { Music } from "./components/Music";
 import { playerLibrary } from "./playerLibrary";
@@ -199,7 +202,7 @@ export default function App() {
   }, [booted, loadError, prefs.rememberProfile, currentProfile]);
   /* oxlint-enable react/set-state-in-effect */
   useEffect(() => {
-    if (!booted) return;
+    if (!booted || controllerTest.active()) return;
     for (const g of gamepads) {
       if (!knownPads.current.has(g.id)) {
         const additional = knownPads.current.size > 0;
@@ -346,7 +349,7 @@ export default function App() {
             home<span className="brand-light">console</span>
           </span>
         </button>
-        <nav className="tabs" aria-label="Navigation principale">
+        <TabNavigation active={page}>
           {SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -358,8 +361,9 @@ export default function App() {
               <s.icon size={19} /> {s.label}
             </button>
           ))}
-        </nav>
+        </TabNavigation>
         <div className="topbar-right">
+          <MusicIndicator />
           <button
             className={`pads-indicator ${gamepads.length ? "on" : ""}`}
             aria-label="État des manettes"

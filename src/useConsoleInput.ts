@@ -1,3 +1,4 @@
+import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
 import { onGamepad } from "./api";
@@ -148,6 +149,7 @@ export function useConsoleInput() {
         nativeAxes.x = nativeAxes.y = 0;
         held = null;
       }
+      if (controllerTest.blocked()) return;
       // Explicit recovery only: Start on another native pad when the host is absent.
       if (e.event_type === "button" && e.name === "Start" && e.pressed && nativeHost !== null && !nativePads.has(nativeHost)) {
         nativeHost = e.gamepad_id;
@@ -186,7 +188,7 @@ export function useConsoleInput() {
         const before =
           previousButtons.get(candidate.index) ?? new Set<number>();
         if (
-          controllers.get().pairing !== null &&
+          !controllerTest.blocked() && controllers.get().pairing !== null &&
           candidate.buttons.some((b, i) => b.pressed && !before.has(i))
         )
           pairingConsumed = controllers.claim(candidate.index);
@@ -202,6 +204,13 @@ export function useConsoleInput() {
       if (signature !== nextSignature) {
         signature = nextSignature;
         setGamepads(list);
+      }
+      if (controllerTest.capture(pads)) {
+        held = null; eraseSince = 0; lastPad = -1;
+        nativePressed.clear(); nativeAxes.x = nativeAxes.y = 0;
+        for (const candidate of pads) previousButtons.set(candidate.index, new Set(candidate.buttons.flatMap((b,i)=>b.pressed ? [i] : [])));
+        frame = requestAnimationFrame(poll);
+        return;
       }
       const p = inputPreferences();
       const pad = pads.find((g) => g.index === controllers.get().host);

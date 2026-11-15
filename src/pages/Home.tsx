@@ -155,7 +155,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
             </div>
             <div className="hero-number">
               <span>VOTRE COLLECTION</span>
-              <b>
+              <b key={active.id}>
                 {String(
                   ctx.games.findIndex((g) => g.id === active.id) + 1,
                 ).padStart(2, "0")}

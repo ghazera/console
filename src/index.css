@@ -3057,7 +3057,10 @@ html[data-motion="reduced"] .screensaver, html[data-motion="reduced"] .saver-cap
 .home .fallback-plane .atmosphere { background: transparent; }
 .home .atmosphere-depth, .home .atmosphere-light, .home .atmosphere-floor { display: none; }
 .home .cinematic-shade { background: linear-gradient(90deg, #091216c9, #09121680 30%, transparent 67%), linear-gradient(0deg, #09121600, #09121600 70%); }
-.home .cinematic-art { mask-image: linear-gradient(180deg, transparent, #000 8%, #000 65%, transparent); }
+/* Loaded artwork is an opaque surface: ambient ribbons cannot bleed through its edges. */
+.home .cinematic-art { mask-image: none; }
+.home .cinematic-art[data-art-ready="true"] { background: #091216; isolation: isolate; }
+.home .cinematic-art[data-art-ready="true"] .cinematic-shade { background: linear-gradient(90deg, #091216e6, #09121699 30%, transparent 72%), linear-gradient(0deg, #091216, transparent 18%); }
 .home .portrait-stage { animation: portrait-float 7s ease-in-out infinite alternate; }
 .home .hero-portrait::after { background: linear-gradient(115deg, transparent 20%, #d9f6ff25 43%, transparent 62%); background-size: 260% 100%; animation: portrait-sheen 9s ease-in-out infinite; }
 .home .card-slot:focus-visible .cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; border: 1px solid #e8ffc47a; animation: selection-breathe 3.4s ease-in-out infinite; }
@@ -3082,3 +3085,58 @@ html[data-saver="sleeping"] .home .cover::after { animation-play-state: paused; 
 
 /* Let finite image reveals finish even while continuous scenery is frozen. */
 .app:has(.living-backdrop canvas[data-motion="paused"]) .home .cinematic-art img.art-current { animation-play-state: running, paused !important; }
+
+
+/* Small responses belong to the controls, not to an overlay over the Hero. */
+.animated-tabs { position: relative; }
+.animated-tabs .tab::after { display: none; }
+.tab-indicator { position: absolute; bottom: calc(50% - 1.25rem); left: 0; height: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 12px #b5ed6133; pointer-events: none; transition: transform 380ms var(--ease), width 380ms var(--ease), opacity 160ms ease; }
+.music-indicator { width: 2rem; height: 2rem; display: grid; place-items: center; flex-shrink: 0; color: var(--text-faint); border-radius: .45rem; transition: color 250ms, background 250ms; }
+.music-indicator:hover, .music-indicator:focus-visible { background: #ffffff0b; color: var(--accent); }
+.music-indicator[data-audible="true"] { color: var(--accent); }
+.music-meter { display: flex; align-items: center; gap: 3px; height: 17px; }
+.music-meter i { width: 2px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.2); transition: transform 300ms ease; }
+.music-indicator[data-audible="true"] .music-meter i { animation: music-meter 1200ms ease-in-out infinite alternate; }
+.music-meter i:nth-child(2) { animation-delay: -600ms !important; }
+.music-meter i:nth-child(3) { animation-delay: -300ms !important; }
+.music-meter i:nth-child(4) { animation-delay: -900ms !important; }
+@keyframes music-meter { 0% { transform: scaleY(.25); } 45% { transform: scaleY(.85); } 100% { transform: scaleY(.45); } }
+.card-reflection { position: absolute; inset: -10% -50%; pointer-events: none; background: linear-gradient(115deg, transparent 36%, #eaffff20 49%, transparent 62%); transform: translateX(-70%); opacity: 0; }
+.card-slot:focus .card-reflection { animation: card-reflect 750ms var(--ease) both; }
+.card-slot .cover .artwork { transition: transform 500ms var(--ease); }
+.card-slot:focus .cover .artwork { transform: scale(1.035); }
+@keyframes card-reflect { 0% { opacity: 0; transform: translateX(-60%); } 25% { opacity: .9; } 100% { opacity: 0; transform: translateX(60%); } }
+.home .hero-info .meta-line { animation: hero-detail-arrive 320ms 40ms var(--ease) both; }
+.home .hero-info .hero-description { animation: hero-detail-arrive 360ms 80ms var(--ease) both; }
+.home .hero-number b { display: inline-block; animation: hero-counter-arrive 320ms var(--ease) both; }
+.home .btn-play svg { transition: translate 260ms var(--ease); }
+.home .btn-play:focus-visible svg { translate: 3px 0; }
+@keyframes hero-detail-arrive { from { opacity: .2; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
+@keyframes hero-counter-arrive { from { opacity: .3; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+html[data-motion="reduced"] .tab-indicator, html[data-effects="off"] .tab-indicator { transition: none; }
+html[data-motion="reduced"] .card-slot .cover .artwork, html[data-effects="off"] .card-slot .cover .artwork,
+html[data-motion="reduced"] .home .btn-play svg, html[data-effects="off"] .home .btn-play svg { transition: none; transform: none; translate: none; }
+html[data-motion="reduced"] .music-meter i, html[data-effects="off"] .music-meter i,
+html[data-motion="reduced"] .card-reflection, html[data-effects="off"] .card-reflection,
+html[data-effects="off"] .hero-info .meta-line, html[data-effects="off"] .hero-info .hero-description,
+html[data-effects="off"] .home .hero-number b { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator { transition: none; }
+  .card-slot .cover .artwork, .home .btn-play svg { transition: none; transform: none; translate: none; }
+  .music-meter i, .card-reflection, .home .hero-info .meta-line, .home .hero-info .hero-description, .home .hero-number b { animation: none !important; }
+}
+.controller-test-modal .modal-panel { width: min(94vw, 80rem); max-width: none; }
+.controller-test-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2rem; }
+.controller-test-layout .controller-webgl { height: clamp(220px, 28vh, 300px); cursor: crosshair; }
+.controller-test-layout h3 { margin-top: .8rem; }
+.test-device { margin: .8rem 0; color: var(--accent); }
+.test-inspector { display: flex; align-items: center; gap: 1rem; padding: .8rem; background: #79bfff12; border-radius: .5rem; }
+.test-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin-bottom: 1rem; }
+.test-button { display: grid; gap: .2rem; padding: .45rem; border: 1px solid var(--line); border-radius: .5rem; background: #ffffff04; font-size: .7rem; line-height: 1.25; }
+.test-button meter { width: 100%; height: .5rem; }
+.test-button[data-seen="true"] { border-color: #b5ed6155; }
+.test-button[data-pressed="true"] { background: #b5ed612b; color: var(--accent); }
+.test-button[aria-pressed="true"] { outline: 1px solid #79bfff; }
+.test-axes { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .controller-test-layout { grid-template-columns: 1fr; } .test-inspector { flex-wrap: wrap; } }
+@media (max-width: 1100px) { .test-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

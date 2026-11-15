@@ -58,6 +58,40 @@ test('loaded artwork keeps priority while motion remains visible around it', asy
   await expect(art).toHaveAttribute('src',/cdn.cloudflare.steamstatic.com/);
   await expect(art).toHaveCSS('opacity','1');
   await visibleMotion(page);
+  const style=await page.addStyleTag({content:'*, *::before, *::after { animation-play-state: paused !important; }'});
+  const box=(await page.locator('.hero-stage').boundingBox())!;
+  // Hero has a negative top margin and is clipped by the scrollable home viewport.
+  const home=(await page.locator('.home').boundingBox())!;
+  const clip={x:Math.floor(box.x+box.width*.72),y:Math.ceil(Math.max(box.y,home.y)+2),width:250,height:25};
+  await page.waitForTimeout(100);
+  const before=await page.screenshot({clip});
+  await page.waitForTimeout(1200);
+  expect((await page.screenshot({clip})).equals(before),'Loaded Hero edge must hide the moving background').toBe(true);
+  await style.evaluate(el=>el.remove());
+});
+
+test('selection details and tab marker animate without moving controls and respect reduced motion',async({page})=>{
+  await enter(page);
+  await page.keyboard.press('ArrowRight');
+  const selected=page.locator('[data-nav-id="recent-demo-1"]');
+  await expect(selected).toBeFocused();
+  await expect(selected.locator('.card-reflection')).toHaveCSS('animation-name','card-reflect');
+  const box=await selected.boundingBox();
+  await page.waitForTimeout(900);
+  expect(await selected.boundingBox()).toEqual(box);
+  await expect(page.locator('.hero-info .meta-line')).toHaveCSS('opacity','1');
+  const marker=page.locator('.tab-indicator');
+  const initial=await marker.boundingBox();
+  await page.getByRole('button',{name:'Bibliothèque',exact:true}).click();
+  await page.waitForTimeout(450);
+  const next=(await marker.boundingBox())!;
+  expect(next.x).toBeGreaterThan(initial!.x);
+  const tab=(await page.locator('.tab[aria-current="page"]').boundingBox())!;
+  expect(Math.abs(next.x+next.width/2-tab.x-tab.width/2)).toBeLessThan(1);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await marker.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(.001);
+  await page.getByRole('button',{name:'Accueil',exact:true}).click();
+  await expect(page.locator('.hero-info .meta-line')).toHaveCSS('animation-name','none');
 });
 
 test('renderer pauses for menus, hidden window and reduced motion; route cleanup stops it', async ({page}) => {

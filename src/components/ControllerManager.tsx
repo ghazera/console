@@ -1,4 +1,6 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { ControllerTester } from "./ControllerTester";
+import type { Controller } from "../controllers";
+import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import {
   controllers,
   useControllers,
@@ -10,6 +12,8 @@ import { detectPadKind } from "../useConsoleInput";
 const ControllerScene = lazy(() => import("./ControllerScene"));
 export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   const state = useControllers();
+  const [testing, setTesting] = useState<Controller | null>(null);
+  const closeTest = useCallback(() => setTesting(null), []);
   useEffect(() => () => controllers.pair(null), []);
   const [selected, select] = useState<number | null>(null);
   const [angle, rotate] = useState(0);
@@ -45,6 +49,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   );
   return (
     <div className="controller-manager">
+      {testing && <ControllerTester device={testing} onClose={closeTest} />}
       <p className="muted">
         Seule la manette hôte contrôle les menus. Le clavier reste disponible.
       </p>
@@ -109,7 +114,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             {ctx.profiles.find((p) => p.id === c.config.profile)?.name ??
               "Invité"}
           </h3>
-          <Suspense fallback={<p>Chargement du modèle…</p>}>
+          <button className="btn accent" onClick={() => { controllers.pair(null); setTesting({...c}); }}>Tester la manette</button>
+          {!testing && <Suspense fallback={<p>Chargement du modèle…</p>}>
             <ControllerScene
               kind={detectPadKind(c.name)}
               name={c.name}
@@ -119,7 +125,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               color={c.config.color}
               deadzone={c.config.deadzone}
             />
-          </Suspense>
+          </Suspense>}
           <div className="controller-list">
             <button className="btn" onClick={() => rotate(angle - 15)}>
               Tourner à gauche

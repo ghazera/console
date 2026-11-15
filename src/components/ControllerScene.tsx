@@ -8,6 +8,8 @@ interface Props {
   angle: number;
   color: string;
   deadzone: number;
+  selectedButton?: number;
+  onButtonSelect?: (index: number) => void;
 }
 /** Original geometry, using the physical layout of Xbox and Sony controllers. No remote assets. */
 export default function ControllerScene(props: Props) {
@@ -216,7 +218,7 @@ export default function ControllerScene(props: Props) {
       return mesh;
     }
     if (sony) {
-      box(1.65, 0.8, 0.1, 0, 0.53, 0.29);
+      box(1.65, 0.8, 0.1, 0, 0.53, 0.29).userData.buttonIndex = 17;
       label("····", 0, 0.55, 0.36, "#65707d", 1.1);
       box(
         1.72,
@@ -228,7 +230,7 @@ export default function ControllerScene(props: Props) {
         new THREE.MeshStandardMaterial({ color: 0x739dff, emissive: 0x2348aa }),
       );
     } else {
-      disc(0.23, 0.08, 0, 0.7, 0.34, dark);
+      disc(0.23, 0.08, 0, 0.7, 0.34, dark).userData.buttonIndex = 16;
       label("X", 0, 0.7, 0.4, "#ffffff", 0.32);
     }
     const buttons: {
@@ -293,6 +295,7 @@ export default function ControllerScene(props: Props) {
       );
       ring.position.z = 0.37;
       g.add(ring);
+      g.traverse(part => { part.userData.buttonIndex = 10 + i; });
       sticks.push(g);
       label(i ? "R" : "L", x, y, 0.68, "#66717c", 0.13);
     });
@@ -304,7 +307,7 @@ export default function ControllerScene(props: Props) {
       buttons.push({ index: i, mesh, z: 0.34 });
       label(i === 8 ? "▢" : "≡", x, y, 0.4, "#c4cbd0", 0.18);
     });
-    label(sony ? "PS" : "⌂", 0, -0.55, 0.32, "#adb7c1", 0.22);
+    label(sony ? "PS" : "⌂", 0, -0.55, 0.32, "#adb7c1", 0.22).userData.buttonIndex = 16;
     const triggers: THREE.Mesh[] = [];
     [-1.65, 1.65].forEach((x, i) => {
       const bumper = box(0.9, 0.25, 0.23, x, 1.18, 0.05, dark.clone());
@@ -318,6 +321,7 @@ export default function ControllerScene(props: Props) {
         0.36,
       );
       const trigger = box(0.75, 0.45, 0.28, x, 1.43, -0.27, dark.clone());
+      trigger.userData.buttonIndex = 6 + i;
       triggers.push(trigger);
       label(
         sony ? (i ? "R2" : "L2") : i ? "RT" : "LT",
@@ -328,6 +332,19 @@ export default function ControllerScene(props: Props) {
         0.32,
       );
     });
+    buttons.forEach(({index, mesh, label}) => {
+      mesh.userData.buttonIndex = index;
+      if (label) label.userData.buttonIndex = index;
+    });
+    const raycaster = new THREE.Raycaster();
+    const pick = (event: PointerEvent) => {
+      if (!live.current.onButtonSelect) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1, -(event.clientY-rect.top)/rect.height*2+1), camera);
+      const hit = raycaster.intersectObjects(model.children,true).find(hit => Number.isInteger(hit.object.userData.buttonIndex));
+      if (hit) live.current.onButtonSelect(hit.object.userData.buttonIndex);
+    };
+    renderer.domElement.addEventListener("pointerdown", pick);
     const resize = () => {
       const w = el.clientWidth,
         h = el.clientHeight;
@@ -345,6 +362,7 @@ export default function ControllerScene(props: Props) {
         p.axes,
         p.buttons,
         p.angle,
+        p.selectedButton,
         p.color,
         el.clientWidth,
       ]);
@@ -357,10 +375,11 @@ export default function ControllerScene(props: Props) {
         mesh.position.z = z - v * 0.055;
         if (label) label.position.z = z + 0.08 - v * 0.055;
         const m = mesh.material as THREE.MeshStandardMaterial;
-        m.emissive.set(v > 0.1 ? p.color : 0);
-        m.emissiveIntensity = v * 0.65;
+        m.emissive.set(v > 0.1 ? p.color : p.selectedButton === index ? "#649bff" : 0);
+        m.emissiveIntensity = v > 0.1 ? v * 0.65 : p.selectedButton === index ? .3 : 0;
       });
       sticks.forEach((g, i) => {
+        g.position.z = .3 - (p.buttons[10 + i] ?? 0) * 0.055;
         g.rotation.y = (p.axes[i * 2] ?? 0) * 0.3;
         g.rotation.x = (p.axes[i * 2 + 1] ?? 0) * 0.3;
       });
@@ -387,6 +406,7 @@ export default function ControllerScene(props: Props) {
           }
         });
       });
+      renderer.domElement.removeEventListener("pointerdown", pick);
       renderer.dispose();
       renderer.domElement.remove();
     };

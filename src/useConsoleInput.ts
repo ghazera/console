@@ -311,7 +311,7 @@ export function useConsoleInput() {
       setSource("keyboard");
       const target = e.target as HTMLElement;
       if (
-        target.matches("input, textarea, select") ||
+        target.matches("input:not([type='range']), textarea, select") ||
         target.isContentEditable ||
         e.ctrlKey ||
         e.metaKey ||

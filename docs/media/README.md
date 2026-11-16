@@ -60,3 +60,16 @@ La vidéo est **silencieuse, sans piste audio ajoutée**. Elle est produite avec
 Rendu réel Chromium, 1920 × 1080, jusqu’à la sélection du profil. L’enregistrement Playwright est muet à l’origine : **la signature est rendue séparément depuis `composeBoot`, puis ajoutée à la vidéo avec un décalage de 180 ms**. Aucun enregistrement des haut-parleurs ou d’un appareil natif n’est présenté. Le son entendu dans le navigateur dépend de ses règles d’autoplay.
 
 Reproduction, avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-boot-origin.mjs`. Le script crée le WebM et le WAV dans `/tmp/boot-origin`. Encodage : `ffmpeg -y -i /tmp/boot-origin/origine.webm -i /tmp/boot-origin/signature.wav -filter_complex '[1:a]adelay=180|180,apad[a]' -map 0:v -map '[a]' -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart docs/media/boot-origine.mp4`.
+
+## Boot Sculpture et navigation corrigée
+
+- [Boot et parcours des réglages — MP4](boot-sculpture-navigation.mp4)
+- [Matière en formation](boot-sculpture-matiere.png)
+- [Emblème 3D](boot-sculpture.png)
+- [Focus dans la barre supérieure](navigation-navbar.png)
+- [Accès au volume accueil](navigation-musique.png)
+- [Réglage du volume](navigation-volume.png)
+
+Capture réelle dans Chromium, avec une manette simulée et une navigation au clavier pour la démonstration. Le boot utilise son shader WebGL, pas une vidéo précalculée. La signature sonore est rendue séparément depuis `composeBoot`, puis ajoutée au MP4 avec un décalage de 180 ms ; les sons de navigation ne sont pas enregistrés. Aucun son ou retour physique de manette n’est validé par cette vidéo.
+
+Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-boot-sculpture.mjs`, puis `ffmpeg -y -i /tmp/boot-sculpture/demo.webm -i /tmp/boot-sculpture/signature.wav -filter_complex '[1:a]adelay=180|180,apad[a]' -map 0:v -map '[a]' -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart docs/media/boot-sculpture-navigation.mp4`.

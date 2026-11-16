@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('boot cannot be skipped and preparation really loads deferred screens before opening profiles',async({page})=>{
   let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);let requested=false;
-  await page.route('**/src/pages/Settings.tsx',async route=>{requested=true;await gate;await route.continue();});
+  await page.route('**/src/pages/Settings.tsx*',async route=>{requested=true;await gate;await route.continue();});
   await page.addInitScript(()=>{
     localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({intro:false,volume:0}));
     const w=window as any;w.pad={index:0,id:'Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};
@@ -23,12 +23,12 @@ test('boot cannot be skipped and preparation really loads deferred screens befor
   await expect(page.locator('.profile-card')).toHaveCount(0);
   release();
   await expect(page.locator('.profile-card').first()).toBeFocused({timeout:10000});
-  await expect(page.locator('.origin-atmosphere')).toHaveCount(0);
+  await expect(page.locator('.boot-sculpture canvas')).toHaveCount(0);
 });
 
 test('a failed component stays recoverable without pretending the console is ready',async({page})=>{
   let fail=true;
-  await page.route('**/src/pages/Library.tsx',route=>fail?route.abort():route.continue());
+  await page.route('**/src/pages/Library.tsx*',route=>fail?route.abort():route.continue());
   await page.goto('/');
   await expect(page.getByText('La préparation a échoué.')).toBeVisible({timeout:12000});
   await expect(page.locator('.profile-card')).toHaveCount(0);
@@ -41,13 +41,13 @@ test('a failed component stays recoverable without pretending the console is rea
 test('reduced motion keeps the identity still, bounded and non-skippable',async({page})=>{
   await page.setViewportSize({width:3840,height:2160});await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
-  const canvas=page.locator('.origin-atmosphere');
+  const canvas=page.locator('.boot-sculpture canvas');
   await expect(page.locator('.boot-origin')).toHaveClass(/origin-still/);
   const dimensions=await canvas.evaluate((el:HTMLCanvasElement)=>({width:el.width,height:el.height,frame:el.dataset.frame}));
-  expect(dimensions.width).toBeLessThanOrEqual(1600);expect(dimensions.height).toBeLessThanOrEqual(1000);
+  expect(dimensions.width).toBeLessThanOrEqual(720);expect(dimensions.height).toBeLessThanOrEqual(560);
   await page.waitForTimeout(200);await expect(canvas).toHaveAttribute('data-frame',dimensions.frame!);
   await page.keyboard.press('Enter');await expect(page.locator('.origin-scene')).toHaveAttribute('data-phase','intro');
-  await expect(page.locator('.origin-mark')).toHaveCSS('animation-name','none');
+  await expect(page.locator('.origin-wordmark')).toHaveCSS('animation-name','none');
   await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
 });
 
@@ -69,4 +69,26 @@ test('startup waits for the stored mute setting before scheduling its signature'
   await page.evaluate(()=>(window as any).releaseLibrary());
   await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
   expect(await page.evaluate(()=>(window as any).starts)).toBe(0);
+});
+
+test('the sculpture moves in WebGL and survives loss of the graphics context',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('.boot-sculpture')).toHaveAttribute('data-renderer','webgl');
+  const canvas=page.locator('.boot-sculpture canvas');
+  const before=await canvas.screenshot();await page.waitForTimeout(700);
+  expect((await canvas.screenshot()).equals(before)).toBe(false);
+  await canvas.evaluate((el:HTMLCanvasElement)=>el.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext());
+  await expect(page.locator('.boot-sculpture')).toHaveAttribute('data-renderer','vector');
+  await expect(page.locator('.sculpture-fallback')).toBeVisible();
+  await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
+});
+
+test('startup remains available without WebGL',async({page})=>{
+  await page.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind:any,...args:any[]){return kind==='webgl'?null:(get as any).call(this,kind,...args);} as any;
+  });
+  await page.goto('/');await expect(page.locator('.boot-sculpture')).toHaveAttribute('data-renderer','vector');
+  await expect(page.locator('.sculpture-fallback')).toBeVisible();
+  await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
 });

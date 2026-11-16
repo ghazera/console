@@ -246,7 +246,10 @@ export default function App() {
         else if (page !== "home") goHome();
       } else if (a === "prev" || a === "next") {
         const i = SECTIONS.findIndex((s) => s.id === page);
-        setPage(SECTIONS[(Math.max(i, 0) + (a === "next" ? 1 : 3)) % 4].id);
+        const destination = SECTIONS[(Math.max(i, 0) + (a === "next" ? 1 : 3)) % 4].id;
+        const inNavbar = !!document.activeElement?.closest("[data-global-nav]");
+        setPage(destination);
+        if (inNavbar) document.querySelector<HTMLElement>(`[data-nav-id="tab-${destination}"]`)?.focus();
       }
     });
     return () => navBus.setFallback(() => {});
@@ -352,6 +355,7 @@ export default function App() {
           {SECTIONS.map((s) => (
             <button
               key={s.id}
+              data-nav-id={`tab-${s.id}`}
               data-sound="tab"
               className={`tab ${page === s.id ? "active" : ""}`}
               aria-current={page === s.id ? "page" : undefined}

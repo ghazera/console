@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useState, type ReactNode } from "react";
 import { Modal } from "./Modal";
 import { IconArrow } from "../icons";
@@ -273,7 +274,7 @@ export function SettingsTabs({
         <button
           key={label}
           aria-pressed={i === active}
-          onClick={() => onChange(i)}
+          onClick={() => flushSync(() => onChange(i))}
         >
           {label}
         </button>

@@ -67,10 +67,6 @@ export function InterfaceSettings({
       <div key={section} className="settings-content">
         {section === 0 && (
           <>
-            <p className="muted">
-              Des mouvements doux, des choix lisibles. Chaque modification peut
-              être annulée avant application.
-            </p>
             <SettingRow
               label="Revoir l’introduction"
               value="Lancer"

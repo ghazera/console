@@ -1,7 +1,9 @@
+import { flushSync } from "react-dom";
 import { useEffect, useState } from "react";
 import { ControllerManager } from "../components/ControllerManager";
 import { InterfaceSettings } from "../components/InterfaceSettings";
 import { SettingChoice } from "../components/SettingControls";
+import { navigateSettings } from "../navigation/settingsNavigation";
 import { Boot } from "../Boot";
 import { api } from "../api";
 import type { AppCtx } from "../ctx";
@@ -63,6 +65,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
       id="settings"
       className="settings console-screen"
       onAction={(a) => {
+        if (navigateSettings(a)) return true;
         if (a === "back") {
           ctx.goHome();
           return true;
@@ -79,7 +82,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               className={`settings-nav-item ${section === i ? "active" : ""}`}
               key={s.label}
               aria-current={section === i ? "page" : undefined}
-              onClick={() => setSection(i)}
+              onClick={() => flushSync(() => setSection(i))}
             >
               <span className="settings-nav-index" aria-hidden="true">0{i+1}</span><s.icon size={22} />
               {s.label}

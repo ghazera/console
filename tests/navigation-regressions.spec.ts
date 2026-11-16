@@ -1,0 +1,58 @@
+import {test,expect,type Page} from '@playwright/test';
+async function tap(page:Page,index:number){await page.evaluate(async i=>{const p=(window as any).pad;p.buttons[i]={pressed:true,value:1};await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);p.buttons[i]={pressed:false,value:0};await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);},index);}
+async function start(page:Page){
+  await page.addInitScript(()=>{const w=window as any;localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({volume:0,musicEnabled:false,repeatDelay:1000}));w.pad={index:0,id:'Xbox navigation',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{value:()=>[w.pad]});});
+  await page.goto('/');await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});await tap(page,0);await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+}
+for(const size of [{width:1920,height:1080},{width:1280,height:600}])test(`physical controller reaches audio, volumes and every settings section at ${size.width}x${size.height}`,async({page})=>{
+  await page.setViewportSize(size);await start(page);
+  await tap(page,4); // LB from Home selects Settings, with focus in its content.
+  await expect(page.getByRole('button',{name:'Votre espace',exact:true})).toBeFocused();
+  await tap(page,13);await tap(page,0);
+  await expect(page.getByRole('button',{name:'Interface & son',exact:true})).toBeFocused();
+  await tap(page,15);await expect(page.getByRole('button',{name:'Apparence',exact:true})).toBeFocused();
+  await tap(page,15);await tap(page,0);await expect(page.getByRole('button',{name:'Musique & audio',exact:true})).toBeFocused();
+  await tap(page,13);await expect(page.getByRole('button',{name:'Musique Désactivée',exact:true})).toBeFocused();
+  await tap(page,13);await expect(page.getByRole('button',{name:/^Volume accueil/})).toBeFocused();
+  await tap(page,0);await expect(page.getByRole('slider',{name:'Volume accueil'})).toBeFocused();await tap(page,15);await expect(page.getByRole('slider')).toHaveValue('30');
+  await tap(page,1);await expect(page.getByRole('button',{name:/^Volume accueil/})).toBeFocused();
+  await tap(page,14);await expect(page.getByRole('button',{name:'Interface & son',exact:true})).toBeFocused();
+  await tap(page,15);await expect(page.getByRole('button',{name:'Musique & audio',exact:true})).toBeFocused();
+  await tap(page,15);await tap(page,0);await tap(page,13);await expect(page.getByRole('button',{name:/^Ambiance /})).toBeFocused();
+  await tap(page,14);await tap(page,13);await tap(page,0); // Controllers category.
+  await tap(page,15);await expect(page.getByRole('button',{name:'Joueur',exact:true})).toBeFocused();
+  for(const label of ['Sticks','Touches','Matériel']){await tap(page,15);await tap(page,0);await expect(page.getByRole('button',{name:label,exact:true})).toBeFocused();}
+});
+test('navbar keeps focus after pointer and controller activation, until Down enters the page',async({page})=>{
+  await start(page);
+  const tab=page.getByRole('navigation',{name:'Navigation principale'});
+  await tab.getByRole('button',{name:'Réglages',exact:true}).click();
+  await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
+  await page.waitForTimeout(500);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
+  await tap(page,5);await expect(tab.getByRole('button',{name:'Accueil',exact:true})).toBeFocused();
+  await tap(page,4);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
+  await tap(page,14);await tap(page,0);await expect(tab.getByRole('button',{name:'Ajouter',exact:true})).toBeFocused();
+  await expect(page.locator('.add-wrap')).toBeVisible();
+  await tap(page,15);await tap(page,0);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
+  await tap(page,13);await expect(page.getByRole('button',{name:'Votre espace',exact:true})).toBeFocused();
+  await tap(page,13);await tap(page,0);await tap(page,15);await tap(page,13);await tap(page,0); // Boot replay.
+  await expect(page.locator('.boot-origin')).toBeVisible();
+  await expect(page.getByRole('button',{name:/Revoir l’introduction/})).toBeFocused({timeout:12000});
+});
+test('keyboard can leave and cancel a volume slider without a mouse',async({page})=>{
+  await start(page);
+  await page.getByRole('navigation',{name:'Navigation principale'}).getByRole('button',{name:'Réglages',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Votre espace',exact:true})).toBeVisible();
+  await page.keyboard.press('ArrowDown');await expect(page.getByRole('button',{name:'Votre espace',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button',{name:'Apparence',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await expect(page.getByRole('button',{name:'Musique Désactivée',exact:true})).toBeVisible();
+  await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await expect(page.getByRole('button',{name:/^Volume accueil/})).toBeFocused();await page.keyboard.press('Enter');
+  const slider=page.getByRole('slider',{name:'Volume accueil'});
+  await expect(slider).toBeFocused();await page.keyboard.press('ArrowRight');await expect(slider).toHaveValue('30');
+  await page.keyboard.press('ArrowDown');await expect(page.getByRole('button',{name:'Diminuer Volume accueil',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowUp');await expect(slider).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:/^Volume accueil/})).toBeFocused();
+  await page.keyboard.press('Enter');await expect(slider).toHaveValue('25');
+  await page.keyboard.press('Escape');await page.keyboard.press('ArrowLeft');await expect(page.getByRole('button',{name:'Interface & son',exact:true})).toBeFocused();
+});

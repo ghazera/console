@@ -200,6 +200,8 @@ test('navigation haptics use the host actuator, can be disabled and tolerate ref
   await adjust(page,/Retour haptique des menus/,'25');
   await page.evaluate(()=>(window as any).rejectRumble=true);
   await page.getByRole('button',{name:'Accueil',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Accueil',exact:true})).toBeFocused();
+  await tap(page,13);await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   await tap(page,15);
   await expect(page.getByRole('button',{name:'Ouvrir Forza Horizon 5',exact:true})).toBeFocused();
   expect(await page.evaluate(()=>(window as any).rumble.args.weakMagnitude)).toBe(.25);

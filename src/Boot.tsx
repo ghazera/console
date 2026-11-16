@@ -1,10 +1,10 @@
-import { useEffect, useState, useId } from "react";
+import { useEffect, useState } from "react";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
 import { usePreferences } from "./preferences";
 import { sfx } from "./sfx";
 import { BOOT_DURATION } from "./bootSound";
-import { BootAtmosphere } from "./components/BootAtmosphere";
+import { BootSculpture } from "./components/BootSculpture";
 import { prepareConsole } from "./bootPreparation";
 import "./boot.css";
 
@@ -35,7 +35,6 @@ export function Boot({
     [minimum, setMinimum] = useState(false),
     [failed, setFailed] = useState(false),
     [progress, setProgress] = useState(0);
-  const gradient = useId();
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)"),
       change = () => setReduced(media.matches);
@@ -109,40 +108,9 @@ export function Boot({
       }
     >
       <div className="origin-scene" data-phase={leaving ? "leaving" : phase}>
-        <BootAtmosphere started={started} still={still} />
-        <div className="origin-vignette" aria-hidden="true" />
+        <div className="sculpture-depth" aria-hidden="true" />
         <div className="origin-identity">
-          <div className="origin-mark" aria-hidden="true">
-            <div className="origin-bloom" />
-            <svg viewBox="0 0 200 200">
-              <defs>
-                <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-                  <stop stopColor="#f4ffdb" />
-                  <stop offset=".55" stopColor="#b9ee64" />
-                  <stop offset="1" stopColor="#5e9f56" />
-                </linearGradient>
-              </defs>
-              <path
-                className="origin-face"
-                fill={`url(#${gradient})`}
-                d="M28 162 162 28V162Z"
-              />
-              <path
-                className="origin-seam"
-                d="m83 107 11-11 68 63v3h-17Z"
-                fill="#0b2422"
-              />
-              <path
-                className="origin-edge"
-                d="M28 162 162 28V162Z"
-                pathLength="1"
-                fill="none"
-                stroke="#e7ffd0"
-                strokeWidth="1.1"
-              />
-            </svg>
-            <div className="origin-glint" />
-          </div>
+          <BootSculpture started={started} still={still} />
           <div className="origin-wordmark">
             home<span>console</span>
           </div>

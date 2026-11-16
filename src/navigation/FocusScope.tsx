@@ -1,25 +1,10 @@
+import { selector, targets } from "./focusTargets";
 import { useDeparture } from "../useDeparture";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { navBus, useNavHandler, type NavAction } from "../navBus";
 
 const memory = new Map<string, string>();
 const scopes: { el: HTMLElement; priority: number }[] = [];
-const selector =
-  'summary, button:not(:disabled), [data-nav]:not([aria-disabled="true"]), input:not(:disabled), select:not(:disabled)';
-function targets(root: HTMLElement, global = false): HTMLElement[] {
-  const all = [
-    ...root.querySelectorAll<HTMLElement>(selector),
-    ...(global
-      ? document.querySelectorAll<HTMLElement>("[data-global-nav] button")
-      : []),
-  ];
-  return Array.from(new Set(all)).filter(
-    (el) =>
-      !el.closest("[inert]") &&
-      el.getClientRects().length > 0 &&
-      getComputedStyle(el).visibility !== "hidden",
-  );
-}
 function initialTarget(nodes: HTMLElement[]) {
   return (
     nodes.find((n) => n.hasAttribute("data-nav-initial")) ??
@@ -41,6 +26,10 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
   const active = document.activeElement as HTMLElement;
   if (!nodes.includes(active)) {
     nodes[0]?.focus();
+    return;
+  }
+  if (global && active.closest("[data-global-nav]") && direction === "down") {
+    initialTarget(targets(root))?.focus({preventScroll:true});
     return;
   }
   const explicit = active.dataset[direction];
@@ -135,17 +124,24 @@ export function FocusScope({
     const restore = () => {
       if (
         activeScope() !== scope ||
-        targets(root).includes(document.activeElement as HTMLElement)
+        targets(root, !modal).includes(document.activeElement as HTMLElement)
       )
         return;
-      const items = targets(root);
+      // A shell between pages must not invent a navbar selection.
+      // The incoming page owns initial focus; shell-only errors still get their action.
+      const items = targets(root).filter(n => priority >= 0 || !n.closest("[data-global-nav]"));
       (
         items.find(
           (n) => !!memory.get(id) && n.dataset.navId === memory.get(id),
         ) ?? initialTarget(items)
       )?.focus({ preventScroll: true });
     };
-    const observer = new MutationObserver(restore);
+    // Let the destination scope mount before recovering focus from a removed node.
+    let restoreFrame = 0;
+    const observer = new MutationObserver(() => {
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = requestAnimationFrame(restore);
+    });
     observer.observe(root, {
       childList: true,
       subtree: true,
@@ -183,6 +179,7 @@ export function FocusScope({
     restore();
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(restoreFrame);
       root.removeEventListener("focusin", focus);
       document.removeEventListener("keydown", tab);
       scopes.splice(scopes.indexOf(scope), 1);

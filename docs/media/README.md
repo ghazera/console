@@ -49,3 +49,14 @@ Reproduire avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright no
 Capture réelle de l’application dans Chromium : fond continu sur plusieurs pages, jaquettes avec reflet découpé, choix de couleur, curseur au clavier, galerie et trois nouvelles veilles. La DualSense est simulée ; aucune batterie, vibration ou sortie physique n’est validée par cette vidéo. Les captures de réglages ne présentent pas de niveau de batterie fictif. Les artworks indisponibles dans le cloud gardent leur repli, sans modification des URLs Steam.
 
 La vidéo est **silencieuse, sans piste audio ajoutée**. Elle est produite avec `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-organic-console.mjs`, puis `ffmpeg -y -i /tmp/homeconsole-organic/console.webm -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart docs/media/console-organique.mp4`. La luminosité de veille utilisée pour cette démonstration est 80 % ; elle reste réglable dans l’application.
+
+## Boot Origine
+
+- [Vidéo avec signature sonore](boot-origine.mp4)
+- [Formation du symbole](boot-origine-formation.png)
+- [Signature](boot-origine.png)
+- [Préparation des composants](boot-preparation.png)
+
+Rendu réel Chromium, 1920 × 1080, jusqu’à la sélection du profil. L’enregistrement Playwright est muet à l’origine : **la signature est rendue séparément depuis `composeBoot`, puis ajoutée à la vidéo avec un décalage de 180 ms**. Aucun enregistrement des haut-parleurs ou d’un appareil natif n’est présenté. Le son entendu dans le navigateur dépend de ses règles d’autoplay.
+
+Reproduction, avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-boot-origin.mjs`. Le script crée le WebM et le WAV dans `/tmp/boot-origin`. Encodage : `ffmpeg -y -i /tmp/boot-origin/origine.webm -i /tmp/boot-origin/signature.wav -filter_complex '[1:a]adelay=180|180,apad[a]' -map 0:v -map '[a]' -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart docs/media/boot-origine.mp4`.

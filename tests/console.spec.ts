@@ -103,6 +103,7 @@ test("library → options → edit → cancel/restore → persist, plus truthful
     page.getByRole("button", { name: "Ouvrir HQE aventure" }),
   ).toBeFocused();
   await page.reload();
+  await expect(page.locator(".boot-origin")).toHaveCount(0,{timeout:12000});
   await expect(
     page.getByRole("heading", { name: "Halo Infinite" }),
   ).toHaveCount(0);
@@ -118,7 +119,7 @@ test("controller only: profiles, shelf, tabs, grid, game options and quick guide
 }) => {
   await bootGamepad(page);
   await page.goto("/");
-  await expect(page.locator(".profile-card").first()).toBeFocused();
+  await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await button(page, 0, 500); // held confirmation must not reopen or activate a game after the modal closes
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
@@ -409,7 +410,7 @@ test("removal requires confirmation, modal cancel restores focus, and empty libr
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Bibliothèque vide" }),
-  ).toBeVisible();
+  ).toBeVisible({timeout:12000});
   await page
     .getByRole("button", { name: "Ajouter un jeu", exact: true })
     .click();
@@ -433,7 +434,7 @@ test("custom controller mapping drives actual actions; physical text supports se
   await page
     .getByRole("button", { name: "Changer de profil", exact: true })
     .click();
-  await expect(page.locator(".profile-card").first()).toBeFocused();
+  await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await button(page, 1);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".hints .glyph").first()).toHaveAttribute(

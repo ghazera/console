@@ -96,7 +96,7 @@ test("late image responses cannot overwrite rapid selection; missing art returns
     });
   });
   await page.reload();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused({timeout:12000});
   const art = page.locator(".hero-stage .cinematic-art");
   await expect(art).toHaveAttribute("data-art-ready", "true");
   const actionsY = await page

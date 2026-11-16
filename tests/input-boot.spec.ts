@@ -41,11 +41,7 @@ async function tap(page: Page, index: number) {
 }
 async function enter(page: Page) {
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "Passer l’introduction" }),
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".profile-card").first()).toBeFocused();
+  await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
 }
@@ -128,12 +124,9 @@ for (const name of [
   }) => {
     await padSetup(page, name);
     await page.goto("/");
-    await expect(
-      page.getByRole("button", { name: "Passer l’introduction" }),
-    ).toBeFocused();
+    await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
     await tap(page, 0);
-    await expect(page.locator(".profile-card").first()).toBeFocused();
-    await tap(page, 0);
+    await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
     await tap(page, 5); // Library.
     await expect(page.locator('[data-nav-id="filter-0"]')).toBeFocused();
     await tap(page, 13);
@@ -242,10 +235,10 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
   await expect(page.locator(".home-title")).toBeVisible();
 });
 
-test("boot can complete or be skipped, replay follows sound settings, and suspended audio never starts late", async ({
+test("boot completes without skipping, replay follows sound settings, and suspended audio never starts late", async ({
   page,
 }) => {
-  test.setTimeout(45000);
+  test.setTimeout(65000);
   await page.addInitScript(() => {
     (window as any).audioStarts = 0;
     const create = AudioContext.prototype.createOscillator;
@@ -262,7 +255,7 @@ test("boot can complete or be skipped, replay follows sound settings, and suspen
   await page.goto("/");
   await expect(page.locator(".boot-sequence")).toBeVisible();
   await expect(page.locator(".profile-card").first()).toBeFocused({
-    timeout: 6000,
+    timeout: 12000,
   });
   const afterIntro = await page.evaluate(() => (window as any).audioStarts);
   await page.keyboard.press("Enter");
@@ -280,7 +273,8 @@ test("boot can complete or be skipped, replay follows sound settings, and suspen
     .poll(() => page.evaluate(() => (window as any).audioStarts))
     .toBeGreaterThan(before + 6);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".boot-sequence")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0,{timeout:12000});
   await tabTo(page,'Musique & audio');
   await page.keyboard.press('Enter');
   await tabTo(page, /Sons d’interface/);
@@ -299,7 +293,8 @@ test("boot can complete or be skipped, replay follows sound settings, and suspen
   await page.keyboard.press("Enter");
   await expect(page.locator(".boot-sequence")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".boot-sequence")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0,{timeout:12000});
   expect(await page.evaluate(() => (window as any).audioStarts)).toBe(muted);
 });
 
@@ -339,7 +334,7 @@ test("trailer playback, seeking and volume are usable from the keyboard", async 
     );
   });
   await page.reload();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused({timeout:12000});
   await page.keyboard.press("Enter");
   await tabTo(page, "Lire la bande-annonce");
   await page.keyboard.press("Enter");
@@ -373,7 +368,7 @@ test("boot signature renders finite audio with headroom and a silent tail", asyn
   const result = await page.evaluate(async () => {
     // @ts-expect-error Vite serves this browser-only module during the test.
     const { composeBoot } = await import("/src/bootSound.ts");
-    const audio = new OfflineAudioContext(2, 48000 * 4, 48000);
+    const audio = new OfflineAudioContext(2, 48000 * 7, 48000);
     composeBoot(audio, audio.destination);
     const buffer = await audio.startRendering();
     let peak = 0,
@@ -385,7 +380,7 @@ test("boot signature renders finite audio with headroom and a silent tail", asyn
         finite &&= Number.isFinite(sample);
         peak = Math.max(peak, Math.abs(sample));
         energy += sample * sample;
-        if (i > 48000 * 3.8) tail = Math.max(tail, Math.abs(sample));
+        if (i > 48000 * 6.8) tail = Math.max(tail, Math.abs(sample));
       });
     return { peak, tail, finite, rms: Math.sqrt(energy / (buffer.length * 2)) };
   });

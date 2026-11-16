@@ -32,7 +32,7 @@ function tryBoot() {
   )
     return;
   const offset = (performance.now() - session.start) / 1000;
-  if (offset >= 3.2) return;
+  if (offset >= 5.4) return;
   session.played = true;
   session.stop = composeBoot(ctx, master, offset);
 }

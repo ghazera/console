@@ -58,7 +58,7 @@ test('autoplay rejection stays silent and retries only after interaction', async
   });
   await page.goto('/');
   const audio = page.locator('audio[data-homeconsole-music]');
-  await expect(audio).toHaveAttribute('data-state','awaiting-interaction');
+  await expect(audio).toHaveAttribute('data-state','awaiting-interaction',{timeout:12000});
   await page.waitForTimeout(300);
   expect(await audio.evaluate((a: HTMLAudioElement)=>a.paused)).toBe(true);
   await page.getByRole('button',{name:/Slyker/}).click();

@@ -71,7 +71,6 @@ export function InterfaceSettings({
               Des mouvements doux, des choix lisibles. Chaque modification peut
               être annulée avant application.
             </p>
-            {toggle("Introduction au démarrage", "intro", "Activée", "Courte")}
             <SettingRow
               label="Revoir l’introduction"
               value="Lancer"

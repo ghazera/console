@@ -5,7 +5,7 @@ import { LivingBackdrop } from "./components/LivingBackdrop";
 import { Music } from "./components/Music";
 import { playerLibrary } from "./playerLibrary";
 import { Screensaver } from "./components/Screensaver";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isTauri } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import type { AppCtx, Page } from "./ctx";
@@ -21,13 +21,8 @@ import {
   IconPlus,
 } from "./icons";
 import { avatarGradient } from "./avatars";
-import { Home } from "./pages/Home";
-import { Library } from "./pages/Library";
-import { Add } from "./pages/Add";
-import { Settings } from "./pages/Settings";
-import { Detail } from "./pages/Detail";
 import { Boot } from "./Boot";
-import { ProfileSelect } from "./ProfileSelect";
+import { Home, Library, Add, Settings, Detail, ProfileSelect } from "./bootPreparation";
 import { Modal } from "./components/Modal";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
@@ -320,6 +315,8 @@ export default function App() {
       openProfileSelect,
     ],
   );
+  const [shellPrepared, setShellPrepared] = useState(false);
+  const prepareShell = useCallback(() => setShellPrepared(true), []);
   const finishBoot = useCallback(() => setBooted(true), []);
   const padInput = !["keyboard", "mouse"].includes(source);
   return (
@@ -328,6 +325,8 @@ export default function App() {
         <Boot
           ready={ready}
           onDone={finishBoot}
+          onPrepared={prepareShell}
+          onRetry={() => void load()}
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
@@ -397,7 +396,7 @@ export default function App() {
         className="page"
         key={page === "detail" ? `${page}-${detailId}` : page}
       >
-        {loadError ? (
+        <Suspense fallback={null}>{loadError ? (
           <div className="empty">
             <h1>Votre bibliothèque est indisponible.</h1>
             <p>
@@ -408,7 +407,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          ready && (
+          (booted || shellPrepared) && ready && (
             <>
               {page === "home" && <Home ctx={ctx} />}
               {page === "library" && <Library ctx={ctx} />}
@@ -417,7 +416,7 @@ export default function App() {
               {page === "detail" && <Detail ctx={ctx} />}
             </>
           )
-        )}
+        )}</Suspense>
       </main>
       <footer className="hints">
         <div className="hint-group">
@@ -469,7 +468,7 @@ export default function App() {
         </span>
       </footer>
       {profileOverlay !== null && booted && !loadError && (
-        <ProfileSelect
+        <Suspense fallback={null}><ProfileSelect
           profiles={lib.profiles}
           title={
             profileOverlay === "boot"
@@ -488,7 +487,7 @@ export default function App() {
               ? undefined
               : () => setProfileOverlay(null)
           }
-        />
+        /></Suspense>
       )}
       {quick && (
         <Modal

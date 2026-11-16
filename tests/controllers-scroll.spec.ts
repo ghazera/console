@@ -173,7 +173,6 @@ test("3D models follow live input; calibration and player settings survive reloa
   await page.getByRole('button',{name:'Joueur',exact:true}).click();
   await choose(page,/Profil du joueur/,'Slyker');
   await page.reload();
-  await page.getByRole("button", { name: "Passer l’introduction" }).click();
   await page.getByRole("button", { name: /Slyker/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Réglages", exact: true }).click();

@@ -1,3 +1,4 @@
+import { setControllerColor } from "../controllerColor";
 import { ControllerLed } from "./ControllerLed";
 import { ControllerTester } from "./ControllerTester";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
@@ -322,9 +323,10 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                         />
                       ),
                     }))}
-                    onChange={(color) => update({ color })}
-                    note="Couleur dans l’interface. Elle ne commande pas les LED de la manette."
+                    onChange={(color) => setControllerColor(c,color)}
+                    note={c.ledPath ? "Interface et barre lumineuse associée." : "Associez une barre lumineuse USB ci-dessous pour appliquer aussi cette couleur à la manette."}
                   />
+                  <ControllerLed controller={c} />
                   <p className="muted">
                     Ces préférences restent liées au joueur. Après reconnexion,
                     réassociez la manette : son nom n’est pas un numéro de
@@ -515,7 +517,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   )}
                   <NativeControllerPower />
                   <div className="capability-note">
-                    <ControllerLed />
+                    <p>La couleur et l’association USB se règlent dans Joueur.</p>
                     <h3>Mouvements</h3>
                     <p>
                       Le gyroscope n’est pas exposé par cette intégration.

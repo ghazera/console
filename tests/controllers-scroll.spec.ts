@@ -1,8 +1,9 @@
 import { choose, adjust } from "./settings-helpers";
 import { test, expect, type Page } from "@playwright/test";
-async function enter(page: Page) {
+async function enter(page: Page, second=false) {
   await page.goto("/");
   await page.getByRole("button", { name: /Slyker/ }).click();
+  if(second) await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:/Slyker/}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
 }
@@ -72,7 +73,7 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
   page,
 }) => {
   await pads(page);
-  await enter(page);
+  await enter(page,true);
   const first = page.locator('[data-nav-id="recent-demo-0"]');
   await first.focus();
   await tap(page, 1, 13);
@@ -109,6 +110,7 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
     (window as any).pads[1].connected = true;
   });
   await expect(page.getByText("Hôte déconnecté :")).toBeVisible();
+  await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:"Fermer",exact:true}).click();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
@@ -148,7 +150,7 @@ test("3D models follow live input; calibration and player settings survive reloa
 }) => {
   test.setTimeout(60000);
   await pads(page);
-  await enter(page);
+  await enter(page,true);
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
@@ -174,11 +176,13 @@ test("3D models follow live input; calibration and player settings survive reloa
   await choose(page,/Profil du joueur/,'Slyker');
   await page.reload();
   await page.getByRole("button", { name: /Slyker/ }).click();
+  await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:"Fermer",exact:true}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
+
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();

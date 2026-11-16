@@ -86,7 +86,7 @@ export function useConsoleInput() {
       ...preferences.get(),
       ...controllers
         .get()
-        .pads.find((c) => c.connected && c.index === controllers.get().host)
+        .pads.find((c) => c.connected && c.index === (controllers.get().profilePrompt ?? controllers.get().host))
         ?.config,
     });
     const emit = (action: NavAction, name: string) => {
@@ -94,7 +94,7 @@ export function useConsoleInput() {
       setSource(kind);
       setPadKind(kind);
       if (navBus.dispatch(action) && browserActive) {
-        const device = controllers.get().pads.find(c => c.connected && c.index === controllers.get().host);
+        const device = controllers.get().pads.find(c => c.connected && c.index === (controllers.get().profilePrompt ?? controllers.get().host));
         const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
@@ -204,6 +204,11 @@ export function useConsoleInput() {
       browserActive = pads.length > 0;
       idle.holding("native", !browserActive && nativePressed.size > 0);
       browserSeen ||= browserActive;
+      // A connection button must not activate the menu underneath its profile prompt.
+      for (const candidate of pads) {
+        if (!controllers.get().pads.some(c=>c.connected && c.index===candidate.index && c.name===candidate.id))
+          previousButtons.set(candidate.index,new Set(candidate.buttons.flatMap((b,i)=>b.pressed?[i]:[])));
+      }
       controllers.sync(pads);
       let pairingConsumed = false;
       for (const candidate of pads) {
@@ -235,7 +240,7 @@ export function useConsoleInput() {
         return;
       }
       const p = inputPreferences();
-      const pad = pads.find((g) => g.index === controllers.get().host);
+      const pad = pads.find((g) => g.index === (controllers.get().profilePrompt ?? controllers.get().host));
       idle.holding("gamepad", !!pad?.buttons.some(b => b.pressed));
       for (const id of previousButtons.keys())
         if (!pads.some((g) => g.index === id)) previousButtons.delete(id);

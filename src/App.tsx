@@ -26,7 +26,7 @@ import { Home, Library, Add, Settings, Detail, ProfileSelect } from "./bootPrepa
 import { Modal } from "./components/Modal";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
-import { useControllers } from "./controllers";
+import { controllers, useControllers } from "./controllers";
 import { usePreferences } from "./preferences";
 import { toast } from "./toast";
 import { sfx, installInteractionAudio } from "./sfx";
@@ -117,8 +117,9 @@ export default function App() {
     null | "boot" | "change" | number
   >(null);
   const [quick, setQuick] = useState(false);
-  const knownPads = useRef(new Set<number>()),
-    padProfiles = useRef(new Map<number, string>());
+  const knownPads = useRef(new Map<number, string>());
+  const pendingProfiles = useRef<number[]>([]);
+  const initialProfileComplete = useRef(false);
   const [toasts, setToasts] = useState(toast.current());
   useEffect(() => toast.subscribe(setToasts), []);
   const refresh = useCallback(async () => {
@@ -203,32 +204,56 @@ export default function App() {
     if (!requestedInitialProfile.current) {
       requestedInitialProfile.current = true;
       if (!prefs.rememberProfile || !currentProfile) setProfileOverlay("boot");
+      else initialProfileComplete.current = true;
     } else if (!currentProfile) setProfileOverlay((o) => o ?? "boot");
   }, [booted, loadError, prefs.rememberProfile, currentProfile]);
   /* oxlint-enable react/set-state-in-effect */
+  /* oxlint-disable react/set-state-in-effect */
+  /* Connection prompts are queued; a second connection never overwrites the first. */
   useEffect(() => {
     if (!booted || controllerTest.active()) return;
+    for (const id of knownPads.current.keys()) if (!gamepads.some(g=>g.id===id)) knownPads.current.delete(id);
     for (const g of gamepads) {
-      if (!knownPads.current.has(g.id)) {
-        const additional = knownPads.current.size > 0;
-        knownPads.current.add(g.id);
-        if (additional && currentProfile) setProfileOverlay((o) => o ?? g.id);
+      if (!controllers.get().pads.some(p=>p.connected && p.index===g.id && p.name===g.name)) continue;
+      if (knownPads.current.get(g.id) !== g.name) {
+        knownPads.current.set(g.id,g.name);
+        if (!pendingProfiles.current.includes(g.id)) pendingProfiles.current.push(g.id);
       }
-      if (currentProfile && !padProfiles.current.has(g.id))
-        padProfiles.current.set(g.id, currentProfile.id);
     }
-  }, [gamepads, booted, currentProfile]);
+    pendingProfiles.current=pendingProfiles.current.filter(id=>gamepads.some(g=>g.id===id));
+    if (typeof profileOverlay === "number" && !gamepads.some(g=>g.id===profileOverlay)) {
+      setProfileOverlay(null);
+      return;
+    }
+    if (profileOverlay !== null || !initialProfileComplete.current || !currentProfile || running.size) return;
+    const next=pendingProfiles.current.shift();
+    if (next !== undefined) setProfileOverlay(next);
+  }, [gamepads, booted, currentProfile, profileOverlay, running.size]);
+  /* oxlint-enable react/set-state-in-effect */
+  useEffect(()=>{
+    controllers.prompt(typeof profileOverlay === "number" ? profileOverlay : null);
+    return ()=>controllers.prompt(null);
+  },[profileOverlay]);
+  const associateProfile = useCallback((index:number,id:string) => {
+    if (!controllers.assignProfile(index,id)) throw new Error("Manette déconnectée ou stockage indisponible");
+    if (controllers.get().host === null) controllers.host(index);
+  }, []);
   const handleSelectProfile = useCallback(
     async (id: string) => {
       if (typeof profileOverlay === "number")
-        padProfiles.current.set(profileOverlay, id);
+        associateProfile(profileOverlay, id);
       else {
         await api.selectProfile(id);
         await refresh();
       }
+      if (profileOverlay === "boot") {
+        const first=controllers.get().pads.find(p=>p.connected);
+        if(first) {associateProfile(first.index,id);pendingProfiles.current=pendingProfiles.current.filter(i=>i!==first.index);}
+        initialProfileComplete.current=true;
+      }
       setProfileOverlay(null);
     },
-    [profileOverlay, refresh],
+    [profileOverlay, refresh, associateProfile],
   );
   const handleCreateProfile = useCallback(
     async (name: string, avatar: number) => {
@@ -240,12 +265,17 @@ export default function App() {
       };
       await api.saveProfile(profile);
       if (typeof profileOverlay === "number")
-        padProfiles.current.set(profileOverlay, profile.id);
+        associateProfile(profileOverlay, profile.id);
       else await api.selectProfile(profile.id);
       await refresh();
+      if(profileOverlay === "boot") {
+        const first=controllers.get().pads.find(p=>p.connected);
+        if(first) {associateProfile(first.index,profile.id);pendingProfiles.current=pendingProfiles.current.filter(i=>i!==first.index);}
+        initialProfileComplete.current=true;
+      }
       setProfileOverlay(null);
     },
-    [refresh, profileOverlay],
+    [refresh, profileOverlay, associateProfile],
   );
   const openProfileSelect = useCallback(() => setProfileOverlay("change"), []);
   useEffect(() => {
@@ -483,15 +513,18 @@ export default function App() {
       </footer>
       {profileOverlay !== null && booted && !loadError && (
         <Suspense fallback={null}><ProfileSelect
+          key={String(profileOverlay)}
           profiles={lib.profiles}
           title={
-            profileOverlay === "boot"
+            typeof profileOverlay === "number"
+              ? `Joueur ${controllers.get().pads.find(p=>p.connected && p.index===profileOverlay)?.player ?? profileOverlay+1} · Choisir un profil`
+              : profileOverlay === "boot"
               ? "Choisir un profil"
               : "Changer de profil"
           }
           subtitle={
             typeof profileOverlay === "number"
-              ? "NOUVELLE MANETTE · CHOISISSEZ UN JOUEUR"
+              ? gamepads.find(g=>g.id===profileOverlay)?.name ?? ""
               : ""
           }
           onSelect={handleSelectProfile}

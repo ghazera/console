@@ -26,6 +26,7 @@ export interface Controller {
   name: string;
   player: number;
   connected: boolean;
+  ledPath?: string;
   config: ControllerConfig;
 }
 const key = "homeconsole.controllers.v1";
@@ -36,8 +37,8 @@ try {
 } catch {
   /* local fallback */
 }
-let state: { pads: Controller[]; host: number | null; pairing: number | null } =
-  { pads: [], host: null, pairing: null };
+let state: { pads: Controller[]; host: number | null; pairing: number | null; profilePrompt: number | null } =
+  { pads: [], host: null, pairing: null, profilePrompt: null };
 const listeners = new Set<() => void>();
 const publish = () => {
   state = { ...state };
@@ -121,6 +122,7 @@ export const controllers = {
         !pads.some((p) => p.index === c.index && p.id === c.name)
       ) {
         c.connected = false;
+        c.ledPath = undefined;
         changed = true;
       }
     }
@@ -140,7 +142,9 @@ export const controllers = {
         const old = state.pads.find(
           (c) => !c.connected && c.index === p.index && c.name === p.id,
         );
+        const freePlayer = () => { let n=1; while(state.pads.some(c=>c.connected && c.player===n)) n++; return n; };
         if (old) {
+          if(state.pads.some(c=>c!==old && c.connected && c.player===old.player)) old.player=freePlayer();
           old.connected = true;
           old.config = defaults();
         } else
@@ -148,7 +152,7 @@ export const controllers = {
             index: p.index,
             name: p.id,
             connected: true,
-            player: state.pads.length + 1,
+            player: freePlayer(),
             config: defaults(),
           });
         // Only the very first device becomes host automatically. A lost host never hands control to another pad.
@@ -157,6 +161,21 @@ export const controllers = {
       }
 
     if (changed) publish();
+  },
+  assignProfile(index:number, profile:string) {
+    const c=state.pads.find(p=>p.connected && p.index===index);
+    return !!c && controllers.update(index,{...restored(c.player),profile});
+  },
+  prompt(index: number | null) {
+    if(state.profilePrompt === index) return;
+    state.profilePrompt=index; publish();
+  },
+  attachLed(index: number, path: string) {
+    const c=state.pads.find(p=>p.connected && p.index===index);
+    if (!c) return;
+    for (const other of state.pads) if (path && other.ledPath===path) other.ledPath=undefined;
+    c.ledPath=path || undefined;
+    publish();
   },
   host(index: number) {
     state.host = index;

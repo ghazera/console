@@ -22,13 +22,14 @@ async function tap(page:Page,index:number) {
 test('controller-only choices have cancel/apply, preserve focus and save a chosen profile and color',async({page})=>{
   await enter(page,true);
   await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
+  const savedProfile=await page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.controllers.v1')||'{}')['1']?.profile??'');
   const opener=page.getByRole('button',{name:/Profil du joueur/});
   await opener.focus();await tap(page,0);
   await expect(page.getByRole('dialog',{name:'Profil du joueur'})).toBeVisible();
-  await tap(page,15); // right from the current Guest card to the chosen profile
+  await tap(page,15); // Move to another choice without applying it.
   await tap(page,0);
   const storage=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.controllers.v1')||'{}'));
-  expect((await storage())['1']?.profile??'').toBe('');
+  expect((await storage())['1']?.profile??'').toBe(savedProfile);
   await tap(page,1);
   await expect(page.getByRole('dialog')).toHaveCount(0);await expect(opener).toBeFocused();
   await choose(page,/Profil du joueur/,'Slyker');

@@ -3173,7 +3173,7 @@ html[data-effects="off"] .home .hero-number b { animation: none !important; }
 .choice-card strong { font-size: .95rem; padding-right: 1rem; }
 .choice-card > span:not(.color-choice-swatch, .profile-choice-avatar, .saver-preview) { font-size: .75rem; color: var(--text-dim); }
 .choice-check { position: absolute; top: .6rem; right: .6rem; color: var(--accent) !important; }
-.color-choice-swatch { height: 3rem; width: 3rem; border-radius: 50%; box-shadow: 0 0 22px #ffffff0e; }
+.color-choice-swatch { display: block; height: 3rem; width: 3rem; border-radius: 50%; box-shadow: 0 0 22px #ffffff0e; }
 .profile-choice-avatar { width: 2.8rem; height: 2.8rem; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: #b5ed6115; }
 .range-value { display: block; text-align: center; font-size: 3.2rem; font-variant-numeric: tabular-nums; margin: 1.5rem 0; color: var(--accent); }
 .range-controls { display: flex; align-items: center; gap: 1rem; }

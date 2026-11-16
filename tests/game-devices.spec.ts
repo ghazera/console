@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test.use({video:{mode:'on',size:{width:1280,height:720}}});
 test('USB lightbar choice sends RGB to the selected device and reports access errors',async({page})=>{
   await page.addInitScript(()=>{
-    const w=window as any;w.ledCalls=[];
+    const w=window as any;w.ledCalls=[];w.pads=[];Object.defineProperty(navigator,"getGamepads",{value:()=>w.pads.filter((p:any)=>p.connected)});
     localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({volume:0,musicEnabled:false,rememberProfile:false}));
     w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string,args:any)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'p',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'p',settings:{sound_enabled:false}};
@@ -22,4 +22,18 @@ test('USB lightbar choice sends RGB to the selected device and reports access er
   await page.getByRole('button',{name:/DualShock 4 · USB 2/}).click();await page.getByRole('button',{name:'Rouge',exact:true}).click();
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();await expect(page.locator('.toasts')).toContainText('Accès LED refusé');
   await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button',{name:'Annuler',exact:true}).click();
+  await page.evaluate(()=>{const w=window as any;w.denyLed=false;w.pads=[{index:0,id:'DualSense',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))}];});
+  await page.getByRole('dialog',{name:/Joueur 1/}).getByRole('button',{name:/Joueur/}).click();
+  await page.getByRole('button',{name:/Barre lumineuse associée/}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'DualSense · USB 1',exact:true}).click();
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.getByRole('button',{name:/Couleur du joueur/}).click();
+  await page.getByRole('button',{name:'Bleu glacier',exact:true}).click();
+  await page.screenshot({path:'docs/media/joueur-couleur-usb.png'});
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).ledCalls.at(-1))).toEqual({path:'device-one',rgb:[121,191,255]});
+  await page.evaluate(()=>(window as any).pads[0].connected=false);
+  await expect(page.getByRole('button',{name:/Barre lumineuse associée/})).toHaveCount(0);
+
 });

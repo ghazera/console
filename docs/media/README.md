@@ -81,3 +81,9 @@ Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/cap
 Capture Chromium du test `tests/game-devices.spec.ts` : deux périphériques et le pont IPC sont simulés. Le parcours vérifie le choix explicite, les valeurs RGB adressées au bon périphérique et le refus d’accès. Il ne filme aucune manette ni LED physique. Vidéo silencieuse, sans piste audio ajoutée. Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright npm run test:e2e -- tests/game-devices.spec.ts`, puis conversion du `video.webm` de ce test avec ffmpeg (`-an -c:v libx264 -crf 22 -pix_fmt yuv420p`).
 
 [Préparation du boot centrée](boot-preparation-centree.png) : capture Chromium 1920 × 1080 pendant le chargement réel d’un module retenu par le test. L’animation verticale conserve désormais le centrage horizontal du texte et de la barre.
+
+## Couleur du joueur et LED associée
+
+[Palette du joueur](joueur-couleur-usb.png) · [Parcours vidéo](joueur-couleur-usb.mp4).
+
+Capture du test `tests/game-devices.spec.ts` : connexion d’une manette simulée, choix du profil, association explicite à une entrée USB, puis application de la couleur du joueur à cette entrée. Les périphériques et le pont HID sont simulés ; aucune LED physique n’est filmée. Vidéo silencieuse, sans piste audio ajoutée. Le test vérifie le destinataire et les valeurs RGB transmis, ainsi que la suppression de l’association à la déconnexion.

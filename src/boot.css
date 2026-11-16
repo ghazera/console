@@ -92,7 +92,12 @@
   transition: transform 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 .origin-scene[data-phase="preparing"] .origin-preparation {
-  animation: sculpture-name 600ms ease both;
+  animation: preparation-arrive 600ms ease both;
+}
+/* Animate only vertically: translate keeps this block centered horizontally. */
+@keyframes preparation-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .origin-scene[data-phase="leaving"] {
   animation: sculpture-out 700ms cubic-bezier(0.4, 0, 0.2, 1) forwards;

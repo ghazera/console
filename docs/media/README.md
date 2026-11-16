@@ -79,3 +79,5 @@ Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/cap
 [Palette](led-usb-choix.png) · [Parcours vidéo](led-usb-parcours.mp4).
 
 Capture Chromium du test `tests/game-devices.spec.ts` : deux périphériques et le pont IPC sont simulés. Le parcours vérifie le choix explicite, les valeurs RGB adressées au bon périphérique et le refus d’accès. Il ne filme aucune manette ni LED physique. Vidéo silencieuse, sans piste audio ajoutée. Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright npm run test:e2e -- tests/game-devices.spec.ts`, puis conversion du `video.webm` de ce test avec ffmpeg (`-an -c:v libx264 -crf 22 -pix_fmt yuv420p`).
+
+[Préparation du boot centrée](boot-preparation-centree.png) : capture Chromium 1920 × 1080 pendant le chargement réel d’un module retenu par le test. L’animation verticale conserve désormais le centrage horizontal du texte et de la barre.

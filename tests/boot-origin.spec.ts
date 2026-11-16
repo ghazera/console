@@ -17,10 +17,17 @@ test('boot cannot be skipped and preparation really loads deferred screens befor
   expect(requested).toBe(false);
   await expect(page.getByRole('button',{name:/Passer/})).toHaveCount(0);
   await expect(page.getByRole('progressbar',{name:'Préparation de la console'})).toBeVisible({timeout:8000});
+  const centerOffset = () => page.locator('.origin-preparation > span').evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return Math.abs(r.left + r.width / 2 - innerWidth / 2);
+  });
+  expect(await centerOffset()).toBeLessThan(1);
   await expect.poll(()=>requested).toBe(true);
   await page.waitForTimeout(1300);
   await expect(page.locator('.origin-scene')).toHaveAttribute('data-phase','preparing');
   await expect(page.locator('.profile-card')).toHaveCount(0);
+  expect(await centerOffset()).toBeLessThan(1);
+  await page.screenshot({path:'test-results/boot-preparation-centree.png'});
   release();
   await expect(page.locator('.profile-card').first()).toBeFocused({timeout:10000});
   await expect(page.locator('.boot-sculpture canvas')).toHaveCount(0);

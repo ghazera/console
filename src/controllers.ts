@@ -27,6 +27,7 @@ export interface Controller {
   player: number;
   connected: boolean;
   ledPath?: string;
+  ledRumble?: boolean;
   config: ControllerConfig;
 }
 const key = "homeconsole.controllers.v1";
@@ -123,6 +124,7 @@ export const controllers = {
       ) {
         c.connected = false;
         c.ledPath = undefined;
+        c.ledRumble = false;
         changed = true;
       }
     }
@@ -170,11 +172,12 @@ export const controllers = {
     if(state.profilePrompt === index) return;
     state.profilePrompt=index; publish();
   },
-  attachLed(index: number, path: string) {
+  attachLed(index: number, path: string, rumble=false) {
     const c=state.pads.find(p=>p.connected && p.index===index);
     if (!c) return;
-    for (const other of state.pads) if (path && other.ledPath===path) other.ledPath=undefined;
+    for (const other of state.pads) if (path && other.ledPath===path) {other.ledPath=undefined;other.ledRumble=false;}
     c.ledPath=path || undefined;
+    c.ledRumble=!!path && rumble;
     publish();
   },
   host(index: number) {

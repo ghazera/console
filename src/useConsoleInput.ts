@@ -1,3 +1,4 @@
+import { playRumble } from "./rumble";
 import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
@@ -98,10 +99,10 @@ export function useConsoleInput() {
         const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
-        if (device?.config.vibration && intensity > 0 && pad?.vibrationActuator && now - lastHaptic >= 90) {
+        if (device?.config.vibration && intensity > 0 && (pad?.vibrationActuator || device.ledRumble) && now - lastHaptic >= 90) {
           lastHaptic = now;
           try {
-            void pad.vibrationActuator.playEffect("dual-rumble", {
+            void playRumble(device,pad,{
               duration: action === "confirm" ? 35 : 18,
               strongMagnitude: 0,
               weakMagnitude: intensity / 100,

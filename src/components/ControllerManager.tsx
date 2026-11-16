@@ -1,3 +1,4 @@
+import { playRumble } from "../rumble";
 import { setControllerColor } from "../controllerColor";
 import { ControllerLed } from "./ControllerLed";
 import { ControllerTester } from "./ControllerTester";
@@ -324,7 +325,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                       ),
                     }))}
                     onChange={(color) => setControllerColor(c,color)}
-                    note={c.ledPath ? "Interface et barre lumineuse associée." : "Associez une barre lumineuse USB ci-dessous pour appliquer aussi cette couleur à la manette."}
+                    note={c.ledPath ? "Interface et barre lumineuse associée." : "Associez une barre lumineuse ci-dessous pour appliquer aussi cette couleur à la manette."}
                   />
                   <ControllerLed controller={c} />
                   <p className="muted">
@@ -451,7 +452,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               {section === 3 && (
                 <>
                   <h3>Vibrations</h3>
-                  {live.rumble ? (
+                  {(live.rumble || c.ledRumble) ? (
                     <>
                       {range("Retour haptique des menus", "navigationHaptics", 0, 50, 5, " %")}
                       {toggle(
@@ -487,22 +488,20 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                                 p.id === c.name &&
                                 p.connected,
                             );
-                            if (!p?.vibrationActuator) throw new Error();
-                            const result = await p.vibrationActuator.playEffect(
-                              "dual-rumble",
+                            const result = await playRumble(c,p,
                               {
                                 duration: c.config.rumbleDuration,
                                 strongMagnitude: c.config.rumbleStrength / 100,
                                 weakMagnitude: c.config.rumbleStrength / 100,
-                              },
+                              }, true,
                             );
                             toast.show(
                               result === "complete"
                                 ? "Commande terminée — confirmez physiquement la vibration."
                                 : "Vibration interrompue ou non disponible.",
                             );
-                          } catch {
-                            toast.error("Vibration non disponible.");
+                          } catch (error) {
+                            toast.error(`Vibration non disponible. ${String(error)}`);
                           }
                         }}
                       >
@@ -511,13 +510,12 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     </>
                   ) : (
                     <p>
-                      Vibrations non exposées par cette manette dans cette
-                      fenêtre.
+                      Vibrations non exposées par cette fenêtre. Pour une DualShock 4, associez la manette native dans Joueur (USB ou Bluetooth).
                     </p>
                   )}
                   <NativeControllerPower />
                   <div className="capability-note">
-                    <p>La couleur et l’association USB se règlent dans Joueur.</p>
+                    <p>La couleur et l’association USB/Bluetooth se règlent dans Joueur.</p>
                     <h3>Mouvements</h3>
                     <p>
                       Le gyroscope n’est pas exposé par cette intégration.

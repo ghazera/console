@@ -40,6 +40,7 @@ pub fn run() {
             gamepad::get_native_gamepads,
             controller_led::led_devices,
             controller_led::set_controller_led,
+            controller_led::rumble_controller,
             commands::get_library,
             commands::save_game,
             commands::remove_game,

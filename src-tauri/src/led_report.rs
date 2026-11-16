@@ -11,3 +11,37 @@ pub fn color_report(product: u16, rgb: [u8; 3]) -> Result<Vec<u8>, String> {
         _ => Err("Barre lumineuse non prise en charge.".into()),
     }
 }
+
+pub fn supports(product: u16, bluetooth: bool) -> bool {
+    matches!(product, 0x05c4 | 0x09cc) || (!bluetooth && matches!(product, 0x0ce6 | 0x0df2))
+}
+
+// HIDP output prefix 0xa2 is included in the Bluetooth CRC but not sent in the report.
+fn seal_bluetooth(report: &mut [u8]) {
+    let mut crc = 0xffff_ffffu32;
+    for byte in std::iter::once(&0xa2).chain(report[..74].iter()) {
+        crc ^= *byte as u32;
+        for _ in 0..8 { crc = (crc >> 1) ^ (0xedb8_8320 & (0u32.wrapping_sub(crc & 1))); }
+    }
+    report[74..78].copy_from_slice(&(!crc).to_le_bytes());
+}
+
+pub fn light_report(product:u16, bluetooth:bool, rgb:[u8;3]) -> Result<Vec<u8>,String> {
+    if !bluetooth {return color_report(product,rgb);}
+    let mut b=ds4_report(product,true)?;
+    b[3]=0x02; b[8..11].copy_from_slice(&rgb); seal_bluetooth(&mut b); Ok(b)
+}
+fn ds4_report(product:u16, bluetooth:bool) -> Result<Vec<u8>,String> {
+    if !matches!(product,0x05c4|0x09cc) {return Err("Sortie DualShock 4 non disponible sur ce modèle.".into());}
+    let mut b=vec![0; if bluetooth {78} else {32}];
+    b[0]=if bluetooth {0x11} else {0x05};
+    if bluetooth {b[1]=0xc0;}
+    Ok(b)
+}
+pub fn rumble_report(product:u16, bluetooth:bool, strong:u8, weak:u8) -> Result<Vec<u8>,String> {
+    let mut b=ds4_report(product,bluetooth)?;
+    let offset=if bluetooth {3} else {1};
+    b[offset]=0x01; b[offset+3]=weak; b[offset+4]=strong;
+    if bluetooth {seal_bluetooth(&mut b);}
+    Ok(b)
+}

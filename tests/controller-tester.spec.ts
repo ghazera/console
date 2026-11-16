@@ -13,6 +13,7 @@ async function enter(page: Page, sony = false) {
   }, sony);
   await page.goto('/');
   await page.getByRole('button',{name:/Slyker/}).click();
+  await page.getByRole('dialog',{name:/Joueur 2/}).getByRole('button',{name:/Slyker/}).click();
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
   await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
   await page.getByRole('button',{name:'Tester la manette',exact:true}).click();

@@ -87,3 +87,9 @@ Capture Chromium du test `tests/game-devices.spec.ts` : deux périphériques et 
 [Palette du joueur](joueur-couleur-usb.png) · [Parcours vidéo](joueur-couleur-usb.mp4).
 
 Capture du test `tests/game-devices.spec.ts` : connexion d’une manette simulée, choix du profil, association explicite à une entrée USB, puis application de la couleur du joueur à cette entrée. Les périphériques et le pont HID sont simulés ; aucune LED physique n’est filmée. Vidéo silencieuse, sans piste audio ajoutée. Le test vérifie le destinataire et les valeurs RGB transmis, ainsi que la suppression de l’association à la déconnexion.
+
+## DualShock 4 Bluetooth — sortie native
+
+[Association Bluetooth](dualshock-bluetooth.png) · [Parcours filmé](dualshock-bluetooth.mp4).
+
+Capture réelle de l’interface Chromium du test `tests/bluetooth-rumble.spec.ts`, avec manette et IPC simulés. La manette simulée ne fournit aucun actionneur navigateur : le test contrôle les commandes RGB et les impulsions natives (test manuel, navigation, refus HID). Ce média ne prouve pas une réponse matérielle Bluetooth. Vidéo silencieuse, sans piste audio ajoutée. Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright npm run test:e2e -- tests/bluetooth-rumble.spec.ts`, puis encodage du WebM du scénario DS4 avec ffmpeg, `-an -c:v libx264 -crf 22 -pix_fmt yuv420p`.

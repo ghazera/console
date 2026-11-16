@@ -94,3 +94,37 @@ fn checkpoints_do_not_double_count_and_child_has_own_working_directory() {
     assert_eq!(std::fs::read_to_string(root.join("actual-cwd")).unwrap().trim(),root.to_str().unwrap());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn sound_defaults_on_without_overriding_explicit_mute() {
+    assert!(store::Settings::default().sound_enabled);
+    assert!(serde_json::from_str::<store::Settings>("{}").unwrap().sound_enabled);
+    assert!(!serde_json::from_str::<store::Settings>(r#"{"sound_enabled":false}"#).unwrap().sound_enabled);
+    let path=std::env::temp_dir().join(format!("sound-{}.json",models::gen_id()));
+    let mut s=store::Store::load(path.clone()); assert!(s.data.settings.sound_enabled);
+    s.data.settings.sound_enabled=false;s.save().unwrap();
+    assert!(!store::Store::load(path.clone()).data.settings.sound_enabled);
+    std::fs::remove_file(path).unwrap();
+    let missing:store::LibraryData=serde_json::from_str(r#"{"games":[],"emulators":[]}"#).unwrap();
+    assert!(missing.settings.sound_enabled);
+}
+#[test]
+fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
+    for pid in [0x05c4,0x09cc] {
+        let b=led_report::light_report(pid,true,[12,34,56]).unwrap();
+        assert_eq!(b.len(),78);assert_eq!(&b[..4],&[0x11,0xc0,0,2]);
+        assert_eq!(&b[8..11],&[12,34,56]);assert_eq!(&b[6..8],&[0,0]);
+        // Golden CRC independently generated with Python zlib (HIDP 0xa2 prefix).
+        assert_eq!(u32::from_le_bytes(b[74..78].try_into().unwrap()),0x4dc4866d);
+        let motor=led_report::rumble_report(pid,true,128,64).unwrap();
+        assert_eq!(motor[3],1);assert_eq!(&motor[6..8],&[64,128]);
+        assert_eq!(&motor[8..11],&[0,0,0]);
+        let stop=led_report::rumble_report(pid,true,0,0).unwrap();
+        assert_eq!(stop[3],1);assert_eq!(&stop[6..8],&[0,0]);assert_ne!(&motor[74..],&stop[74..]);
+        let usb=led_report::rumble_report(pid,false,128,64).unwrap();
+        assert_eq!(usb.len(),32);assert_eq!(usb[1],1);assert_eq!(&usb[4..6],&[64,128]);
+    }
+    assert!(!led_report::supports(0x0ce6,true));assert!(led_report::supports(0x0ce6,false));
+    assert!(led_report::light_report(0x0ce6,true,[0;3]).is_err());
+    assert!(led_report::rumble_report(0x0ce6,false,0,0).is_err());
+}

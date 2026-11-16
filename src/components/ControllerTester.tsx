@@ -1,3 +1,4 @@
+import { playRumble } from "../rumble";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import type { Controller } from "../controllers";
 import { controllerTest } from "../controllerTest";
@@ -79,10 +80,9 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
         <button className="btn" disabled={!live.connected || !device.config.vibration} onClick={async()=>{
           try {
             const p=Array.from(navigator.getGamepads()).find(p=>p?.connected && p.index===device.index && p.id===device.name);
-            if (!p?.vibrationActuator) { toast.error('Vibrations non exposées par cette manette.'); return; }
-            const result=await p.vibrationActuator.playEffect('dual-rumble',{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100});
+            const result=await playRumble(device,p,{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100},true);
             toast.show(result==='complete' ? 'Commande de vibration terminée — confirmez physiquement la sensation.' : 'Vibration interrompue ou non disponible.');
-          } catch { toast.error('Vibration non disponible.'); }
+          } catch(e) { toast.error(`Vibration non disponible. ${String(e)}`); }
         }}>Tester les vibrations</button>
         <h3>Gyroscope / Sixaxis</h3>
         <p>Non exposé par la Gamepad API ni par le pont natif actuel. Aucun test de mouvement n’est possible ici ; cela ne signifie pas que le capteur est défectueux.</p>

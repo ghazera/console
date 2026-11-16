@@ -198,7 +198,8 @@ export const api = {
     isTauri
       ? invoke<ScannedItem[]>("scan_folder", { path: _path })
       : demo<ScannedItem[]>(() => [], false),
-  ledDevices: () => isTauri ? invoke<{path:string;name:string}[]>("led_devices") : Promise.resolve([]),
+  ledDevices: () => isTauri ? invoke<{path:string;name:string;transport?:string;rumble?:boolean}[]>("led_devices") : Promise.resolve([]),
+  rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number}) => invoke<void>("rumble_controller",{path,duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   launchGame: (id: string) => invoke<void>("launch_game", { id }),
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),
@@ -272,7 +273,7 @@ export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const blocking = !["get_running", "get_library", "get_native_gamepads"].includes(command);
+  const blocking = !["get_running", "get_library", "get_native_gamepads", "rumble_controller"].includes(command);
   if (blocking) idle.pending++;
   try { return await tauriInvoke<T>(command, args); }
   finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }

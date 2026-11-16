@@ -1,6 +1,9 @@
 mod commands;
 mod gamepad;
 mod launcher;
+mod sessions;
+mod controller_led;
+mod led_report;
 mod models;
 mod rawg;
 mod scanner;
@@ -22,6 +25,7 @@ pub fn run() {
             app.manage(Mutex::new(store));
             app.manage(Launcher::default());
             gamepad::start(app.handle().clone());
+            sessions::start(app.handle().clone());
 
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -34,6 +38,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             gamepad::get_native_gamepads,
+            controller_led::led_devices,
+            controller_led::set_controller_led,
             commands::get_library,
             commands::save_game,
             commands::remove_game,

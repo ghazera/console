@@ -1,3 +1,4 @@
+import { ControllerLed } from "./ControllerLed";
 import { ControllerTester } from "./ControllerTester";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import {
@@ -514,11 +515,10 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   )}
                   <NativeControllerPower />
                   <div className="capability-note">
-                    <h3>LED et mouvements</h3>
+                    <ControllerLed />
+                    <h3>Mouvements</h3>
                     <p>
-                      Les LED matérielles et le gyroscope ne sont pas pilotés
-                      par cette intégration. La couleur du joueur est uniquement
-                      visuelle.
+                      Le gyroscope n’est pas exposé par cette intégration.
                     </p>
                   </div>
                   <AudioOutputSettings />
@@ -528,7 +528,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </div>
         </div>
       )}
-      {!c && <NativeControllerPower />}
+      {!c && <><NativeControllerPower /><ControllerLed /></>}
     </div>
   );
 }

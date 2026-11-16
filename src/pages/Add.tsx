@@ -48,22 +48,22 @@ export function Add({ ctx }: { ctx: AppCtx }) {
     }
   };
 
-  const addManual = async () => {
+  const addManual = async (rom = false) => {
     if (!isTauri) {
       toast.show(
         "L’ajout d’un exécutable est disponible dans l’application PC.",
       );
       return;
     }
-    const p = await api.pickFile("exe");
+    const p = await api.pickFile(rom ? "any" : "exe");
     if (!p) return;
     const name = p.split(/[\\/]/).pop() ?? p;
     const game: Game = {
       id: newId(),
       title: name.replace(/\.(exe|lnk|bat|cmd)$/i, ""),
       path: p,
-      kind: "native",
-      emulator: null,
+      kind: rom ? "emulated" : "native",
+      emulator: rom ? ctx.emulators[0]?.id ?? null : null,
       cover: null,
       hero: null,
       trailer: null,
@@ -153,6 +153,9 @@ export function Add({ ctx }: { ctx: AppCtx }) {
           }
         >
           <IconPlus size={15} /> Ajouter un exe
+        </button>
+        <button className="btn" onClick={()=>addManual(true).catch(()=>toast.error("Impossible d’ajouter la ROM."))}>
+          <IconPlus size={15} /> Ajouter une ROM
         </button>
         {folder && (
           <span className="row-sub" title={folder}>

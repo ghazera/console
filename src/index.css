@@ -3283,3 +3283,7 @@ html[data-saver="sleeping"] .saver-preview i, html[data-saver="entering"] .saver
 .range-controls button:first-child { grid-column:1;grid-row:2; }
 .range-controls button:last-child { grid-column:3;grid-row:2; }
 .screensaver.still i, .saver-preview.still i { animation:none !important; }
+
+/* Freeze decorative CSS work while an external game is active. */
+html[data-gaming="true"] :is(.cinematic-art img, .portrait-stage, .atmosphere *, .status-dot, .saver-preview i),
+html[data-gaming="true"] :is(.hero-stage, .hero-portrait, .cover, .settings-section-heading)::after { animation-play-state: paused !important; }

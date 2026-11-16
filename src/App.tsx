@@ -95,6 +95,16 @@ export default function App() {
   }, []);
   const lastRunning = useRef("[]");
   const [running, setRunning] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    document.documentElement.dataset.gaming = running.size ? "true" : "false";
+    if (running.size) document.querySelectorAll("video").forEach(v=>v.pause());
+    return () => { delete document.documentElement.dataset.gaming; };
+  }, [running.size]);
+  useEffect(() => {
+    if (!isTauri) return;
+    const subscription = listen<string>("session-save-error", ({payload})=>toast.error(`Temps de jeu non enregistré : ${payload}`));
+    return () => { void subscription.then(fn=>fn()); };
+  }, []);
   const [page, setPageState] = useState<Page>("home"),
     [detailId, setDetailId] = useState<string | null>(null),
     [returnPage, setReturnPage] = useState<Page>("home");

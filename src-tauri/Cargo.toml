@@ -27,3 +27,6 @@ gilrs = "0.11"
 walkdir = "2"
 rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+
+[target.'cfg(windows)'.dependencies]
+hidapi = "2.6"

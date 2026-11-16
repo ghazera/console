@@ -33,7 +33,8 @@ pub fn save_game(store: StoreState, mut game: Game) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn remove_game(store: StoreState, id: String) -> Result<(), String> {
+pub fn remove_game(store: StoreState, launcher: LauncherState, id: String) -> Result<(), String> {
+    if launcher.running()?.contains(&id) { return Err("Fermez ce jeu avant de le retirer.".into()); }
     let mut s = store.lock().map_err(|e| e.to_string())?;
     s.data.games.retain(|g| g.id != id);
     s.save()
@@ -77,7 +78,7 @@ pub fn launch_game(
         if let Some(g) = s.data.games.iter_mut().find(|g| g.id == id) {
             g.last_played = Some(crate::models::now_ts());
         }
-        let _ = s.save();
+        if let Err(e) = s.save() { log::error!("Historique non enregistré : {e}"); }
     }
     Ok(())
 }
@@ -88,18 +89,8 @@ pub fn stop_game(launcher: LauncherState, id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn get_running(launcher: LauncherState, store: StoreState, app: tauri::AppHandle) -> Result<Vec<String>, String> {
-    use tauri::Emitter;
-    let mut s = store.lock().map_err(|e| e.to_string())?;
-    let (running, done) = launcher.collect()?;
-    for (id, seconds, success) in &done {
-        if let Some(game) = s.data.games.iter_mut().find(|g| &g.id == id) {
-            game.playtime_secs = game.playtime_secs.saturating_add(*seconds);
-        }
-        let _ = app.emit("game-exited", serde_json::json!({"id": id, "success": success}));
-    }
-    if !done.is_empty() { s.save()?; }
-    Ok(running)
+pub fn get_running(launcher: LauncherState) -> Result<Vec<String>, String> {
+    launcher.running()
 }
 
 #[tauri::command]
@@ -178,7 +169,7 @@ pub fn pick_file(kind: String) -> Option<String> {
     let mut dlg = rfd::FileDialog::new();
     dlg = match kind.as_str() {
         "image" => dlg.add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"]),
-        "exe" => dlg.add_filter("Executables", &["exe", "lnk", "bat", "cmd"]),
+        "exe" => dlg.add_filter("Executables", &["exe"]),
         _ => dlg,
     };
     dlg.pick_file().map(|p| p.to_string_lossy().to_string())

@@ -198,6 +198,8 @@ export const api = {
     isTauri
       ? invoke<ScannedItem[]>("scan_folder", { path: _path })
       : demo<ScannedItem[]>(() => [], false),
+  ledDevices: () => isTauri ? invoke<{path:string;name:string}[]>("led_devices") : Promise.resolve([]),
+  setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   launchGame: (id: string) => invoke<void>("launch_game", { id }),
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),
   getRunning: () =>

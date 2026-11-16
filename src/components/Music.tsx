@@ -41,7 +41,8 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     window.addEventListener("keydown", unlock, true);
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("homeconsole:interaction", unlock);
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
       const p = preferences.get(), now = performance.now();
       const sleep = ["entering", "sleeping"].includes(document.documentElement.dataset.saver ?? "");
       if (sleep && !previousSleep) { if (visitedSleep) index = (index + 1) % 2; visitedSleep = true; }
@@ -74,9 +75,11 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
         }
       }
       audio.dataset.phase = phase;
-    }, 50);
+      timer = setTimeout(tick, inhibited && phase === "steady" && !current ? 1000 : 50);
+    };
+    tick();
     return () => {
-      disposed = true; generation++; clearInterval(timer); audio.pause(); audio.removeAttribute("src"); audio.load(); audio.remove();
+      disposed = true; generation++; clearTimeout(timer); audio.pause(); audio.removeAttribute("src"); audio.load(); audio.remove();
       output.detach();
       window.removeEventListener("keydown", unlock, true); window.removeEventListener("pointerdown", unlock, true);
       window.removeEventListener("homeconsole:interaction", unlock);

@@ -65,6 +65,7 @@ export function useConsoleInput() {
   const [source, setSource] = useState<InputSource>("keyboard");
   const [padKind, setPadKind] = useState<PadKind>("xbox");
   useEffect(() => {
+    let sleepTimer: ReturnType<typeof setTimeout>;
     let frame = 0,
       disposed = false,
       signature = "",
@@ -153,7 +154,7 @@ export function useConsoleInput() {
           : "down";
     };
     const unlisten = onGamepad((e) => {
-      if (browserSeen) return; // Avoid double input when both bridges expose the same physical pad.
+      if (browserSeen || (document.documentElement.dataset.gaming === "true" && !document.hasFocus())) return; // Avoid double input when both bridges expose the same physical pad.
       if (e.event_type === "connected") {
         nativePads.set(e.gamepad_id, { id: e.gamepad_id, name: e.name });
         if (nativeHost === null) nativeHost = e.gamepad_id;
@@ -192,6 +193,11 @@ export function useConsoleInput() {
     const poll = () => {
       const now = performance.now();
       if (disposed) return;
+      if (document.documentElement.dataset.gaming === "true" && !document.hasFocus()) {
+        held = null;
+        sleepTimer = setTimeout(poll, 500);
+        return;
+      }
       const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
         (p): p is Gamepad => !!p && p.connected,
       );
@@ -358,6 +364,7 @@ export function useConsoleInput() {
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      clearTimeout(sleepTimer);
       unlisten.then((fn) => fn());
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointerdown", mouse);

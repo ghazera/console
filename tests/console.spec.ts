@@ -348,7 +348,11 @@ test("native IPC launch/stop contract and actionable failure without replacing d
   await expect(
     page.getByRole("button", { name: "Arrêter", exact: true }),
   ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","true");
+  await expect(page.locator(".living-backdrop canvas")).toHaveAttribute("data-motion","paused");
+  await expect.poll(()=>page.locator('audio[data-homeconsole-music]').evaluate((a:HTMLAudioElement)=>a.paused && !a.getAttribute('src'))).toBe(true);
   await page.getByRole("button", { name: "Arrêter", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","false");
   await expect(
     page.getByRole("button", { name: "Jouer", exact: true }),
   ).toBeVisible();

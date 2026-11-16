@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Instant;
 
-struct Session { child: Child, started: Instant }
+struct Session { child: Child, started: Instant, accounted: u64, stopped: bool }
 
 #[derive(Default)]
 pub struct Launcher {
@@ -15,32 +15,49 @@ pub struct Launcher {
 impl Launcher {
     pub fn launch_game(&self, game: &Game, emulator: Option<&EmulatorProfile>) -> Result<(), String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
-        if children.contains_key(&game.id) { return Err("Ce jeu est déjà lancé.".into()); }
+        if !children.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
         if !Path::new(&game.path).is_file() { return Err(format!("Fichier du jeu introuvable : {}", game.path)); }
+        let game_path = std::path::absolute(&game.path).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
         let (program, args) = match game.kind {
-            crate::models::GameKind::Native => (game.path.clone(), Vec::new()),
+            crate::models::GameKind::Native => (game_path.clone(), Vec::new()),
             crate::models::GameKind::Emulated => {
-                let emu = emulator.ok_or("No emulator configured for this game")?;
-                let exe = if Path::new(&emu.exe_path).exists() {
+                let emu = emulator.ok_or("Choisissez un émulateur dans Options du jeu.")?;
+                let exe = if Path::new(&emu.exe_path).is_file() {
                     emu.exe_path.clone()
                 } else {
                     return Err(format!("Emulator '{}' not found at {}", emu.name, emu.exe_path));
                 };
-                let args = parse_args(&emu.args)?.into_iter().map(|a| a.replace("{rom}", &game.path)).collect::<Vec<_>>();
+                let args = parse_args(&emu.args)?.into_iter().map(|a| a.replace("{rom}", &game_path)).collect::<Vec<_>>();
                 (exe, args)
             }
         };
 
+        let program = std::fs::canonicalize(&program).map_err(|e| format!("Chemin inaccessible : {e}"))?;
         let child = Command::new(&program)
+            .current_dir(program.parent().ok_or("Dossier du programme introuvable")?)
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Failed to launch '{}': {}", program, e))?;
+            .map_err(|e| format!("Failed to launch '{}': {}", program.display(), e))?;
 
-        children.insert(game.id.clone(), Session { child, started: Instant::now() });
+        children.insert(game.id.clone(), Session { child, started: Instant::now(), accounted: 0, stopped: false });
         Ok(())
+    }
+
+    pub fn running(&self) -> Result<Vec<String>, String> {
+        Ok(self.children.lock().map_err(|e| e.to_string())?.keys().cloned().collect())
+    }
+
+    pub fn checkpoint(&self) -> Result<Vec<(String, u64)>, String> {
+        let mut children = self.children.lock().map_err(|e| e.to_string())?;
+        Ok(children.iter_mut().map(|(id, session)| {
+            let elapsed = session.started.elapsed().as_secs();
+            let delta = elapsed.saturating_sub(session.accounted);
+            session.accounted = elapsed;
+            (id.clone(), delta)
+        }).collect())
     }
 
     pub fn stop_game(&self, game_id: &str) -> Result<bool, String> {
@@ -48,6 +65,7 @@ impl Launcher {
         if let Some(session) = children.get_mut(game_id) {
             if session.child.try_wait().map_err(|e| e.to_string())?.is_none() {
                 session.child.kill().map_err(|e| format!("Arrêt refusé : {e}"))?;
+                session.stopped = true;
                 session.child.wait().map_err(|e| e.to_string())?;
             }
             return Ok(true);
@@ -61,7 +79,7 @@ impl Launcher {
         let mut done = Vec::new();
         for (id, session) in children.iter_mut() {
             if let Some(status) = session.child.try_wait().map_err(|e| e.to_string())? {
-                done.push((id.clone(), session.started.elapsed().as_secs(), status.success()));
+                done.push((id.clone(), session.started.elapsed().as_secs().saturating_sub(session.accounted), status.success() || session.stopped));
             }
         }
         for (id, _, _) in &done { children.remove(id); }
@@ -113,6 +131,7 @@ mod tests {
         assert!(running.is_empty());
         assert_eq!(done.len(), 1);
         assert!(done[0].1 >= 1);
+        assert!(done[0].2, "An intentional stop is not a crash");
         assert!(!launcher.stop_game(&game.id).unwrap());
     }
     #[cfg(unix)]

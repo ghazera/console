@@ -73,3 +73,9 @@ Reproduction, avec Vite actif : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright
 Capture réelle dans Chromium, avec une manette simulée et une navigation au clavier pour la démonstration. Le boot utilise son shader WebGL, pas une vidéo précalculée. La signature sonore est rendue séparément depuis `composeBoot`, puis ajoutée au MP4 avec un décalage de 180 ms ; les sons de navigation ne sont pas enregistrés. Aucun son ou retour physique de manette n’est validé par cette vidéo.
 
 Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-boot-sculpture.mjs`, puis `ffmpeg -y -i /tmp/boot-sculpture/demo.webm -i /tmp/boot-sculpture/signature.wav -filter_complex '[1:a]adelay=180|180,apad[a]' -map 0:v -map '[a]' -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart docs/media/boot-sculpture-navigation.mp4`.
+
+## Commande de barre lumineuse USB
+
+[Palette](led-usb-choix.png) · [Parcours vidéo](led-usb-parcours.mp4).
+
+Capture Chromium du test `tests/game-devices.spec.ts` : deux périphériques et le pont IPC sont simulés. Le parcours vérifie le choix explicite, les valeurs RGB adressées au bon périphérique et le refus d’accès. Il ne filme aucune manette ni LED physique. Vidéo silencieuse, sans piste audio ajoutée. Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright npm run test:e2e -- tests/game-devices.spec.ts`, puis conversion du `video.webm` de ce test avec ffmpeg (`-an -c:v libx264 -crf 22 -pix_fmt yuv420p`).

@@ -58,3 +58,39 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+#[path = "../../src-tauri/src/led_report.rs"]
+pub mod led_report;
+#[test]
+fn led_reports_touch_only_lightbar_controls() {
+    for pid in [0x05c4,0x09cc,0x0ce6,0x0df2] {
+        let b=led_report::color_report(pid,[12,34,56]).unwrap();
+        let ds4=pid==0x05c4 || pid==0x09cc;
+        let offset=if ds4 {6} else {45};
+        assert_eq!(&b[offset..offset+3], &[12,34,56]);
+        assert_eq!(b.len(), if ds4 {32} else {48});
+        for (i,v) in b.iter().enumerate() {
+            if i!=0 && i!=if ds4 {1} else {2} && !(offset..offset+3).contains(&i) {assert_eq!(*v,0);}
+        }
+    }
+    assert!(led_report::color_report(0xffff,[0;3]).is_err());
+}
+#[cfg(unix)]
+#[test]
+fn checkpoints_do_not_double_count_and_child_has_own_working_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let root=std::env::temp_dir().join(format!("game-{}",models::gen_id()));
+    std::fs::create_dir(&root).unwrap();
+    let exe=root.join("game.sh");
+    std::fs::write(&exe,"#!/bin/sh\npwd > actual-cwd\nsleep 2\n").unwrap();
+    std::fs::set_permissions(&exe,std::fs::Permissions::from_mode(0o755)).unwrap();
+    let game=models::Game::new("Test".into(),exe.to_string_lossy().into(),models::GameKind::Native);
+    let launcher=launcher::Launcher::default();launcher.launch_game(&game,None).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let first=launcher.checkpoint().unwrap();assert_eq!(first[0].1,1);
+    assert_eq!(launcher.checkpoint().unwrap()[0].1,0);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let (_,done)=launcher.collect().unwrap();assert_eq!(first[0].1+done[0].1,2);
+    assert_eq!(std::fs::read_to_string(root.join("actual-cwd")).unwrap().trim(),root.to_str().unwrap());
+    std::fs::remove_dir_all(root).unwrap();
+}

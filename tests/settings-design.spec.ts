@@ -78,7 +78,7 @@ test('vibration controls send configured values and report unavailable hardware'
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   expect(await page.evaluate(()=>(window as any).rumble)).toEqual({kind:'dual-rumble',args:{duration:600,strongMagnitude:.55,weakMagnitude:.55}});
   await expect(page.getByText(/Le navigateur ne fournit pas la batterie/)).toBeVisible();
-  await expect(page.getByText(/Les LED matérielles et le gyroscope ne sont pas pilotés/)).toBeVisible();
+  await expect(page.getByText(/Le gyroscope n’est pas exposé/)).toBeVisible();
   await page.evaluate(()=>(window as any).rejectRumble=true);
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Vibration non disponible');
@@ -91,7 +91,7 @@ test('native battery distinguishes unknown, wired, charging and empty; legacy ba
     w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'native-player',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'native-player',settings:{sound_enabled:false,rawg_api_key:null}};
       if(cmd==='get_native_gamepads')return structuredClone(w.nativePads);
-      if(cmd==='get_running')return [];
+      if(cmd==='get_running'||cmd==='led_devices')return [];
       if(cmd==='plugin:event|listen')return 1;
     }};
     w.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};

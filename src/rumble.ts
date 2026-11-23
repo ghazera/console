@@ -18,7 +18,7 @@ export async function playRumble(device:Controller, pad:Gamepad|null|undefined, 
       if(!device.connected || device.ledPath!==path) return "preempted";
       const pending=api.rumbleController(path,pulse);
       nativePending.set(device,pending);
-      try {await pending;return "complete";}
+      try {await pending;return device.connected && device.ledPath === path ? "complete" : "preempted";}
       finally {if(nativePending.get(device)===pending) nativePending.delete(device);}
     }
     if (!pad?.connected || pad.index!==device.index || pad.id!==device.name || !pad.vibrationActuator)

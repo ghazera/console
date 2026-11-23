@@ -1,6 +1,6 @@
 import { playRumble } from "../rumble";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
-import type { Controller } from "../controllers";
+import { controllers, type Controller } from "../controllers";
 import { controllerTest } from "../controllerTest";
 import { detectPadKind } from "../useConsoleInput";
 import { Modal } from "./Modal";
@@ -19,11 +19,12 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
   useEffect(() => {
     let armed = false;
     let disconnected = false;
+    const connection = controllers.get().pads.find(c => c.connected && c.index === device.index && c.name === device.name);
     let previous: boolean[] = [];
     const seen = new Set<number>();
     const read = () => {
       const p = Array.from(navigator.getGamepads?.() ?? []).find(p=>p?.connected && p.index===device.index && p.id===device.name);
-      if (!p) { disconnected=true; setReconnect(true); setLive(old=>({...old,connected:false,axes:[],buttons:[],pressed:[]})); return; }
+      if (!p || !connection?.connected) { disconnected=true; setReconnect(true); setLive(old=>({...old,connected:false,axes:[],buttons:[],pressed:[]})); return; }
       if (disconnected) return;
       if (p.buttons.every(b=>!b.pressed && b.value<.1)) armed=true;
       if (armed) p.buttons.forEach((b,i)=>{
@@ -80,7 +81,9 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
         <button className="btn" disabled={!live.connected || !device.config.vibration} onClick={async()=>{
           try {
             const p=Array.from(navigator.getGamepads()).find(p=>p?.connected && p.index===device.index && p.id===device.name);
-            const result=await playRumble(device,p,{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100},true);
+            const current = controllers.get().pads.find(c=>c.connected && c.index===device.index && c.name===device.name);
+            if (!current || reconnect) return;
+            const result=await playRumble(current,p,{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100},true);
             toast.show(result==='complete' ? 'Commande de vibration terminée — confirmez physiquement la sensation.' : 'Vibration interrompue ou non disponible.');
           } catch(e) { toast.error(`Vibration non disponible. ${String(e)}`); }
         }}>Tester les vibrations</button>

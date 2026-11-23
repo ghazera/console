@@ -11,7 +11,7 @@ async function settings(page:Page,native:boolean){
     if(native){w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string,args:any)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'p',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'p',settings:{sound_enabled:true}};
       if(cmd==='get_running'||cmd==='get_native_gamepads')return [];
-      if(cmd==='led_devices')return [{path:'ds4-bt',name:'DualShock 4',transport:'Bluetooth',rumble:true}];
+      if(cmd==='controller_devices')return [{path:'ds4-bt',name:'DualShock 4',transport:'Bluetooth',led:true,rumble:true}];
       if(cmd==='set_controller_led'){w.leds.push(args);return;}
       if(cmd==='rumble_controller'){w.nativePulses.push(args);if(w.denyHid)throw new Error('Accès HID refusé');await new Promise(r=>setTimeout(r,args.duration));return;}
       if(cmd==='plugin:event|listen')return 1;
@@ -28,7 +28,7 @@ test('confirm haptic cannot preempt a manual browser vibration test',async({page
 });
 test('DS4 Bluetooth native association drives color and rumble without a browser actuator',async({page})=>{
   await settings(page,true);
-  await page.getByRole('button',{name:/Barre lumineuse associée/}).click();
+  await page.getByRole('button',{name:/Connexion matérielle/}).click();
   await page.getByRole('button',{name:'DualShock 4 · Bluetooth 1',exact:true}).click();
   await page.screenshot({path:'docs/media/dualshock-bluetooth.png'});
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();

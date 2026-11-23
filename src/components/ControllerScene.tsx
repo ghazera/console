@@ -1,4 +1,7 @@
+import { controllerModel } from "../controllerIdentity";
+import { shellOutline } from "../controllerModels";
 import { useEffect, useRef, useState } from "react";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as THREE from "three";
 interface Props {
   kind: string;
@@ -21,6 +24,8 @@ export default function ControllerScene(props: Props) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const el = root.current!;
+    const modelName = controllerModel(props.name);
+    const sense = modelName === "DualSense";
     const sony = props.kind === "playstation";
     let renderer: THREE.WebGLRenderer;
     try {
@@ -55,7 +60,7 @@ export default function ControllerScene(props: Props) {
       metalness: 0.12,
     });
     const shell = new THREE.MeshStandardMaterial({
-      color: sony && !/dualshock|ps4|09cc|05c4/i.test(props.name) ? 0xe0e3e5 : 0x292d31,
+      color: sense ? 0xe0e3e5 : 0x292d31,
       roughness: 0.42,
       metalness: 0.08,
     });
@@ -99,61 +104,7 @@ export default function ControllerScene(props: Props) {
       model.add(mesh);
       return mesh;
     }
-    const outline = sony
-      ? [
-          [-2.05, 1.05],
-          [-2.7, 0.85],
-          [-2.7, -0.5],
-          [-2.9, -1.65],
-          [-3, -2.2],
-          [-2.3, -2.4],
-          [-1.85, -1.65],
-          [-1.5, -1.05],
-          [-1.4, -0.7],
-          [-0.85, -0.75],
-          [-0.3, -0.9],
-          [0.3, -0.9],
-          [0.85, -0.75],
-          [1.4, -0.7],
-          [1.5, -1.05],
-          [1.85, -1.65],
-          [2.3, -2.4],
-          [3, -2.2],
-          [2.9, -1.65],
-          [2.7, -0.5],
-          [2.7, 0.85],
-          [2.05, 1.05],
-          [1.1, 1.2],
-          [-1.1, 1.2],
-          [-2.05, 1.05],
-        ]
-      : [
-          [-2, 1.12],
-          [-2.65, 0.95],
-          [-2.65, -0.8],
-          [-2.8, -1.6],
-          [-2.9, -2.2],
-          [-2.05, -2.35],
-          [-1.75, -1.7],
-          [-1.45, -1],
-          [-1.25, -0.8],
-          [-0.65, -0.85],
-          [-0.3, -0.92],
-          [0.3, -0.92],
-          [0.65, -0.85],
-          [1.25, -0.8],
-          [1.45, -1],
-          [1.75, -1.7],
-          [2.05, -2.35],
-          [2.9, -2.2],
-          [2.8, -1.6],
-          [2.65, -0.8],
-          [2.65, 0.95],
-          [2, 1.12],
-          [1, 1.25],
-          [-1, 1.25],
-          [-2, 1.12],
-        ];
+    const outline = shellOutline(modelName);
     shape(outline, 0.35, dark, -0.38);
     shape(outline, 0.16, shell, 0);
     function box(
@@ -165,7 +116,7 @@ export default function ControllerScene(props: Props) {
       z: number,
       material = dark,
     ) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      const mesh = new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.45), material);
       mesh.position.set(x, y, z);
       model.add(mesh);
       return mesh;
@@ -217,11 +168,42 @@ export default function ControllerScene(props: Props) {
       model.add(mesh);
       return mesh;
     }
+    const buttons: {
+      index: number;
+      mesh: THREE.Mesh;
+      label?: THREE.Mesh;
+      z: number;
+    }[] = [];
+    // The palm swell tapers into the lower housing, below the control deck.
+    for (const side of [-1,1]) {
+      const grip = new THREE.Mesh(new THREE.SphereGeometry(1,32,20),shell);
+      grip.scale.set(sense ? .45 : .56, sense ? 1.29 : 1.14,.36);
+      grip.rotation.z = side * .34;
+      grip.position.set(side*2.23,-.92,-.045);
+      model.add(grip);
+    }
+    if (modelName === "DualShock 4") {
+      for (const x of [-1.85,1.85]) {
+        const well = disc(.69,.04,x,.30,.26,shell);
+        well.scale.z = 1.08;
+      }
+    }
+    if (sense) {
+      shape([[-1.55,.88],[-1.26,.04],[-1.74,-.34],[-2.12,-1.83],
+        [-1.61,-1.17],[-1.34,-.64],[-.75,-.72],[-.28,-.87],[.28,-.87],[.75,-.72],
+        [1.34,-.64],[1.61,-1.17],[2.12,-1.83],[1.74,-.34],[1.26,.04],[1.55,.88],
+        [.76,.68],[-.76,.68],[-1.55,.88]],.035,dark,.16);
+    }
     if (sony) {
-      box(1.65, 0.8, 0.1, 0, 0.53, 0.29).userData.buttonIndex = 17;
-      label("····", 0, 0.55, 0.36, "#65707d", 1.1);
+      for (let i=-2;i<=2;i++)
+        disc(.027,.015,i*.1,-.09,.345,rubber);
+      const touchpad = box(sense ? 1.97 : 1.65, .8, .12, 0, .53, .31, dark.clone());
+      buttons.push({index:17,mesh:touchpad,z:.31});
+      for (const x of [-.45,-.15,.15,.45])
+        for (const y of [.43,.60]) disc(.018,.01,x,y,.377,rubber);
+
       box(
-        1.72,
+        sense ? 2 : 1.72,
         0.045,
         0.06,
         0,
@@ -230,15 +212,15 @@ export default function ControllerScene(props: Props) {
         new THREE.MeshStandardMaterial({ color: 0x739dff, emissive: 0x2348aa }),
       );
     } else {
-      disc(0.23, 0.08, 0, 0.7, 0.34, dark).userData.buttonIndex = 16;
-      label("X", 0, 0.7, 0.4, "#ffffff", 0.32);
+      disc(.55,.055,-.95,-.6,.245,rubber);
+      for (const side of [-1,1]) {
+        for (let row=0;row<5;row++)
+          for (let col=0;col<3;col++)
+            disc(.025,.018,side*(2.25+.08*col+.025*row),-1.15-row*.095,.29,dark);
+      }
+      const guide = disc(.23,.08,0,.7,.34,dark.clone());
+      buttons.push({index:16,mesh:guide,label:label("X",0,.7,.42,"#ffffff",.32),z:.34});
     }
-    const buttons: {
-      index: number;
-      mesh: THREE.Mesh;
-      label?: THREE.Mesh;
-      z: number;
-    }[] = [];
     const face = sony ? ["×", "○", "□", "△"] : ["A", "B", "X", "Y"];
     const colors = sony
       ? ["#85b7ff", "#ff8c9c", "#e9a4da", "#8fe3c3"]
@@ -307,7 +289,10 @@ export default function ControllerScene(props: Props) {
       buttons.push({ index: i, mesh, z: 0.34 });
       label(i === 8 ? "▢" : "≡", x, y, 0.4, "#c4cbd0", 0.18);
     });
-    label(sony ? "PS" : "⌂", 0, -0.55, 0.32, "#adb7c1", 0.22).userData.buttonIndex = 16;
+    if (sony) {
+      const home = disc(.16,.06,0,-.48,.32,dark.clone());
+      buttons.push({index:16,mesh:home,label:label("PS",0,-.48,.40,"#c6cbd4",.22),z:.32});
+    }
     const triggers: THREE.Mesh[] = [];
     [-1.65, 1.65].forEach((x, i) => {
       const bumper = box(0.9, 0.25, 0.23, x, 1.18, 0.05, dark.clone());
@@ -346,17 +331,20 @@ export default function ControllerScene(props: Props) {
     };
     renderer.domElement.addEventListener("pointerdown", pick);
     const resize = () => {
-      const w = el.clientWidth,
-        h = el.clientHeight;
+      const w = Math.max(1,el.clientWidth),
+        h = Math.max(1,el.clientHeight);
       renderer.setSize(w, h);
       camera.aspect = w / h;
+      camera.zoom = Math.min(1,camera.aspect / 1.55);
       camera.updateProjectionMatrix();
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     let previous = "";
+    let visible = true;
     const draw = () => {
+      if (!visible || document.hidden) return;
       const p = live.current;
       const signature = JSON.stringify([
         p.axes,
@@ -364,7 +352,7 @@ export default function ControllerScene(props: Props) {
         p.angle,
         p.selectedButton,
         p.color,
-        el.clientWidth,
+        el.clientWidth, el.clientHeight,
       ]);
       if (signature === previous) return;
       previous = signature;
@@ -389,10 +377,17 @@ export default function ControllerScene(props: Props) {
       renderer.render(scene, camera);
     };
     draw();
-    const timer = setInterval(draw, 50);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      clearInterval(timer);
+      if (visible) { draw(); timer = setInterval(draw,50); }
+    });
+    visibility.observe(el);
     return () => {
       clearInterval(timer);
       observer.disconnect();
+      visibility.disconnect();
       scene.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
@@ -415,6 +410,7 @@ export default function ControllerScene(props: Props) {
     <div
       ref={root}
       className="controller-webgl"
+      data-model={controllerModel(props.name)}
       role="img"
       aria-label={
         props.kind === "playstation"

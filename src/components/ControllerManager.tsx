@@ -1,5 +1,6 @@
 import { playRumble } from "../rumble";
 import { setControllerColor } from "../controllerColor";
+import { useNativeDevices } from "../nativeControllers";
 import { ControllerLed } from "./ControllerLed";
 import { ControllerTester } from "./ControllerTester";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
@@ -44,10 +45,14 @@ const actionNames: Record<string, string> = {
 };
 export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   const state = useControllers();
+  const {devices} = useNativeDevices();
   const [testing, setTesting] = useState<Controller | null>(null),
     [selected, select] = useState<number | null>(null),
     [section, setSection] = useState(0),
     [angle, rotate] = useState(0);
+  const [playersOpen, setPlayersOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [inspected, inspect] = useState<number>();
   const closeTest = useCallback(() => setTesting(null), []);
   useEffect(() => () => controllers.pair(null), []);
   const c =
@@ -151,15 +156,12 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="controller-manager">
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
-      <p className="muted">
-        Choisissez une manette, puis un réglage. Seule la manette hôte pilote
-        les menus.
-      </p>
       {state.host === null && (
         <p role="status">
           Hôte déconnecté : choisissez une manette pour reprendre les menus.
         </p>
       )}
+      <div className="controller-toolbar">
       <div className="device-cards">
         {state.pads.map((p) => (
           <button
@@ -182,6 +184,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     ? "Hôte"
                     : "Secondaire"
                   : "Déconnectée"}
+                {p.nativePath && ` · ${devices.find(d=>d.path===p.nativePath)?.transport ?? "Inconnu"}`}
               </small>
             </span>
           </button>
@@ -192,8 +195,10 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           Aucune manette navigateur. Appuyez sur un bouton pour la réveiller.
         </p>
       )}
-      <div className="pairing-strip">
-        <span>Associer un joueur</span>
+      <button className="btn player-disclosure" aria-expanded={playersOpen} onClick={()=>setPlayersOpen(!playersOpen)}>Réattribuer les joueurs</button>
+      </div>
+      {playersOpen && (<div className="pairing-strip">
+
         {[1, 2, 3, 4].map((player) => (
           <button
             className="btn"
@@ -203,7 +208,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             Associer J{player}
           </button>
         ))}
-      </div>
+      </div>)}
       {state.pairing !== null && (
         <div role="status" className="pairing-callout">
           <p>
@@ -229,12 +234,15 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   name={c.name}
                   axes={live.axes}
                   buttons={live.buttons}
+                  selectedButton={inspected}
+                  onButtonSelect={inspect}
                   angle={angle}
                   color={c.config.color}
                   deadzone={c.config.deadzone}
                 />
               </Suspense>
             )}
+            {inspected !== undefined && <output>{buttonNames[inspected] ?? "Bouton"} · #{inspected}</output>}
             <div className="controller-list">
               <button className="btn" onClick={() => rotate(angle - 15)}>
                 Tourner à gauche
@@ -250,18 +258,12 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               className="btn accent test-launch"
               onClick={() => {
                 controllers.pair(null);
-                setTesting({ ...c });
+                setTesting(c);
               }}
             >
               Tester la manette
             </button>
-            <p className="muted">
-              Un espace isolé pour tester tous les boutons, sticks et gâchettes
-              sans quitter ce menu.
-            </p>
-            <p className="muted">
-              Axes : {live.axes.map((v) => v.toFixed(2)).join(" · ")}
-            </p>
+
           </aside>
           <div className="controller-config">
             <SettingsTabs
@@ -325,18 +327,15 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                       ),
                     }))}
                     onChange={(color) => setControllerColor(c,color)}
-                    note={c.ledPath ? "Interface et barre lumineuse associée." : "Associez une barre lumineuse ci-dessous pour appliquer aussi cette couleur à la manette."}
+
                   />
                   <ControllerLed controller={c} />
-                  <p className="muted">
-                    Ces préférences restent liées au joueur. Après reconnexion,
-                    réassociez la manette : son nom n’est pas un numéro de
-                    série.
-                  </p>
+
                 </>
               )}
               {section === 1 && (
                 <>
+                  <p className="muted">Axes : {live.axes.map((v) => v.toFixed(2)).join(" · ")}</p>
                   <SettingRange
                     label="Zone morte individuelle"
                     value={Math.round(c.config.deadzone * 100)}
@@ -514,14 +513,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     </p>
                   )}
                   <NativeControllerPower />
-                  <div className="capability-note">
-                    <p>La couleur et l’association USB/Bluetooth se règlent dans Joueur.</p>
-                    <h3>Mouvements</h3>
-                    <p>
-                      Le gyroscope n’est pas exposé par cette intégration.
-                    </p>
-                  </div>
-                  <AudioOutputSettings />
+                  <button className="btn" aria-expanded={audioOpen} onClick={()=>setAudioOpen(!audioOpen)}>Sortie audio</button>
+                  {audioOpen && <AudioOutputSettings />}
                 </>
               )}
             </div>

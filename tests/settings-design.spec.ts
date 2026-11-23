@@ -79,7 +79,9 @@ test('vibration controls send configured values and report unavailable hardware'
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   expect(await page.evaluate(()=>(window as any).rumble)).toEqual({kind:'dual-rumble',args:{duration:600,strongMagnitude:.55,weakMagnitude:.55}});
   await expect(page.getByText(/Le navigateur ne fournit pas la batterie/)).toBeVisible();
-  await expect(page.getByText(/Le gyroscope n’est pas exposé/)).toBeVisible();
+  await page.getByRole('button',{name:'Tester la manette',exact:true}).click();
+  await expect(page.getByRole('dialog').getByText('Gyroscope / Sixaxis',{exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>(window as any).rejectRumble=true);
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Vibration non disponible');
@@ -87,18 +89,18 @@ test('vibration controls send configured values and report unavailable hardware'
 test('native battery distinguishes unknown, wired, charging and empty; legacy backend stays supported',async({page})=>{
   await page.addInitScript(()=>{
     const w=window as any;
-    if(!localStorage.getItem('homeconsole.preferences.v1')) localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({intro:false,volume:0,musicEnabled:false}));
+    if(!localStorage.getItem('homeconsole.preferences.v1')) localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({intro:false,volume:0,musicEnabled:false,rememberProfile:false}));
     w.nativePads=[{id:1,name:'Pad inconnu',is_connected:true},{id:2,name:'Pad filaire',is_connected:true,power:{state:'wired'}},{id:3,name:'Pad vide',is_connected:true,power:{state:'discharging',percent:0}},{id:4,name:'Pad en charge',is_connected:true,power:{state:'charging',percent:83}},{id:5,name:'Pad invalide',is_connected:true,power:{state:'charging',percent:255}}];
     w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'native-player',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'native-player',settings:{sound_enabled:false,rawg_api_key:null}};
       if(cmd==='get_native_gamepads')return structuredClone(w.nativePads);
-      if(cmd==='get_running'||cmd==='led_devices')return [];
+      if(cmd==='get_running'||cmd==='controller_devices')return [];
       if(cmd==='plugin:event|listen')return 1;
     }};
     w.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};
   });
   await page.goto('/');
-  await page.getByRole('dialog',{name:'Changer de profil'}).getByRole('button',{name:/Joueur/}).click();
+  await page.getByRole('dialog',{name:'Choisir un profil'}).getByRole('button',{name:/Joueur/}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
   await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
@@ -202,6 +204,7 @@ test('navigation haptics use the host actuator, can be disabled and tolerate ref
   await page.evaluate(()=>(window as any).rejectRumble=true);
   await page.getByRole('button',{name:'Accueil',exact:true}).click();
   await expect(page.getByRole('button',{name:'Accueil',exact:true})).toBeFocused();
+  await expect(page.locator('[data-focus-scope="home"]')).toBeVisible();
   await tap(page,13);await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   await tap(page,15);
   await expect(page.getByRole('button',{name:'Ouvrir Forza Horizon 5',exact:true})).toBeFocused();

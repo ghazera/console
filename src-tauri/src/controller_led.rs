@@ -22,6 +22,46 @@ fn write(device:&hidapi::HidDevice, report:&[u8]) -> Result<(),String> {
     let size=device.write(report).map_err(|e|format!("Écriture HID refusée : {e}"))?;
     if size!=report.len() {return Err("Écriture HID incomplète.".into());} Ok(())
 }
+#[derive(Serialize)]
+pub struct ControllerDevice {
+    path: String,
+    name: String,
+    vendor: u16,
+    product: u16,
+    transport: &'static str,
+    led: bool,
+    rumble: bool,
+}
+
+#[tauri::command]
+pub async fn controller_devices() -> Result<Vec<ControllerDevice>, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(enumerate_controllers).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { Ok(vec![]) }
+}
+
+#[cfg(windows)]
+fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
+    let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+    Ok(api.device_list()
+        .filter(|d| d.usage_page() == 1 && matches!(d.usage(), 4 | 5))
+        .map(|d| ControllerDevice {
+            path: d.path().to_string_lossy().into_owned(),
+            name: d.product_string().unwrap_or("Manette").into(),
+            vendor: d.vendor_id(),
+            product: d.product_id(),
+            transport: match d.bus_type() {
+                hidapi::BusType::Bluetooth => "Bluetooth",
+                hidapi::BusType::Usb => "USB",
+                _ => "Inconnu",
+            },
+            led: supported(d),
+            rumble: supported(d) && matches!(d.product_id(), 0x05c4 | 0x09cc),
+        }).collect())
+}
 #[tauri::command]
 pub fn led_devices() -> Result<Vec<LedDevice>, String> {
     #[cfg(windows)] {

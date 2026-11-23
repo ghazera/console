@@ -363,6 +363,15 @@ export function useConsoleInput() {
       nativePressed.clear();
       nativeAxes.x = nativeAxes.y = 0;
     };
+    const disconnect = (event: GamepadEvent) => {
+      // A replacement can occupy the same index before the next animation frame.
+      const remaining = Array.from(navigator.getGamepads?.() ?? []).filter(
+        (pad): pad is Gamepad => !!pad?.connected && pad.index !== event.gamepad.index,
+      );
+      controllers.sync(remaining);
+      controllerTest.capture(remaining);
+    };
+    window.addEventListener("gamepaddisconnected", disconnect);
     window.addEventListener("keydown", key);
     window.addEventListener("pointerdown", mouse);
     window.addEventListener("pointermove", mouse);
@@ -372,6 +381,7 @@ export function useConsoleInput() {
       cancelAnimationFrame(frame);
       clearTimeout(sleepTimer);
       unlisten.then((fn) => fn());
+      window.removeEventListener("gamepaddisconnected", disconnect);
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointerdown", mouse);
       window.removeEventListener("pointermove", mouse);

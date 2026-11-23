@@ -7,7 +7,7 @@ test('USB lightbar choice sends RGB to the selected device and reports access er
     w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string,args:any)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'p',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'p',settings:{sound_enabled:false}};
       if(cmd==='get_running'||cmd==='get_native_gamepads')return [];
-      if(cmd==='led_devices')return [{path:'device-one',name:'DualSense'},{path:'device-two',name:'DualShock 4'}];
+      if(cmd==='controller_devices')return [{path:'device-one',name:'DualSense',transport:'USB',led:true},{path:'device-two',name:'DualShock 4',transport:'USB',led:true}];
       if(cmd==='set_controller_led'){if(w.denyLed)throw new Error('Accès LED refusé');w.ledCalls.push(args);return;}
       if(cmd==='plugin:event|listen')return 1;
     }};w.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};
@@ -25,7 +25,7 @@ test('USB lightbar choice sends RGB to the selected device and reports access er
   await page.getByRole('button',{name:'Annuler',exact:true}).click();
   await page.evaluate(()=>{const w=window as any;w.denyLed=false;w.pads=[{index:0,id:'DualSense',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))}];});
   await page.getByRole('dialog',{name:/Joueur 1/}).getByRole('button',{name:/Joueur/}).click();
-  await page.getByRole('button',{name:/Barre lumineuse associée/}).click();
+  await page.getByRole('button',{name:/Connexion matérielle/}).click();
   await page.getByRole('dialog').getByRole('button',{name:'DualSense · USB 1',exact:true}).click();
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();
   await page.getByRole('button',{name:/Couleur du joueur/}).click();
@@ -34,6 +34,6 @@ test('USB lightbar choice sends RGB to the selected device and reports access er
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();
   expect(await page.evaluate(()=>(window as any).ledCalls.at(-1))).toEqual({path:'device-one',rgb:[121,191,255]});
   await page.evaluate(()=>(window as any).pads[0].connected=false);
-  await expect(page.getByRole('button',{name:/Barre lumineuse associée/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/Connexion matérielle/})).toHaveCount(0);
 
 });

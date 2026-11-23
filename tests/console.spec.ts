@@ -160,6 +160,7 @@ test("controller only: profiles, shelf, tabs, grid, game options and quick guide
     (window as any).testPad.connected = true;
     (window as any).testPad.id = "Sony DualSense Wireless Controller";
   });
+  await page.getByRole("dialog",{name:/Joueur 1/}).getByRole("button",{name:/Slyker/}).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })

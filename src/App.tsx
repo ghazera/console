@@ -1,3 +1,4 @@
+import { startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
 import { TabNavigation } from "./components/TabNavigation";
 import { MusicIndicator } from "./components/MusicIndicator";
@@ -71,6 +72,7 @@ function ActionGlyph({
   );
 }
 export default function App() {
+  useEffect(startDiscovery, []);
   useEffect(installInteractionAudio, []);
   const [lib, setLib] = useState<LibraryData>({
     games: [],

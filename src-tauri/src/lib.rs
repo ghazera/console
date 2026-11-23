@@ -38,6 +38,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             gamepad::get_native_gamepads,
+            controller_led::controller_devices,
             controller_led::led_devices,
             controller_led::set_controller_led,
             controller_led::rumble_controller,

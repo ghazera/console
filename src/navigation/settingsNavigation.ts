@@ -15,6 +15,20 @@ export function navigateSettings(action: NavAction): boolean {
     el?.focus({ preventScroll: true });
     return true;
   };
+  const manager = panel.querySelector<HTMLElement>(".controller-manager");
+  const rows = manager ? [".controller-toolbar", ".pairing-strip", ".pairing-callout", ".controller-showcase"]
+    .map(selector => manager.querySelector<HTMLElement>(selector))
+    .filter((row): row is HTMLElement => !!row)
+    .map(row => targets(row)).filter(row => row.length) : [];
+  const rowIndex = rows.findIndex(row => row.includes(active));
+  if (rowIndex >= 0) {
+    const row = rows[rowIndex], index = row.indexOf(active);
+    if (action === "left") return focus(row[index-1] ?? selected);
+    if (action === "right") return focus(row[index+1] ?? activeTab ?? rows[rowIndex+1]?.[0] ?? active);
+    if (action === "up") return focus(rows[rowIndex-1]?.[0] ?? selected);
+    const next = rows[rowIndex+1]?.[0] ?? activeTab;
+    if (next) return focus(next);
+  }
   if (sidebar.contains(active)) {
     const list = targets(sidebar),
       i = list.indexOf(active);
@@ -24,6 +38,7 @@ export function navigateSettings(action: NavAction): boolean {
     return false;
   }
   if (tabs?.contains(active)) {
+    if (action === "up" && rows.length) return focus(rows[0][0]);
     const list = targets(tabs),
       i = list.indexOf(active);
     if (action === "left") return focus(i > 0 ? list[i - 1] : selected);

@@ -93,3 +93,9 @@ Capture du test `tests/game-devices.spec.ts` : connexion d’une manette simulé
 [Association Bluetooth](dualshock-bluetooth.png) · [Parcours filmé](dualshock-bluetooth.mp4).
 
 Capture réelle de l’interface Chromium du test `tests/bluetooth-rumble.spec.ts`, avec manette et IPC simulés. La manette simulée ne fournit aucun actionneur navigateur : le test contrôle les commandes RGB et les impulsions natives (test manuel, navigation, refus HID). Ce média ne prouve pas une réponse matérielle Bluetooth. Vidéo silencieuse, sans piste audio ajoutée. Reproduction : `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright npm run test:e2e -- tests/bluetooth-rumble.spec.ts`, puis encodage du WebM du scénario DS4 avec ffmpeg, `-an -c:v libx264 -crf 22 -pix_fmt yuv420p`.
+
+## Modèles interactifs et réglages manette
+
+Captures de l’interface en 1920 × 1080 et en 1280 × 650. La vidéo montre les trois géométries originales dans Chromium avec des entrées simulées. Pour reproduire le parcours, démarrer Vite puis exécuter `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-controller-models.mjs` depuis la racine du dépôt. Le script vérifie la sélection 3D et les valeurs reçues avant d’encoder la vidéo avec FFmpeg.
+
+[DualShock 4](manette-ds4.png) · [DualSense](manette-dualsense.png) · [Xbox](manette-xbox.png) · [Faible hauteur](manette-compacte.png) · [Vidéo MP4](manettes-en-action.mp4)

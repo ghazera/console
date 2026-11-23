@@ -84,6 +84,8 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
   await page
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
+  if (!(await page.getByRole("button", {name:"Associer J2",exact:true}).isVisible()))
+    await page.getByRole("button",{name:"Réattribuer les joueurs"}).click();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await expect(page.getByText("J2 : appuyez")).toHaveCount(0);
@@ -111,6 +113,8 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
   });
   await expect(page.getByText("Hôte déconnecté :")).toBeVisible();
   await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:"Fermer",exact:true}).click();
+  if (!(await page.getByRole("button", {name:"Associer J2",exact:true}).isVisible()))
+    await page.getByRole("button",{name:"Réattribuer les joueurs"}).click();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();
@@ -166,8 +170,8 @@ test("3D models follow live input; calibration and player settings survive reloa
   await expect
     .poll(async () => !(await canvas.screenshot()).equals(before))
     .toBe(true);
-  await expect(page.getByText("Axes : 0.12")).toBeVisible();
   await page.getByRole('button',{name:'Sticks',exact:true}).click();
+  await expect(page.getByText('Axes : 0.12')).toBeVisible();
   await page.getByRole('button',{name:/Compenser le drift/}).click();
   await expect(
     page.getByRole("button", { name: /Réinitialiser le centre/ }),
@@ -183,6 +187,8 @@ test("3D models follow live input; calibration and player settings survive reloa
     .getByRole("button", { name: "Manettes & navigation", exact: true })
     .click();
 
+  if (!(await page.getByRole("button", {name:"Associer J2",exact:true}).isVisible()))
+    await page.getByRole("button",{name:"Réattribuer les joueurs"}).click();
   await page.getByRole("button", { name: "Associer J2", exact: true }).click();
   await tap(page, 1, 0);
   await page.locator(".device-cards").getByRole("button", { name: /J2 · Xbox/ }).click();

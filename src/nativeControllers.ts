@@ -1,0 +1,173 @@
+import { useSyncExternalStore } from "react";
+import { api, isTauri } from "./api";
+import { controllers, type Controller } from "./controllers";
+import { hardwareIds } from "./controllerIdentity";
+import { hasAppliedColor, sendControllerColor } from "./controllerColor";
+
+export interface NativeDevice {
+  path: string;
+  name: string;
+  vendor: number;
+  product: number;
+  transport: string;
+  led: boolean;
+  rumble: boolean;
+}
+let inventory: { devices: NativeDevice[]; error: string } = {
+  devices: [],
+  error: "",
+};
+const listeners = new Set<() => void>();
+function publish(devices: NativeDevice[], error = "") {
+  inventory = { devices, error };
+  listeners.forEach((f) => f());
+}
+export const useNativeDevices = () =>
+  useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => {
+        listeners.delete(f);
+      };
+    },
+    () => inventory,
+  );
+
+function applyColor(c: Controller) {
+  const path = c.ledPath;
+  void sendControllerColor(c, c.config.color).catch((e) => {
+    if (c.connected && c.ledPath === path) {
+      c.outputError = String(e);
+      publish(inventory.devices, inventory.error);
+    }
+  });
+}
+
+function uniqueBrowserInput(p: Controller, pads: Controller[]) {
+  const ids = hardwareIds(p.name);
+  if (!ids) return false;
+  return pads.every((other) => {
+    if (other === p) return true;
+    const peer = hardwareIds(other.name);
+    return peer && (peer.vendor !== ids.vendor || peer.product !== ids.product);
+  });
+}
+
+export function associate(c: Controller, d?: NativeDevice, manual = false) {
+  if (!c.connected) return false;
+  if (
+    d &&
+    controllers.get().pads.some((p) => p !== c && p.nativePath === d.path)
+  )
+    return false;
+  if (manual && !controllers.update(c.index, { disableAutoAssociation: !d }))
+    return false;
+  controllers.attach(
+    c,
+    d?.path,
+    d?.led,
+    d?.rumble,
+    manual ? (d ? "manual" : "off") : c.association,
+  );
+  if (c.ledPath) applyColor(c);
+  return true;
+}
+
+export function enableDiscovery(c: Controller) {
+  if (
+    !c.connected ||
+    !controllers.update(c.index, { disableAutoAssociation: false })
+  )
+    return false;
+  controllers.attach(c, undefined, false, false, "auto");
+  void discover();
+  return true;
+}
+
+let revision = 0;
+export async function discover() {
+  if (!isTauri) return;
+  const request = ++revision;
+  try {
+    const devices = await api.controllerDevices();
+    if (request !== revision || !Array.isArray(devices)) return;
+    // An HID reply can arrive between unplugging a pad and the input loop's next frame.
+    const live = Array.from(navigator.getGamepads?.() ?? [])
+      .filter((pad): pad is Gamepad => !!pad?.connected);
+    controllers.sync(live);
+    if (request !== revision) return;
+    const pads = controllers.get().pads.filter((p) => p.connected);
+    for (const p of pads) {
+      const ids = hardwareIds(p.name);
+      const candidates = devices.filter(
+        (d) => d.vendor === ids?.vendor && d.product === ids?.product,
+      );
+      const unique = uniqueBrowserInput(p, pads);
+      if (
+        p.nativePath &&
+        (!devices.some((d) => d.path === p.nativePath) ||
+          (p.association !== "manual" &&
+            (!unique ||
+              candidates.length !== 1 ||
+              candidates[0].path !== p.nativePath)))
+      ) {
+        controllers.attach(p);
+      }
+      if (
+        !p.nativePath &&
+        p.association !== "off" &&
+        p.association !== "manual" &&
+        unique &&
+        candidates.length === 1
+      )
+        associate(p, candidates[0]);
+    }
+    publish(devices);
+  } catch (e) {
+    if (request === revision) publish(inventory.devices, String(e));
+  }
+}
+
+export function startDiscovery() {
+  if (!isTauri) return;
+  let connected: Controller[] = [];
+  const colors = new WeakMap<Controller, string>();
+  const unsubscribe = controllers.subscribe(() => {
+    const pads = controllers.get().pads.filter((p) => p.connected);
+    for (const p of pads) {
+      const previous = colors.get(p);
+      colors.set(p, p.config.color);
+      if (
+        previous &&
+        previous !== p.config.color &&
+        p.ledPath &&
+        !hasAppliedColor(p)
+      )
+        applyColor(p);
+    }
+    if (
+      pads.length === connected.length &&
+      pads.every((p, i) => p === connected[i])
+    )
+      return;
+    connected = pads;
+    for (const p of pads) {
+      if (
+        p.nativePath &&
+        p.association !== "manual" &&
+        !uniqueBrowserInput(p, pads)
+      )
+        controllers.attach(p);
+    }
+    void discover();
+  });
+  void discover();
+  const timer = setInterval(discover, 5000);
+  window.addEventListener("focus", discover);
+  return () => {
+    revision++;
+    clearInterval(timer);
+    window.removeEventListener("focus", discover);
+    unsubscribe();
+  };
+}

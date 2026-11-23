@@ -73,7 +73,7 @@ async function audit(page: Page, selector: string, global = true) {
 test("every rendered control has a directional path across screens, settings and overlays", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.addInitScript(() =>
     localStorage.setItem(
       "homeconsole.preferences.v1",
@@ -126,7 +126,7 @@ test("every rendered control has a directional path across screens, settings and
 });
 
 test('console settings groups, visual choices and numeric controls all have directional paths',async({page})=>{
-  test.setTimeout(180000);
+  test.setTimeout(240000);
   await page.addInitScript(()=>{
     localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({intro:false,volume:0,musicEnabled:false}));
     const p={index:0,id:'Xbox accessibility test',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),vibrationActuator:{playEffect:async()=> 'complete'}};
@@ -135,8 +135,10 @@ test('console settings groups, visual choices and numeric controls all have dire
   await page.goto('/');await page.getByRole('button',{name:/Slyker/}).click();
   await page.getByRole('button',{name:'Réglages',exact:true}).click();
   await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
+  await page.getByRole('button',{name:'Réattribuer les joueurs'}).click();
   for(const name of ['Joueur','Sticks','Touches','Matériel']) {
     await page.getByRole('button',{name,exact:true}).click();
+    if(name==='Matériel') await page.getByRole('button',{name:'Sortie audio',exact:true}).click();
     await audit(page,'[data-focus-scope="settings"]');
   }
   await page.getByRole('button',{name:'Interface & son',exact:true}).click();

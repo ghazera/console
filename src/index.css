@@ -3287,3 +3287,24 @@ html[data-saver="sleeping"] .saver-preview i, html[data-saver="entering"] .saver
 /* Freeze decorative CSS work while an external game is active. */
 html[data-gaming="true"] :is(.cinematic-art img, .portrait-stage, .atmosphere *, .status-dot, .saver-preview i),
 html[data-gaming="true"] :is(.hero-stage, .hero-portrait, .cover, .settings-section-heading)::after { animation-play-state: paused !important; }
+
+.controller-manager .device-cards { margin-block: .25rem .5rem; }
+.controller-manager .player-disclosure { margin-bottom: .55rem; font-size: .8rem; }
+.controller-showcase h3 { margin: 0; }
+.controller-showcase .controller-list { margin: .25rem 0 .5rem; }
+.controller-showcase .controller-webgl { height: clamp(140px, 22vh, 245px); }
+@media (max-height: 750px) and (min-width: 850px) {
+  .controller-workspace { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: .75rem; }
+  .controller-showcase { padding: .6rem; }
+  .controller-showcase .controller-webgl { height: clamp(105px, 18vh, 140px); }
+}
+.controller-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; margin-bottom:.65rem; }
+.controller-toolbar .device-cards, .controller-toolbar .player-disclosure { margin:0; }
+.controller-toolbar .player-disclosure { margin-left:auto; }
+.controller-showcase .test-launch { margin:.35rem 0 0; }
+@media (max-height:750px) and (min-width:850px) {
+  .settings-panel:has(.controller-manager) .settings-section-heading { padding:0; margin-bottom:.45rem; }
+  .controller-toolbar .device-card { padding:.4rem .6rem; }
+  .controller-toolbar .player-disclosure { padding:.5rem; }
+  .controller-showcase .controller-list button { padding:.4rem; }
+}

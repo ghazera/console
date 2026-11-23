@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { preferences, type Preferences } from "./preferences";
 import { toast } from "./toast";
 export interface ControllerConfig {
+  disableAutoAssociation: boolean;
   profile: string;
   color: string;
   deadzone: number;
@@ -26,6 +27,9 @@ export interface Controller {
   name: string;
   player: number;
   connected: boolean;
+  outputError?: string;
+  nativePath?: string;
+  association?: "manual" | "off" | "auto";
   ledPath?: string;
   ledRumble?: boolean;
   config: ControllerConfig;
@@ -48,6 +52,7 @@ const publish = () => {
 function defaults(): ControllerConfig {
   const p = preferences.get();
   return {
+    disableAutoAssociation: false,
     profile: "",
     color: "#b9ee64",
     deadzone: p.deadzone,
@@ -75,7 +80,7 @@ function restored(player: number): ControllerConfig {
   for (const k of ["profile", "color"] as const)
     if (typeof saved[k] === "string") base[k] = saved[k];
   if (!/^#[0-9a-f]{6}$/i.test(base.color)) base.color = "#b9ee64";
-  for (const k of ["invertX", "invertY", "vibration"] as const)
+  for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation"] as const)
     if (typeof saved[k] === "boolean") base[k] = saved[k];
   for (const [k, lo, hi] of [
     ["deadzone", 0.1, 0.8],
@@ -123,6 +128,7 @@ export const controllers = {
         !pads.some((p) => p.index === c.index && p.id === c.name)
       ) {
         c.connected = false;
+        c.nativePath = undefined;
         c.ledPath = undefined;
         c.ledRumble = false;
         changed = true;
@@ -144,19 +150,21 @@ export const controllers = {
         const old = state.pads.find(
           (c) => !c.connected && c.index === p.index && c.name === p.id,
         );
-        const freePlayer = () => { let n=1; while(state.pads.some(c=>c.connected && c.player===n)) n++; return n; };
-        if (old) {
-          if(state.pads.some(c=>c!==old && c.connected && c.player===old.player)) old.player=freePlayer();
-          old.connected = true;
-          old.config = defaults();
-        } else
-          state.pads.push({
-            index: p.index,
-            name: p.id,
-            connected: true,
-            player: freePlayer(),
-            config: defaults(),
-          });
+        const used = new Set(state.pads.filter(c => c.connected).map(c => c.player));
+        let player = old?.player ?? 1;
+        if (used.has(player)) {
+          player = 1;
+          while (used.has(player)) player++;
+        }
+        const disableAutoAssociation = restored(player).disableAutoAssociation;
+        const next: Controller = {
+          index: p.index, name: p.id, connected: true, player,
+          association: disableAutoAssociation ? "off" : "auto",
+          config: { ...defaults(), disableAutoAssociation },
+        };
+        // A new connection has its own lifetime, even at the same browser index.
+        if (old) state.pads[state.pads.indexOf(old)] = next;
+        else state.pads.push(next);
         // Only the very first device becomes host automatically. A lost host never hands control to another pad.
         if (!old && state.pads.length === 1) state.host = p.index;
         changed = true;
@@ -172,12 +180,13 @@ export const controllers = {
     if(state.profilePrompt === index) return;
     state.profilePrompt=index; publish();
   },
-  attachLed(index: number, path: string, rumble=false) {
-    const c=state.pads.find(p=>p.connected && p.index===index);
-    if (!c) return;
-    for (const other of state.pads) if (path && other.ledPath===path) {other.ledPath=undefined;other.ledRumble=false;}
-    c.ledPath=path || undefined;
-    c.ledRumble=!!path && rumble;
+  attach(c: Controller, path?: string, led = false, rumble = false, policy = c.association) {
+    if (!c.connected || !state.pads.includes(c)) return;
+    c.outputError = undefined;
+    c.nativePath = path;
+    c.ledPath = led ? path : undefined;
+    c.ledRumble = !!path && rumble;
+    c.association = policy;
     publish();
   },
   host(index: number) {

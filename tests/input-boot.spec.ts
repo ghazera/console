@@ -199,6 +199,8 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await tabTo(page, "Manettes & navigation");
   await page.keyboard.press("Enter");
+  await tabTo(page, "Réattribuer les joueurs");
+  await page.keyboard.press("Enter");
   await tabTo(page, "Associer J1");
   await page.keyboard.press("Enter");
   await tabTo(page, "Annuler l’association");

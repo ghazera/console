@@ -10,6 +10,8 @@ Pour l’application : `cargo test --locked --manifest-path src-tauri/Cargo.toml
 Sous Windows : installer Visual Studio Build Tools (C++ / Windows SDK), Rust MSVC et WebView2. `npx tauri build --bundles nsis` génère l’installeur. Le workflow Windows construit un artefact **non signé** ; sa présence et son résultat doivent être vérifiés dans GitHub Actions. Le runner Linux cloud n’a pas les paquets de développement GTK/WebKit ; il ne valide pas la fenêtre native.
 Sous Debian/Ubuntu, les prérequis Tauri incluent `build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libudev-dev libayatana-appindicator3-dev librsvg2-dev`.
 
+Les étapes de configuration et de lancement des jeux Windows sont détaillées dans le guide. [Steam, émulateurs et manette Xbox virtuelle](lancement-jeux.md)
+
 ## Processus et données
 
 Le backend existant assure scan, ajout, profils et configuration des émulateurs. Les chemins absents et les doubles lancements sont maintenant refusés. Les arguments entre guillemets conservent les espaces et les antislashs Windows ; aucun shell n’est invoqué. Les sorties de processus sont collectées par le polling, ajoutent le temps de jeu global et émettent `game-exited` pour tenter de rendre le focus à la console. Un code de sortie non nul est signalé sans le confondre avec une preuve de plantage. Alt+Tab reste une récupération si Windows refuse l’activation.
@@ -24,7 +26,7 @@ Les favoris par joueur sont conservés séparément dans `homeconsole.player-lib
 
 Le pont gilrs expose les périphériques déjà présents au démarrage et leurs noms. Les identifiants sont ceux de la session, pas des numéros de série. Les événements de connexion/déconnexion sont conservés. Si l’hôte natif disparaît, Start sur une autre manette reprend explicitement la navigation. Le pont navigateur garde la priorité pour éviter les doubles entrées.
 
-Aucun périphérique physique n’a été testé ici. La connexion USB/Bluetooth, les vibrations et les LED matérielles ne sont pas validées dans le cloud. La télémétrie de batterie native, ajoutée ensuite, est décrite plus bas. Les couleurs des joueurs sont visuelles. Pas de pilote virtuel ni de remapping injecté dans les jeux : configurer l’ordre et les entrées dans chaque émulateur/jeu. Les modèles 3D originaux et la calibration existante sont conservés.
+Le transport USB ou Bluetooth et les capacités HID sont lus sous Windows. Les résultats automatisés couvrent les événements d’entrée, les rapports LED et le mapping Xbox. Le retour physique sur une manette branchée reste à vérifier sous Windows. [Fonctionnement des manettes](controllers.md)
 
 ## Veille
 

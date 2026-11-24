@@ -10,7 +10,7 @@ pub fn start(app: tauri::AppHandle) {
         let mut reported = false;
         loop {
             std::thread::sleep(Duration::from_secs(1));
-            let launcher = app.state::<Launcher>();
+            let launcher = app.state::<std::sync::Arc<Launcher>>();
             let state = app.state::<Mutex<Store>>();
             let Ok(mut store) = state.lock() else { continue };
             let Ok((_, done)) = launcher.collect() else { continue };

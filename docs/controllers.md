@@ -4,21 +4,17 @@ Le parcours web repose sur la Gamepad API : mapping standard, boutons et axes, a
 
 ## Association et menus
 
-La première manette connectée devient hôte. Les suivantes ne naviguent pas dans les menus. Le changement d'hôte est explicite dans le gestionnaire. À sa déconnexion, le clavier et la souris restent disponibles pour choisir un autre hôte ; aucune autre manette ne prend le contrôle spontanément. Les boutons déjà enfoncés ne sont pas rejoués lors du transfert.
+La première manette connectée devient hôte. Les suivantes ne naviguent pas dans les menus. Le changement d'hôte est explicite dans le gestionnaire. À sa déconnexion, appuyez sur Start ou Options sur une autre manette pour reprendre le contrôle. Le clavier et la souris permettent aussi de choisir un hôte. Les boutons déjà enfoncés ne sont pas rejoués lors du transfert.
 
 Les préférences existantes servent de valeurs initiales. Les réglages et profils des joueurs sont stockés séparément dans `homeconsole.controllers.v1`, sans migration destructive de la bibliothèque. Une association de profil ne change pas le profil actif de la bibliothèque.
 
 `Gamepad.id` identifie généralement un modèle, et `index` est un emplacement de session : aucun des deux n'est un numéro de série. Les réglages des joueurs sont persistés, mais leur attribution à un matériel n'est pas restaurée automatiquement. Ouvrir « Réattribuer les joueurs », choisir « Associer Jn », puis presser un bouton du périphérique concerné. Cette pression est consommée et n'active pas de commande du menu. Après reconnexion, réassocier puis choisir l'hôte si nécessaire.
 
-Un seul hôte navigateur émet des commandes. Dès qu'une manette navigateur a été vue, le pont natif est ignoré jusqu'au rechargement, pour éviter les doubles commandes. Cela ne permet pas d'identifier un doublon physique/virtuel : un pilote virtuel peut présenter un autre identifiant. Le choix explicite de l'hôte évite les entrées concurrentes, sans prétendre fusionner les périphériques.
+La WebView et le pont natif gilrs peuvent voir la même pression. La console utilise une seule source pour la navigation. Quand la WebView ne fournit aucune manette, une pression sur la source native active le choix de profil, les réglages et le test isolé pour cette entrée.
 
-## Choix technique et intégrations restantes
+## Sorties vers les jeux
 
-Aucun fork DS4Windows n’est ajouté. Three.js est la seule dépendance graphique, justifiée par la demande de modèles en véritable volume et de contrôles physiques reconnaissables. Le frontend garde l'API IPC existante. Les sources `src-tauri` ont depuis été restaurées depuis main ; `target` reste exclu du dépôt. Voir [le fonctionnement natif et ses limites](native-and-screensaver.md).
-
-Un backend natif maintenu devra fournir : identifiant matériel durable lorsqu'il existe, capacités par périphérique, événements de connexion, sorties haptiques, commandes LED, calibration matérielle et arbitrage des périphériques virtuels. `gilrs` peut fournir les entrées multiplateformes ; les fonctions avancées Sony/HID nécessitent des implémentations spécifiques et des permissions explicites. Les capacités HID actuellement prises en charge sous Windows figurent dans la section sur la connexion guidée.
-
-La calibration actuelle est un recentrage logiciel au repos ; la sensibilité et l'inversion s'appliquent aux axes de navigation de HomeConsole, pas aux jeux externes. La vibration proposée est un essai court et signale les rejets du navigateur. Aucun matériel physique n'a été testé.
+Le mode Xbox virtuel sous Windows applique le mapping des touches et la calibration au jeu lancé. Il transmet les vibrations vers les moteurs pris en charge par le pilote physique. Chaque sortie appartient à la connexion choisie et à la session de jeu en cours. Le transport USB ou Bluetooth et les capacités LED viennent de la découverte HID native. [Configurer la sortie pour Steam et les émulateurs](lancement-jeux.md)
 
 ## Test isolé
 

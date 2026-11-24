@@ -1,3 +1,4 @@
+import { fixtureLibrary } from "./tests/fixtures/library";
 import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
 export default defineConfig({
@@ -6,6 +7,8 @@ export default defineConfig({
   workers: 2,
   timeout: 45000,
   use: {
+    storageState: {cookies:[], origins:[{origin:"http://127.0.0.1:1420",
+      localStorage:[{name:"homeconsole.library.v1",value:JSON.stringify(fixtureLibrary)}]}]},
     baseURL: "http://127.0.0.1:1420",
     viewport: { width: 1920, height: 1080 },
     launchOptions: {

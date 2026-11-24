@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, isTauri } from "../api";
 import type { NativeGamepad } from "../types";
-export function NativeControllerPower() {
+import { SettingChoice } from "./SettingControls";
+import { controllers, type Controller } from "../controllers";
+export function NativeControllerPower({
+  controller,
+}: {
+  controller?: Controller;
+}) {
   const [pads, setPads] = useState<NativeGamepad[]>([]),
     [error, setError] = useState(false);
   useEffect(() => {
@@ -34,6 +40,49 @@ export function NativeControllerPower() {
   }, []);
   return (
     <div className="native-power">
+      {isTauri && controller && (
+        <SettingChoice
+          label="Manette dans les jeux"
+          value={
+            controller.gameSource ?? (controller.config.virtualXbox ? -2 : -1)
+          }
+          options={[
+            { value: -1, label: "Entrée directe" },
+            { value: -2, label: "Xbox virtuelle · reconnaître à la connexion" },
+            ...pads
+              .filter(
+                (p) =>
+                  !controllers
+                    .get()
+                    .pads.some(
+                      (c) =>
+                        c !== controller &&
+                        c.connected &&
+                        c.gameSource === p.id,
+                    ),
+              )
+              .map((p) => ({
+                value: p.id,
+                label: `Xbox virtuelle depuis ${p.name} · entrée ${p.id}`,
+              })),
+          ]}
+          note="Sous Windows, choisissez la source physique de ce joueur pour appliquer ses touches et sa calibration en jeu via ViGEmBus. Dans le jeu ou l’émulateur, sélectionnez la sortie Xbox 360."
+          onChange={(id) =>
+            controllers.setGameSource(
+              controller,
+              id < 0 ? undefined : id,
+              id !== -1,
+            )
+          }
+        />
+      )}
+      {controller?.gameSource !== undefined &&
+        !pads.some((p) => p.id === controller.gameSource) && (
+          <p role="status">
+            Source native indisponible. Rechoisissez l’entrée avant de lancer un
+            jeu.
+          </p>
+        )}
       <h3>Batterie des manettes</h3>
       {!isTauri ? (
         <p>

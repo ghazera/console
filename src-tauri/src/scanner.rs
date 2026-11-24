@@ -44,10 +44,10 @@ pub fn scan_folder(root: &Path, store: &Store) -> Vec<ScannedItem> {
             continue;
         }
 
-        if let Some(emulator) = detect_emulator(&lower, store) {
+        if let Some(emulator) = detect_emulator(path, &lower, store) {
             items.push(ScannedItem {
                 path: path.to_string_lossy().to_string(),
-                name: strip_ext(&name),
+                name: vita_title_id(path).map(str::to_owned).unwrap_or_else(|| strip_ext(&name)),
                 suggested_kind: GameKind::Emulated,
                 suggested_emulator: Some(emulator),
             });
@@ -58,16 +58,30 @@ pub fn scan_folder(root: &Path, store: &Store) -> Vec<ScannedItem> {
     items
 }
 
-fn detect_emulator(filename_lower: &str, store: &Store) -> Option<String> {
+pub fn vita_title_id(path: &Path) -> Option<&str> {
+    if !path.file_name()?.to_str()?.eq_ignore_ascii_case("eboot.bin") {return None;}
+    let title = path.parent()?;
+    let app = title.parent()?;
+    if !app.file_name()?.to_str()?.eq_ignore_ascii_case("app") ||
+        !app.parent()?.file_name()?.to_str()?.eq_ignore_ascii_case("ux0") {return None;}
+    title.file_name()?.to_str().filter(|id| id.len()==9 && id.as_bytes()[..4].iter().all(u8::is_ascii_uppercase)
+        && id.as_bytes()[4..].iter().all(u8::is_ascii_digit))
+}
+
+fn detect_emulator(path: &Path, filename_lower: &str, store: &Store) -> Option<String> {
+    if filename_lower == "eboot.bin" {
+        return vita_title_id(path).and_then(|_| store.data.emulators.iter().find(|e|e.id=="vita3k")).map(|e|e.id.clone());
+    }
     store
         .data
         .emulators
         .iter()
-        .find(|e| {
+        .filter(|e| {
             e.extensions
                 .iter()
                 .any(|ext| filename_lower.ends_with(&format!(".{}", ext.to_lowercase())))
         })
+        .min_by_key(|e| e.id=="retroarch")
         .map(|e| e.id.clone())
 }
 

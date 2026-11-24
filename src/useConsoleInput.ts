@@ -1,3 +1,4 @@
+import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { playRumble } from "./rumble";
 import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
@@ -45,22 +46,6 @@ export interface ConnectedPad {
 }
 export type InputSource = "keyboard" | "mouse" | PadKind;
 const directions = ["up", "down", "left", "right"];
-const nativeMap: Record<string, NavAction> = {
-  South: "confirm",
-  East: "back",
-  West: "erase",
-  North: "menu",
-  Start: "home",
-  Back: "back",
-  LeftShoulder: "prev",
-  RightShoulder: "next",
-  DPadUp: "up",
-  DPadDown: "down",
-  DPadLeft: "left",
-  DPadRight: "right",
-};
-
-/** One polling loop for browser pads and held native directions. Button edges never repeat. */
 export function useConsoleInput() {
   const [gamepads, setGamepads] = useState<ConnectedPad[]>([]);
   const [source, setSource] = useState<InputSource>("keyboard");
@@ -77,12 +62,6 @@ export function useConsoleInput() {
     let eraseSince = 0,
       eraseFired = 0;
     const previousButtons = new Map<number, Set<number>>();
-    const nativePads = new Map<number, ConnectedPad>();
-    let nativeHost: number | null = null;
-    const nativePressed = new Set<string>();
-    const nativeAxes = { x: 0, y: 0 };
-    let browserActive = false,
-      browserSeen = false;
     const inputPreferences = () => ({
       ...preferences.get(),
       ...controllers
@@ -94,9 +73,9 @@ export function useConsoleInput() {
       const kind = detectPadKind(name);
       setSource(kind);
       setPadKind(kind);
-      if (navBus.dispatch(action) && browserActive) {
+      if (navBus.dispatch(action)) {
         const device = controllers.get().pads.find(c => c.connected && c.index === (controllers.get().profilePrompt ?? controllers.get().host));
-        const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.index === device?.index && p.id === name);
+        const pad = inputPads().find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
         if (device?.config.vibration && intensity > 0 && (pad?.vibrationActuator || device.ledRumble) && now - lastHaptic >= 90) {
@@ -154,43 +133,7 @@ export function useConsoleInput() {
           ? "up"
           : "down";
     };
-    const unlisten = onGamepad((e) => {
-      if (browserSeen || (document.documentElement.dataset.gaming === "true" && !document.hasFocus())) return; // Avoid double input when both bridges expose the same physical pad.
-      if (e.event_type === "connected") {
-        nativePads.set(e.gamepad_id, { id: e.gamepad_id, name: e.name });
-        if (nativeHost === null) nativeHost = e.gamepad_id;
-      }
-      if (e.event_type === "disconnected") {
-        nativePads.delete(e.gamepad_id);
-        nativePressed.clear();
-        idle.holding("native", false);
-        nativeAxes.x = nativeAxes.y = 0;
-        held = null;
-      }
-      if (controllerTest.blocked()) return;
-      // Explicit recovery only: Start on another native pad when the host is absent.
-      if (e.event_type === "button" && e.name === "Start" && e.pressed && nativeHost !== null && !nativePads.has(nativeHost)) {
-        nativeHost = e.gamepad_id;
-        nativePressed.clear();
-        idle.holding("native", false);
-        nativeAxes.x = nativeAxes.y = 0;
-        return;
-      }
-      if (e.gamepad_id !== nativeHost) return;
-      if (e.event_type === "axis") {
-        if (e.name === "LeftStickX") nativeAxes.x = e.value;
-        if (e.name === "LeftStickY") nativeAxes.y = -e.value; // gilrs Y points upward; browser Y points downward.
-      }
-      if (e.event_type === "button") {
-        const edge = e.pressed && !nativePressed.has(e.name);
-        if (e.pressed) nativePressed.add(e.name);
-        else nativePressed.delete(e.name);
-        idle.holding("native", nativePressed.size > 0);
-        const action = nativeMap[e.name];
-        if (edge && action && !directions.includes(action))
-          emit(action, nativePads.get(e.gamepad_id)?.name ?? "");
-      }
-    }).catch(() => () => {});
+    const unlisten = onGamepad(event=>{if (!disposed) receivePadEvent(event);}).catch(() => () => {});
     const poll = () => {
       const now = performance.now();
       if (disposed) return;
@@ -199,12 +142,7 @@ export function useConsoleInput() {
         sleepTimer = setTimeout(poll, 500);
         return;
       }
-      const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
-        (p): p is Gamepad => !!p && p.connected,
-      );
-      browserActive = pads.length > 0;
-      idle.holding("native", !browserActive && nativePressed.size > 0);
-      browserSeen ||= browserActive;
+      const pads = inputPads();
       // A connection button must not activate the menu underneath its profile prompt.
       for (const candidate of pads) {
         if (!controllers.get().pads.some(c=>c.connected && c.index===candidate.index && c.name===candidate.id))
@@ -215,19 +153,23 @@ export function useConsoleInput() {
       for (const candidate of pads) {
         const before =
           previousButtons.get(candidate.index) ?? new Set<number>();
-        if (
-          !controllerTest.blocked() && controllers.get().pairing !== null &&
-          candidate.buttons.some((b, i) => b.pressed && !before.has(i))
-        )
+        if (controllerTest.blocked()) continue;
+        const state = controllers.get();
+        if (state.pairing !== null && candidate.buttons.some((b, i) => b.pressed && !before.has(i))) {
           pairingConsumed = controllers.claim(candidate.index);
+          if (pairingConsumed) break;
+        }
+        if (state.host === null && state.profilePrompt === null && candidate.buttons[9]?.pressed && !before.has(9)) {
+          controllers.host(candidate.index);
+          pairingConsumed = true;
+          break;
+        }
       }
-      const list = browserActive
-        ? pads.map((p) => ({
-            id: p.index,
-            name: p.id,
-            standard: p.mapping === "standard",
-          }))
-        : [...nativePads.values()];
+      const list = pads.map((p) => ({
+        id: p.index,
+        name: p.id,
+        standard: p.mapping === "standard",
+      }));
       const nextSignature = JSON.stringify(list);
       if (signature !== nextSignature) {
         signature = nextSignature;
@@ -235,7 +177,6 @@ export function useConsoleInput() {
       }
       if (controllerTest.capture(pads)) {
         held = null; eraseSince = 0; lastPad = -1;
-        nativePressed.clear(); nativeAxes.x = nativeAxes.y = 0;
         for (const candidate of pads) previousButtons.set(candidate.index, new Set(candidate.buttons.flatMap((b,i)=>b.pressed ? [i] : [])));
         frame = requestAnimationFrame(poll);
         return;
@@ -294,19 +235,8 @@ export function useConsoleInput() {
           });
           setSource(detectPadKind(pad.id));
         }
-      } else if (!browserSeen) {
-        lastPad = -1;
-        const dpad = [...nativePressed]
-          .map((n) => nativeMap[n])
-          .find((a) => directions.includes(a));
-        repeat(
-          dpad ?? direction(nativeAxes.x, nativeAxes.y),
-          now,
-          list[0]?.name ?? "",
-        );
-        repeatErase(nativePressed.has("West"), now, list[0]?.name ?? "");
       }
-      if ((browserSeen && !pad) || pairingConsumed) {
+      if (!pad || pairingConsumed) {
         held = null;
         lastPad = -1;
         eraseSince = 0;
@@ -360,13 +290,12 @@ export function useConsoleInput() {
     const mouse = () => setSource("mouse");
     const blur = () => {
       held = null;
-      nativePressed.clear();
-      nativeAxes.x = nativeAxes.y = 0;
+
     };
     const disconnect = (event: GamepadEvent) => {
       // A replacement can occupy the same index before the next animation frame.
-      const remaining = Array.from(navigator.getGamepads?.() ?? []).filter(
-        (pad): pad is Gamepad => !!pad?.connected && pad.index !== event.gamepad.index,
+      const remaining = inputPads().filter(
+        pad => pad.index !== event.gamepad.index,
       );
       controllers.sync(remaining);
       controllerTest.capture(remaining);
@@ -378,6 +307,7 @@ export function useConsoleInput() {
     window.addEventListener("blur", blur);
     return () => {
       disposed = true;
+      clearPadEvents();
       cancelAnimationFrame(frame);
       clearTimeout(sleepTimer);
       unlisten.then((fn) => fn());

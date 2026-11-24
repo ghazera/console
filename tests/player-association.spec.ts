@@ -22,3 +22,28 @@ test('new controllers choose their own profiles in order, reconnect and persist 
   await page.locator('.device-cards').getByRole('button',{name:/J2 · Xbox/}).click();
   await expect(page.getByRole('button',{name:/Profil du joueur/})).toContainText('Slyker');
 });
+
+test("changing player restores the selected profile and starts a new profile at its defaults", async ({page})=>{
+  await page.addInitScript(()=>{
+    const gamepad={index:0,id:"Xbox Pad",connected:true,mapping:"standard",buttons:Array.from({length:17},()=>({value:0,pressed:false})),axes:[0,0,0,0]};
+    Object.defineProperty(navigator,"getGamepads",{value:()=>[gamepad]});
+    localStorage.setItem("homeconsole.controllers.v1", JSON.stringify({
+      "1":{profile:"p-slyker",deadzone:0.72,disableAutoAssociation:true}
+    }));
+  });
+  await page.goto("/");
+  await page.getByRole("dialog").getByRole("button",{name:/Slyker/}).click();
+  await page.getByRole("button",{name:"Réglages",exact:true}).click();
+  await page.getByRole("button",{name:"Manettes & navigation",exact:true}).click();
+  const chooseProfile=async(name:string)=>{
+    await page.getByRole("button",{name:/Profil du joueur/}).click();
+    await page.getByRole("dialog").getByRole("button",{name,exact:true}).click();
+    await page.getByRole("button",{name:"Appliquer",exact:true}).click();
+  };
+  const slot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("homeconsole.controllers.v1")!)["1"]);
+  await chooseProfile("Léa");
+  expect((await slot()).deadzone).not.toBe(0.72);
+  expect((await slot()).disableAutoAssociation).toBe(true);
+  await chooseProfile("Slyker");
+  expect((await slot()).deadzone).toBe(0.72);
+});

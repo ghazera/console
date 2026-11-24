@@ -1,3 +1,4 @@
+import type { InputPad } from "./inputPads";
 // Capture physical input before mappings, navigation, pairing and scrolling.
 let session: { owner: symbol; index: number; name: string; exit: () => void; armed: boolean; since: number; disconnected: boolean } | null = null;
 let draining = false;
@@ -10,7 +11,7 @@ export const controllerTest = {
     draining = false;
     return () => { if (session?.owner === owner) { session = null; draining = true; } };
   },
-  capture(pads: Gamepad[]) {
+  capture(pads: InputPad[]) {
     if (session) {
       const pad = pads.find(p => p.index === session!.index && p.id === session!.name);
       // A model name/index cannot identify the same physical device after reconnection.

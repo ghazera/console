@@ -128,6 +128,10 @@ pub struct GamepadEvent {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct GamepadInfo {
+    #[serde(default)]
+    pub vendor: Option<u16>,
+    #[serde(default)]
+    pub product: Option<u16>,
     pub id: u64,
     pub name: String,
     pub is_connected: bool,

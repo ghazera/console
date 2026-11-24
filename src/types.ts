@@ -1,5 +1,7 @@
 export type GameKind = 'native' | 'emulated';
 export interface NativeGamepad {
+  vendor?:number | null;
+  product?:number | null;
   id:number;
   name:string;
   is_connected:boolean;

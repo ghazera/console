@@ -1,3 +1,5 @@
+import { AvatarMark, AvatarPicker } from "../components/PlayerAvatar";
+import type { Profile } from "../types";
 import { flushSync } from "react-dom";
 import { useEffect, useState } from "react";
 import { ControllerManager } from "../components/ControllerManager";
@@ -5,7 +7,7 @@ import { InterfaceSettings } from "../components/InterfaceSettings";
 import { SettingChoice } from "../components/SettingControls";
 import { navigateSettings } from "../navigation/settingsNavigation";
 import { Boot } from "../Boot";
-import { api } from "../api";
+import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
 import type { EmulatorProfile } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
@@ -35,6 +37,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
   const [section, setSection] = useState(0),
     [editing, setEditing] = useState<EmulatorProfile | null>(null),
     [deleting, setDeleting] = useState<string | null>(null);
+  const [portrait,setPortrait]=useState<Profile|null>(null);
   const prefs = usePreferences();
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   useEffect(() => {
@@ -107,7 +110,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                     className="profile-avatar sm"
                     style={{ background: avatarGradient(p.avatar) }}
                   >
-                    {p.name.charAt(0).toUpperCase()}
+                    <AvatarMark value={p.avatar} name={p.name}/>
                   </span>
                   <span>
                     {p.name}
@@ -115,6 +118,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                       <span className="chip-inline">Actif</span>
                     )}
                   </span>
+                  <button className="text-button" aria-label={`Personnaliser ${p.name}`} onClick={()=>setPortrait({...p})}>Personnaliser</button>
                   <button
                     className="text-button danger"
                     aria-label={`Supprimer le profil ${p.name}`}
@@ -225,6 +229,11 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           )}
         </section>
       </div>
+      {portrait && <Modal title={`Avatar de ${portrait.name}`} onClose={()=>setPortrait(null)}>
+        <AvatarPicker value={portrait.avatar} name={portrait.name} onChange={avatar=>setPortrait({...portrait,avatar})}/>
+        <div className="panel-actions"><button className="btn" onClick={()=>setPortrait(null)}>Annuler</button>
+        <button className="btn accent" onClick={async()=>{try {await ctx.saveProfile(portrait);setPortrait(null);}catch(e){toast.error(String(e));}}}>Enregistrer</button></div>
+      </Modal>}
       {previewBoot && (
         <Boot
           ready
@@ -291,6 +300,10 @@ function EmulatorEditor({
         maxLength={500}
         onSubmit={(exe_path) => setDraft((d) => ({ ...d, exe_path }))}
       />
+      {isTauri && <button className="btn" onClick={async()=>{
+        try { const path=await api.pickFile("exe"); if(path) setDraft(d=>({...d,exe_path:path})); }
+        catch(e){ toast.error(String(e)); }
+      }}>Parcourir les exécutables</button>}
       <OskField
         label="Arguments · {rom} = chemin du jeu"
         value={draft.args}

@@ -1,3 +1,4 @@
+import { fixtureLibrary } from "../tests/fixtures/library.ts";
 import { chromium, expect } from "@playwright/test";
 import { PerspectiveCamera, Vector3, Matrix4 } from "three";
 import { execFileSync } from "node:child_process";
@@ -34,6 +35,9 @@ try {
       value: () => window.demoPads,
     });
   });
+  await context.addInitScript(library => {
+    if (!localStorage.getItem("homeconsole.library.v1")) localStorage.setItem("homeconsole.library.v1", JSON.stringify(library));
+  }, fixtureLibrary);
   const page = await context.newPage();
   await page.goto(process.env.CONSOLE_URL || "http://127.0.0.1:1420");
   for (let i = 0; i < 3; i++)

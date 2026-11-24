@@ -1,3 +1,5 @@
+import { useLaunchPending } from "./gameActions";
+import { AvatarMark } from "./components/PlayerAvatar";
 import { startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
 import { TabNavigation } from "./components/TabNavigation";
@@ -96,6 +98,8 @@ export default function App() {
     return () => { void subscription.then(unlisten => unlisten()); };
   }, []);
   const lastRunning = useRef("[]");
+  const launchPending = useLaunchPending();
+  const sessionWasActive = useRef(false);
   const [running, setRunning] = useState<Set<string>>(new Set());
   useEffect(() => {
     document.documentElement.dataset.gaming = running.size ? "true" : "false";
@@ -104,8 +108,9 @@ export default function App() {
   }, [running.size]);
   useEffect(() => {
     if (!isTauri) return;
+    const outputErrors = listen<string>("controller-output-error", ({payload})=>toast.error(payload));
     const subscription = listen<string>("session-save-error", ({payload})=>toast.error(`Temps de jeu non enregistré : ${payload}`));
-    return () => { void subscription.then(fn=>fn()); };
+    return () => { void subscription.then(fn=>fn()); void outputErrors.then(fn=>fn()); };
   }, []);
   const [page, setPageState] = useState<Page>("home"),
     [detailId, setDetailId] = useState<string | null>(null),
@@ -227,10 +232,26 @@ export default function App() {
       setProfileOverlay(null);
       return;
     }
-    if (profileOverlay !== null || !initialProfileComplete.current || !currentProfile || running.size) return;
+    if (launchPending || running.size) {
+      sessionWasActive.current = true;
+      return;
+    }
+    if (profileOverlay !== null || !initialProfileComplete.current || !currentProfile) return;
+    // Give the native session time to unplug its virtual targets before offering another player seat.
+    if (sessionWasActive.current) {
+      const timer = setTimeout(() => {
+        sessionWasActive.current = false;
+        const next = pendingProfiles.current.find(id=>controllers.get().pads.some(p=>p.connected && p.index===id));
+        if (next !== undefined) {
+          pendingProfiles.current=pendingProfiles.current.filter(id=>id!==next);
+          setProfileOverlay(next);
+        }
+      }, 600);
+      return () => clearTimeout(timer);
+    }
     const next=pendingProfiles.current.shift();
     if (next !== undefined) setProfileOverlay(next);
-  }, [gamepads, booted, currentProfile, profileOverlay, running.size]);
+  }, [gamepads, booted, currentProfile, profileOverlay, running.size, launchPending]);
   /* oxlint-enable react/set-state-in-effect */
   useEffect(()=>{
     controllers.prompt(typeof profileOverlay === "number" ? profileOverlay : null);
@@ -432,7 +453,7 @@ export default function App() {
                   : undefined,
               }}
             >
-              {currentProfile?.name.charAt(0).toUpperCase() ?? "?"}
+              <AvatarMark value={currentProfile?.avatar ?? 0} name={currentProfile?.name ?? "?"}/>
             </span>
             <span>{currentProfile?.name ?? "Profil"}</span>
           </button>
@@ -554,7 +575,7 @@ export default function App() {
                   : undefined,
               }}
             >
-              {currentProfile?.name.charAt(0) ?? "?"}
+              <AvatarMark value={currentProfile?.avatar ?? 0} name={currentProfile?.name ?? "?"}/>
             </span>
             <div>
               <strong>{currentProfile?.name ?? "Bienvenue"}</strong>

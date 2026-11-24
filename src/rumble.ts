@@ -1,3 +1,4 @@
+import type { InputPad } from "./inputPads";
 import { api, isTauri } from "./api";
 import type { Controller } from "./controllers";
 type Pulse = { duration:number; strongMagnitude:number; weakMagnitude:number };
@@ -5,7 +6,7 @@ const manualUntil = new WeakMap<Controller,number>();
 const manualBusy = new WeakSet<Controller>();
 const nativePending = new WeakMap<Controller,Promise<void>>();
 // A manual test owns the actuator through completion and the confirming input.
-export async function playRumble(device:Controller, pad:Gamepad|null|undefined, pulse:Pulse, manual=false):Promise<string> {
+export async function playRumble(device:Controller, pad:InputPad|null|undefined, pulse:Pulse, manual=false):Promise<string> {
   if (!device.connected || !device.config.vibration) return "preempted";
   if (manualBusy.has(device) || (!manual && (manualUntil.get(device)??0)>performance.now())) return "preempted";
   if (manual) {manualBusy.add(device);manualUntil.set(device,performance.now()+pulse.duration+100);}

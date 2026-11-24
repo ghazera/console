@@ -1,3 +1,4 @@
+import { inputPads } from "./inputPads";
 import { useSyncExternalStore } from "react";
 import { api, isTauri } from "./api";
 import { controllers, type Controller } from "./controllers";
@@ -92,8 +93,7 @@ export async function discover() {
     const devices = await api.controllerDevices();
     if (request !== revision || !Array.isArray(devices)) return;
     // An HID reply can arrive between unplugging a pad and the input loop's next frame.
-    const live = Array.from(navigator.getGamepads?.() ?? [])
-      .filter((pad): pad is Gamepad => !!pad?.connected);
+    const live = inputPads();
     controllers.sync(live);
     if (request !== revision) return;
     const pads = controllers.get().pads.filter((p) => p.connected);

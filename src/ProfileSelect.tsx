@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Profile } from "./types";
-import { AVATAR_COLORS, avatarGradient } from "./avatars";
+import { AvatarMark, AvatarPicker } from "./components/PlayerAvatar";
+import { avatarGradient } from "./avatars";
 import { IconPlus } from "./icons";
 import { OnscreenKeyboard } from "./OnscreenKeyboard";
 import { Modal } from "./components/Modal";
@@ -42,7 +43,7 @@ export function ProfileSelect({
     <Modal
       title={
         mode === "color"
-          ? "Couleur du profil"
+          ? "Personnaliser le profil"
           : mode === "name"
             ? "Nom du profil"
             : title
@@ -73,7 +74,7 @@ export function ProfileSelect({
                 className="profile-avatar-big"
                 style={{ background: avatarGradient(p.avatar) }}
               >
-                {p.name.charAt(0).toUpperCase() || "?"}
+                <AvatarMark value={p.avatar} name={p.name}/>
               </span>
               <span className="profile-name">{p.name}</span>
             </button>
@@ -88,24 +89,7 @@ export function ProfileSelect({
       )}
       {mode === "color" && (
         <div className="profile-color-step">
-          <div
-            className="profile-avatar-big"
-            style={{ background: avatarGradient(avatar) }}
-          >
-            ?
-          </div>
-          <div className="avatar-picker">
-            {AVATAR_COLORS.map((_, i) => (
-              <button
-                aria-label={`Couleur ${i + 1}`}
-                aria-pressed={avatar === i}
-                className={`avatar-dot ${avatar === i ? "sel" : ""}`}
-                style={{ background: avatarGradient(i) }}
-                key={i}
-                onClick={() => setAvatar(i)}
-              />
-            ))}
-          </div>
+          <AvatarPicker value={avatar} onChange={setAvatar} name=""/>
           <button className="btn accent" onClick={() => setMode("name")}>
             Continuer →
           </button>

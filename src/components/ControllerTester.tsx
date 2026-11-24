@@ -1,3 +1,4 @@
+import { inputPads } from "../inputPads";
 import { playRumble } from "../rumble";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { controllers, type Controller } from "../controllers";
@@ -23,7 +24,7 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
     let previous: boolean[] = [];
     const seen = new Set<number>();
     const read = () => {
-      const p = Array.from(navigator.getGamepads?.() ?? []).find(p=>p?.connected && p.index===device.index && p.id===device.name);
+      const p = inputPads().find(p=>p?.connected && p.index===device.index && p.id===device.name);
       if (!p || !connection?.connected) { disconnected=true; setReconnect(true); setLive(old=>({...old,connected:false,axes:[],buttons:[],pressed:[]})); return; }
       if (disconnected) return;
       if (p.buttons.every(b=>!b.pressed && b.value<.1)) armed=true;
@@ -80,7 +81,7 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
         </button>)}</div>
         <button className="btn" disabled={!live.connected || !device.config.vibration} onClick={async()=>{
           try {
-            const p=Array.from(navigator.getGamepads()).find(p=>p?.connected && p.index===device.index && p.id===device.name);
+            const p=inputPads().find(p=>p?.connected && p.index===device.index && p.id===device.name);
             const current = controllers.get().pads.find(c=>c.connected && c.index===device.index && c.name===device.name);
             if (!current || reconnect) return;
             const result=await playRumble(current,p,{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100},true);

@@ -27,6 +27,9 @@ gilrs = "0.11"
 walkdir = "2"
 rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+keyvalues-parser = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 hidapi = "2.6"
+vigem-client = { version = "0.1.4", features = ["unstable_xtarget_notification"] }
+winreg = "0.55"

@@ -99,3 +99,9 @@ Capture réelle de l’interface Chromium du test `tests/bluetooth-rumble.spec.t
 Captures de l’interface en 1920 × 1080 et en 1280 × 650. La vidéo montre les trois géométries originales dans Chromium avec des entrées simulées. Pour reproduire le parcours, démarrer Vite puis exécuter `PLAYWRIGHT_BROWSERS_PATH=/workspace/.playwright node scripts/capture-controller-models.mjs` depuis la racine du dépôt. Le script vérifie la sélection 3D et les valeurs reçues avant d’encoder la vidéo avec FFmpeg.
 
 [DualShock 4](manette-ds4.png) · [DualSense](manette-dualsense.png) · [Xbox](manette-xbox.png) · [Faible hauteur](manette-compacte.png) · [Vidéo MP4](manettes-en-action.mp4)
+
+## Profils et lancement de jeux
+
+- [Création et personnalisation du profil](profils-en-action.mp4). Capture de l’interface sur une première installation navigateur.
+- [Programme DS exécuté dans melonDS](melonds-homebrew.png). Le lanceur Rust a ouvert puis fermé melonDS 1.1 avec une ROM de test originale.
+- [Programme GameCube exécuté dans Dolphin](dolphin-homebrew.png). Le lanceur Rust a ouvert Dolphin 2503 avec son argument de lancement direct et un programme DOL original.

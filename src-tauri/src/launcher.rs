@@ -2,20 +2,51 @@ use crate::models::{EmulatorProfile, Game};
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 use std::time::Instant;
 
-struct Session { child: Child, started: Instant, accounted: u64, stopped: bool }
+enum Process { Local(Child), #[cfg(windows)] Steam(u32) }
+
+struct Session { _outputs: std::sync::Arc<()>, child: Process, started: Instant, accounted: u64, stopped: bool }
 
 #[derive(Default)]
 pub struct Launcher {
+    launching: Arc<AtomicBool>,
     children: Mutex<HashMap<String, Session>>,
 }
 
+pub struct LaunchReservation(Arc<AtomicBool>);
+
+impl Drop for LaunchReservation {
+    fn drop(&mut self) { self.0.store(false, Ordering::Release); }
+}
+
 impl Launcher {
+    pub fn reserve(&self) -> Result<LaunchReservation, String> {
+        self.launching.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .map_err(|_| "Un lancement est déjà en cours.")?;
+        Ok(LaunchReservation(self.launching.clone()))
+    }
+
     pub fn launch_game(&self, game: &Game, emulator: Option<&EmulatorProfile>) -> Result<(), String> {
+        self.launch_session(self.reserve()?, game, emulator, Arc::new(()))
+    }
+
+    pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<()>) -> Result<(),String> {
+        if !self.running()?.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
+        let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
+            let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
+            #[cfg(not(windows))] { let _=id; return Err("Le lancement Steam nécessite Windows.".into()); }
+            #[cfg(windows)] { crate::steam_library::start(id)?; Process::Steam(id) }
+        } else {
+            Process::Local(Self::spawn_local(game,emulator)?)
+        };
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
-        if !children.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
+        children.insert(game.id.clone(), Session { _outputs:outputs, child, started: Instant::now(), accounted: 0, stopped: false });
+        Ok(())
+    }
+
+    fn spawn_local(game:&Game, emulator:Option<&EmulatorProfile>) -> Result<Child,String> {
         if !Path::new(&game.path).is_file() { return Err(format!("Fichier du jeu introuvable : {}", game.path)); }
         let game_path = std::path::absolute(&game.path).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
         let (program, args) = match game.kind {
@@ -25,9 +56,15 @@ impl Launcher {
                 let exe = if Path::new(&emu.exe_path).is_file() {
                     emu.exe_path.clone()
                 } else {
-                    return Err(format!("Emulator '{}' not found at {}", emu.name, emu.exe_path));
+                    return Err(format!("Choisissez l’exécutable de {} dans Réglages → Émulateurs.", emu.name));
                 };
-                let args = parse_args(&emu.args)?.into_iter().map(|a| a.replace("{rom}", &game_path)).collect::<Vec<_>>();
+                let args = parse_args(&emu.args)?.into_iter().map(|a| {
+                    if a.contains("{title_id}") {
+                        let parent = crate::scanner::vita_title_id(Path::new(&game_path))
+                            .ok_or("Sélectionnez eboot.bin dans le dossier du titre Vita installé (ex. PCSE00001).")?;
+                        Ok(a.replace("{title_id}",parent))
+                    } else { Ok(a.replace("{rom}", &game_path)) }
+                }).collect::<Result<Vec<_>,String>>()?;
                 (exe, args)
             }
         };
@@ -42,8 +79,7 @@ impl Launcher {
             .spawn()
             .map_err(|e| format!("Failed to launch '{}': {}", program.display(), e))?;
 
-        children.insert(game.id.clone(), Session { child, started: Instant::now(), accounted: 0, stopped: false });
-        Ok(())
+        Ok(child)
     }
 
     pub fn running(&self) -> Result<Vec<String>, String> {
@@ -63,10 +99,14 @@ impl Launcher {
     pub fn stop_game(&self, game_id: &str) -> Result<bool, String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         if let Some(session) = children.get_mut(game_id) {
-            if session.child.try_wait().map_err(|e| e.to_string())?.is_none() {
-                session.child.kill().map_err(|e| format!("Arrêt refusé : {e}"))?;
+            let child = match &mut session.child {
+                Process::Local(child)=>child,
+                #[cfg(windows)] Process::Steam(_)=>return Err("Fermez ce jeu depuis Steam ou depuis son menu Quitter.".into()),
+            };
+            if child.try_wait().map_err(|e| e.to_string())?.is_none() {
+                child.kill().map_err(|e| format!("Arrêt refusé : {e}"))?;
                 session.stopped = true;
-                session.child.wait().map_err(|e| e.to_string())?;
+                child.wait().map_err(|e| e.to_string())?;
             }
             return Ok(true);
         }
@@ -78,8 +118,12 @@ impl Launcher {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         let mut done = Vec::new();
         for (id, session) in children.iter_mut() {
-            if let Some(status) = session.child.try_wait().map_err(|e| e.to_string())? {
-                done.push((id.clone(), session.started.elapsed().as_secs().saturating_sub(session.accounted), status.success() || session.stopped));
+            let finished = match &mut session.child {
+                Process::Local(child)=>child.try_wait().map_err(|e|e.to_string())?.map(|s|s.success()),
+                #[cfg(windows)] Process::Steam(id)=>(!crate::steam_library::running(*id)?).then_some(true),
+            };
+            if let Some(success) = finished {
+                done.push((id.clone(), session.started.elapsed().as_secs().saturating_sub(session.accounted), success || session.stopped));
             }
         }
         for (id, _, _) in &done { children.remove(id); }

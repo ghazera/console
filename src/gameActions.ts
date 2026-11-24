@@ -1,9 +1,18 @@
+import { useSyncExternalStore } from "react";
 import { api, isTauri } from "./api";
 import type { AppCtx } from "./ctx";
 import type { Game } from "./types";
 import { toast } from "./toast";
 import { sfx } from "./sfx";
 const pending = new Set<string>();
+const listeners = new Set<() => void>();
+const subscribe = (notify: () => void) => {
+  listeners.add(notify);
+  return () => {listeners.delete(notify);};
+};
+export function useLaunchPending() {
+  return useSyncExternalStore(subscribe, () => pending.size > 0);
+}
 export async function launchGame(game: Game, ctx: AppCtx) {
   if (!isTauri) {
     toast.error(
@@ -13,6 +22,7 @@ export async function launchGame(game: Game, ctx: AppCtx) {
   }
   if (pending.has(game.id)) return;
   pending.add(game.id);
+  listeners.forEach(notify=>notify());
   try {
     if (ctx.running.has(game.id)) await api.stopGame(game.id);
     else {
@@ -27,5 +37,6 @@ export async function launchGame(game: Game, ctx: AppCtx) {
     );
   } finally {
     pending.delete(game.id);
+    listeners.forEach(notify=>notify());
   }
 }

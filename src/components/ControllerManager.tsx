@@ -1,3 +1,4 @@
+import { inputPads } from "../inputPads";
 import { playRumble } from "../rumble";
 import { setControllerColor } from "../controllerColor";
 import { useNativeDevices } from "../nativeControllers";
@@ -65,7 +66,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   }>({ axes: [], buttons: [], rumble: false });
   useEffect(() => {
     const timer = setInterval(() => {
-      const p = Array.from(navigator.getGamepads?.() ?? []).find(
+      const p = inputPads().find(
         (p) => p && p.index === c?.index && p.id === c?.name && p.connected,
       );
       setLive({
@@ -308,7 +309,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                         ),
                       })),
                     ]}
-                    onChange={(profile) => update({ profile })}
+                    onChange={(profile) => controllers.assignProfile(c.index, profile)}
                   />
                   <SettingChoice
                     label="Couleur du joueur"
@@ -386,8 +387,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     " ms",
                   )}
                   <p className="muted">
-                    Ces réglages corrigent la navigation de HomeConsole, pas les
-                    entrées des jeux externes.
+                    La calibration du stick gauche s’applique aussi aux jeux avec la sortie Xbox virtuelle. Les délais de répétition règlent la navigation des menus.
                   </p>
                 </>
               )}
@@ -481,7 +481,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                         disabled={!c.config.vibration}
                         onClick={async () => {
                           try {
-                            const p = Array.from(navigator.getGamepads()).find(
+                            const p = inputPads().find(
                               (p) =>
                                 p?.index === c.index &&
                                 p.id === c.name &&
@@ -512,7 +512,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                       Vibrations non exposées par cette fenêtre. Pour une DualShock 4, associez la manette native dans Joueur (USB ou Bluetooth).
                     </p>
                   )}
-                  <NativeControllerPower />
+                  <NativeControllerPower controller={c} />
                   <button className="btn" aria-expanded={audioOpen} onClick={()=>setAudioOpen(!audioOpen)}>Sortie audio</button>
                   {audioOpen && <AudioOutputSettings />}
                 </>

@@ -1,3 +1,7 @@
+#[path = "../../src-tauri/src/steam_library.rs"]
+pub mod steam_library;
+#[path = "../../src-tauri/src/game_output.rs"]
+pub mod game_output;
 // Compile the production persistence and process code without the graphical shell.
 #[path = "../../src-tauri/src/models.rs"]
 pub mod models;
@@ -127,4 +131,45 @@ fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
     assert!(!led_report::supports(0x0ce6,true));assert!(led_report::supports(0x0ce6,false));
     assert!(led_report::light_report(0x0ce6,true,[0;3]).is_err());
     assert!(led_report::rumble_report(0x0ce6,false,0,0).is_err());
+}
+
+#[test]
+fn scan_steam_uses_installed_manifests_in_every_library() {
+    use std::fs;
+    let root=std::env::temp_dir().join(format!("steam-{}",models::gen_id()));
+    let second=root.join("autre disque");
+    let steamapps=root.join("steamapps");
+    fs::create_dir_all(&steamapps).unwrap();
+    fs::create_dir_all(second.join("steamapps/common/Test Game")).unwrap();
+    let escaped=second.display().to_string().replace('\\',"\\\\");
+    fs::write(steamapps.join("libraryfolders.vdf"),format!(r#""libraryfolders" {{ "1" {{ "path" "{escaped}" }} }}"#)).unwrap();
+    for (id,folder) in [(15,"Test Game"),(16,"Missing")] {
+        let acf=format!(r#""AppState" {{ "appid" "{id}" "name" "Test" "installdir" "{folder}" }}"#);
+        fs::write(second.join(format!("steamapps/appmanifest_{id}.acf")),acf).unwrap();
+    }
+    let found=steam_library::installed(&root).unwrap();
+    assert_eq!(found.len(),1);
+    assert_eq!(found[0].path,"steam://rungameid/15");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn rom_scan_selects_dedicated_emulators_and_keeps_existing_configuration() {
+    use std::fs;
+    let root=std::env::temp_dir().join(format!("roms-{}",models::gen_id()));
+    fs::create_dir_all(root.join("ux0/app/PCSE00001")).unwrap();
+    for path in ["Cube.dol","DS jeu.nds","Switch.xci","ux0/app/PCSE00001/eboot.bin","eboot.bin"] {
+        fs::write(root.join(path),"").unwrap();
+    }
+    let path=root.join("library.json");
+    let mut store=store::Store::load(path.clone());
+    let ds=store.data.emulators.iter_mut().find(|e|e.id=="melonds").unwrap();
+    ds.exe_path="mon émulateur".into(); store.save().unwrap();
+    let store=store::Store::load(path);
+    assert_eq!(store.data.emulators.iter().filter(|e|e.id=="melonds").count(),1);
+    assert!(store.data.emulators.iter().any(|e|e.exe_path=="mon émulateur"));
+    let found=scanner::scan_folder(&root,&store);
+    let matched:Vec<_>=found.iter().map(|i|(i.name.as_str(),i.suggested_emulator.as_deref())).collect();
+    assert_eq!(matched,[("Cube",Some("dolphin")),("DS jeu",Some("melonds")),("PCSE00001",Some("vita3k")),("Switch",Some("ryujinx"))]);
+    fs::remove_dir_all(root).unwrap();
 }

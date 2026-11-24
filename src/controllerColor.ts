@@ -1,3 +1,4 @@
+import { inputPads } from "./inputPads";
 import { api } from "./api";
 import { controllers, type Controller } from "./controllers";
 import { toast } from "./toast";
@@ -18,7 +19,7 @@ export async function sendControllerColor(
   const write = (pending.get(path) ?? Promise.resolve())
     .catch(() => {})
     .then(async () => {
-      const present = Array.from(navigator.getGamepads?.() ?? []).some(
+      const present = inputPads().some(
         pad => pad?.connected && pad.index === controller.index && pad.id === controller.name,
       );
       if (present && controller.connected && controller.ledPath === path) {

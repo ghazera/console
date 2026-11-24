@@ -48,6 +48,15 @@ export function Add({ ctx }: { ctx: AppCtx }) {
     }
   };
 
+  const scanSteam = async () => {
+    setStatus("Lecture des bibliothèques Steam…");
+    try {
+      const found=await api.scanSteam();
+      setFolder("Steam"); setItems(found); setEmuChoice({});
+      setStatus(`${found.length} jeu(x) installé(s)`);
+    } catch (e) { setStatus(String(e)); }
+  };
+
   const addManual = async (rom = false) => {
     if (!isTauri) {
       toast.show(
@@ -58,12 +67,15 @@ export function Add({ ctx }: { ctx: AppCtx }) {
     const p = await api.pickFile(rom ? "any" : "exe");
     if (!p) return;
     const name = p.split(/[\\/]/).pop() ?? p;
+    const vita = p.match(/(?:^|[\\/])ux0[\\/]app[\\/]([A-Z]{4}[0-9]{5})[\\/]eboot\.bin$/i);
     const game: Game = {
       id: newId(),
-      title: name.replace(/\.(exe|lnk|bat|cmd)$/i, ""),
+      title: vita?.[1] ?? name.replace(/\.(exe|lnk|bat|cmd)$/i, ""),
       path: p,
       kind: rom ? "emulated" : "native",
-      emulator: rom ? ctx.emulators[0]?.id ?? null : null,
+      emulator: rom ? (name.toLowerCase()==="eboot.bin" ? (vita && ctx.emulators.find(e=>e.id==="vita3k")) :
+        ctx.emulators.filter(e=>e.extensions.some(ext=>name.toLowerCase().endsWith("."+ext.toLowerCase())))
+          .sort((a,b)=>Number(a.id==="retroarch")-Number(b.id==="retroarch"))[0])?.id ?? null : null,
       cover: null,
       hero: null,
       trailer: null,
@@ -157,6 +169,7 @@ export function Add({ ctx }: { ctx: AppCtx }) {
         <button className="btn" onClick={()=>addManual(true).catch(()=>toast.error("Impossible d’ajouter la ROM."))}>
           <IconPlus size={15} /> Ajouter une ROM
         </button>
+        {isTauri && <button className="btn" onClick={()=>void scanSteam()}>Jeux Steam installés</button>}
         {folder && (
           <span className="row-sub" title={folder}>
             {folder}
@@ -176,7 +189,7 @@ export function Add({ ctx }: { ctx: AppCtx }) {
 
       <div className="scan-list" data-scroll>
         {items.map((item) => {
-          const isAdded = added.has(item.path);
+          const isAdded = added.has(item.path) || ctx.games.some(g=>g.path===item.path);
           const emu = ctx.emulators.find(
             (e) => e.id === (emuChoice[item.path] ?? item.suggested_emulator),
           );

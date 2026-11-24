@@ -1,3 +1,4 @@
+import { fixtureLibrary } from "../tests/fixtures/library.ts";
 import {chromium,expect} from '@playwright/test';
 import {rename} from 'node:fs/promises';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
@@ -7,6 +8,9 @@ await context.addInitScript(()=>{
   const pad={index:0,id:'DualSense Wireless Controller',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};
   Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
 });
+await context.addInitScript(library => {
+  if (!localStorage.getItem("homeconsole.library.v1")) localStorage.setItem("homeconsole.library.v1", JSON.stringify(library));
+}, fixtureLibrary);
 const page=await context.newPage();
 await page.goto('http://127.0.0.1:1420');await page.getByRole('button',{name:/Slyker/}).click();
 await page.waitForTimeout(1800);await page.screenshot({path:'docs/media/accueil-continu.png'});

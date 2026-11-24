@@ -15,7 +15,7 @@ npm run build
 npm run lint
 ```
 
-Vite utilise le port strict 1420. Dans un navigateur, l’interface utilise la collection de démonstration existante et la conserve localement. Le scan, le choix de fichiers et le lancement effectif nécessitent le backend Tauri. Aucun lancement fictif n’est présenté comme réussi.
+Vite utilise le port strict 1420. Sur une installation neuve, vous créez le premier profil et votre bibliothèque démarre vide. Le navigateur conserve vos profils et votre collection localement. Le scan, le choix de fichiers et le lancement effectif nécessitent le backend Tauri. Aucun lancement fictif n’est présenté comme réussi.
 
 ## Commandes
 
@@ -64,6 +64,6 @@ npm run test:e2e
 
 La configuration utilise `/usr/bin/chromium` lorsqu’il existe, sinon le Chromium géré par Playwright. `CHROMIUM_PATH` permet de choisir un autre exécutable. Les tests démarrent Vite si nécessaire ; en CI, le port 1420 doit être libre.
 
-La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, des manettes Xbox et PlayStation **simulées**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Un audit des déplacements directionnels contrôle l’accès aux commandes de chaque écran et panneau. Des parcours sans souris couvrent le clavier visuel, les réglages et les bandes-annonces. Les tests d’immersion vérifient également les réponses d’images retardées ou indisponibles avec des images de test locales, les retours pendant les transitions, le mode de mouvement réduit et la visibilité du focus au-dessus du footer. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Il ne valide pas le fonctionnement du backend absent ni une manette physique.
+La suite vérifie les profils, la persistance, la recherche, l’édition des jeux, la confirmation de retrait, le focus et les dialogues, des manettes Xbox et PlayStation **simulées**, sa reconnexion, la zone morte, la répétition du stick et les dimensions 1080p / 1440p / 4K / fenêtre / mobile. Un audit des déplacements directionnels contrôle l’accès aux commandes de chaque écran et panneau. Des parcours sans souris couvrent le clavier visuel, les réglages et les bandes-annonces. Les tests d’immersion vérifient également les réponses d’images retardées ou indisponibles avec des images de test locales, les retours pendant les transitions, le mode de mouvement réduit et la visibilité du focus au-dessus du footer. Un test avec un pont IPC simulé vérifie les noms et arguments de lancement/arrêt et le traitement d’un chemin invalide. Les tests du lanceur Rust et du matériel se vérifient séparément.
 
-Les jaquettes de démonstration utilisent `cdn.cloudflare.steamstatic.com`. Si ce domaine est bloqué, les cartes procédurales prennent le relais. L’accès à Steam/RAWG, les chemins Windows, les fichiers locaux, le scan, les émulateurs et les manettes physiques restent à vérifier dans l’application native lorsque ses sources sont disponibles.
+Le guide décrit l’import Steam, les formats d’émulation et la sortie Xbox pour les jeux. [Configurer le lancement et les manettes](docs/lancement-jeux.md)

@@ -1,3 +1,6 @@
+mod steam_library;
+mod game_output;
+mod virtual_pads;
 mod commands;
 mod gamepad;
 mod launcher;
@@ -23,7 +26,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let store = Store::load(dir.join("library.json"));
             app.manage(Mutex::new(store));
-            app.manage(Launcher::default());
+            app.manage(std::sync::Arc::new(Launcher::default()));
             gamepad::start(app.handle().clone());
             sessions::start(app.handle().clone());
 
@@ -45,6 +48,7 @@ pub fn run() {
             commands::get_library,
             commands::save_game,
             commands::remove_game,
+            commands::scan_steam,
             commands::scan_folder,
             commands::launch_game,
             commands::stop_game,

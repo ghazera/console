@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use tauri::State;
 
 type StoreState<'r> = State<'r, Mutex<Store>>;
-type LauncherState<'r> = State<'r, Launcher>;
+type LauncherState<'r> = State<'r, std::sync::Arc<Launcher>>;
 
 #[tauri::command]
 pub fn get_library(store: StoreState) -> Result<LibraryData, String> {
@@ -34,10 +34,16 @@ pub fn save_game(store: StoreState, mut game: Game) -> Result<(), String> {
 
 #[tauri::command]
 pub fn remove_game(store: StoreState, launcher: LauncherState, id: String) -> Result<(), String> {
+    let _reservation=launcher.reserve()?;
     if launcher.running()?.contains(&id) { return Err("Fermez ce jeu avant de le retirer.".into()); }
     let mut s = store.lock().map_err(|e| e.to_string())?;
     s.data.games.retain(|g| g.id != id);
     s.save()
+}
+
+#[tauri::command]
+pub async fn scan_steam() -> Result<Vec<ScannedItem>, String> {
+    tauri::async_runtime::spawn_blocking(crate::steam_library::discover).await.map_err(|e|e.to_string())?
 }
 
 #[tauri::command]
@@ -51,11 +57,15 @@ pub fn scan_folder(store: StoreState, path: String) -> Result<Vec<ScannedItem>, 
 }
 
 #[tauri::command]
-pub fn launch_game(
-    store: StoreState,
-    launcher: LauncherState,
+pub async fn launch_game(
+    outputs: Option<Vec<crate::game_output::Route>>,
+    bus: State<'_, crate::virtual_pads::OutputBus>,
+    store: StoreState<'_>,
+    launcher: LauncherState<'_>,
     id: String,
 ) -> Result<(), String> {
+    let reservation=launcher.reserve()?;
+    if !launcher.running()?.is_empty() { return Err("Un jeu est déjà actif.".into()); }
     let (game, emulator) = {
         let s = store.lock().map_err(|e| e.to_string())?;
         let game = s
@@ -71,7 +81,12 @@ pub fn launch_game(
             .and_then(|eid| s.data.emulators.iter().find(|e| &e.id == eid));
         (game, emu.cloned())
     };
-    launcher.launch_game(&game, emulator.as_ref())?;
+    let sender = bus.0.clone();
+    let lifetime = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(outputs.unwrap_or_default()))
+        .await.map_err(|e| e.to_string())??;
+    let launcher = launcher.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime))
+        .await.map_err(|e|e.to_string())??;
     // mark as played
     {
         let mut s = store.lock().map_err(|e| e.to_string())?;
@@ -133,30 +148,29 @@ pub fn save_settings(
 #[tauri::command]
 pub fn save_profile(store: StoreState, profile: crate::models::Profile) -> Result<(), String> {
     let mut s = store.lock().map_err(|e| e.to_string())?;
-    if let Some(existing) = s.data.profiles.iter_mut().find(|p| p.id == profile.id) {
-        *existing = profile;
-    } else {
-        s.data.profiles.push(profile);
-    }
-    s.save()
+    s.edit(|data| {
+        if let Some(existing) = data.profiles.iter_mut().find(|p| p.id == profile.id) {
+            *existing = profile;
+        } else {
+            data.profiles.push(profile);
+        }
+    })
 }
 
 #[tauri::command]
 pub fn remove_profile(store: StoreState, id: String) -> Result<(), String> {
     let mut s = store.lock().map_err(|e| e.to_string())?;
-    s.data.profiles.retain(|p| p.id != id);
-    if s.data.last_profile_id.as_deref() == Some(&id) {
-        s.data.last_profile_id = None;
-    }
-    s.save()
+    s.edit(|data| {
+        data.profiles.retain(|p| p.id != id);
+        if data.last_profile_id.as_deref() == Some(&id) {data.last_profile_id = None;}
+    })
 }
 
 #[tauri::command]
 pub fn select_profile(store: StoreState, id: String) -> Result<(), String> {
     let mut s = store.lock().map_err(|e| e.to_string())?;
     if !s.data.profiles.iter().any(|p| p.id == id) { return Err("Profil introuvable".into()); }
-    s.data.last_profile_id = Some(id);
-    s.save()
+    s.edit(|data| data.last_profile_id = Some(id))
 }
 
 #[tauri::command]

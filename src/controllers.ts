@@ -1,7 +1,9 @@
+import type { InputPad } from "./inputPads";
 import { useSyncExternalStore } from "react";
 import { preferences, type Preferences } from "./preferences";
 import { toast } from "./toast";
 export interface ControllerConfig {
+  virtualXbox: boolean;
   disableAutoAssociation: boolean;
   profile: string;
   color: string;
@@ -28,6 +30,7 @@ export interface Controller {
   player: number;
   connected: boolean;
   outputError?: string;
+  gameSource?: number;
   nativePath?: string;
   association?: "manual" | "off" | "auto";
   ledPath?: string;
@@ -52,6 +55,7 @@ const publish = () => {
 function defaults(): ControllerConfig {
   const p = preferences.get();
   return {
+    virtualXbox: false,
     disableAutoAssociation: false,
     profile: "",
     color: "#b9ee64",
@@ -73,14 +77,14 @@ function defaults(): ControllerConfig {
     navigationHaptics: 15,
   };
 }
-function restored(player: number): ControllerConfig {
+function restored(player: number | string): ControllerConfig {
   const base = defaults(),
     saved = slots[player];
   if (!saved || typeof saved !== "object") return base;
   for (const k of ["profile", "color"] as const)
     if (typeof saved[k] === "string") base[k] = saved[k];
   if (!/^#[0-9a-f]{6}$/i.test(base.color)) base.color = "#b9ee64";
-  for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation"] as const)
+  for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation", "virtualXbox"] as const)
     if (typeof saved[k] === "boolean") base[k] = saved[k];
   for (const [k, lo, hi] of [
     ["deadzone", 0.1, 0.8],
@@ -120,7 +124,7 @@ export const controllers = {
       listeners.delete(f);
     };
   },
-  sync(pads: Gamepad[]) {
+  sync(pads: InputPad[]) {
     let changed = false;
     for (const c of state.pads) {
       if (
@@ -128,6 +132,7 @@ export const controllers = {
         !pads.some((p) => p.index === c.index && p.id === c.name)
       ) {
         c.connected = false;
+        c.gameSource = undefined;
         c.nativePath = undefined;
         c.ledPath = undefined;
         c.ledRumble = false;
@@ -174,7 +179,14 @@ export const controllers = {
   },
   assignProfile(index:number, profile:string) {
     const c=state.pads.find(p=>p.connected && p.index===index);
-    return !!c && controllers.update(index,{...restored(c.player),profile});
+    if (!c) return false;
+    const slot = restored(c.player);
+    const profileKey = `profile:${profile}`;
+    // Existing unassigned slots keep their calibration on first association.
+    let saved = slot;
+    if (slot.profile !== profile && slots[profileKey]) saved = restored(profileKey);
+    else if (slot.profile && slot.profile !== profile) saved = defaults();
+    return controllers.update(index,{...saved,profile,disableAutoAssociation:c.config.disableAutoAssociation});
   },
   prompt(index: number | null) {
     if(state.profilePrompt === index) return;
@@ -188,6 +200,14 @@ export const controllers = {
     c.ledRumble = !!path && rumble;
     c.association = policy;
     publish();
+  },
+  setGameSource(c: Controller, source?: number, enabled = source !== undefined) {
+    if (!c.connected || !state.pads.includes(c)) return false;
+    if (source !== undefined && state.pads.some(p=>p!==c && p.connected && p.gameSource===source)) return false;
+    if (!controllers.update(c.index,{virtualXbox:enabled})) return false;
+    c.gameSource=source;
+    publish();
+    return true;
   },
   host(index: number) {
     state.host = index;
@@ -216,10 +236,12 @@ export const controllers = {
     const c = state.pads.find((p) => p.index === index && p.connected);
     if (!c) return false;
     const next = { ...c.config, ...patch };
-    const saved = { ...slots, [c.player]: next };
+    const saved: typeof slots = { ...slots, [c.player]: next };
+    if (next.profile) saved[`profile:${next.profile}`] = next;
     try {
       localStorage.setItem(key, JSON.stringify(saved));
       slots = saved;
+      if (!next.virtualXbox || (patch.profile !== undefined && patch.profile !== c.config.profile)) c.gameSource=undefined;
       c.config = next;
       publish();
       return true;

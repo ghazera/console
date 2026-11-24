@@ -14,6 +14,8 @@ pub fn start(app: AppHandle) {
     let connected: Arc<Mutex<HashMap<u64, GamepadInfo>>> = Arc::new(Mutex::new(HashMap::new()));
     let connected_clone = connected.clone();
     app.manage(connected);
+    let (tx,requests) = std::sync::mpsc::channel::<crate::virtual_pads::Request>();
+    app.manage(crate::virtual_pads::OutputBus(tx));
 
     std::thread::spawn(move || {
         let mut gilrs = match Gilrs::new() {
@@ -42,11 +44,27 @@ pub fn start(app: AppHandle) {
             let gid = gid_of(id, &mut id_map, &mut next_id);
             if let Ok(mut devices) = connected_clone.lock() {
                 devices.insert(gid, info(gid, &pad));
-                emit(&app, "connected", pad.name(), 0.0, true, gid);
+                emit(&app, "connected", &input_name(&pad), 0.0, true, gid);
             }
         }
         let mut sampled = std::time::Instant::now();
+        #[cfg(windows)]
+        let mut outputs = crate::virtual_pads::windows::Outputs::default();
+        #[cfg(windows)]
+        let mut report_at = std::time::Instant::now();
         loop {
+            if let Ok(req) = requests.try_recv() {
+                #[cfg(windows)]
+                let result = outputs.open(&req,&mut gilrs,&id_map);
+                #[cfg(not(windows))]
+                let result = Err("Les sorties Xbox virtuelles nécessitent Windows et ViGEmBus.".into());
+                let _ = req.reply.send(result);
+            }
+            #[cfg(windows)]
+            if report_at.elapsed() >= std::time::Duration::from_millis(4) {
+                outputs.update(&gilrs,&id_map,|message| { let _ = app.emit("controller-output-error",message); });
+                report_at = std::time::Instant::now();
+            }
             if sampled.elapsed() >= std::time::Duration::from_secs(5) {
                 if let Ok(mut devices) = connected_clone.lock() {
                     for (id, pad) in gilrs.gamepads() {
@@ -65,14 +83,18 @@ pub fn start(app: AppHandle) {
                             if let Ok(mut map) = connected_clone.lock() {
                                 map.insert(gid, info);
                             }
-                            emit(&app, "connected", gilrs.gamepad(id).name(), 0.0, true, gid);
+                            emit(&app, "connected", &input_name(&gilrs.gamepad(id)), 0.0, true, gid);
                         }
                         EventType::Disconnected => {
-                            let gid = id_map.get(&id).copied().unwrap_or(0);
+                            let gid = id_map.remove(&id).unwrap_or(0);
                             if let Ok(mut map) = connected_clone.lock() {
                                 map.remove(&gid);
                             }
                             emit(&app, "disconnected", "", 0.0, false, gid);
+                        }
+                        EventType::ButtonChanged(btn @ (Button::LeftTrigger2 | Button::RightTrigger2), value, _) => {
+                            let gid = gid_of(id, &mut id_map, &mut next_id);
+                            emit(&app, "button", &button_name(btn), value as f64, value >= 0.5, gid);
                         }
                         EventType::ButtonPressed(btn, _) => {
                             let gid = gid_of(id, &mut id_map, &mut next_id);
@@ -95,6 +117,13 @@ pub fn start(app: AppHandle) {
     });
 }
 
+fn input_name(pad: &gilrs::Gamepad<'_>) -> String {
+    match (pad.vendor_id(), pad.product_id()) {
+        (Some(vendor), Some(product)) => format!("{} (Vendor: {vendor:04x} Product: {product:04x})", pad.name()),
+        _ => pad.name().to_owned(),
+    }
+}
+
 fn info(id: u64, pad: &gilrs::Gamepad<'_>) -> GamepadInfo {
     let power = match pad.power_info() {
         gilrs::PowerInfo::Unknown => GamepadPower::Unknown,
@@ -103,7 +132,7 @@ fn info(id: u64, pad: &gilrs::Gamepad<'_>) -> GamepadInfo {
         gilrs::PowerInfo::Charging(p) => GamepadPower::measured(true, p),
         gilrs::PowerInfo::Charged => GamepadPower::Charged,
     };
-    GamepadInfo { id, name: pad.name().to_string(), is_connected: pad.is_connected(), power }
+    GamepadInfo { vendor: pad.vendor_id(), product: pad.product_id(), id, name: pad.name().to_string(), is_connected: pad.is_connected(), power }
 }
 
 fn emit(app: &AppHandle, event_type: &str, name: &str, value: f64, pressed: bool, gid: u64) {

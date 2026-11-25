@@ -4,7 +4,7 @@ L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l�
 
 ## Choisir son profil
 
-À la première ouverture, choisissez une forme, une couleur et un nom. Les profils, la bibliothèque et le temps de jeu sont enregistrés sur cet appareil. Vous pouvez modifier votre avatar dans **Réglages → Votre espace → Personnaliser**. Orbite et Onde sont animés quand les effets sont activés.
+À la première ouverture, choisissez parmi 33 avatars répartis en cinq collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
 
 Une nouvelle manette ouvre le choix du joueur. Si deux manettes arrivent ensemble, la console pose la question pour chacune. La première prend la navigation hôte. Le panneau **Manettes & navigation** permet de changer d’hôte ou de réattribuer un joueur. À la reconnexion, choisissez le profil pour retrouver ses réglages. [Aperçu des profils](media/profils-en-action.mp4)
 
@@ -15,6 +15,8 @@ Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèque
 Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. HomeConsole suit le processus lancé et enregistre le temps écoulé. Si un exécutable ouvre un autre lanceur puis se ferme, choisissez directement l’exécutable du jeu lorsque celui-ci le permet.
 
 ## Émulation
+
+Le catalogue contient neuf profils sur PC et dans le navigateur. Les mises à jour ajoutent les entrées manquantes et conservent vos chemins, arguments et extensions. [Catalogue des émulateurs](media/catalogue-emulateurs.png)
 
 Dans **Réglages → Émulateurs**, choisissez l’exécutable installé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
 

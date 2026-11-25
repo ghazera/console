@@ -20,7 +20,10 @@ test("first installation starts empty and saves an animated avatar and later edi
     page.evaluate(() =>
       JSON.parse(localStorage.getItem("homeconsole.library.v1")!),
     );
-  expect((await library()).games).toEqual([]);
+  const firstLibrary = await library();
+  expect(firstLibrary.games).toEqual([]);
+  expect(firstLibrary.emulators).toHaveLength(9);
+  expect(firstLibrary.emulators).toContainEqual(expect.objectContaining({ id: "melonds", exe_path: "" }));
   expect((await library()).profiles).toMatchObject([
     { name: "Camille", avatar: 27 },
   ]);

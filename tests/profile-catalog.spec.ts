@@ -1,0 +1,115 @@
+import { test, expect } from "@playwright/test";
+
+test("a three-emulator library gains all the presets and keeps its configuration", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    const key = "homeconsole.library.v1",
+      library = JSON.parse(localStorage.getItem(key)!);
+    if (!sessionStorage.getItem("upgraded")) {
+      library.emulators[0].exe_path = "D:\\Mes jeux\\Dolphin.exe";
+      library.emulators[0].args = "--batch {rom}";
+      localStorage.setItem(key, JSON.stringify(library));
+      sessionStorage.setItem("upgraded", "1");
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Slyker/ }).click();
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  await page.getByRole("button", { name: "Émulateurs", exact: true }).click();
+  const cards = page.locator(".emulator-card");
+  await expect(cards).toHaveCount(9);
+  for (const name of [
+    "melonDS",
+    "Ryujinx",
+    "Vita3K",
+    "Dolphin",
+    "PCSX2",
+    "PPSSPP",
+    "RPCS3",
+    "Cemu",
+    "RetroArch",
+  ])
+    await expect(cards.filter({ hasText: name })).toHaveCount(1);
+  await expect(cards.filter({ hasText: "Dolphin" })).toContainText(
+    "D:\\Mes jeux\\Dolphin.exe",
+  );
+  await page.screenshot({ path: info.outputPath("emulateurs.png") });
+  await cards.filter({ hasText: "melonDS" }).click();
+  await page.getByRole("button", { name: /Chemin de l’exécutable/ }).click();
+  await page.getByRole("textbox").fill("D:\\DS\\melonDS.exe");
+  await page.getByRole("button", { name: "Valider", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(cards.filter({ hasText: "melonDS" })).toContainText(
+    "D:\\DS\\melonDS.exe",
+  );
+  await page.reload();
+  const records = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("homeconsole.library.v1")!).emulators,
+  );
+  expect(records).toHaveLength(9);
+  expect(records.find((e: { id: string }) => e.id === "dolphin")).toMatchObject(
+    { args: "--batch {rom}" },
+  );
+  expect(records.find((e: { id: string }) => e.id === "melonds")).toMatchObject(
+    { exe_path: "D:\\DS\\melonDS.exe" },
+  );
+});
+
+test("rename and change a portrait without changing the player identity", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 650 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Slyker/ }).click();
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  const edit = page.getByRole("button", { name: "Personnaliser Slyker" });
+  const rename = async (name: string) => {
+    await page.getByRole("button", { name: /Nom du profil/ }).click();
+    await page.getByRole("textbox").fill(name);
+    await page.getByRole("button", { name: "Valider", exact: true }).click();
+  };
+  await edit.click();
+  await rename("");
+  await expect(
+    page.getByRole("button", { name: "Enregistrer" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await edit.click();
+  await rename("Nova");
+  const seen = new Set<string>();
+  for (const collection of [
+    "Signatures",
+    "Bestiaire",
+    "Arcade",
+    "Nature",
+    "Cosmos",
+  ]) {
+    await page.getByRole("button", { name: collection, exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const labels = await page.locator(".avatar-tile").allTextContents();
+    labels.forEach((name) => seen.add(name));
+    await expect(
+      page.locator(".avatar-sample").filter({ has: page.locator("svg:empty") }),
+    ).toHaveCount(0);
+  }
+  expect(seen.size).toBe(33);
+  await page.getByRole("button", { name: "Astronaute", exact: true }).click();
+  await page.getByRole("button", { name: "Couleur 15", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer" }).focus();
+  await page.screenshot({ path: info.outputPath("galerie-avatars.png") });
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".topbar-profile")).toContainText("Nova");
+  await page.reload();
+  const lib = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("homeconsole.library.v1")!),
+  );
+  expect(lib.last_profile_id).toBe("p-slyker");
+  expect(lib.profiles).toContainEqual({
+    id: "p-slyker",
+    name: "Nova",
+    created_at: 0,
+    avatar: 13 * 16 + 14,
+  });
+  expect(lib.profiles).toHaveLength(2);
+});

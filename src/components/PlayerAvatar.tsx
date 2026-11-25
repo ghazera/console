@@ -1,19 +1,31 @@
+import { useState } from "react";
+import { illustrations } from "./AvatarIllustrations";
 import {
   AVATAR_COLORS,
+  AVATAR_COLLECTIONS,
+  COLOR_NAMES,
   AVATAR_FORMS,
   avatarForm,
   avatarGradient,
 } from "../avatars";
 
-export function AvatarMark({ value, name }: { value: number; name: string }) {
+export function AvatarMark({
+  value,
+  name,
+  still = false,
+}: {
+  value: number;
+  name: string;
+  still?: boolean;
+}) {
   const form = avatarForm(value);
-  if (!form) return <>{name.charAt(0).toUpperCase() || "?"}</>;
+  if (!form) return <>{name.charAt(0).toUpperCase() || "A"}</>;
   return (
     <svg viewBox="0 0 64 64" className="avatar-mark" aria-hidden="true">
       {form === 1 && (
         <g>
           <circle cx="32" cy="32" r="13" fill="currentColor" />
-          <g className="avatar-orbit">
+          <g className={still ? undefined : "avatar-orbit"}>
             <ellipse
               cx="32"
               cy="32"
@@ -39,7 +51,7 @@ export function AvatarMark({ value, name }: { value: number; name: string }) {
       )}
       {form === 3 && (
         <g
-          className="avatar-wave"
+          className={still ? undefined : "avatar-wave"}
           stroke="currentColor"
           strokeWidth="5"
           strokeLinecap="round"
@@ -60,6 +72,20 @@ export function AvatarMark({ value, name }: { value: number; name: string }) {
           <path d="M20 29h33L32 4z" opacity=".7" />
         </g>
       )}
+      {form >= 5 && (
+        <g
+          className={
+            !still &&
+            ["Baleine", "Fusée", "Fantôme", "Papillon", "Satellite"].includes(
+              AVATAR_FORMS[form],
+            )
+              ? "avatar-float"
+              : undefined
+          }
+        >
+          {illustrations[AVATAR_FORMS[form]]}
+        </g>
+      )}
     </svg>
   );
 }
@@ -75,39 +101,93 @@ export function AvatarPicker({
 }) {
   const form = avatarForm(value),
     color = value % 16;
+  const selected = AVATAR_FORMS[form];
+  const collections = Object.entries(AVATAR_COLLECTIONS);
+  const [collection, setCollection] = useState(
+    () => collections.find(([, names]) => names.includes(selected))![0],
+  );
+  const forms =
+    AVATAR_COLLECTIONS[collection as keyof typeof AVATAR_COLLECTIONS];
   return (
-    <div className="avatar-editor">
+    <div className="avatar-studio">
       <div
-        className="profile-avatar-big"
+        className="avatar-preview"
         style={{ background: avatarGradient(value) }}
       >
-        <AvatarMark value={value} name={name} />
+        <div className="avatar-portrait">
+          <AvatarMark value={value} name={name} />
+        </div>
+        <div className="avatar-preview-caption">
+          <strong>{selected}</strong>
+          <span>{COLOR_NAMES[color]}</span>
+        </div>
       </div>
-      <div className="avatar-forms">
-        {AVATAR_FORMS.map((label, i) => (
-          <button
-            type="button"
-            className="btn"
-            key={label}
-            aria-pressed={form === i}
-            onClick={() => onChange(i * 16 + color)}
+      <div className="avatar-browser">
+        <div
+          className="avatar-collections"
+          role="group"
+          aria-label="Collections d’avatars"
+        >
+          {collections.map(([label]) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={collection === label}
+              onClick={() => setCollection(label)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="avatar-gallery"
+          role="group"
+          aria-label={`Avatars · ${collection}`}
+        >
+          {forms.map((label) => {
+            const id = AVATAR_FORMS.indexOf(label) * 16 + color;
+            return (
+              <button
+                key={label}
+                type="button"
+                className="avatar-tile"
+                aria-pressed={selected === label}
+                onClick={() => onChange(id)}
+              >
+                <span
+                  className="avatar-sample"
+                  aria-hidden="true"
+                  style={{ background: avatarGradient(id) }}
+                >
+                  <AvatarMark value={id} name={name} still />
+                </span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="avatar-color-group">
+          <span>Couleur</span>
+          <div
+            className="avatar-picker"
+            role="group"
+            aria-label="Couleur de l’avatar"
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="avatar-picker">
-        {AVATAR_COLORS.map((_, i) => (
-          <button
-            type="button"
-            aria-label={`Couleur ${i + 1}`}
-            aria-pressed={color === i}
-            className={`avatar-dot ${color === i ? "sel" : ""}`}
-            style={{ background: avatarGradient(i) }}
-            key={i}
-            onClick={() => onChange(form * 16 + i)}
-          />
-        ))}
+            {AVATAR_COLORS.map((_, i) => (
+              <button
+                type="button"
+                key={i}
+                className={`avatar-dot ${color === i ? "sel" : ""}`}
+                aria-label={`Couleur ${i + 1}`}
+                title={COLOR_NAMES[i]}
+                aria-description={COLOR_NAMES[i]}
+                aria-pressed={color === i}
+                style={{ background: avatarGradient(i) }}
+                onClick={() => onChange(form * 16 + i)}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

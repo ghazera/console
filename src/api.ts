@@ -1,3 +1,4 @@
+import presets from "./emulatorPresets.json";
 import { gameControllerRoutes } from "./gameControllerRoutes";
 import type { NativeDevice } from "./nativeControllers";
 import { idle } from "./idle";
@@ -30,13 +31,16 @@ if (!isTauri) {
       saved &&
       Array.isArray(saved.games) &&
       Array.isArray(saved.profiles) &&
-      Array.isArray(saved.emulators) &&
+      (saved.emulators === undefined || Array.isArray(saved.emulators)) &&
       saved.settings
     )
-      browserLibrary = saved;
+      browserLibrary = { ...saved, emulators: saved.emulators ?? [] };
   } catch {
     /* Keep the initial library if browser storage is unavailable or corrupt. */
   }
+  const savedIds = new Set(browserLibrary.emulators.map((emulator) => emulator.id));
+  const missing = presets.filter((preset) => !savedIds.has(preset.id));
+  browserLibrary.emulators.push(...structuredClone(missing));
 }
 async function browserStore<T>(fn: () => T, persist = true): Promise<T> {
   const previous = structuredClone(browserLibrary);

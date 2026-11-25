@@ -173,3 +173,22 @@ fn rom_scan_selects_dedicated_emulators_and_keeps_existing_configuration() {
     assert_eq!(matched,[("Cube",Some("dolphin")),("DS jeu",Some("melonds")),("PCSE00001",Some("vita3k")),("Switch",Some("ryujinx"))]);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn incomplete_emulator_catalog_preserves_users_entries_on_each_load() {
+    let path=std::env::temp_dir().join(format!("presets-{}.json",models::gen_id()));
+    std::fs::write(&path, r#"{"games":[],"emulators":[{"id":"dolphin","name":"Mon Dolphin","args":"custom","exe_path":"local","extensions":["dol"]},{"id":"custom","name":"Autre","args":"","exe_path":"local","extensions":[]}]}"#).unwrap();
+    let store=store::Store::load(path.clone());
+    assert_eq!(store.data.emulators.len(),10);
+    store.save().unwrap();
+    let store=store::Store::load(path.clone());
+    assert_eq!(store.data.emulators.len(),10);
+    assert_eq!(store.data.emulators[0].name,"Mon Dolphin");
+    assert_eq!(store.data.emulators[0].extensions,["dol"]);
+    assert_eq!(store.data.emulators[1].id,"custom");
+    for id in ["pcsx2","ppsspp","melonds","vita3k","ryujinx","rpcs3","cemu","retroarch"] {
+        assert!(store.data.emulators.iter().any(|e|e.id==id && e.exe_path.is_empty()));
+    }
+    std::fs::remove_file(path.with_extension("backup.json")).unwrap();
+    std::fs::remove_file(path).unwrap();
+}

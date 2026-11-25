@@ -1,0 +1,11 @@
+[
+  {"id": "dolphin", "name": "Dolphin", "system": "GameCube · Wii", "exe_path": "", "args": "-b -e {rom}", "extensions": ["iso", "gcm", "gcz", "wbfs", "rvz", "wia", "ciso", "chd", "dol"]},
+  {"id": "melonds", "name": "melonDS", "system": "Nintendo DS · DSi", "exe_path": "", "args": "{rom}", "extensions": ["nds", "dsi"]},
+  {"id": "ryujinx", "name": "Ryujinx", "system": "Nintendo Switch", "exe_path": "", "args": "{rom}", "extensions": ["nsp", "xci"]},
+  {"id": "vita3k", "name": "Vita3K", "system": "PlayStation Vita", "exe_path": "", "args": "-r {title_id}", "extensions": []},
+  {"id": "pcsx2", "name": "PCSX2", "system": "PlayStation 2", "exe_path": "", "args": "{rom}", "extensions": ["iso", "chd", "bin", "cue"]},
+  {"id": "ppsspp", "name": "PPSSPP", "system": "PSP", "exe_path": "", "args": "{rom}", "extensions": ["pbp", "iso", "cso", "chd"]},
+  {"id": "rpcs3", "name": "RPCS3", "system": "PlayStation 3", "exe_path": "", "args": "{rom}", "extensions": ["iso", "edat", "pkg"]},
+  {"id": "cemu", "name": "Cemu", "system": "Wii U", "exe_path": "", "args": "-g {rom}", "extensions": ["wud", "wux", "wua", "rpx"]},
+  {"id": "retroarch", "name": "RetroArch", "system": "Multi-systèmes", "exe_path": "", "args": "{rom}", "extensions": ["smc", "sfc", "nes", "gb", "gbc", "gba", "md", "gen", "32x", "n64", "nds", "3ds"]}
+]

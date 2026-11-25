@@ -1,3 +1,4 @@
+import emulatorPresets from "../emulatorPresets.json";
 import { AvatarMark, AvatarPicker } from "../components/PlayerAvatar";
 import type { Profile } from "../types";
 import { flushSync } from "react-dom";
@@ -162,23 +163,17 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           )}
           {section === 3 && (
             <>
-              <p className="muted">
-                Configurez les exécutables et les arguments. Le marqueur{" "}
-                <code>{"{rom}"}</code> est remplacé par le chemin du jeu.
-              </p>
-              {ctx.emulators.map((e) =>
-                row(
-                  e.name,
-                  "Configurer",
-                  () => setEditing(e),
-                  e.exe_path || "Chemin à renseigner",
-                ),
-              )}
-              {!ctx.emulators.length && (
-                <div className="empty-inline">
-                  Aucun émulateur configuré dans la bibliothèque.
-                </div>
-              )}
+              <p className="muted">Sélectionnez un émulateur pour renseigner son exécutable et ses options de lancement.</p>
+              <div className="emulator-catalog">
+                {ctx.emulators.map(e => (
+                  <button key={e.id} className="emulator-card" onClick={() => setEditing(e)}>
+                    <small>{emulatorPresets.find(p => p.id === e.id)?.system ?? "Émulateur personnalisé"}</small>
+                    <strong>{e.name}</strong>
+                    <span title={e.exe_path}>{e.exe_path || "Chemin à renseigner"}</span>
+                    <b>Configurer <IconArrow size={13}/></b>
+                  </button>
+                ))}
+              </div>
             </>
           )}
           {section === 4 && (
@@ -229,11 +224,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           )}
         </section>
       </div>
-      {portrait && <Modal title={`Avatar de ${portrait.name}`} onClose={()=>setPortrait(null)}>
-        <AvatarPicker value={portrait.avatar} name={portrait.name} onChange={avatar=>setPortrait({...portrait,avatar})}/>
-        <div className="panel-actions"><button className="btn" onClick={()=>setPortrait(null)}>Annuler</button>
-        <button className="btn accent" onClick={async()=>{try {await ctx.saveProfile(portrait);setPortrait(null);}catch(e){toast.error(String(e));}}}>Enregistrer</button></div>
-      </Modal>}
+      {portrait && <ProfileEditor profile={portrait} onSave={ctx.saveProfile} onClose={()=>setPortrait(null)}/>}
       {previewBoot && (
         <Boot
           ready
@@ -281,6 +272,37 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     </FocusScope>
   );
 }
+function ProfileEditor({profile,onSave,onClose}: {
+  profile:Profile; onSave:(p:Profile)=>Promise<void>; onClose:()=>void;
+}) {
+  const [draft,setDraft]=useState(profile);
+  const [busy,setBusy]=useState(false);
+  const name=draft.name.trim();
+  const save=async()=>{
+    if (busy || !name) return;
+    setBusy(true);
+    try {
+      await onSave({...draft,name});
+      onClose();
+    } catch {
+      toast.error("Le profil n’a pas pu être enregistré. Réessayez.");
+      setBusy(false);
+    }
+  };
+  return <Modal title="Modifier le profil" className="profile-editor-modal" onClose={()=>{if(!busy) onClose();}}>
+    <fieldset disabled={busy} className="profile-editor-fields">
+      <OskField label="Nom du profil" value={draft.name} maxLength={16}
+        onSubmit={name=>setDraft(p=>({...p,name}))}/>
+      <AvatarPicker value={draft.avatar} name={draft.name} onChange={avatar=>setDraft(p=>({...p,avatar}))}/>
+    </fieldset>
+    {!name && <p role="status">Saisissez un nom pour enregistrer le profil.</p>}
+    <div className="panel-actions">
+      <button className="btn" disabled={busy} onClick={onClose}>Annuler</button>
+      <button className="btn accent" disabled={busy || !name} onClick={save}>Enregistrer</button>
+    </div>
+  </Modal>;
+}
+
 function EmulatorEditor({
   emu,
   ctx,

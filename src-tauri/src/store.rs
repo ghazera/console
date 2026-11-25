@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct LibraryData {
     pub games: Vec<Game>,
+    #[serde(default)]
     pub emulators: Vec<EmulatorProfile>,
     #[serde(default)]
     pub profiles: Vec<Profile>,
@@ -44,11 +45,11 @@ impl Store {
                 Ok(data) => (data, None),
                 Err(e) => (LibraryData::default(), Some(format!("Bibliothèque illisible, fichier préservé : {e}"))),
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (LibraryData { emulators: default_emulators(), ..Default::default() }, None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (LibraryData::default(), None),
             Err(e) => (LibraryData::default(), Some(format!("Bibliothèque inaccessible : {e}"))),
         };
         if load_error.is_none() {
-            for preset in additional_emulators() {
+            for preset in default_emulators() {
                 if !data.emulators.iter().any(|emu| emu.id==preset.id) {data.emulators.push(preset);}
             }
         }
@@ -82,51 +83,6 @@ impl Store {
 }
 
 pub fn default_emulators() -> Vec<EmulatorProfile> {
-    vec![
-        EmulatorProfile::new(
-            "Dolphin",
-            "",
-            "-b -e {rom}",
-            &["iso", "gcm", "gcz", "wbfs", "rvz", "wia", "ciso", "chd", "dol"],
-        ),
-        EmulatorProfile::new(
-            "PCSX2",
-            "",
-            "{rom}",
-            &["iso", "chd", "bin", "cue"],
-        ),
-        EmulatorProfile::new(
-            "PPSSPP",
-            "",
-            "{rom}",
-            &["pbp", "iso", "cso", "chd"],
-        ),
-        EmulatorProfile::new(
-            "RPCS3",
-            "",
-            "{rom}",
-            &["iso", "edat", "pkg"],
-        ),
-        EmulatorProfile::new(
-            "Cemu",
-            "",
-            "-g {rom}",
-            &["wud", "wux", "wua", "rpx"],
-        ),
-        EmulatorProfile::new(
-            "RetroArch",
-            "",
-            "{rom}",
-            &["smc", "sfc", "nes", "gb", "gbc", "gba", "md", "gen", "32x", "n64", "nds", "3ds"],
-        ),
-    ]
-}
-
-
-fn additional_emulators() -> Vec<EmulatorProfile> {
-    vec![
-        EmulatorProfile::new("melonDS", "", "{rom}", &["nds", "dsi"]),
-        EmulatorProfile::new("Ryujinx", "", "{rom}", &["nsp","xci"]),
-        EmulatorProfile::new("Vita3K", "", "-r {title_id}", &[]),
-    ]
+    serde_json::from_str(include_str!("../../src/emulatorPresets.json"))
+        .expect("Le catalogue intégré des émulateurs doit être valide")
 }

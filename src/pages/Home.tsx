@@ -9,6 +9,11 @@ import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
 
 export function Home({ ctx }: { ctx: AppCtx }) {
+  useEffect(() => {
+    if (!ctx.focusGame) return;
+    const card = document.querySelector<HTMLElement>(`[data-nav-id="recent-${CSS.escape(ctx.focusGame)}"]`);
+    if (card) { card.focus(); ctx.clearFocusGame(); }
+  }, [ctx]);
   const recent = useMemo(
     () =>
       [...ctx.games]

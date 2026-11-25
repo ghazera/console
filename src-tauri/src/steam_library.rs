@@ -121,7 +121,7 @@ pub fn running(id: u32) -> Result<bool, String> {
     }
 }
 #[cfg(windows)]
-pub fn start(id: u32) -> Result<(), String> {
+pub fn start(id: u32, waiting:impl FnOnce()) -> Result<(), String> {
     if running(id)? {
         return Err("Ce jeu est déjà ouvert dans Steam.".into());
     }
@@ -133,6 +133,7 @@ pub fn start(id: u32) -> Result<(), String> {
         .arg(id.to_string())
         .spawn()
         .map_err(|e| e.to_string())?;
+    waiting();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
     while std::time::Instant::now() < deadline {
         if running(id)? {

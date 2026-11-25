@@ -56,6 +56,7 @@ async function browserStore<T>(fn: () => T, persist = true): Promise<T> {
 }
 
 export interface DesktopOptions {
+  installEmulators?: boolean;
   windows: boolean;
   startup: boolean | null;
   fullscreen: boolean;
@@ -68,6 +69,9 @@ export const api = {
   setFullscreenNow: (enabled: boolean) => invoke<void>("set_fullscreen_now", {enabled}),
   shutdownPC: () => invoke<void>("shutdown_pc"),
   emulatorPaths: () => invoke<Record<string, "unset" | "found" | "missing" | "unavailable">>("emulator_paths"),
+  identifyNative: (source:number,gain:number)=>invoke<void>("identify_native",{source,gain}),
+  openEmulatorSetup: (id:string)=>invoke<void>("open_emulator_setup",{id}),
+  installEmulator: (id:string)=>invoke<string>("install_emulator",{id}),
   nativeGamepads: () => isTauri ? invoke<NativeGamepad[]>('get_native_gamepads') : Promise.resolve([]),
   getLibrary: () =>
     isTauri
@@ -96,8 +100,9 @@ export const api = {
   rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number}) => invoke<void>("rumble_controller",{path,duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  launchGame: async (id: string) => {
-    const outputs=await gameControllerRoutes(()=>api.nativeGamepads());
+  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void) => {
+    const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings);
+    prepared?.();
     return invoke<void>("launch_game", outputs.length ? {id,outputs} : {id});
   },
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),

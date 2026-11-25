@@ -1,6 +1,6 @@
 import { nativeSource } from "./inputPads";
 import { hardwareIds } from "./controllerIdentity";
-import type { NativeGamepad } from "./types";
+import type { GameInput, NativeGamepad } from "./types";
 import { controllers, type Controller } from "./controllers";
 
 // Index in the standard Gamepad layout of each action's default Xbox button.
@@ -18,7 +18,7 @@ const actions = {
   right: 15,
 } as const;
 
-function sourceFor(
+export function sourceFor(
   player: Controller,
   inventory: NativeGamepad[],
   players: Controller[],
@@ -53,11 +53,17 @@ function sourceFor(
 
 export async function gameControllerRoutes(
   readDevices: () => Promise<NativeGamepad[]>,
+  settings?: GameInput | null,
 ) {
+  if (settings?.mode === "direct") return [];
   const players = controllers.get().pads.filter((p) => p.connected);
   const virtual = players
-    .filter((p) => p.config.virtualXbox)
+    .filter((p) => settings?.mode === "virtual" || p.config.virtualXbox)
     .sort((a, b) => a.player - b.player);
+  if (!virtual.length && settings?.mode === "virtual")
+    throw Error(
+      "Connectez une manette pour utiliser la sortie Xbox de ce jeu.",
+    );
   if (!virtual.length) return [];
   const inventory = await readDevices();
   return virtual.map((p) => {
@@ -66,20 +72,22 @@ export async function gameControllerRoutes(
     const source = sourceFor(p, inventory, players);
     const config = p.config;
     const buttons = Array.from({ length: 17 }, (_, i) => i);
-    for (const [action, output] of Object.entries(actions)) {
-      const input = config.buttonMap[action as keyof typeof actions];
-      const index = buttons.indexOf(input);
-      if (index === -1)
-        throw Error(
-          `J${p.player} : le bouton #${input} ne correspond pas à une entrée standard Xbox.`,
-        );
-      [buttons[index], buttons[output]] = [buttons[output], buttons[index]];
-    }
+    if (!settings?.buttons)
+      for (const [action, output] of Object.entries(actions)) {
+        const input = config.buttonMap[action as keyof typeof actions];
+        const index = buttons.indexOf(input);
+        if (index === -1)
+          throw Error(
+            `J${p.player} : le bouton #${input} ne correspond pas à une entrée standard Xbox.`,
+          );
+        [buttons[index], buttons[output]] = [buttons[output], buttons[index]];
+      }
     return {
       source,
       player: p.player,
-      autoReconnect: !config.disableAutoAssociation && p.gameSource === undefined,
-      buttons,
+      autoReconnect:
+        !config.disableAutoAssociation && p.gameSource === undefined,
+      buttons: settings?.buttons ?? buttons,
       rumbleGain: config.vibration ? config.rumbleStrength / 100 : 0,
       axisX: config.axisX,
       axisY: config.axisY,

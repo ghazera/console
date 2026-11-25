@@ -15,6 +15,9 @@ export interface AppCtx {
   page: Page;
   detailId: string | null;
   setPage: (p: Page) => void;
+  returnToGame: (id:string)=>void;
+  focusGame: string | null;
+  clearFocusGame: ()=>void;
   openGame: (id: string) => void;
   goHome: () => void;
   /** Retourne à la page d'origine d'une fiche (bibliothèque ou accueil). */

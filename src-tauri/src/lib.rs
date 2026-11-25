@@ -1,3 +1,5 @@
+mod emulator_install;
+mod install_command;
 mod reconnect;
 mod desktop;
 mod steam_library;
@@ -47,6 +49,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            install_command::install_emulator,
+            install_command::open_emulator_setup,
             desktop::desktop_options,
             desktop::set_windows_startup,
             desktop::set_start_fullscreen,
@@ -54,6 +58,7 @@ pub fn run() {
             desktop::shutdown_pc,
             desktop::emulator_paths,
             gamepad::get_native_gamepads,
+            gamepad::identify_native,
             controller_led::controller_devices,
             controller_led::led_devices,
             controller_led::set_controller_led,

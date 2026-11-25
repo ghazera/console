@@ -90,9 +90,10 @@ export const IconUsers = (p: IconProps) => (
 export const IconGamepad = (p: IconProps) => (
   <I {...p} className={`icon-pad ${p.className ?? ""}`}>
     <path d="M6.5 6h11c2.8 0 4.6 2 4.9 4.8l.5 5.4c.2 1.9-1.3 3.4-3 3.1-1.2-.2-2.1-1-2.7-2.2-.5-.9-1.4-1.4-2.5-1.4h-5.4c-1 0-2 .5-2.5 1.4-.6 1.2-1.5 2-2.7 2.2-1.7.3-3.2-1.2-3-3.1l.5-5.4C2 8 3.7 6 6.5 6z" />
-    <path d="M8 10v4M6 12h4" />
-    <circle cx="15.5" cy="11" r=".6" fill="currentColor" />
-    <circle cx="18" cy="13" r=".6" fill="currentColor" />
+    <path d="M6.8 9v2.7m-1.35-1.35h2.7" strokeWidth="1.5"/>
+    <g className="pad-thumb left"><circle cx="9.7" cy="13.1" r="1.4" strokeWidth="1.3"/><circle cx="9.7" cy="13.1" r=".5" fill="currentColor"/></g>
+    <g className="pad-thumb right"><circle cx="14.2" cy="13.1" r="1.4" strokeWidth="1.3"/><circle cx="14.2" cy="13.1" r=".5" fill="currentColor"/></g>
+    <g className="pad-keys" fill="currentColor" stroke="none"><circle cx="16" cy="9.4" r=".75"/><circle cx="18" cy="11" r=".75"/></g>
   </I>
 );
 
@@ -168,10 +169,9 @@ export const IconHome = (p: IconProps) => (
 
 export const IconGrid = (p: IconProps) => (
   <I {...p} className={`icon-grid ${p.className ?? ""}`}>
-    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
-    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
-    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
-    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+    <g className="book-spine first"><rect x="3" y="4" width="4" height="16" rx=".9"/><path d="M4 8h2"/></g>
+    <g className="book-spine middle"><rect x="9.7" y="4" width="4" height="16" rx=".9"/><path d="M10.7 15h2"/></g>
+    <g className="book-spine last"><path d="m15.5 5 3.8-.7 2.8 14.9-3.8.7z"/><path d="m17 9 2.5-.5"/></g>
   </I>
 );
 

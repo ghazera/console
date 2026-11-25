@@ -1,3 +1,5 @@
+#[path = "../../src-tauri/src/emulator_install.rs"]
+pub mod emulator_install;
 #[path = "../../src-tauri/src/reconnect.rs"]
 pub mod reconnect;
 #[path = "../../src-tauri/src/steam_library.rs"]
@@ -96,7 +98,9 @@ fn checkpoints_do_not_double_count_and_child_has_own_working_directory() {
     let first=launcher.checkpoint().unwrap();assert_eq!(first[0].1,1);
     assert_eq!(launcher.checkpoint().unwrap()[0].1,0);
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    let (_,done)=launcher.collect().unwrap();assert_eq!(first[0].1+done[0].1,2);
+    let (_, done) = launcher.collect().unwrap();
+    assert_eq!(first[0].1 + done[0].seconds_since_checkpoint, done[0].total_seconds);
+    assert!(done[0].total_seconds >= 2);
     assert_eq!(std::fs::read_to_string(root.join("actual-cwd")).unwrap().trim(),root.to_str().unwrap());
     std::fs::remove_dir_all(root).unwrap();
 }

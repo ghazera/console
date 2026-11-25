@@ -1,5 +1,6 @@
+import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
-import { useLaunchPending } from "./gameActions";
+import { gameExited,steamWaiting,useLaunchPending } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
 import { startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
@@ -86,17 +87,17 @@ export default function App() {
   });
   useEffect(() => {
     if (!isTauri) return;
-    const subscription = listen<{id: string; success: boolean}>("game-exited", async ({payload}) => {
+    const waiting=listen<string>("steam-launch-pending",({payload})=>steamWaiting(payload));
+    const subscription = listen<{id: string; success: boolean; seconds?:number}>("game-exited", async ({payload}) => {
       if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
-      const focus = document.activeElement as HTMLElement | null;
+      gameExited(payload.id, payload.success, payload.seconds);
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         await getCurrentWindow().unminimize();
         await getCurrentWindow().setFocus();
-        focus?.focus({preventScroll: true});
       } catch { toast.show("Jeu terminé. Revenez à HomeConsole avec Alt+Tab."); }
     });
-    return () => { void subscription.then(unlisten => unlisten()); };
+    return () => { void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten()); };
   }, []);
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
@@ -202,6 +203,14 @@ export default function App() {
     () => setPage(returnPage === "detail" ? "home" : returnPage),
     [returnPage, setPage],
   );
+  const [focusGame,setFocusGame]=useState<string|null>(null);
+  const clearFocusGame=useCallback(()=>setFocusGame(null),[]);
+  const returnToGame=useCallback((id:string)=>{
+    const origin=page==="detail"?returnPage:page;
+    setPage(origin==="library"?"library":"home");
+    setFocusGame(id);
+    void refresh().catch(()=>toast.error("Actualisation de la bibliothèque indisponible."));
+  },[page,returnPage,setPage,refresh]);
   const currentProfile =
     lib.profiles.find((p) => p.id === lib.last_profile_id) ?? null;
   const requestedInitialProfile = useRef(false);
@@ -331,6 +340,7 @@ export default function App() {
       page,
       detailId,
       setPage,
+      returnToGame,focusGame,clearFocusGame,
       openGame,
       goHome,
       backFromDetail,
@@ -375,6 +385,7 @@ export default function App() {
       page,
       detailId,
       setPage,
+      returnToGame,focusGame,clearFocusGame,
       openGame,
       goHome,
       backFromDetail,
@@ -489,6 +500,7 @@ export default function App() {
           )
         )}</Suspense>
       </main>
+      <LaunchTransition/>
       <footer className="hints">
         <div className="hint-group">
           <span className="hint-item">

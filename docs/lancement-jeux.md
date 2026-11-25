@@ -24,17 +24,27 @@ Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. HomeCo
 
 Le catalogue contient neuf profils sur PC et dans le navigateur. Les mises à jour ajoutent les entrées manquantes et conservent vos chemins, arguments et extensions. [Catalogue des émulateurs](media/catalogue-emulateurs.png)
 
-Dans **Réglages → Émulateurs**, choisissez l’exécutable installé. L’application vérifie les fichiers à l’ouverture du catalogue et au retour dans la fenêtre. « Chemin introuvable » permet de repérer un exécutable déplacé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
+Sur Windows x64, ouvrez **Réglages → Émulateurs**, sélectionnez le système, puis **Installer et configurer**. HomeConsole affiche la version et le site de téléchargement, vérifie le SHA-256 de l’archive, l’extrait dans son dossier local et enregistre le chemin de l’exécutable. Les arguments et les extensions du profil restent personnalisables. Un exécutable valide déjà configuré est réutilisé. Pour Nintendo Switch, la version proposée est le fork Ryubing de Ryujinx. [Installation depuis les réglages](media/installation-emulateur.png)
+
+**Ouvrir l’émulateur pour le configurer** donne accès au premier démarrage de l’émulateur. Selon le système, ajoutez votre BIOS, votre firmware, vos clés ou vos jeux installés. Pour RetroArch, installez un cœur adapté à la console et associez-le au contenu. Vous pouvez aussi préciser le cœur dans les arguments du profil, par exemple `-L "cores/snes9x_libretro.dll" "{rom}"` pour des jeux Super Nintendo avec Snes9x installé.
+
+Pour utiliser votre propre installation, choisissez son exécutable dans les mêmes réglages. L’application vérifie les fichiers à l’ouverture du catalogue et au retour dans la fenêtre. « Chemin introuvable » permet de repérer un exécutable déplacé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
 
 | Système | Profil | Fichier ou titre à sélectionner |
 | --- | --- | --- |
 | GameCube et Wii | Dolphin | RVZ, WBFS, GCM, ISO ou programme DOL |
 | Nintendo DS | melonDS | NDS |
-| Nintendo Switch | Ryujinx | XCI ou NSP compatible avec votre installation |
+| PlayStation 2 | PCSX2 | ISO ou CHD compatible |
+| PSP | PPSSPP | ISO, CSO ou PBP compatible |
+| PlayStation 3 | RPCS3 | Exécutable EBOOT.BIN d’un titre déchiffré et installé, avec RPCS3 sélectionné |
+| Plusieurs systèmes | RetroArch | ROM compatible avec le cœur choisi |
+| Nintendo Switch | Ryujinx / Ryubing | XCI ou NSP compatible avec votre installation |
 | PlayStation Vita | Vita3K | Le fichier `ux0/app/<TITLEID>/eboot.bin` du titre installé. Le lanceur passe `-r <TITLEID>` à Vita3K. |
 | Wii U | Cemu | WUA, WUD, WUX ou RPX avec `-g {rom}` |
 
 Les fichiers de jeu, les firmwares nécessaires et les réglages propres à chaque système viennent de votre installation. Plusieurs systèmes utilisent ISO. Vérifiez le profil sélectionné pour ce format. Pour une Wiimote émulée, le tactile DS ou les mouvements, configurez les entrées correspondantes dans l’émulateur.
+
+Le test d’installation a téléchargé et extrait les archives Windows de melonDS, PPSSPP, PCSX2, RPCS3, Cemu et Vita3K sous Linux avec libarchive. Pour chaque archive, il a vérifié le SHA-256, la présence de l’exécutable Windows et la réutilisation de l’installation au second appel. Les domaines de téléchargement de Dolphin, Ryubing et RetroArch étaient inaccessibles depuis cet environnement. Le premier démarrage des émulateurs sous Windows reste à vérifier.
 
 Deux programmes originaux ont été exécutés sous Linux par le lanceur Rust. Dans melonDS 1.1, le programme Nintendo DS affiche deux bandes rouge et cyan sur le premier écran. Dans Dolphin 2503, le programme GameCube écrit une image bleue et verte dans le framebuffer. Dans les deux cas, le test a vérifié les couleurs rendues et l’arrêt du processus par HomeConsole. [Capture de melonDS](media/melonds-homebrew.png) · [Capture de Dolphin](media/dolphin-homebrew.png)
 
@@ -49,3 +59,12 @@ Au lancement, HomeConsole crée la sortie Xbox 360 avant de démarrer le jeu. Le
 Dans les réglages d’entrée du jeu, de Steam Input ou de l’émulateur, choisissez la manette Xbox virtuelle. La manette physique peut aussi rester visible. En cas de double commande, affectez uniquement la sortie virtuelle au joueur. Les titres qui choisissent automatiquement le premier périphérique peuvent nécessiter un masquage de la manette physique côté Windows. Les gâchettes adaptatives, le pavé tactile et le gyroscope PlayStation sortent du format Xbox 360.
 
 Dans **Manettes & navigation → Joueur → Couleur du joueur**, la couleur est aussi envoyée à la barre lumineuse associée des DualShock 4, DualSense et DualSense Edge Sony, en USB ou en Bluetooth. Choisissez la connexion matérielle si plusieurs périphériques correspondent.
+
+
+## Identifier une manette et personnaliser un jeu
+
+Dans **Réglages → Manettes & navigation**, sélectionnez la carte du joueur puis **Identifier J1**, **Identifier J2**, etc. La manette sélectionnée vibre brièvement à son intensité habituelle. Si la vibration est désactivée ou indisponible, sa barre lumineuse associée clignote puis reprend sa couleur. Si deux manettes identiques nécessitent une association matérielle, sélectionnez le périphérique du joueur.
+
+Dans la fiche d’un jeu, ouvrez **Options du jeu → Manette pour ce jeu**. Vous pouvez conserver les réglages de chaque joueur, choisir l’entrée directe ou imposer la sortie Xbox virtuelle à tous les joueurs de ce titre. Pour la sortie virtuelle, sélectionnez un bouton Xbox puis le bouton physique souhaité. Les deux affectations s’échangent. La première modification part de la disposition Xbox standard. **Revenir aux options → Enregistrer** conserve le choix pour les prochains lancements du jeu. [Fiche de réglages manette](media/mapping-jeu.png)
+
+La transition de lancement reprend le visuel du jeu. Pour Steam, elle indique quand la console attend que le client confirme le démarrage. À la fermeture, la console affiche la durée mesurée et vous rend la sélection sur la même jaquette. Les animations internes des icônes répondent aussi à la navigation au clavier et à la manette et respectent la préférence de mouvement réduit. [Vidéo du parcours avec les événements Steam simulés](media/session-jeu.mp4)

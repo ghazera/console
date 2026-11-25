@@ -1,3 +1,4 @@
+import { identifyController } from "../identifyController";
 import { AvatarMark } from "./PlayerAvatar";
 import { avatarGradient } from "../avatars";
 import { inputPads } from "../inputPads";
@@ -53,6 +54,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
     [selected, select] = useState<number | null>(null),
     [section, setSection] = useState(0),
     [angle, rotate] = useState(0);
+  const [identifying,setIdentifying]=useState(false);
   const [playersOpen, setPlayersOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [inspected, inspect] = useState<number>();
@@ -198,6 +200,11 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           Aucune manette navigateur. Appuyez sur un bouton pour la réveiller.
         </p>
       )}
+      {c && <button className="btn" disabled={identifying} onClick={async()=>{
+        setIdentifying(true);
+        try {await identifyController(c);toast.show(`Signal d’identification envoyé à J${c.player}.`);}
+        catch(e){toast.error(String(e));}finally{setIdentifying(false);}
+      }}>Identifier J{c.player}</button>}
       <button className="btn player-disclosure" aria-expanded={playersOpen} onClick={()=>setPlayersOpen(!playersOpen)}>Réattribuer les joueurs</button>
       </div>
       {playersOpen && (<div className="pairing-strip">

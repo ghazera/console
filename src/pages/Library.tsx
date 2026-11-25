@@ -1,5 +1,5 @@
 import { IconPlus, IconSort } from "../icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
 import { FocusScope } from "../navigation/FocusScope";
@@ -7,6 +7,11 @@ import { OskField } from "../OskField";
 import { usePreferences } from "../preferences";
 const FILTERS = ["Tous les jeux", "Favoris", "Récents", "PC", "Émulés"];
 export function Library({ ctx }: { ctx: AppCtx }) {
+  useEffect(() => {
+    if (!ctx.focusGame) return;
+    const card = document.querySelector<HTMLElement>(`[data-nav-id="library-${CSS.escape(ctx.focusGame)}"]`);
+    if (card) { card.focus(); ctx.clearFocusGame(); }
+  }, [ctx]);
   const prefs = usePreferences();
   const [filter, setFilter] = useState(0),
     [search, setSearch] = useState(""),

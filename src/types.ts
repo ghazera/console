@@ -8,7 +8,10 @@ export interface NativeGamepad {
   power?: {state:'unknown'|'wired'|'charging'|'discharging'|'charged'; percent?:number};
 }
 
+export interface GameInput {mode:"inherit"|"direct"|"virtual"; buttons?:number[] | null}
+
 export interface Game {
+  controller?: GameInput | null;
   id: string;
   title: string;
   path: string;

@@ -1,3 +1,4 @@
+import { EmulatorInstaller } from "../components/EmulatorInstaller";
 import emulatorPresets from "../emulatorPresets.json";
 import { AvatarMark, AvatarPicker } from "../components/PlayerAvatar";
 import type { Profile } from "../types";
@@ -243,7 +244,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
       )}
       {editing && (
         <EmulatorEditor
-          emu={editing}
+          emu={ctx.emulators.find((emulator) => emulator.id === editing.id) ?? editing}
           ctx={ctx}
           onClose={() => setEditing(null)}
         />
@@ -324,6 +325,13 @@ function EmulatorEditor({
     [busy, setBusy] = useState(false);
   return (
     <Modal title={emu.name} onClose={onClose}>
+      {isTauri && <EmulatorInstaller id={emu.id} onBusy={setBusy} onInstalled={async exe_path=>{
+        setDraft(d=>({...d,exe_path}));await ctx.refresh();
+      }}/>}
+      {isTauri && emu.exe_path && <button className="btn" disabled={busy} onClick={async()=>{
+        try{await api.openEmulatorSetup(emu.id);}catch(e){toast.error(String(e));}
+      }}>Ouvrir l’émulateur pour le configurer</button>}
+      <fieldset className="profile-editor-fields" disabled={busy}>
       <OskField
         label="Chemin de l’exécutable"
         value={draft.exe_path}
@@ -354,6 +362,7 @@ function EmulatorEditor({
           }))
         }
       />
+      </fieldset>
       <div className="panel-actions">
         <button className="btn" onClick={onClose}>
           Annuler

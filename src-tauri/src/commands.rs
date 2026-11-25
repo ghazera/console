@@ -58,6 +58,7 @@ pub fn scan_folder(store: StoreState, path: String) -> Result<Vec<ScannedItem>, 
 
 #[tauri::command]
 pub async fn launch_game(
+    app:tauri::AppHandle,
     outputs: Option<Vec<crate::game_output::Route>>,
     bus: State<'_, crate::virtual_pads::OutputBus>,
     store: StoreState<'_>,
@@ -85,7 +86,11 @@ pub async fn launch_game(
     let lifetime = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(outputs.unwrap_or_default()))
         .await.map_err(|e| e.to_string())??;
     let launcher = launcher.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime))
+    let event_id=id.clone();
+    tauri::async_runtime::spawn_blocking(move || launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime,||{
+        use tauri::Emitter;
+        let _=app.emit("steam-launch-pending",&event_id);
+    }))
         .await.map_err(|e|e.to_string())??;
     // mark as played
     {

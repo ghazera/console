@@ -1,3 +1,4 @@
+import { GameInputSettings } from "../components/GameInputSettings";
 import { Trailer } from "../components/Trailer";
 import { useState } from "react";
 import { api, isTauri } from "../api";
@@ -305,6 +306,7 @@ function GameOptions({
           <span>Nombre de joueurs</span>
           <b>{draft.players}</b>
         </button>
+        <GameInputSettings value={draft.controller} onChange={controller=>patch({controller})}/>
         {draft.kind === "emulated" && (
           <button
             className="setting-row"

@@ -343,22 +343,24 @@ test("trailer playback, seeking and volume are usable from the keyboard", async 
   await expect(
     page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible();
-  await tabTo(page, "Avancer de 10 secondes");
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() => page.locator("video").evaluate((el) => el.currentTime))
-    .toBeGreaterThan(9);
-  await tabTo(page, "Reculer de 10 secondes");
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() => page.locator("video").evaluate((el) => el.currentTime))
-    .toBeLessThan(3);
-  await tabTo(page, /Volume de la bande-annonce/);
-  await page.keyboard.press("Enter");
-  expect(await page.locator("video").evaluate((el) => el.volume)).toBe(0);
   await tabTo(page, "Pause");
   await page.keyboard.press("Enter");
-  expect(await page.locator("video").evaluate((el) => el.paused)).toBe(true);
+  const video = page.locator("video");
+  await expect.poll(() => video.evaluate(el => el.paused)).toBe(true);
+  await expect.poll(() => video.evaluate(el => el.seekable.length)).toBeGreaterThan(0);
+  const { start, end, time } = await video.evaluate(el => ({
+    start: el.seekable.start(0), end: el.seekable.end(el.seekable.length - 1), time: el.currentTime,
+  }));
+  const forward = Math.min(end, time + 10);
+  await tabTo(page, "Avancer de 10 secondes");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(forward, 1);
+  await tabTo(page, "Reculer de 10 secondes");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(Math.max(start, forward - 10), 1);
+  await tabTo(page, /Volume de la bande-annonce/);
+  await page.keyboard.press("Enter");
+  expect(await video.evaluate(el => el.volume)).toBe(0);
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
 });

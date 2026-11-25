@@ -14,9 +14,9 @@ pub fn start(app: tauri::AppHandle) {
             let state = app.state::<Mutex<Store>>();
             let Ok(mut store) = state.lock() else { continue };
             let Ok((_, done)) = launcher.collect() else { continue };
-            for (id, seconds, _) in &done {
-                if let Some(g) = store.data.games.iter_mut().find(|g| &g.id == id) {
-                    g.playtime_secs = g.playtime_secs.saturating_add(*seconds);
+            for session in &done {
+                if let Some(g) = store.data.games.iter_mut().find(|g| g.id == session.id) {
+                    g.playtime_secs = g.playtime_secs.saturating_add(session.seconds_since_checkpoint);
                     dirty = true;
                 }
             }
@@ -46,7 +46,11 @@ pub fn start(app: tauri::AppHandle) {
                     let _ = window.unminimize();
                     let _ = window.set_focus();
                 }
-                for (id, _, success) in done { let _ = app.emit("game-exited", serde_json::json!({"id":id,"success":success})); }
+                for session in done {
+                    let _ = app.emit("game-exited", serde_json::json!({
+                        "id": session.id, "success": session.success, "seconds": session.total_seconds
+                    }));
+                }
             }
         }
     });

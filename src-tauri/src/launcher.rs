@@ -9,6 +9,13 @@ enum Process { Local(Child), #[cfg(windows)] Steam(u32) }
 
 struct Session { _outputs: std::sync::Arc<()>, child: Process, started: Instant, accounted: u64, stopped: bool }
 
+pub struct CompletedSession {
+    pub id: String,
+    pub seconds_since_checkpoint: u64,
+    pub total_seconds: u64,
+    pub success: bool,
+}
+
 #[derive(Default)]
 pub struct Launcher {
     launching: Arc<AtomicBool>,
@@ -29,15 +36,15 @@ impl Launcher {
     }
 
     pub fn launch_game(&self, game: &Game, emulator: Option<&EmulatorProfile>) -> Result<(), String> {
-        self.launch_session(self.reserve()?, game, emulator, Arc::new(()))
+        self.launch_session(self.reserve()?, game, emulator, Arc::new(()), ||{})
     }
 
-    pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<()>) -> Result<(),String> {
+    pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<()>, _steam_waiting:impl FnOnce()) -> Result<(),String> {
         if !self.running()?.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
         let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
             let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
             #[cfg(not(windows))] { let _=id; return Err("Le lancement Steam nécessite Windows.".into()); }
-            #[cfg(windows)] { crate::steam_library::start(id)?; Process::Steam(id) }
+            #[cfg(windows)] { crate::steam_library::start(id,_steam_waiting)?; Process::Steam(id) }
         } else {
             Process::Local(Self::spawn_local(game,emulator)?)
         };
@@ -114,7 +121,7 @@ impl Launcher {
     }
 
     // Drain completed sessions once; persistence is handled by the caller holding the store lock.
-    pub fn collect(&self) -> Result<(Vec<String>, Vec<(String, u64, bool)>), String> {
+    pub fn collect(&self) -> Result<(Vec<String>, Vec<CompletedSession>), String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         let mut done = Vec::new();
         for (id, session) in children.iter_mut() {
@@ -123,10 +130,16 @@ impl Launcher {
                 #[cfg(windows)] Process::Steam(id)=>(!crate::steam_library::running(*id)?).then_some(true),
             };
             if let Some(success) = finished {
-                done.push((id.clone(), session.started.elapsed().as_secs().saturating_sub(session.accounted), success || session.stopped));
+                let total_seconds = session.started.elapsed().as_secs();
+                done.push(CompletedSession {
+                    id: id.clone(),
+                    seconds_since_checkpoint: total_seconds.saturating_sub(session.accounted),
+                    total_seconds,
+                    success: success || session.stopped,
+                });
             }
         }
-        for (id, _, _) in &done { children.remove(id); }
+        for session in &done { children.remove(&session.id); }
         Ok((children.keys().cloned().collect(), done))
     }
 }
@@ -174,8 +187,8 @@ mod tests {
         let (running, done) = launcher.collect().unwrap();
         assert!(running.is_empty());
         assert_eq!(done.len(), 1);
-        assert!(done[0].1 >= 1);
-        assert!(done[0].2, "An intentional stop is not a crash");
+        assert!(done[0].seconds_since_checkpoint >= 1);
+        assert!(done[0].success, "An intentional stop is not a crash");
         assert!(!launcher.stop_game(&game.id).unwrap());
     }
     #[cfg(unix)]
@@ -188,7 +201,7 @@ mod tests {
         let mut completed = false;
         for _ in 0..100 {
             let (_, done) = launcher.collect().unwrap();
-            if !done.is_empty() { assert_eq!(done[0].0, game.id); assert!(done[0].2); completed = true; break; }
+            if !done.is_empty() { assert_eq!(done[0].id, game.id); assert!(done[0].success); completed = true; break; }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(completed);

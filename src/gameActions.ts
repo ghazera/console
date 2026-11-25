@@ -6,12 +6,49 @@ import { toast } from "./toast";
 import { sfx } from "./sfx";
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
+const publish = () => listeners.forEach((notify) => notify());
 const subscribe = (notify: () => void) => {
   listeners.add(notify);
-  return () => {listeners.delete(notify);};
+  return () => {
+    listeners.delete(notify);
+  };
 };
+type Scene = {
+  game: Game;
+  serial: number;
+  phase: "prepare" | "launch" | "steam" | "return";
+  success?: boolean;
+  seconds?: number;
+};
+let scene: Scene | null = null,
+  serial = 0;
+let session: { game: Game; restore: () => void } | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+function show(next: Scene | null, duration?: number) {
+  clearTimeout(timer);
+  scene = next;
+  publish();
+  if (duration) timer = setTimeout(() => show(null), duration);
+}
+export function useGameTransition() {
+  return useSyncExternalStore(subscribe, () => scene);
+}
 export function useLaunchPending() {
   return useSyncExternalStore(subscribe, () => pending.size > 0);
+}
+export function steamWaiting(id: string) {
+  if (scene?.game.id === id && scene.phase === "launch")
+    show({ ...scene, phase: "steam" });
+}
+export function gameExited(id: string, success: boolean, seconds?: number) {
+  if (!session || session.game.id !== id) return;
+  const ended = session;
+  session = null;
+  show(
+    { game: ended.game, serial: ++serial, phase: "return", success, seconds },
+    2200,
+  );
+  ended.restore();
 }
 export async function launchGame(game: Game, ctx: AppCtx) {
   if (!isTauri) {
@@ -20,23 +57,49 @@ export async function launchGame(game: Game, ctx: AppCtx) {
     );
     return;
   }
-  if (pending.has(game.id)) return;
+  if (pending.size) return;
+  const stop = ctx.running.has(game.id);
+  if (!stop && ctx.running.size) {
+    toast.error("Quittez le jeu en cours avant d’en lancer un autre.");
+    return;
+  }
   pending.add(game.id);
-  listeners.forEach(notify=>notify());
+  publish();
+  const ticket = ++serial;
+  const started = performance.now();
   try {
-    if (ctx.running.has(game.id)) await api.stopGame(game.id);
+    if (stop) await api.stopGame(game.id);
     else {
-      toast.show(`Lancement de ${game.title}…`);
+      session = { game, restore: () => ctx.returnToGame(game.id) };
+      show({ game, serial: ticket, phase: "prepare" });
       sfx.launch();
-      await api.launchGame(game.id);
+      await api.launchGame(game.id, game.controller, () => {
+        if (scene?.serial === ticket)
+          show({ game, serial: ticket, phase: "launch" });
+      });
     }
-    await ctx.refresh();
+    if (!stop && scene?.serial === ticket) {
+      const delay = Math.max(1, 600 - (performance.now() - started));
+      timer = setTimeout(() => {
+        if (scene?.serial === ticket) show(null);
+      }, delay);
+    }
+    try {
+      await ctx.refresh();
+    } catch {
+      toast.error("L’état de la bibliothèque n’a pas pu être actualisé.");
+    }
   } catch (error) {
+    if (!stop && scene?.serial === ticket) {
+      session = null;
+      show(null);
+    }
     toast.error(
       `Impossible de lancer ou d’arrêter ce jeu. Vérifiez son chemin et son émulateur dans Options du jeu. ${String(error)}`,
     );
+    return;
   } finally {
     pending.delete(game.id);
-    listeners.forEach(notify=>notify());
+    publish();
   }
 }

@@ -5,6 +5,7 @@ use tauri::{State, WebviewWindow};
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopOptions {
+    install_emulators: bool,
     windows: bool,
     startup: Option<bool>,
     fullscreen: bool,
@@ -59,6 +60,7 @@ pub fn desktop_options(
         .start_fullscreen;
     Ok(DesktopOptions {
         windows: cfg!(windows),
+        install_emulators: cfg!(all(windows,target_arch="x86_64")),
         #[cfg(windows)]
         startup: startup::read().ok(),
         #[cfg(not(windows))]

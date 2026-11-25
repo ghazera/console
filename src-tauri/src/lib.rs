@@ -1,3 +1,5 @@
+mod reconnect;
+mod desktop;
 mod steam_library;
 mod game_output;
 mod virtual_pads;
@@ -25,6 +27,11 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let store = Store::load(dir.join("library.json"));
+            if store.data.settings.start_fullscreen {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Err(e) = window.set_fullscreen(true) { log::warn!("Plein écran : {e}"); }
+                }
+            }
             app.manage(Mutex::new(store));
             app.manage(std::sync::Arc::new(Launcher::default()));
             gamepad::start(app.handle().clone());
@@ -40,6 +47,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            desktop::desktop_options,
+            desktop::set_windows_startup,
+            desktop::set_start_fullscreen,
+            desktop::set_fullscreen_now,
+            desktop::shutdown_pc,
+            desktop::emulator_paths,
             gamepad::get_native_gamepads,
             controller_led::controller_devices,
             controller_led::led_devices,

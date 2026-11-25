@@ -2,11 +2,17 @@
 
 L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l’archive portable, décompressez son contenu dans un même dossier et ouvrez **HomeConsole.exe**. [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
 
+## Démarrage et arrêt du PC
+
+Dans **Réglages → Interface & son → Apparence**, « Ouvrir HomeConsole à la connexion Windows » lance la console quand votre utilisateur ouvre sa session. Activez « Plein écran à l’ouverture » pour chaque lancement, automatique ou manuel. « Affichage » change immédiatement la fenêtre actuelle. [Réglages Windows](media/demarrage-pc.png)
+
+Dans le **Menu rapide**, choisissez **Éteindre le PC**, puis confirmez. Quittez d’abord le jeu et enregistrez vos documents. Un mouvement de souris fait revenir le pointeur après la navigation à la manette. [Parcours vidéo dans l’interface avec commandes Windows simulées](media/commandes-pc.mp4)
+
 ## Choisir son profil
 
 À la première ouverture, choisissez parmi 33 avatars répartis en cinq collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
 
-Une nouvelle manette ouvre le choix du joueur. Si deux manettes arrivent ensemble, la console pose la question pour chacune. La première prend la navigation hôte. Le panneau **Manettes & navigation** permet de changer d’hôte ou de réattribuer un joueur. À la reconnexion, choisissez le profil pour retrouver ses réglages. [Aperçu des profils](media/profils-en-action.mp4)
+Une nouvelle manette ouvre le choix du joueur avec son numéro et la mention Hôte si elle pilote les menus. [Choix du joueur](media/joueur-hote.png) Si deux manettes arrivent ensemble, la console pose la question pour chacune. La première prend la navigation hôte. Le panneau **Manettes & navigation** permet de changer d’hôte ou de réattribuer un joueur. À la reconnexion, choisissez le profil pour retrouver ses réglages. [Aperçu des profils](media/profils-en-action.mp4)
 
 ## Steam et jeux PC
 
@@ -18,7 +24,7 @@ Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. HomeCo
 
 Le catalogue contient neuf profils sur PC et dans le navigateur. Les mises à jour ajoutent les entrées manquantes et conservent vos chemins, arguments et extensions. [Catalogue des émulateurs](media/catalogue-emulateurs.png)
 
-Dans **Réglages → Émulateurs**, choisissez l’exécutable installé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
+Dans **Réglages → Émulateurs**, choisissez l’exécutable installé. L’application vérifie les fichiers à l’ouverture du catalogue et au retour dans la fenêtre. « Chemin introuvable » permet de repérer un exécutable déplacé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
 
 | Système | Profil | Fichier ou titre à sélectionner |
 | --- | --- | --- |
@@ -38,6 +44,8 @@ Deux programmes originaux ont été exécutés sous Linux par le lanceur Rust. D
 
 Le mode « reconnaître à la connexion » utilise les identifiants constructeur et produit quand une seule entrée correspond. Si Windows omet ces identifiants, si plusieurs exemplaires correspondent ou si l’association automatique a été désactivée, choisissez l’entrée numérotée. Cette sélection matérielle vaut pour la connexion en cours. Le choix du mode virtuel est mémorisé avec les réglages du joueur.
 
-Au lancement, HomeConsole crée la sortie Xbox 360 avant de démarrer le jeu. Le lecteur natif continue à transmettre les boutons, gâchettes et sticks en arrière-plan. La calibration du stick de navigation et le mapping du joueur sont appliqués. Les vibrations demandées par le jeu suivent le réglage d’intensité si le pilote de la source expose ses moteurs. En cas de déconnexion, la sortie correspondante est retirée. La fin de session libère les sorties restantes.
+Au lancement, HomeConsole crée la sortie Xbox 360 avant de démarrer le jeu. Le lecteur natif continue à transmettre les boutons, gâchettes et sticks en arrière-plan. La calibration du stick de navigation et le mapping du joueur sont appliqués. Les vibrations demandées par le jeu suivent le réglage d’intensité si le pilote de la source expose ses moteurs. En cas de coupure, la sortie reste à sa place avec ses boutons et axes au repos. Une entrée reconnue sans ambiguïté peut la reprendre automatiquement. Pour choisir explicitement la place sur la manette reconnectée, maintenez Partager / Sélection et une direction pendant au moins une seconde, puis relâchez les deux. Les directions sont haut pour J1, droite pour J2, bas pour J3 et gauche pour J4. La fin de session libère les sorties restantes.
 
 Dans les réglages d’entrée du jeu, de Steam Input ou de l’émulateur, choisissez la manette Xbox virtuelle. La manette physique peut aussi rester visible. En cas de double commande, affectez uniquement la sortie virtuelle au joueur. Les titres qui choisissent automatiquement le premier périphérique peuvent nécessiter un masquage de la manette physique côté Windows. Les gâchettes adaptatives, le pavé tactile et le gyroscope PlayStation sortent du format Xbox 360.
+
+Dans **Manettes & navigation → Joueur → Couleur du joueur**, la couleur est aussi envoyée à la barre lumineuse associée des DualShock 4, DualSense et DualSense Edge Sony, en USB ou en Bluetooth. Choisissez la connexion matérielle si plusieurs périphériques correspondent.

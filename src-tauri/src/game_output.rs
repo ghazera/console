@@ -5,6 +5,8 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub struct Route {
     pub source: u64,
+    pub player: u8,
+    pub auto_reconnect: bool,
     pub rumble_gain: f32,
     pub buttons: [usize; 17],
     pub axis_x: usize,
@@ -28,7 +30,7 @@ impl Route {
             }
             used[source] = true;
         }
-        if !(0.0..=1.0).contains(&self.rumble_gain)
+        if !(1..=4).contains(&self.player) || !(0.0..=1.0).contains(&self.rumble_gain)
             || self.axis_x >= 4
             || self.axis_y >= 4
             || self.axis_x == self.axis_y
@@ -87,7 +89,7 @@ mod tests {
     #[test]
     fn game_axes_preserve_neutral_calibrate_swap_and_invert() {
         let mut route = Route {
-            source: 1,
+            source: 1, player: 1, auto_reconnect: true,
             rumble_gain: 0.5,
             buttons: std::array::from_fn(|i| i),
             axis_x: 1,

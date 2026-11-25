@@ -1,3 +1,4 @@
+import { ShutdownControl } from "./components/DesktopSettings";
 import { useLaunchPending } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
 import { startDiscovery } from "./nativeControllers";
@@ -384,6 +385,9 @@ export default function App() {
   const [shellPrepared, setShellPrepared] = useState(false);
   const prepareShell = useCallback(() => setShellPrepared(true), []);
   const finishBoot = useCallback(() => setBooted(true), []);
+  const seatState = useControllers();
+  const promptPad = profileOverlay === "boot" ? seatState.pads.find(p => p.connected) :
+    seatState.pads.find(p => p.connected && p.index === profileOverlay);
   const padInput = !["keyboard", "mouse"].includes(source);
   return (
     <FocusScope id="shell" priority={-10} className="app">
@@ -538,6 +542,7 @@ export default function App() {
         <Suspense fallback={null}><ProfileSelect
           key={String(profileOverlay)}
           profiles={lib.profiles}
+          seat={promptPad && {player:promptPad.player, host:seatState.host === promptPad.index || seatState.host === null, color:promptPad.config.color}}
           title={
             typeof profileOverlay === "number"
               ? `Joueur ${controllers.get().pads.find(p=>p.connected && p.index===profileOverlay)?.player ?? profileOverlay+1} · Choisir un profil`
@@ -612,6 +617,7 @@ export default function App() {
             >
               Changer de profil <IconArrow size={18} />
             </button>
+            {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>
             Revenir à HomeConsole

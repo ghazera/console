@@ -62,7 +62,7 @@ pub fn start(app: AppHandle) {
             }
             #[cfg(windows)]
             if report_at.elapsed() >= std::time::Duration::from_millis(4) {
-                outputs.update(&gilrs,&id_map,|message| { let _ = app.emit("controller-output-error",message); });
+                outputs.update(&mut gilrs,&id_map,next_id-1,|message| { let _ = app.emit("controller-output-error",message); });
                 report_at = std::time::Instant::now();
             }
             if sampled.elapsed() >= std::time::Duration::from_secs(5) {
@@ -87,6 +87,8 @@ pub fn start(app: AppHandle) {
                         }
                         EventType::Disconnected => {
                             let gid = id_map.remove(&id).unwrap_or(0);
+                            #[cfg(windows)]
+                            outputs.disconnected(gid,next_id-1,|message| {let _ = app.emit("controller-output-error",message);});
                             if let Ok(mut map) = connected_clone.lock() {
                                 map.remove(&gid);
                             }

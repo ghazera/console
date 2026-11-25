@@ -76,6 +76,8 @@ export function NativeControllerPower({
           }
         />
       )}
+      {controller?.config.virtualXbox && <p>En cas de coupure en jeu, votre place J{controller.player} reste réservée.
+        Pour la reprendre avec cette manette, maintenez une seconde Partager / Sélection et la flèche {["haut","droite","bas","gauche"][controller.player-1]}.</p>}
       {controller?.gameSource !== undefined &&
         !pads.some((p) => p.id === controller.gameSource) && (
           <p role="status">

@@ -65,7 +65,7 @@ export function ControllerLed({ controller }: { controller?: Controller }) {
     <section>
       <h3>Barre lumineuse</h3>
       <p>
-        DualShock 4 USB/Bluetooth et DualSense USB sous Windows. La couleur du
+        DualShock 4, DualSense et DualSense Edge en USB ou Bluetooth sous Windows. La couleur du
         joueur reste indépendante.
       </p>
       {isTauri && (
@@ -76,8 +76,7 @@ export function ControllerLed({ controller }: { controller?: Controller }) {
       {error && <p role="alert">{error}</p>}
       {!devices.some((d) => d.led) && (
         <p>
-          Aucune barre compatible détectée. Xbox et DualSense Bluetooth ne sont
-          pas pris en charge ici.
+          Aucune barre lumineuse compatible détectée.
         </p>
       )}
       {devices

@@ -1,3 +1,5 @@
+import { AvatarMark } from "./PlayerAvatar";
+import { avatarGradient } from "../avatars";
 import { inputPads } from "../inputPads";
 import { playRumble } from "../rumble";
 import { setControllerColor } from "../controllerColor";
@@ -303,8 +305,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                         value: p.id,
                         label: p.name,
                         visual: (
-                          <span className="profile-choice-avatar">
-                            {p.name[0]}
+                          <span className="profile-choice-avatar" style={{background:avatarGradient(p.avatar)}}>
+                            <AvatarMark value={p.avatar} name={p.name}/>
                           </span>
                         ),
                       })),
@@ -313,6 +315,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   />
                   <SettingChoice
                     label="Couleur du joueur"
+                    note={c.ledPath ? "Cette couleur commande aussi la barre lumineuse de la manette associée."
+                      : "La couleur est mémorisée pour ce joueur. Associez sa barre lumineuse dans Connexion matérielle pour l’appliquer à la manette."}
                     value={c.config.color}
                     options={(colors.some(([value]) => value === c.config.color)
                       ? colors

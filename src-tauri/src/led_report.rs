@@ -12,8 +12,8 @@ pub fn color_report(product: u16, rgb: [u8; 3]) -> Result<Vec<u8>, String> {
     }
 }
 
-pub fn supports(product: u16, bluetooth: bool) -> bool {
-    matches!(product, 0x05c4 | 0x09cc) || (!bluetooth && matches!(product, 0x0ce6 | 0x0df2))
+pub fn supports(product: u16, _bluetooth: bool) -> bool {
+    matches!(product, 0x05c4 | 0x09cc | 0x0ce6 | 0x0df2)
 }
 
 // HIDP output prefix 0xa2 is included in the Bluetooth CRC but not sent in the report.
@@ -24,6 +24,22 @@ fn seal_bluetooth(report: &mut [u8]) {
         for _ in 0..8 { crc = (crc >> 1) ^ (0xedb8_8320 & (0u32.wrapping_sub(crc & 1))); }
     }
     report[74..78].copy_from_slice(&(!crc).to_le_bytes());
+}
+
+// Output report 0x31 shares the 47-byte common payload with USB, at byte 3.
+pub fn dualsense_bt_light(sequence: u8, color: Option<[u8; 3]>) -> Vec<u8> {
+    let mut report = vec![0; 78];
+    report[..3].copy_from_slice(&[0x31, (sequence & 15) << 4, 0x10]);
+    if let Some(rgb) = color {
+        report[4] = 0x04;
+        report[47..50].copy_from_slice(&rgb);
+    } else {
+        // Release the controller's Bluetooth startup light animation.
+        report[41] = 0x02;
+        report[44] = 0x02;
+    }
+    seal_bluetooth(&mut report);
+    report
 }
 
 pub fn light_report(product:u16, bluetooth:bool, rgb:[u8;3]) -> Result<Vec<u8>,String> {

@@ -3393,3 +3393,14 @@ html[data-gaming="true"] :is(.hero-stage, .hero-portrait, .cover, .settings-sect
   .profile-editor-modal .panel-actions {margin-top:.65rem; padding-top:.65rem;}
   .avatar-browser {gap:.65rem;}
 }
+
+html[data-pad-cursor="hidden"], html[data-pad-cursor="hidden"] * { cursor: none !important; }
+.emulator-card .emu-path-state[data-state="found"] { color: var(--accent); }
+.emulator-card .emu-path-state[data-state="missing"] { color: #ffae9d; }
+.profile-seat {display:flex;align-items:center;gap:.8rem;width:max-content;border-inline-start:.32rem solid;padding:.35rem .9rem;margin:0 auto .85rem;background:#ffffff0c;border-radius:.35rem;}
+.profile-seat strong {font-size:1.25rem;}
+.profile-seat span {color:var(--accent);}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="reduced"]):not([data-effects="off"]) .profile-seat {animation:seat-arrive .32s ease-out both;}
+}
+@keyframes seat-arrive {from {opacity:0;transform:translateY(.5rem);} to {opacity:1;transform:translateY(0);}}

@@ -61,6 +61,7 @@ export function useConsoleInput() {
       fired = 0;
     let eraseSince = 0,
       eraseFired = 0;
+    const activeSticks = new Set<number>();
     const previousButtons = new Map<number, Set<number>>();
     const inputPreferences = () => ({
       ...preferences.get(),
@@ -70,6 +71,7 @@ export function useConsoleInput() {
         ?.config,
     });
     const emit = (action: NavAction, name: string) => {
+      document.documentElement.dataset.padCursor = "hidden";
       const kind = detectPadKind(name);
       setSource(kind);
       setPadKind(kind);
@@ -148,6 +150,18 @@ export function useConsoleInput() {
         if (!controllers.get().pads.some(c=>c.connected && c.index===candidate.index && c.name===candidate.id))
           previousButtons.set(candidate.index,new Set(candidate.buttons.flatMap((b,i)=>b.pressed?[i]:[])));
       }
+      // Include tester inputs and unmapped buttons without treating idle polling as control.
+      for (const pad of pads) {
+        const moved = pad.axes.some(value => Math.abs(value) > .35);
+        if ((moved && !activeSticks.has(pad.index)) || pad.buttons.some((button,i) =>
+            button.pressed && !previousButtons.get(pad.index)?.has(i))) {
+          document.documentElement.dataset.padCursor = "hidden";
+        }
+        if (moved) activeSticks.add(pad.index);
+        else activeSticks.delete(pad.index);
+      }
+      for (const index of activeSticks)
+        if (!pads.some(pad => pad.index === index)) activeSticks.delete(index);
       controllers.sync(pads);
       let pairingConsumed = false;
       for (const candidate of pads) {
@@ -233,6 +247,7 @@ export function useConsoleInput() {
             top: (pad.axes[p.scrollAxis] ?? 0) * 16,
             behavior: "instant",
           });
+          document.documentElement.dataset.padCursor = "hidden";
           setSource(detectPadKind(pad.id));
         }
       }
@@ -287,7 +302,11 @@ export function useConsoleInput() {
         if (!e.repeat || directions.includes(action)) navBus.dispatch(action);
       }
     };
-    const mouse = () => setSource("mouse");
+    const mouse = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      delete document.documentElement.dataset.padCursor;
+      setSource("mouse");
+    };
     const blur = () => {
       held = null;
 
@@ -307,6 +326,7 @@ export function useConsoleInput() {
     window.addEventListener("blur", blur);
     return () => {
       disposed = true;
+      delete document.documentElement.dataset.padCursor;
       clearPadEvents();
       cancelAnimationFrame(frame);
       clearTimeout(sleepTimer);

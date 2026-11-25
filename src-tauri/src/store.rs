@@ -19,13 +19,15 @@ pub struct LibraryData {
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Settings {
     #[serde(default)]
+    pub start_fullscreen: bool,
+    #[serde(default)]
     pub rawg_api_key: Option<String>,
     #[serde(default = "default_sound")]
     pub sound_enabled: bool,
 }
 
 impl Default for Settings {
-    fn default() -> Self { Self { rawg_api_key: None, sound_enabled: true } }
+    fn default() -> Self { Self { start_fullscreen: false, rawg_api_key: None, sound_enabled: true } }
 }
 
 fn default_sound() -> bool {

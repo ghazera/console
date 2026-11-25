@@ -40,12 +40,20 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     [deleting, setDeleting] = useState<string | null>(null);
   const [portrait,setPortrait]=useState<Profile|null>(null);
   const prefs = usePreferences();
-  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  const [paths, setPaths] = useState<Awaited<ReturnType<typeof api.emulatorPaths>>>({});
   useEffect(() => {
-    const changed = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
-  }, []);
+    if (section !== 3 || !isTauri) return;
+    let generation = 0;
+    const check = () => {
+      const request = ++generation;
+      void api.emulatorPaths().then(value => {
+        if (request === generation) setPaths(value ?? {});
+      }).catch(() => { if (request === generation) setPaths({}); });
+    };
+    check();
+    window.addEventListener("focus", check);
+    return () => { generation++; window.removeEventListener("focus", check); };
+  }, [section, ctx.emulators]);
   const [previewBoot, setPreviewBoot] = useState(false);
   const row = (
     label: string,
@@ -131,10 +139,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               ))}
             </>
           )}
-          {section === 1 && <InterfaceSettings ctx={ctx} fullscreen={fullscreen} onBoot={()=>setPreviewBoot(true)} onFullscreen={()=>{
-            const action=document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-            action.catch(()=>toast.error('Le plein écran n’est pas disponible dans cette fenêtre.'));
-          }}/>}
+          {section === 1 && <InterfaceSettings ctx={ctx} onBoot={()=>setPreviewBoot(true)}/>}
           {section === 2 && (
             <>
               <ControllerManager ctx={ctx} />
@@ -169,7 +174,10 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                   <button key={e.id} className="emulator-card" onClick={() => setEditing(e)}>
                     <small>{emulatorPresets.find(p => p.id === e.id)?.system ?? "Émulateur personnalisé"}</small>
                     <strong>{e.name}</strong>
-                    <span title={e.exe_path}>{e.exe_path || "Chemin à renseigner"}</span>
+                    <span className="emu-path-state" data-state={paths[e.id]}>{!e.exe_path ? "À configurer" :
+                      ({found:"Exécutable trouvé", missing:"Chemin introuvable", unavailable:"Chemin inaccessible",unset:"À configurer"}[paths[e.id]]
+                        ?? (isTauri ? "État indisponible" : "Chemin enregistré"))}</span>
+                    {e.exe_path && <span title={e.exe_path}>{e.exe_path}</span>}
                     <b>Configurer <IconArrow size={13}/></b>
                   </button>
                 ))}

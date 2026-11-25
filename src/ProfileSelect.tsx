@@ -9,6 +9,7 @@ import { toast } from "./toast";
 
 interface Props {
   profiles: Profile[];
+  seat?: {player:number;host:boolean;color:string};
   title: string;
   subtitle: string;
   onSelect: (id: string) => Promise<void>;
@@ -17,6 +18,7 @@ interface Props {
 }
 export function ProfileSelect({
   profiles,
+  seat,
   title,
   subtitle,
   onSelect,
@@ -59,7 +61,10 @@ export function ProfileSelect({
         }
       }}
     >
-      <p className="profile-kicker">{subtitle}</p>
+      {seat && <div className="profile-seat" style={{borderColor:seat.color}}>
+        <strong>Joueur {seat.player}</strong>{seat.host && <span>Hôte</span>}
+      </div>}
+      {subtitle && <p className="profile-kicker">{subtitle}</p>}
       {mode === "grid" && (
         <div className={`profile-grid ${busy ? "busy" : ""}`}>
           {profiles.map((p) => (

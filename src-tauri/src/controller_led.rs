@@ -79,6 +79,18 @@ pub fn led_devices() -> Result<Vec<LedDevice>, String> {
 pub fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String> {
     #[cfg(windows)] {
         let (device,product,bt)=open(&path)?;
+        if bt && matches!(product, 0x0ce6 | 0x0df2) {
+            use std::sync::{Mutex, OnceLock};
+            static SEQUENCES: OnceLock<Mutex<std::collections::HashMap<String, u8>>> = OnceLock::new();
+            let mut sequences = SEQUENCES.get_or_init(Default::default).lock().map_err(|e| e.to_string())?;
+            let seq = sequences.entry(path).or_default();
+            for color in [None, Some(rgb)] {
+                let report = crate::led_report::dualsense_bt_light(*seq, color);
+                *seq = (*seq + 1) & 15;
+                write(&device, &report)?;
+            }
+            return Ok(());
+        }
         write(&device,&crate::led_report::light_report(product,bt,rgb)?)
     }
     #[cfg(not(windows))] { let _=(path,rgb); Err("Sortie HID disponible sous Windows.".into()) }

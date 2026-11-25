@@ -77,6 +77,8 @@ export async function gameControllerRoutes(
     }
     return {
       source,
+      player: p.player,
+      autoReconnect: !config.disableAutoAssociation && p.gameSource === undefined,
       buttons,
       rumbleGain: config.vibration ? config.rumbleStrength / 100 : 0,
       axisX: config.axisX,

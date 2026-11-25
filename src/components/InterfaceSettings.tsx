@@ -1,3 +1,4 @@
+import { DesktopDisplay } from "./DesktopSettings";
 import { useState } from "react";
 import type { AppCtx } from "../ctx";
 import { preferences, usePreferences, type Preferences } from "../preferences";
@@ -12,13 +13,9 @@ import { AudioOutputSettings } from "./AudioOutputSettings";
 import { saverThemes } from "../saverThemes";
 export function InterfaceSettings({
   ctx,
-  fullscreen,
-  onFullscreen,
   onBoot,
 }: {
   ctx: AppCtx;
-  fullscreen: boolean;
-  onFullscreen: () => void;
   onBoot: () => void;
 }) {
   const p = usePreferences();
@@ -79,11 +76,7 @@ export function InterfaceSettings({
               "Selon le système",
             )}
             {toggle("Éclairage d’ambiance", "effects", "Activé", "Discret")}
-            <SettingRow
-              label="Affichage"
-              value={fullscreen ? "Quitter le plein écran" : "Plein écran"}
-              onClick={onFullscreen}
-            />
+            <DesktopDisplay />
           </>
         )}
         {section === 1 && (

@@ -1,3 +1,5 @@
+#[path = "../../src-tauri/src/reconnect.rs"]
+pub mod reconnect;
 #[path = "../../src-tauri/src/steam_library.rs"]
 pub mod steam_library;
 #[path = "../../src-tauri/src/game_output.rs"]
@@ -128,8 +130,8 @@ fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
         let usb=led_report::rumble_report(pid,false,128,64).unwrap();
         assert_eq!(usb.len(),32);assert_eq!(usb[1],1);assert_eq!(&usb[4..6],&[64,128]);
     }
-    assert!(!led_report::supports(0x0ce6,true));assert!(led_report::supports(0x0ce6,false));
-    assert!(led_report::light_report(0x0ce6,true,[0;3]).is_err());
+    assert!(led_report::supports(0x0ce6,true));assert!(led_report::supports(0x0ce6,false));
+
     assert!(led_report::rumble_report(0x0ce6,false,0,0).is_err());
 }
 
@@ -191,4 +193,19 @@ fn incomplete_emulator_catalog_preserves_users_entries_on_each_load() {
     }
     std::fs::remove_file(path.with_extension("backup.json")).unwrap();
     std::fs::remove_file(path).unwrap();
+}
+
+
+#[test]
+fn dualsense_bluetooth_releases_startup_and_addresses_only_the_lightbar() {
+    assert!(led_report::supports(0x0df2,true));
+    let setup = led_report::dualsense_bt_light(14, None);
+    assert_eq!(&setup[..3], &[0x31, 0xe0, 0x10]);
+    assert_eq!((setup[41], setup[44]), (2, 2));
+    let rgb = led_report::dualsense_bt_light(15, Some([1,2,3]));
+    assert_eq!(rgb.len(), 78);
+    assert_eq!(rgb[4], 4);
+    assert_eq!(&rgb[47..50], &[1,2,3]);
+    assert_eq!(u32::from_le_bytes(rgb[74..].try_into().unwrap()), 0x2b1560f1);
+    assert_eq!(led_report::dualsense_bt_light(16,None)[1],0);
 }

@@ -55,7 +55,19 @@ async function browserStore<T>(fn: () => T, persist = true): Promise<T> {
   return structuredClone(result);
 }
 
+export interface DesktopOptions {
+  windows: boolean;
+  startup: boolean | null;
+  fullscreen: boolean;
+  startFullscreen: boolean;
+}
 export const api = {
+  desktopOptions: () => invoke<DesktopOptions>("desktop_options"),
+  setWindowsStartup: (enabled: boolean) => invoke<void>("set_windows_startup", {enabled}),
+  setStartFullscreen: (enabled: boolean) => invoke<void>("set_start_fullscreen", {enabled}),
+  setFullscreenNow: (enabled: boolean) => invoke<void>("set_fullscreen_now", {enabled}),
+  shutdownPC: () => invoke<void>("shutdown_pc"),
+  emulatorPaths: () => invoke<Record<string, "unset" | "found" | "missing" | "unavailable">>("emulator_paths"),
   nativeGamepads: () => isTauri ? invoke<NativeGamepad[]>('get_native_gamepads') : Promise.resolve([]),
   getLibrary: () =>
     isTauri
@@ -170,7 +182,7 @@ export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const blocking = !["get_running", "get_library", "get_native_gamepads", "rumble_controller", "controller_devices", "set_controller_led"].includes(command);
+  const blocking = !["desktop_options", "emulator_paths", "get_running", "get_library", "get_native_gamepads", "rumble_controller", "controller_devices", "set_controller_led"].includes(command);
   if (blocking) idle.pending++;
   try { return await tauriInvoke<T>(command, args); }
   finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }

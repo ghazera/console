@@ -19,7 +19,11 @@ impl OutputBus {
             return Err("Quatre sorties Xbox maximum.".into());
         }
         let mut ids = std::collections::HashSet::new();
+        let mut seats = std::collections::HashSet::new();
         for route in &routes {
+            if !seats.insert(route.player) {
+                return Err("Deux sorties utilisent le même joueur.".into());
+            }
             route.validate()?;
             if !ids.insert(route.source) {
                 return Err("Deux joueurs utilisent la même entrée native.".into());
@@ -43,19 +47,65 @@ impl OutputBus {
 #[cfg(windows)]
 pub mod windows {
     use super::*;
+    use crate::reconnect::{Candidate, Hardware, replacement};
     use gilrs::{
         Axis, Button, GamepadId, Gilrs,
         ff::{BaseEffect, BaseEffectType, Effect, EffectBuilder},
     };
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
+    use std::time::Instant;
+    fn hardware(pad: &gilrs::Gamepad) -> Hardware {
+        pad.vendor_id().zip(pad.product_id())
+    }
+    fn claim(pad: &gilrs::Gamepad) -> Option<u8> {
+        if !pad.is_pressed(Button::Select) {
+            return None;
+        }
+        let directions = [
+            Button::DPadUp,
+            Button::DPadRight,
+            Button::DPadDown,
+            Button::DPadLeft,
+        ];
+        let mut pressed = directions
+            .iter()
+            .enumerate()
+            .filter(|(_, button)| pad.is_pressed(**button));
+        let seat = pressed.next()?.0 as u8 + 1;
+        pressed.next().is_none().then_some(seat)
+    }
     use vigem_client::{Client, TargetId, XGamepad, Xbox360Wired};
 
     struct Output {
         route: Route,
-        source: GamepadId,
+        source: Option<GamepadId>,
+        hardware: Hardware,
+        choice: Option<(u64, bool, Instant)>,
+        wait_release: bool,
         target: Xbox360Wired<Client>,
         last: Option<XGamepad>,
         feedback: Option<Feedback>,
+    }
+
+    impl Output {
+        fn disconnect(&mut self, last_connection: u64, error: &mut impl FnMut(String)) -> bool {
+            self.source = None;
+            // An already connected controller must never silently take this seat.
+            self.route.source = last_connection;
+            self.feedback = None;
+            self.choice = None;
+            let neutral = XGamepad::default();
+            if let Err(e) = self.target.update(&neutral) {
+                error(format!("Sortie Xbox interrompue : {e}"));
+                return false;
+            }
+            self.last = Some(neutral);
+            error(format!(
+                "Joueur {} déconnecté. Sa place est réservée.",
+                self.route.player
+            ));
+            true
+        }
     }
 
     struct Feedback {
@@ -129,6 +179,8 @@ pub mod windows {
     #[derive(Default)]
     pub struct Outputs {
         pads: Vec<Output>,
+        scanned: Option<Instant>,
+        observed_connection: u64,
         lifetime: Weak<()>,
     }
 
@@ -175,8 +227,23 @@ pub mod windows {
                     None
                 };
                 pads.push(Output {
-                    route: route.clone(),
-                    source,
+                    route: {
+                        let mut saved = route.clone();
+                        let model = hardware(&input.gamepad(source));
+                        if input
+                            .gamepads()
+                            .filter(|(_, pad)| hardware(pad) == model)
+                            .count()
+                            != 1
+                        {
+                            saved.auto_reconnect = false;
+                        }
+                        saved
+                    },
+                    source: Some(source),
+                    hardware: hardware(&input.gamepad(source)),
+                    choice: None,
+                    wait_release: false,
                     target,
                     last: None,
                     feedback,
@@ -187,21 +254,152 @@ pub mod windows {
             Ok(())
         }
 
+        fn reconnect(
+            &mut self,
+            input: &mut Gilrs,
+            ids: &HashMap<GamepadId, u64>,
+            error: &mut impl FnMut(String),
+        ) {
+            let occupied: HashSet<_> = self
+                .pads
+                .iter()
+                .filter_map(|p| p.source.map(|_| p.route.source))
+                .collect();
+            let mut devices: Vec<_> = input
+                .gamepads()
+                .filter_map(|(id, pad)| {
+                    let native = *ids.get(&id)?;
+                    let seat = claim(&pad).filter(|seat| {
+                        // A virtual output can echo another player's remapped buttons.
+                        let mask = 0x20 | [1, 8, 2, 4][(*seat - 1) as usize];
+                        !self
+                            .pads
+                            .iter()
+                            .filter_map(|p| p.last)
+                            .any(|r| r.buttons.raw & mask == mask)
+                    });
+                    Some(Candidate {
+                        id: native,
+                        hardware: hardware(&pad),
+                        claim: seat,
+                        occupied: occupied.contains(&native),
+                    })
+                })
+                .collect();
+            let now = Instant::now();
+            for out in &mut self.pads {
+                if devices
+                    .iter()
+                    .filter(|d| d.hardware == out.hardware)
+                    .count()
+                    > 1
+                {
+                    out.route.auto_reconnect = false;
+                }
+                if out.source.is_some() {
+                    continue;
+                }
+                let Some((candidate, manual)) = replacement(
+                    &devices,
+                    out.route.source,
+                    out.hardware,
+                    out.route.auto_reconnect,
+                    out.route.player,
+                ) else {
+                    out.choice = None;
+                    continue;
+                };
+                if out
+                    .choice
+                    .is_none_or(|(id, was_manual, _)| id != candidate || was_manual != manual)
+                {
+                    out.choice = Some((candidate, manual, now));
+                    continue;
+                }
+                if out
+                    .choice
+                    .is_none_or(|(_, _, start)| start.elapsed() < Duration::from_secs(1))
+                {
+                    continue;
+                }
+                let Some((&id, _)) = ids.iter().find(|(_, n)| **n == candidate) else {
+                    continue;
+                };
+                out.route.source = candidate;
+                out.source = Some(id);
+                out.hardware = hardware(&input.gamepad(id));
+                out.wait_release = manual;
+                out.choice = None;
+                if let Some(d) = devices.iter_mut().find(|d| d.id == candidate) {
+                    d.occupied = true;
+                }
+                if out.route.rumble_gain > 0. && input.gamepad(id).is_ff_supported() {
+                    match Feedback::new(input, id, &mut out.target, out.route.rumble_gain) {
+                        Ok(feedback) => out.feedback = Some(feedback),
+                        Err(e) => error(format!("Vibration indisponible après reconnexion : {e}")),
+                    }
+                }
+            }
+        }
+
+        pub fn disconnected(
+            &mut self,
+            gid: u64,
+            last_connection: u64,
+            mut error: impl FnMut(String),
+        ) {
+            self.pads.retain_mut(|out| {
+                out.source.is_none()
+                    || out.route.source != gid
+                    || out.disconnect(last_connection, &mut error)
+            });
+        }
+
         pub fn update(
             &mut self,
-            input: &Gilrs,
+            input: &mut Gilrs,
             ids: &HashMap<GamepadId, u64>,
+            last_connection: u64,
             mut error: impl FnMut(String),
         ) {
             if self.lifetime.upgrade().is_none() {
                 self.pads.clear();
                 return;
             }
+            if self.pads.is_empty() {
+                return;
+            }
+            let check_waiting = self.pads.iter().any(|o| o.source.is_none())
+                && self
+                    .scanned
+                    .is_none_or(|t| t.elapsed() >= Duration::from_millis(100));
+            if self.observed_connection != last_connection || check_waiting {
+                self.reconnect(input, ids, &mut error);
+                self.observed_connection = last_connection;
+                self.scanned = Some(Instant::now());
+            }
             self.pads.retain_mut(|out| {
-                let pad = input.gamepad(out.source);
-                if !pad.is_connected() || ids.get(&out.source) != Some(&out.route.source) {
-                    error("Manette déconnectée. Sa sortie Xbox a été retirée.".into());
-                    return false;
+                let Some(source) = out.source else {
+                    return true;
+                };
+                let pad = input.gamepad(source);
+                if !pad.is_connected() || ids.get(&source) != Some(&out.route.source) {
+                    return out.disconnect(last_connection, &mut error);
+                }
+                if out.wait_release {
+                    if pad.is_pressed(Button::Select)
+                        || [
+                            Button::DPadUp,
+                            Button::DPadRight,
+                            Button::DPadDown,
+                            Button::DPadLeft,
+                        ]
+                        .iter()
+                        .any(|b| pad.is_pressed(*b))
+                    {
+                        return true;
+                    }
+                    out.wait_release = false;
                 }
                 use Button::*;
                 let values = [

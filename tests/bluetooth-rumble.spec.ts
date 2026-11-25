@@ -1,6 +1,20 @@
 import {test,expect,type Page} from '@playwright/test';
 test.use({video:{mode:'on',size:{width:1280,height:720}}});
-async function tap(page:Page,i:number){await page.evaluate(async i=>{const b=(window as any).pad.buttons[i];b.pressed=true;b.value=1;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);b.pressed=false;b.value=0;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);},i);}
+async function tap(page:Page,index:number) {
+  await page.evaluate(async index => {
+    const button = (window as any).pad.buttons[index];
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    await frame();
+    button.pressed = true;
+    button.value = 1;
+    // Give the input loop exactly one sample. A second sample can legitimately
+    // repeat a direction if software-rendered frames take longer than the repeat delay.
+    await frame();
+    button.pressed = false;
+    button.value = 0;
+    await frame();
+  },index);
+}
 async function settings(page:Page,native:boolean){
   await page.addInitScript(native=>{
     const w=window as any;w.effects=[];w.nativePulses=[];w.leds=[];

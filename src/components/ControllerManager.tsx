@@ -316,7 +316,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   <SettingChoice
                     label="Couleur du joueur"
                     note={c.ledPath ? "Cette couleur commande aussi la barre lumineuse de la manette associée."
-                      : "La couleur est mémorisée pour ce joueur. Associez sa barre lumineuse dans Connexion matérielle pour l’appliquer à la manette."}
+                      : "La couleur est mémorisée pour ce joueur. Associez une barre lumineuse compatible pour l’appliquer à la manette."}
                     value={c.config.color}
                     options={(colors.some(([value]) => value === c.config.color)
                       ? colors

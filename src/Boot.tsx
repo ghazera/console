@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
 import { usePreferences } from "./preferences";
-import { sfx } from "./sfx";
-import { BOOT_DURATION } from "./bootSound";
-import { BootSculpture } from "./components/BootSculpture";
+import { bootScore } from "./bootScore";
+import { BootCinematic } from "./components/BootCinematic";
 import { prepareConsole } from "./bootPreparation";
 import "./boot.css";
 
@@ -27,7 +26,7 @@ export function Boot({
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
-  const still = prefs.reducedMotion || reduced;
+  const still = prefs.reducedMotion || reduced || !prefs.effects;
   const [started] = useState(() => performance.now());
   const [phase, setPhase] = useState<"intro" | "preparing">("intro");
   const [attempt, setAttempt] = useState(0),
@@ -43,16 +42,15 @@ export function Boot({
   }, []);
   useEffect(() => {
     navBus.lock();
-    const timer = setTimeout(() => setPhase("preparing"), BOOT_DURATION);
+    const timer = setTimeout(
+      () => setPhase("preparing"),
+      Math.max(0, started + bootScore.duration * 1000 - performance.now()),
+    );
     return () => {
       clearTimeout(timer);
       navBus.unlock();
     };
-  }, []);
-  useEffect(() => {
-    if (ready && soundEnabled && phase === "intro")
-      return sfx.boot((performance.now() - started) / 1000);
-  }, [ready, soundEnabled, phase, started]);
+  }, [started]);
   useEffect(() => {
     if (phase !== "preparing") return;
     let alive = true;
@@ -108,13 +106,12 @@ export function Boot({
       }
     >
       <div className="origin-scene" data-phase={leaving ? "leaving" : phase}>
-        <div className="sculpture-depth" aria-hidden="true" />
-        <div className="origin-identity">
-          <BootSculpture started={started} still={still} />
-          <div className="origin-wordmark">
-            home<span>console</span>
-          </div>
-        </div>
+        <BootCinematic
+          started={started}
+          still={still}
+          playing={phase === "intro"}
+          volume={ready && soundEnabled ? prefs.volume / 100 : 0}
+        />
         <div className="origin-preparation" aria-live="polite">
           {phase !== "intro" && (
             <>

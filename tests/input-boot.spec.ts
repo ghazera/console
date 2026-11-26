@@ -243,16 +243,11 @@ test("boot completes without skipping, replay follows sound settings, and suspen
   test.setTimeout(65000);
   await page.addInitScript(() => {
     (window as any).audioStarts = 0;
-    const create = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function () {
-      const osc = create.call(this),
-        start = osc.start.bind(osc);
-      osc.start = (at?: number) => {
+    document.addEventListener('playing', event => {
+      const el = event.target;
+      if(el instanceof HTMLMediaElement && el.closest('.boot-cinematic') && !el.muted && el.volume>0)
         (window as any).audioStarts++;
-        start(at);
-      };
-      return osc;
-    };
+    },true);
   });
   await page.goto("/");
   await expect(page.locator(".boot-sequence")).toBeVisible();
@@ -264,7 +259,7 @@ test("boot completes without skipping, replay follows sound settings, and suspen
   await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   expect(
     (await page.evaluate(() => (window as any).audioStarts)) - afterIntro,
-  ).toBeLessThan(7);
+  ).toBe(0);
   await page.keyboard.press("q");
   await tabTo(page, "Interface & son");
   await page.keyboard.press("Enter");
@@ -273,7 +268,7 @@ test("boot completes without skipping, replay follows sound settings, and suspen
   await page.keyboard.press("Enter");
   await expect
     .poll(() => page.evaluate(() => (window as any).audioStarts))
-    .toBeGreaterThan(before + 6);
+    .toBeGreaterThan(before);
   await page.keyboard.press("Escape");
   await expect(page.locator(".boot-sequence")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0,{timeout:12000});

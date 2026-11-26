@@ -1,5 +1,6 @@
-/** Original HomeConsole signature: low swell, airy rise, then an open harmonic chord. */
-export const BOOT_DURATION = 5800;
+import { bootScore as cue } from "./bootScore";
+
+/** Original five-second stereo ident. The oscillators and light passes use the same score. */
 export function composeBoot(
   audio: BaseAudioContext,
   destination: AudioNode,
@@ -7,14 +8,14 @@ export function composeBoot(
 ): () => void {
   const now = audio.currentTime;
   const bus = audio.createGain();
-  bus.gain.value = 1.3;
+  bus.gain.value = 2.0;
   bus.connect(destination);
   const sources: AudioScheduledSourceNode[] = [];
   const nodes: AudioNode[] = [bus];
   // Quiet stereo reflections give the chord room without a large impulse asset.
   for (const [seconds, gain, pan] of [
-    [0.17, 0.12, -0.5],
-    [0.29, 0.075, 0.5],
+    [0.143, 0.15, -0.66],
+    [0.251, 0.085, 0.72],
   ]) {
     const delay = audio.createDelay(0.5),
       level = audio.createGain(),
@@ -47,66 +48,90 @@ export function composeBoot(
     nodes.push(gain);
     return { gain, start, end };
   }
-  const tones: [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    OscillatorType,
-  ][] = [
-    // frequency, onset, duration, attack, level, stereo position, waveform
-    [55, 0, 4.9, 1.6, 0.21, 0, "sine"],
-    [110, 0.25, 4.6, 1.6, 0.075, -0.25, "sine"],
-    [164.81, 0.7, 4.35, 1.4, 0.045, 0.25, "triangle"],
-    [220, 2.6, 2.8, 0.1, 0.1, -0.4, "sine"],
-    [329.63, 2.7, 2.75, 0.08, 0.085, 0.4, "sine"],
-    [440, 2.8, 2.6, 0.06, 0.055, -0.15, "sine"],
-    [659.25, 2.9, 2.4, 0.035, 0.035, 0.25, "sine"],
-    [880, 3.0, 2.1, 0.025, 0.016, -0.3, "sine"],
-  ];
-  for (const [hz, at, duration, attack, peak, pan, type] of tones) {
-    if (at + duration <= offset) continue;
-    const osc = audio.createOscillator(),
+  function tone(
+    hz: number,
+    endHz: number,
+    at: number,
+    duration: number,
+    attack: number,
+    peak: number,
+    pan: number,
+    type: OscillatorType = "sine",
+  ) {
+    if (at + duration <= offset) return;
+    const oscillator = audio.createOscillator(),
       stereo = audio.createStereoPanner();
     const { gain, start, end } = envelope(at, duration, attack, peak);
-    osc.type = type;
-    osc.frequency.setValueAtTime(hz * (at < 1 ? 0.985 : 1), start);
-    osc.frequency.exponentialRampToValueAtTime(hz, end);
+    const fraction = Math.max(0, offset - at) / duration;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(
+      hz * Math.pow(endHz / hz, fraction),
+      start,
+    );
+    oscillator.frequency.exponentialRampToValueAtTime(endHz, end);
     stereo.pan.value = pan;
-    osc.connect(gain).connect(stereo).connect(bus);
-    osc.start(start);
-    osc.stop(end);
-    sources.push(osc);
-    nodes.push(osc, stereo);
+    oscillator.connect(gain).connect(stereo).connect(bus);
+    oscillator.start(start);
+    oscillator.stop(end);
+    sources.push(oscillator);
+    nodes.push(oscillator, stereo);
   }
-  if (offset < 3.0) {
-    const buffer = audio.createBuffer(
+
+  // A point of glass wakes up, then three partials pass across the stereo field.
+  tone(1174, 1170, cue.ignition, 0.53, 0.009, 0.058, -0.18);
+  tone(73, 55, 0.02, 2.68, 0.69, 0.17, 0);
+  tone(110, 146.83, 0.38, 2.9, 1.12, 0.077, 0, "triangle");
+  const pitches = [293.66, 440, 659.25];
+  cue.passes.forEach((at, i) => {
+    const pan = [-0.76, 0.68, -0.31][i];
+    tone(pitches[i] * 0.97, pitches[i], at, 0.65, 0.022, 0.096, pan);
+    tone(pitches[i] * 2.71, pitches[i] * 2.68, at, 0.31, 0.007, 0.039, pan);
+  });
+
+  // A filtered air sweep tightens up to the moment the two plates meet.
+  if (offset < cue.lock) {
+    const noise = audio.createBuffer(
       1,
-      Math.ceil(audio.sampleRate * 3.0),
+      Math.ceil(audio.sampleRate * 0.23),
       audio.sampleRate,
     );
-    const data = buffer.getChannelData(0);
+    const samples = noise.getChannelData(0);
     let seed = 417;
-    for (let i = 0; i < data.length; i++) {
+    for (let i = 0; i < samples.length; i++) {
       seed = (seed * 16807) % 2147483647;
-      data[i] = ((seed / 2147483647) * 2 - 1) * 0.4;
+      samples[i] = seed / 1073741824 - 1;
     }
     const source = audio.createBufferSource(),
-      filter = audio.createBiquadFilter();
-    const { gain, start, end } = envelope(0, 3.0, 2.1, 0.075);
-    source.buffer = buffer;
+      filter = audio.createBiquadFilter(),
+      pan = audio.createStereoPanner();
+    const at = 0.35,
+      span = cue.lock - at;
+    const { gain, start, end } = envelope(at, span, span - 0.09, 0.19);
+    const fraction = Math.max(0, offset - at) / span;
+    source.buffer = noise;
+    source.loop = true;
     filter.type = "bandpass";
-    filter.Q.value = 0.6;
-    filter.frequency.setValueAtTime(220 * Math.pow(8, offset / 3.0), start);
-    filter.frequency.exponentialRampToValueAtTime(1760, end);
-    source.connect(filter).connect(gain).connect(bus);
-    source.start(start, offset);
+    filter.Q.value = 1.15;
+    filter.frequency.setValueAtTime(340 * Math.pow(9, fraction), start);
+    filter.frequency.exponentialRampToValueAtTime(3060, end);
+    pan.pan.setValueAtTime(-0.6 + 1.2 * fraction, start);
+    pan.pan.linearRampToValueAtTime(0.6, end);
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start(start);
     source.stop(end);
     sources.push(source);
-    nodes.push(source, filter);
+    nodes.push(source, filter, pan);
   }
+
+  // Body, metallic contact and a resolved D-add9 voicing; the fifth lands with the type.
+  tone(104, 43, cue.lock, 0.61, 0.009, 0.29, 0);
+  tone(1580, 790, cue.lock, 0.125, 0.003, 0.067, 0.1, "triangle");
+  tone(73.42, 73.42, cue.lock, 2.21, 0.045, 0.15, 0);
+  tone(220, 220, cue.lock + 0.014, 1.94, 0.049, 0.115, -0.34);
+  tone(293.66, 293.66, cue.lock + 0.032, 2.03, 0.085, 0.097, 0.24);
+  tone(369.99, 369.99, cue.lock + 0.07, 2.07, 0.12, 0.067, -0.53);
+  tone(659.25, 659.25, cue.reveal, 1.45, 0.035, 0.076, 0.56);
+  tone(880.6, 880, cue.reveal + 0.045, 1.24, 0.019, 0.042, -0.39);
   let disposed = false;
   const disconnect = () => {
     if (disposed) return;

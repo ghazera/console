@@ -35,7 +35,7 @@ Vite utilise le port strict 1420. Sur une installation neuve, vous créez le pre
 
 Dans le clavier visuel, Entrée / A / Croix active la touche sélectionnée ; « Valider » termine la saisie. Entrée depuis le champ de texte valide directement. La saisie physique, le curseur, les sélections, les majuscules, les accents et l’effacement restent disponibles.
 
-Le boot dure 3,4 secondes et peut être passé avec Entrée, A / Croix ou Retour. Réglages → Interface & son → Revoir l’introduction permet de le rejouer. Son et volume suivent les préférences ; le navigateur peut exiger une première interaction pour autoriser l’audio. Aucun son de démarrage n’est joué après la fermeture de l’intro.
+L’introduction dure 5,8 secondes. Les trois passages de lumière, l’assemblage de l’emblème et la signature stéréo sont enregistrés ensemble en 1080p à 60 images/s. La console prépare ensuite la bibliothèque et ouvre les profils. Vous pouvez revoir la séquence dans **Réglages → Interface & son → Apparence → Revoir l’introduction**. Le son suit le volume et la sourdine. Le mode mouvement réduit et la désactivation des effets affichent une image fixe. [Voir l’introduction avec le son](docs/media/intro-signal.mp4)
 
 Les indications suivent la dernière source d’entrée utilisée. Dans Réglages → Manettes & navigation, on peut choisir une manette prioritaire et régler la zone morte, la répétition, les indices de boutons et les axes. Le navigateur doit exposer la manette via `navigator.getGamepads()` ; une première pression peut être nécessaire. Les appareils non standard nécessitent parfois un mapping manuel. Le pont gilrs existant est conservé et ne produit pas de doublons lorsqu’une manette est exposée par le navigateur.
 

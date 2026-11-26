@@ -1,6 +1,5 @@
-/* Sculpture: liquid matter resolves into a solid, cut HomeConsole emblem. */
 .boot.boot-origin {
-  background: #030709;
+  background: #04090f;
   padding: 0;
   perspective: none;
   transition: none;
@@ -10,62 +9,30 @@
   inset: 0;
   overflow: hidden;
   isolation: isolate;
-  background: #030709;
+  background: #04090f;
 }
-.sculpture-depth {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 43%, #183b3022, transparent 48%);
-  animation: sculpture-room 5.8s ease both;
-}
-.origin-identity {
-  position: absolute;
-  left: 50%;
-  top: 45%;
-  translate: -50% -50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-}
-.boot-sculpture {
-  position: relative;
-  width: clamp(300px, 42vw, 660px);
-  height: clamp(260px, 47vh, 510px);
-}
-.boot-sculpture canvas {
+.boot-cinematic,
+.boot-film,
+.boot-still {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
-.sculpture-fallback {
-  position: absolute;
-  inset: 25%;
-  width: 50%;
-  height: 50%;
-  opacity: 0;
-  animation: sculpture-fallback 3s 0.5s ease both;
+.boot-film,
+.boot-still {
+  object-fit: cover;
 }
-.boot-sculpture[data-renderer="webgl"] .sculpture-fallback {
-  display: none;
-}
-.origin-wordmark {
-  color: #e7f2e9;
-  font-size: clamp(26px, 2.2vw, 40px);
-  font-weight: 550;
-  letter-spacing: -0.065em;
-  white-space: nowrap;
-  opacity: 0;
-  animation: sculpture-name 1.4s 3.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.origin-wordmark span {
-  font-weight: 330;
-  color: #c6d5cf;
+@media (min-aspect-ratio: 16/9) {
+  .boot-film,
+  .boot-still {
+    object-fit: contain;
+  }
 }
 .origin-preparation {
   position: absolute;
-  top: 78%;
+  top: 77%;
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -96,8 +63,14 @@
 }
 /* Animate only vertically: translate keeps this block centered horizontally. */
 @keyframes preparation-arrive {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .origin-scene[data-phase="leaving"] {
   animation: sculpture-out 700ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
@@ -105,55 +78,14 @@
 .boot-origin:has([data-phase="leaving"]) {
   background: transparent;
 }
-@keyframes sculpture-room {
-  0%,
-  15% {
-    opacity: 0;
-  }
-  65% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.6;
-  }
-}
-@keyframes sculpture-name {
-  from {
-    opacity: 0;
-    translate: 0 6px;
-    letter-spacing: 0.05em;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-    letter-spacing: -0.065em;
-  }
-}
-@keyframes sculpture-fallback {
-  from {
-    opacity: 0;
-    clip-path: inset(100% 0 0);
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    clip-path: inset(0);
-    transform: scale(1);
-  }
-}
 @keyframes sculpture-out {
   to {
     opacity: 0;
-    filter: blur(2px);
   }
 }
 .origin-still *,
 .origin-still [data-phase] * {
   animation: none !important;
-}
-.origin-still .origin-wordmark,
-.origin-still .sculpture-fallback {
-  opacity: 1;
 }
 .origin-still .origin-track i {
   transition: none;
@@ -164,14 +96,5 @@
 @keyframes sculpture-still-out {
   to {
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .origin-scene * {
-    animation: none !important;
-  }
-  .origin-wordmark,
-  .sculpture-fallback {
-    opacity: 1;
   }
 }

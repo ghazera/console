@@ -1,4 +1,3 @@
-import { composeBoot } from "./bootSound";
 // Short synthesized cues, shared by pointer, keyboard and controller interactions.
 type Cue =
   | "saverEnter"
@@ -18,27 +17,17 @@ let enabled = true,
   volume = 0.4,
   unlocked = false;
 const last = new Map<Cue, number>();
-let bootSession: { start: number; played: boolean; stop?: () => void } | null =
-  null;
-function tryBoot() {
-  const session = bootSession;
-  if (
-    !session ||
-    session.played ||
-    !enabled ||
-    !volume ||
-    ctx?.state !== "running" ||
-    !master
-  )
-    return;
-  const offset = (performance.now() - session.start) / 1000;
-  if (offset >= 5.4) return;
-  session.played = true;
-  session.stop = composeBoot(ctx, master, offset);
-}
 const voices: Record<Cue, [number, number, number][]> = {
-  saverEnter: [[392, 0.5, 0.05], [261.63, 0.7, 0.04], [196, 0.9, 0.025]],
-  saverExit: [[196, 0.35, 0.04], [293.66, 0.5, 0.04], [392, 0.7, 0.025]],
+  saverEnter: [
+    [392, 0.5, 0.05],
+    [261.63, 0.7, 0.04],
+    [196, 0.9, 0.025],
+  ],
+  saverExit: [
+    [196, 0.35, 0.04],
+    [293.66, 0.5, 0.04],
+    [392, 0.7, 0.025],
+  ],
   nav: [
     [440, 0.045, 0.09],
     [880, 0.025, 0.018],
@@ -127,9 +116,8 @@ export const sfx = {
       if (audio.state === "suspended")
         void audio
           .resume()
-          .then(tryBoot)
+
           .catch(() => {});
-      else tryBoot();
     } catch {
       /* No Web Audio support. */
     }
@@ -154,20 +142,6 @@ export const sfx = {
   toggle: () => play("toggle"),
   danger: () => play("danger"),
   home: () => play("home"),
-  boot(offset = 0) {
-    bootSession?.stop?.();
-    const session = {
-      start: performance.now() - offset * 1000,
-      played: false,
-    } as NonNullable<typeof bootSession>;
-    bootSession = session;
-    // Browsers may suspend audio until a real gesture; only this live intro may resume it.
-    sfx.unlock();
-    return () => {
-      session.stop?.();
-      if (bootSession === session) bootSession = null;
-    };
-  },
 };
 export function installInteractionAudio() {
   const unlock = () => sfx.unlock();

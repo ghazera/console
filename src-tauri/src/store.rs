@@ -18,6 +18,8 @@ pub struct LibraryData {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Settings {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub youtube_tv_path: Option<String>,
     #[serde(default)]
     pub start_fullscreen: bool,
     #[serde(default)]
@@ -27,7 +29,7 @@ pub struct Settings {
 }
 
 impl Default for Settings {
-    fn default() -> Self { Self { start_fullscreen: false, rawg_api_key: None, sound_enabled: true } }
+    fn default() -> Self { Self { youtube_tv_path: None, start_fullscreen: false, rawg_api_key: None, sound_enabled: true } }
 }
 
 fn default_sound() -> bool {

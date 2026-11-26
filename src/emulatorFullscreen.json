@@ -1,0 +1,5 @@
+{
+  "retroarch": "--fullscreen",
+  "pcsx2": "-fullscreen",
+  "cemu": "-f"
+}

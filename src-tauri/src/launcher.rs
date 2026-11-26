@@ -53,7 +53,7 @@ impl Launcher {
         Ok(())
     }
 
-    fn spawn_local(game:&Game, emulator:Option<&EmulatorProfile>) -> Result<Child,String> {
+    pub fn local_command(game:&Game, emulator:Option<&EmulatorProfile>) -> Result<(std::path::PathBuf, Vec<String>),String> {
         if !Path::new(&game.path).is_file() { return Err(format!("Fichier du jeu introuvable : {}", game.path)); }
         let game_path = std::path::absolute(&game.path).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
         let (program, args) = match game.kind {
@@ -65,7 +65,7 @@ impl Launcher {
                 } else {
                     return Err(format!("Choisissez l’exécutable de {} dans Réglages → Émulateurs.", emu.name));
                 };
-                let args = parse_args(&emu.args)?.into_iter().map(|a| {
+                let args = emulator_args(game,emu)?.into_iter().map(|a| {
                     if a.contains("{title_id}") {
                         let parent = crate::scanner::vita_title_id(Path::new(&game_path))
                             .ok_or("Sélectionnez eboot.bin dans le dossier du titre Vita installé (ex. PCSE00001).")?;
@@ -77,6 +77,11 @@ impl Launcher {
         };
 
         let program = std::fs::canonicalize(&program).map_err(|e| format!("Chemin inaccessible : {e}"))?;
+        Ok((program,args))
+    }
+
+    fn spawn_local(game:&Game, emulator:Option<&EmulatorProfile>) -> Result<Child,String> {
+        let (program,args)=Self::local_command(game,emulator)?;
         let child = Command::new(&program)
             .current_dir(program.parent().ok_or("Dossier du programme introuvable")?)
             .args(&args)
@@ -142,6 +147,38 @@ impl Launcher {
         for session in &done { children.remove(&session.id); }
         Ok((children.keys().cloned().collect(), done))
     }
+}
+
+fn emulator_args(game:&Game, emu:&EmulatorProfile) -> Result<Vec<String>, String> {
+    let mut args=parse_args(&emu.args)?;
+    let Some(options)=&game.emulation else { return Ok(args) };
+    if emu.id=="retroarch" {
+        if let Some(core)=&options.core {
+            let path=Path::new(core);
+            if !path.is_absolute() || !path.is_file() {
+                return Err(format!("Cœur RetroArch introuvable : {core}. Choisissez son fichier dans Options du jeu."));
+            }
+            let mut kept=Vec::new();
+            let mut it=args.into_iter();
+            while let Some(arg)=it.next() {
+                match arg.as_str() {
+                    "-L" | "--libretro" => { it.next(); }
+                    a if a.starts_with("--libretro=") || (a.starts_with("-L") && a.len()>2) => {}
+                    _ => kept.push(arg),
+                }
+            }
+            args=vec!["-L".into(),core.clone()];
+            args.extend(kept);
+        }
+    }
+    if options.fullscreen {
+        let flags:std::collections::HashMap<String,String>=serde_json::from_str(include_str!("../../src/emulatorFullscreen.json")).map_err(|e|e.to_string())?;
+        if let Some(flag)=flags.get(&emu.id) {
+            if emu.id=="pcsx2" { args.retain(|arg|arg!="-nofullscreen"); }
+            if !args.contains(flag) { args.insert(0,flag.clone()); }
+        }
+    }
+    Ok(args)
 }
 
 fn parse_args(text: &str) -> Result<Vec<String>, String> {

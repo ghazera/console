@@ -139,7 +139,7 @@ export function useConsoleInput() {
     const poll = () => {
       const now = performance.now();
       if (disposed) return;
-      if (document.documentElement.dataset.gaming === "true" && !document.hasFocus()) {
+      if ((document.documentElement.dataset.gaming === "true" || document.documentElement.dataset.externalMedia === "true") && !document.hasFocus()) {
         held = null;
         sleepTimer = setTimeout(poll, 500);
         return;

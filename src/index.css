@@ -3438,3 +3438,11 @@ html[data-pad-cursor="hidden"], html[data-pad-cursor="hidden"] * { cursor: none 
 @keyframes book-fan {0%,100%{transform:rotate(0);}48%{transform:rotate(var(--spread));}}
 @keyframes thumb-roll {0%,100%{transform:translate(0,0);}33%{transform:translate(.85px,-.8px);}70%{transform:translate(-.65px,.55px);}}
 @keyframes key-tap {40%{opacity:.3;}}
+
+.check-title {color:var(--accent);font-weight:600;}
+.launch-checks {list-style:none;padding:0;max-height:48vh;overflow:auto;}
+.launch-checks li {display:grid;grid-template-columns:1.8rem 1fr;gap:.7rem;padding:.7rem .15rem;border-bottom:1px solid #ffffff20;}
+.launch-checks li>span {color:#ffb198;font-weight:bold;}
+.launch-checks li[data-ok="true"]>span {color:var(--accent);}
+.launch-checks small {display:block;color:var(--text-dim);overflow-wrap:anywhere;margin-top:.2rem;}
+.routing-preview {display:grid;grid-template-columns:minmax(7rem,1fr) auto;gap:.35rem 1rem;padding:.55rem;border-inline-start:2px solid var(--accent);}

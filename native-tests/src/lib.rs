@@ -213,3 +213,35 @@ fn dualsense_bluetooth_releases_startup_and_addresses_only_the_lightbar() {
     assert_eq!(u32::from_le_bytes(rgb[74..].try_into().unwrap()), 0x2b1560f1);
     assert_eq!(led_report::dualsense_bt_light(16,None)[1],0);
 }
+
+#[test]
+#[cfg(unix)]
+fn per_game_core_and_fullscreen_reach_the_process_and_check_never_launches_it() {
+    use models::{EmulationOptions,EmulatorProfile,Game,GameKind};
+    use std::os::unix::fs::PermissionsExt;
+    let root=tempfile::tempdir().unwrap();
+    let program=root.path().join("retroarch");
+    let rom=root.path().join("jeu test.sfc");
+    let core=root.path().join("cœur dédié.dll");
+    let output=root.path().join("argv.txt");
+    std::fs::write(&program,"#!/bin/sh\nprintf '%s\\n' \"$@\" > argv.txt\n").unwrap();
+    std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o755)).unwrap();
+    for path in [&rom,&core]{std::fs::write(path,b"fixture").unwrap();}
+    let mut game=Game::new("Jeu".into(),rom.to_str().unwrap().into(),GameKind::Emulated);
+    game.emulation=Some(EmulationOptions{core:Some(core.to_str().unwrap().into()),fullscreen:true});
+    let emu=EmulatorProfile::new("RetroArch",program.to_str().unwrap(),"-L default.dll --verbose {rom}",&[]);
+    let (_,args)=launcher::Launcher::local_command(&game,Some(&emu)).unwrap();
+    assert_eq!(args,["--fullscreen","-L",core.to_str().unwrap(),"--verbose",rom.to_str().unwrap()]);
+    assert!(!output.exists());
+    let launcher=launcher::Launcher::default();
+    launcher.launch_game(&game,Some(&emu)).unwrap();
+    for _ in 0..100 {
+        if !launcher.collect().unwrap().1.is_empty(){break;}
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(std::fs::read_to_string(output).unwrap().lines().collect::<Vec<_>>(),args);
+    std::fs::remove_file(core).unwrap();
+    assert!(launcher::Launcher::local_command(&game,Some(&emu)).unwrap_err().contains("Cœur RetroArch introuvable"));
+    game.emulation=None;
+    assert_eq!(launcher::Launcher::local_command(&game,Some(&emu)).unwrap().1[1],"default.dll");
+}

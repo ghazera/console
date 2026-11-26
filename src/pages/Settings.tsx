@@ -312,7 +312,7 @@ function ProfileEditor({profile,onSave,onClose}: {
   </Modal>;
 }
 
-function EmulatorEditor({
+export function EmulatorEditor({
   emu,
   ctx,
   onClose,

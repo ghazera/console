@@ -1,3 +1,4 @@
+import { YouTubeTV } from "./components/YouTubeTV";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
 import { gameExited,steamWaiting,useLaunchPending } from "./gameActions";
@@ -10,7 +11,7 @@ import { LivingBackdrop } from "./components/LivingBackdrop";
 import { Music } from "./components/Music";
 import { playerLibrary } from "./playerLibrary";
 import { Screensaver } from "./components/Screensaver";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isTauri } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import type { AppCtx, Page } from "./ctx";
@@ -35,6 +36,8 @@ import { controllers, useControllers } from "./controllers";
 import { usePreferences } from "./preferences";
 import { toast } from "./toast";
 import { sfx, installInteractionAudio } from "./sfx";
+
+const SessionOptions=lazy(()=>import("./pages/Detail").then(m=>({default:m.GameOptions})));
 
 const SECTIONS = [
   { id: "home", label: "Accueil", icon: IconHome },
@@ -85,11 +88,24 @@ export default function App() {
     last_profile_id: null,
     settings: { rawg_api_key: null, sound_enabled: true },
   });
+  const [externalMedia,setExternalMedia]=useState(false);
+  useEffect(()=>{
+    if(!externalMedia)return;
+    document.documentElement.dataset.externalMedia="true";
+    const back=()=>setExternalMedia(false);
+    window.addEventListener("focus",back);
+    window.addEventListener("pointerdown",back,{once:true});
+    window.addEventListener("keydown",back,{once:true});
+    return ()=>{delete document.documentElement.dataset.externalMedia;window.removeEventListener("focus",back);window.removeEventListener("pointerdown",back);window.removeEventListener("keydown",back);};
+  },[externalMedia]);
+  const [lastSession,setLastSession]=useState<string|null>(null);
+  const [sessionOptions,setSessionOptions]=useState(false);
   useEffect(() => {
     if (!isTauri) return;
     const waiting=listen<string>("steam-launch-pending",({payload})=>steamWaiting(payload));
     const subscription = listen<{id: string; success: boolean; seconds?:number}>("game-exited", async ({payload}) => {
       if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
+      setLastSession(payload.id);
       gameExited(payload.id, payload.success, payload.seconds);
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -400,6 +416,7 @@ export default function App() {
   const promptPad = profileOverlay === "boot" ? seatState.pads.find(p => p.connected) :
     seatState.pads.find(p => p.connected && p.index === profileOverlay);
   const padInput = !["keyboard", "mouse"].includes(source);
+  const completedGame=ctx.games.find(g=>g.id===lastSession);
   return (
     <FocusScope id="shell" priority={-10} className="app">
       {!booted && (
@@ -411,8 +428,8 @@ export default function App() {
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
-      <Music ready={booted && ready && !loadError} blocked={running.size > 0} />
-      <Screensaver blocked={!booted || loadError || profileOverlay !== null || running.size > 0} />
+      <Music ready={booted && ready && !loadError} blocked={externalMedia || running.size > 0} />
+      <Screensaver blocked={externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
@@ -629,6 +646,10 @@ export default function App() {
             >
               Changer de profil <IconArrow size={18} />
             </button>
+            {completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
+              <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>
+            </button>}
+            {isTauri && <YouTubeTV disabled={launchPending || running.size>0} onLaunch={()=>setExternalMedia(true)}/>}
             {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>
@@ -636,6 +657,7 @@ export default function App() {
           </button>
         </Modal>
       )}
+      {sessionOptions && completedGame && <Suspense fallback={null}><SessionOptions controlsFirst game={completedGame} ctx={ctx} onClose={()=>setSessionOptions(false)}/></Suspense>}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>

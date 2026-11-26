@@ -9,7 +9,7 @@ import { toast } from "../toast";
 const ControllerScene = lazy(() => import("./ControllerScene"));
 const xbox = ['A','B','X','Y','LB','RB','LT','RT','View','Menu','Stick gauche','Stick droit','Haut','Bas','Gauche','Droite','Xbox'];
 const sony = ['Croix','Rond','Carré','Triangle','L1','R1','L2','R2','Share / Create','Options','L3','R3','Haut','Bas','Gauche','Droite','PS','Pavé tactile'];
-export function ControllerTester({ device, onClose }: {device: Controller; onClose: () => void}) {
+export function ControllerTester({ device, mappedButtons, onClose }: {device: Controller; mappedButtons?:number[]; onClose: () => void}) {
   const [live, setLive] = useState<{connected:boolean; axes:number[]; buttons:number[]; pressed:boolean[]; standard:boolean; seen:number[]}>({connected:false,axes:[],buttons:[],pressed:[],standard:false,seen:[]});
   const [selected, select] = useState(0);
   const [angle, rotate] = useState(0);
@@ -57,6 +57,10 @@ export function ControllerTester({ device, onClose }: {device: Controller; onClo
           <button className="btn" onClick={()=>rotate(angle+20)}>Tourner à droite</button>
           <button className="btn" onClick={()=>rotate(0)}>Recentrer la vue</button>
         </div>
+        {mappedButtons && live.connected && <div className="routing-preview">
+          <small>Entrée physique</small><b>{live.buttons.flatMap((v,i)=>v>.1?[`#${i}`]:[]).join(" + ") || "Au repos"}</b>
+          <small>Sortie Xbox prévue pour ce jeu</small><b>{mappedButtons.flatMap((input,i)=>live.buttons[input]>.1?[xbox[i]]:[]).join(" + ") || "Au repos"}</b>
+        </div>}
         <div className="test-inspector" aria-label="Entrée inspectée">
           <strong>{label(selected)} · #{selected}</strong>
           <meter min="0" max="1" value={live.buttons[selected] ?? 0} aria-label="Valeur du bouton inspecté" />

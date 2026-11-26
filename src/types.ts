@@ -11,6 +11,7 @@ export interface NativeGamepad {
 export interface GameInput {mode:"inherit"|"direct"|"virtual"; buttons?:number[] | null}
 
 export interface Game {
+  emulation?: {core?: string | null; fullscreen: boolean} | null;
   controller?: GameInput | null;
   id: string;
   title: string;
@@ -82,3 +83,5 @@ export interface Settings {
   rawg_api_key: string | null;
   sound_enabled: boolean;
 }
+
+export interface LaunchCheck {title:string;ok:boolean;detail:string}

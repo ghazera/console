@@ -22,14 +22,15 @@ pub fn save_game(store: StoreState, mut game: Game) -> Result<(), String> {
         game.id = crate::models::gen_id();
     }
     let mut s = store.lock().map_err(|e| e.to_string())?;
-    if let Some(existing) = s.data.games.iter_mut().find(|g| g.id == game.id) {
-        game.playtime_secs = existing.playtime_secs;
-        game.last_played = existing.last_played;
-        *existing = game;
-    } else {
-        s.data.games.push(game);
-    }
-    s.save()
+    s.edit(|data| {
+        if let Some(existing) = data.games.iter_mut().find(|g| g.id == game.id) {
+            game.playtime_secs = existing.playtime_secs;
+            game.last_played = existing.last_played;
+            *existing = game;
+        } else {
+            data.games.push(game);
+        }
+    })
 }
 
 #[tauri::command]
@@ -188,6 +189,7 @@ pub fn pick_file(kind: String) -> Option<String> {
     let mut dlg = rfd::FileDialog::new();
     dlg = match kind.as_str() {
         "image" => dlg.add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"]),
+        "core" => dlg.add_filter("Cœur RetroArch", &["dll"]),
         "exe" => dlg.add_filter("Executables", &["exe"]),
         _ => dlg,
     };

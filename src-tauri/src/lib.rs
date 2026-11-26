@@ -1,7 +1,9 @@
+mod check_game;
 mod emulator_install;
 mod install_command;
 mod reconnect;
 mod desktop;
+mod media;
 mod steam_library;
 mod game_output;
 mod virtual_pads;
@@ -51,6 +53,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             install_command::install_emulator,
             install_command::open_emulator_setup,
+            media::youtube_tv_path,
+            media::select_youtube_tv,
+            media::open_youtube_tv,
             desktop::desktop_options,
             desktop::set_windows_startup,
             desktop::set_start_fullscreen,
@@ -69,6 +74,7 @@ pub fn run() {
             commands::scan_steam,
             commands::scan_folder,
             commands::launch_game,
+            check_game::check_game,
             commands::stop_game,
             commands::get_running,
             commands::save_emulator,

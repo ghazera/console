@@ -121,14 +121,17 @@ pub fn running(id: u32) -> Result<bool, String> {
     }
 }
 #[cfg(windows)]
+pub fn executable()->Result<std::path::PathBuf,String>{
+    let path:String=steam_key()?.get_value("SteamExe").map_err(|e|e.to_string())?;
+    let exe=std::path::PathBuf::from(path);
+    if exe.is_file(){Ok(exe)}else{Err(format!("Client Steam introuvable : {}",exe.display()))}
+}
+#[cfg(windows)]
 pub fn start(id: u32, waiting:impl FnOnce()) -> Result<(), String> {
     if running(id)? {
         return Err("Ce jeu est déjà ouvert dans Steam.".into());
     }
-    let exe: String = steam_key()?
-        .get_value("SteamExe")
-        .map_err(|e| e.to_string())?;
-    std::process::Command::new(exe)
+    std::process::Command::new(executable()?)
         .arg("-applaunch")
         .arg(id.to_string())
         .spawn()

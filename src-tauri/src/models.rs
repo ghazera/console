@@ -17,8 +17,17 @@ pub struct GameInput {
 #[serde(rename_all="lowercase")]
 pub enum InputMode {Inherit,Direct,Virtual}
 
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct EmulationOptions {
+    pub core: Option<String>,
+    #[serde(default)]
+    pub fullscreen: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Game {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub emulation: Option<EmulationOptions>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub controller: Option<GameInput>,
     pub id: String,
@@ -47,6 +56,7 @@ impl Game {
     pub fn new(title: String, path: String, kind: GameKind) -> Self {
         Self {
             controller: None,
+            emulation: None,
             id: gen_id(),
             title,
             path,

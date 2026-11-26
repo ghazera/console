@@ -68,3 +68,15 @@ Dans **Réglages → Manettes & navigation**, sélectionnez la carte du joueur p
 Dans la fiche d’un jeu, ouvrez **Options du jeu → Manette pour ce jeu**. Vous pouvez conserver les réglages de chaque joueur, choisir l’entrée directe ou imposer la sortie Xbox virtuelle à tous les joueurs de ce titre. Pour la sortie virtuelle, sélectionnez un bouton Xbox puis le bouton physique souhaité. Les deux affectations s’échangent. La première modification part de la disposition Xbox standard. **Revenir aux options → Enregistrer** conserve le choix pour les prochains lancements du jeu. [Fiche de réglages manette](media/mapping-jeu.png)
 
 La transition de lancement reprend le visuel du jeu. Pour Steam, elle indique quand la console attend que le client confirme le démarrage. À la fermeture, la console affiche la durée mesurée et vous rend la sélection sur la même jaquette. Les animations internes des icônes répondent aussi à la navigation au clavier et à la manette et respectent la préférence de mouvement réduit. [Vidéo du parcours avec les événements Steam simulés](media/session-jeu.mp4)
+
+## Vérifier un jeu avant de jouer
+
+Sur la fiche, **Vérifier ce jeu** contrôle le fichier local ou l’installation Steam. Pour un jeu émulé, la console vérifie aussi l’exécutable et prépare les mêmes arguments que pour le lancement, sans démarrer le jeu. Pour RetroArch, un cœur indiqué dans les arguments est vérifié sur le disque. La sélection automatique d’un cœur et les BIOS restent gérés par l’émulateur. Utilisez **Options du jeu → Retrouver le fichier du jeu** si un fichier a été déplacé, ou **Configurer l’émulateur** pour réparer un chemin d’installation. [Capture du diagnostic](media/verification-jeu.png)
+
+Dans **Options du jeu**, un titre RetroArch peut employer son propre fichier de cœur. Le plein écran peut être imposé par titre pour RetroArch, PCSX2 et Cemu. En l’absence de choix pour le titre, les arguments du profil d’émulateur s’appliquent.
+
+Pour une sortie Xbox virtuelle, le diagnostic vérifie la disponibilité de ViGEmBus et indique l’entrée native de chaque joueur. **Comparer les boutons** montre les appuis physiques et leur affectation Xbox prévue pour ce jeu. Le jeu et Steam Input peuvent appliquer leurs propres réglages ensuite. Après avoir quitté un titre, **Menu rapide → Ajuster les commandes** rouvre ses réglages manette. Confirmez avec **Revenir aux options → Enregistrer**. [Vidéo du diagnostic avec entrées manette et réponses natives simulées](media/verification-jeu.mp4)
+
+## YouTube depuis le canapé
+
+Dans **Menu rapide → YouTube sur TV**, ouvrez VacuumTube pour retrouver l’interface YouTube pour téléviseur. Le menu détecte les installations Windows courantes et accepte aussi la sélection de **VacuumTube.exe**. Si le client manque, **Téléchargements du projet** ouvre ses versions publiées. La console lance le client en plein écran et suspend sa musique pendant l’utilisation. La connexion au compte et la lecture sont gérées par VacuumTube. [Capture du menu](media/youtube-tv.png) · [Projet VacuumTube](https://github.com/shy1132/VacuumTube)

@@ -5,6 +5,7 @@ import { idle } from "./idle";
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  LaunchCheck,
   EmulatorProfile,
   Game,
   GameInfo,
@@ -67,6 +68,9 @@ export const api = {
   setWindowsStartup: (enabled: boolean) => invoke<void>("set_windows_startup", {enabled}),
   setStartFullscreen: (enabled: boolean) => invoke<void>("set_start_fullscreen", {enabled}),
   setFullscreenNow: (enabled: boolean) => invoke<void>("set_fullscreen_now", {enabled}),
+  youtubePath: ()=>invoke<string|null>("youtube_tv_path"),
+  selectYoutube: (path:string)=>invoke<void>("select_youtube_tv",{path}),
+  openYoutube: (downloads=false)=>invoke<void>("open_youtube_tv",{downloads}),
   shutdownPC: () => invoke<void>("shutdown_pc"),
   emulatorPaths: () => invoke<Record<string, "unset" | "found" | "missing" | "unavailable">>("emulator_paths"),
   identifyNative: (source:number,gain:number)=>invoke<void>("identify_native",{source,gain}),
@@ -99,6 +103,7 @@ export const api = {
   ledDevices: () => isTauri ? invoke<{path:string;name:string;transport?:string;rumble?:boolean}[]>("led_devices") : Promise.resolve([]),
   rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number}) => invoke<void>("rumble_controller",{path,duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
+  checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
   launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void) => {
     const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings);
@@ -120,7 +125,7 @@ export const api = {
         }),
   pickFolder: () =>
     isTauri ? invoke<string | null>("pick_folder") : Promise.resolve(null),
-  pickFile: (kind: "image" | "exe" | "any" = "any") =>
+  pickFile: (kind: "image" | "exe" | "core" | "any" = "any") =>
     isTauri
       ? invoke<string | null>("pick_file", { kind })
       : Promise.resolve(null),

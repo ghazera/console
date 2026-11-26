@@ -28,12 +28,14 @@ const modes = {
 };
 export function GameInputSettings({
   value,
+  initialOpen=false,
   onChange,
 }: {
+  initialOpen?:boolean;
   value?: GameInput | null;
   onChange: (v: GameInput | null) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [output, setOutput] = useState<number | null>(null);
   const mode = value?.mode ?? "inherit",
     buttons = value?.buttons;

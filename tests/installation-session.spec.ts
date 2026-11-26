@@ -2,14 +2,20 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ video: { mode: "on", size: { width: 1280, height: 720 } } });
 
-async function openConsole(page: Page) {
-  await page.addInitScript(() => {
+async function openConsole(page: Page, retroarch=false) {
+  await page.addInitScript((retroarch) => {
     const w = window as any,
       events = new Map<string, number>(),
       callbacks = new Map<number, Function>();
     let seq = 0;
     const db = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
     db.games[0].path = "steam://rungameid/12345";
+    if(retroarch){
+      db.games[0].path="D:/ROM/Super Circuit.sfc";
+      db.games[0].kind="emulated";db.games[0].emulator="retroarch";
+      db.emulators.push({id:"retroarch",name:"RetroArch",exe_path:"D:/Apps/RetroArch.exe",args:"{rom}",extensions:["sfc"]});
+    }
+    w.gameData=db;w.setButton=(i:number,value:number)=>{pad.buttons[i]={pressed:value>0,value};};
     w.hardwareCalls = [];
     w.launches = [];
     w.running = [];
@@ -84,6 +90,15 @@ async function openConsole(page: Page) {
               e.exe_path ? "found" : "unset",
             ]),
           );
+        if(cmd==="youtube_tv_path")return w.youtubePath??null;
+        if(cmd==="pick_file")return args.kind==="core"?"D:/cores/snes9x_libretro.dll":"D:/Apps/VacuumTube.exe";
+        if(cmd==="select_youtube_tv")w.youtubePath=args.path;
+        if(cmd==="open_youtube_tv")w.youtubeOpened=args.downloads?"downloads":"fullscreen";
+        if(cmd==="check_game"){
+          w.checkArgs=args;
+          return [{title:"Fichier du jeu",ok:true,detail:db.games[0].path},
+            {title:"Commande de lancement",ok:!!db.games[0].emulation?.core,detail:db.games[0].emulation?.core??"Choisissez le cœur pour cet essai."}];
+        }
         if (cmd === "open_emulator_setup") w.setupId = args.id;
         if (cmd === "install_emulator") {
           w.installId = args.id;
@@ -106,7 +121,7 @@ async function openConsole(page: Page) {
       },
     };
     w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  });
+  },retroarch);
   await page.goto("/");
   await page
     .getByRole("dialog", { name: "Choisir un profil" })
@@ -221,4 +236,46 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
   );
   await expect(card).toBeFocused();
   await page.screenshot({ path: info.outputPath("retour.png") });
+  await page.getByRole("button",{name:"Ouvrir le menu rapide"}).click();
+  await page.getByRole("button",{name:/Ajuster les commandes/}).click();
+  await expect(page.getByRole("dialog",{name:"Manette pour ce jeu"})).toBeVisible();
+});
+
+test("diagnostic du jeu, correction du cœur et comparaison isolée des entrées",async({page},info)=>{
+  await openConsole(page,true);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  await page.getByRole("button",{name:"Vérifier ce jeu"}).click();
+  const report=page.getByRole("dialog",{name:"Vérifier ce jeu"});
+  await expect(report).toContainText("Configuration à corriger");
+  await report.getByRole("button",{name:"Options du jeu"}).click();
+  await page.getByRole("button",{name:/Affichage au lancement/}).click();
+  await page.getByRole("button",{name:/Cœur RetroArch du jeu/}).click();
+  await page.getByRole("button",{name:/Manette pour ce jeu/}).click();
+  await page.getByRole("button",{name:"Xbox virtuelle",exact:true}).click();
+  await page.getByRole("button",{name:"A Du joueur",exact:true}).click();
+  await page.getByRole("button",{name:"B",exact:true}).click();
+  await page.getByRole("button",{name:"Revenir aux options"}).click();
+  await page.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  await page.getByRole("button",{name:"Vérifier ce jeu"}).click();
+  await expect(report).toContainText("Vérifications réussies");
+  expect(await page.evaluate(()=>(window as any).gameData.games[0].emulation)).toEqual({core:"D:/cores/snes9x_libretro.dll",fullscreen:true});
+  expect(await page.evaluate(()=>(window as any).checkArgs.virtualOutput)).toBe(true);
+  await page.screenshot({path:info.outputPath("verification-jeu.png")});
+  await report.getByRole("button",{name:"Comparer les boutons de J1"}).click();
+  await page.evaluate(()=>(window as any).setButton(1,1));
+  await expect(page.locator(".routing-preview b").first()).toHaveText("#1");
+  await expect(page.locator(".routing-preview b").last()).toHaveText("A");
+  expect(await page.evaluate(()=>(window as any).launches.length)).toBe(0);
+});
+test("YouTube sur TV ouvre le client configuré depuis le menu rapide",async({page},info)=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Ouvrir le menu rapide"}).click();
+  await page.getByRole("button",{name:/YouTube sur TV/}).click();
+  const tv=page.getByRole("dialog",{name:"YouTube sur TV"});
+  await tv.getByRole("button",{name:"Choisir VacuumTube.exe"}).click();
+  await expect(tv).toContainText("D:/Apps/VacuumTube.exe");
+  await page.screenshot({path:info.outputPath("youtube-tv.png")});
+  await tv.getByRole("button",{name:"Ouvrir YouTube"}).click();
+  expect(await page.evaluate(()=>(window as any).youtubeOpened)).toBe("fullscreen");
 });

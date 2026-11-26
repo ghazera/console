@@ -1,6 +1,6 @@
 import { GameInputSettings } from "../components/GameInputSettings";
 import { Trailer } from "../components/Trailer";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
 import type { Game } from "../types";
@@ -19,10 +19,16 @@ import {
   IconStarOff,
 } from "../icons";
 
+import { GameCheck } from "../components/GameCheck";
+import fullscreenFlags from "../emulatorFullscreen.json";
+const EmulatorEditor = lazy(()=>import("./Settings").then(m=>({default:m.EmulatorEditor})));
+
 export function Detail({ ctx }: { ctx: AppCtx }) {
   const game = ctx.games.find((g) => g.id === ctx.detailId);
   const [options, setOptions] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checking,setChecking]=useState(false),[editEmulator,setEditEmulator]=useState(false);
+  const emulator=ctx.emulators.find(e=>e.id===game?.emulator);
   const favorite = async () => {
     if (!game || busy) return;
     setBusy(true);
@@ -104,6 +110,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   )}
                   {ctx.running.has(game.id) ? "Arrêter" : "Jouer"}
                 </button>
+                {isTauri && <button className="btn secondary" onClick={()=>setChecking(true)}>Vérifier ce jeu</button>}
                 <button
                   className={`btn secondary ${game.favorite ? "favorite-on" : ""}`}
                   aria-pressed={game.favorite}
@@ -152,6 +159,9 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
               )}
             </div>
           </div>
+          {checking && <GameCheck game={game} onClose={()=>setChecking(false)} onOptions={()=>{setChecking(false);setOptions(true);}}
+            onEmulator={game.kind==="emulated" && emulator?()=>{setChecking(false);setEditEmulator(true);}:undefined}/>}
+          {editEmulator && emulator && <Suspense fallback={null}><EmulatorEditor emu={emulator} ctx={ctx} onClose={()=>{setEditEmulator(false);setChecking(true);}}/></Suspense>}
           {options && (
             <GameOptions
               key={game.id}
@@ -172,12 +182,14 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
     </FocusScope>
   );
 }
-function GameOptions({
+export function GameOptions({
   game,
   ctx,
   onClose,
+  controlsFirst=false,
 }: {
   game: Game;
+  controlsFirst?: boolean;
   ctx: AppCtx;
   onClose: () => void;
 }) {
@@ -269,6 +281,9 @@ function GameOptions({
           maxLength={500}
           onSubmit={(path) => patch({ path })}
         />
+        {isTauri && !draft.path.startsWith("steam://") && <button className="btn" onClick={async()=>{
+          try{const path=await api.pickFile(draft.kind==="native"?"exe":"any");if(path)patch({path});}catch(e){toast.error(String(e));}
+        }}>Retrouver le fichier du jeu</button>}
         <OskField
           label="Jaquette · URL ou chemin local"
           value={draft.cover ?? ""}
@@ -306,7 +321,7 @@ function GameOptions({
           <span>Nombre de joueurs</span>
           <b>{draft.players}</b>
         </button>
-        <GameInputSettings value={draft.controller} onChange={controller=>patch({controller})}/>
+        <GameInputSettings initialOpen={controlsFirst} value={draft.controller} onChange={controller=>patch({controller})}/>
         {draft.kind === "emulated" && (
           <button
             className="setting-row"
@@ -327,6 +342,16 @@ function GameOptions({
             </b>
           </button>
         )}
+        {draft.kind==="emulated" && draft.emulator && Object.hasOwn(fullscreenFlags,draft.emulator) && <button className="setting-row" aria-pressed={!!draft.emulation?.fullscreen}
+          onClick={()=>patch({emulation:{...draft.emulation,fullscreen:!draft.emulation?.fullscreen}})}>
+          <span>Affichage au lancement</span><b>{draft.emulation?.fullscreen?"Forcer le plein écran":"Réglage de l’émulateur"}</b>
+        </button>}
+        {draft.kind==="emulated" && draft.emulator==="retroarch" && isTauri && <>
+          <button className="setting-row" onClick={async()=>{
+            try{const core=await api.pickFile("core");if(core)patch({emulation:{fullscreen:false,...draft.emulation,core}});}catch(e){toast.error(String(e));}
+          }}><span>Cœur RetroArch du jeu</span><b>{draft.emulation?.core?.split(/[\\/]/).pop() || "Réglage de l’émulateur"}</b></button>
+          {draft.emulation?.core && <button className="btn" onClick={()=>patch({emulation:{...draft.emulation!,core:null}})}>Utiliser le cœur du profil</button>}
+        </>}
         <button
           className="setting-row"
           aria-pressed={draft.favorite}

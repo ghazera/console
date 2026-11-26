@@ -1,5 +1,9 @@
 > Application native et veille : voir [le guide et les limites de validation](docs/native-and-screensaver.md).
 
+[Télécharger HomeConsole pour Windows x64](https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/HomeConsole-Windows-x64.zip) · [SHA-256](downloads/SHA256SUMS)
+
+Décompressez le ZIP puis lancez **HomeConsole.exe** avec WebView2 installé.
+
 # HomeConsole
 
 Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **les sources `src-tauri` sont présentes**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.

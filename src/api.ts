@@ -1,3 +1,4 @@
+import { controllers } from "./controllers";
 import presets from "./emulatorPresets.json";
 import { gameControllerRoutes } from "./gameControllerRoutes";
 import type { NativeDevice } from "./nativeControllers";
@@ -105,10 +106,13 @@ export const api = {
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void) => {
+  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null) => {
     const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings);
     prepared?.();
-    return invoke<void>("launch_game", outputs.length ? {id,outputs} : {id});
+    const directPads = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "") ? controllers.get().pads
+      .filter(p => p.connected && p.nativePath && !outputs.some(r=>r.player===p.player))
+      .map(p => [p.player,p.nativePath]) : [];
+    return invoke<void>("launch_game",{id,...(outputs.length ? {outputs} : {}),...(directPads.length ? {directPads} : {})});
   },
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),
   getRunning: () =>

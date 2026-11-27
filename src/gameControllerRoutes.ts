@@ -88,6 +88,7 @@ export async function gameControllerRoutes(
       autoReconnect:
         !config.disableAutoAssociation && p.gameSource === undefined,
       buttons: settings?.buttons ?? buttons,
+      ...(p.ledRumble && p.ledPath ? {rumblePath:p.ledPath} : {}),
       rumbleGain: config.vibration ? config.rumbleStrength / 100 : 0,
       axisX: config.axisX,
       axisY: config.axisY,

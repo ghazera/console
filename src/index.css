@@ -3446,3 +3446,12 @@ html[data-pad-cursor="hidden"], html[data-pad-cursor="hidden"] * { cursor: none 
 .launch-checks li[data-ok="true"]>span {color:var(--accent);}
 .launch-checks small {display:block;color:var(--text-dim);overflow-wrap:anywhere;margin-top:.2rem;}
 .routing-preview {display:grid;grid-template-columns:minmax(7rem,1fr) auto;gap:.35rem 1rem;padding:.55rem;border-inline-start:2px solid var(--accent);}
+
+.lightbar-modal .modal-panel { width: min(760px, 94vw); }
+.lightbar-palette { display:grid; grid-template-columns: repeat(auto-fit, minmax(100px,1fr)); gap: .45rem; }
+.lightbar-palette button { display:grid; justify-items:center; gap:.3rem; padding:.55em .2em; border:1px solid #ffffff32; border-radius:.65em; color:inherit; background:#ffffff09; font:inherit; font-size:.8em; }
+.lightbar-palette button[aria-pressed=true] { border-color:var(--accent); background:#ffffff20; }
+.lightbar-palette i { width:1.7em; height:1.7em; border-radius:50%; border:1px solid #ffffff40; }
+.lightbar-channels { margin:1em 0; padding:.5em .8em; border:1px solid #ffffff32; }
+.lightbar-channels label { display:grid; grid-template-columns:3.2em 1fr 2em; align-items:center; gap:.7em; }
+.lightbar-channels output { text-align:right; font-variant-numeric:tabular-nums; }

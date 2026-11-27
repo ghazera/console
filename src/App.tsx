@@ -1,9 +1,9 @@
 import { YouTubeTV } from "./components/YouTubeTV";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
-import { gameExited,steamWaiting,useLaunchPending } from "./gameActions";
+import { gameExited,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
-import { startDiscovery } from "./nativeControllers";
+import { restorePlayerLights, startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
 import { TabNavigation } from "./components/TabNavigation";
 import { MusicIndicator } from "./components/MusicIndicator";
@@ -98,6 +98,7 @@ export default function App() {
     window.addEventListener("keydown",back,{once:true});
     return ()=>{delete document.documentElement.dataset.externalMedia;window.removeEventListener("focus",back);window.removeEventListener("pointerdown",back);window.removeEventListener("keydown",back);};
   },[externalMedia]);
+  const [running, setRunning] = useState<Set<string>>(new Set());
   const [lastSession,setLastSession]=useState<string|null>(null);
   const [sessionOptions,setSessionOptions]=useState(false);
   useEffect(() => {
@@ -105,6 +106,13 @@ export default function App() {
     const waiting=listen<string>("steam-launch-pending",({payload})=>steamWaiting(payload));
     const subscription = listen<{id: string; success: boolean; seconds?:number}>("game-exited", async ({payload}) => {
       if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
+      setRunning(current=>{
+        if (!current.has(payload.id)) return current;
+        const remaining=new Set(current);
+        remaining.delete(payload.id);
+        return remaining;
+      });
+      restorePlayerLights();
       setLastSession(payload.id);
       gameExited(payload.id, payload.success, payload.seconds);
       try {
@@ -118,7 +126,6 @@ export default function App() {
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
   const sessionWasActive = useRef(false);
-  const [running, setRunning] = useState<Set<string>>(new Set());
   useEffect(() => {
     document.documentElement.dataset.gaming = running.size ? "true" : "false";
     if (running.size) document.querySelectorAll("video").forEach(v=>v.pause());
@@ -149,6 +156,7 @@ export default function App() {
   useEffect(() => toast.subscribe(setToasts), []);
   const refresh = useCallback(async () => {
     const [data, run] = await Promise.all([api.getLibrary(), api.getRunning()]);
+    syncSessionInput(run);
     lastRunning.current = JSON.stringify(run);
     setLib((old) =>
       JSON.stringify(old) === JSON.stringify(data) ? old : data,
@@ -181,6 +189,7 @@ export default function App() {
     const poll = async () => {
       try {
         const ids = await api.getRunning();
+        if(live) syncSessionInput(ids);
         if (live && JSON.stringify(ids) !== lastRunning.current)
           await refresh();
       } catch {
@@ -343,9 +352,10 @@ export default function App() {
     });
     return () => navBus.setFallback(() => {});
   }, [page, backFromDetail, goHome, setPage]);
+  const playerGames = useMemo(() => playerLibrary.apply(currentProfile?.id ?? null, lib.games), [currentProfile, lib]);
   const ctx: AppCtx = useMemo(
     () => ({
-      games: playerLibrary.apply(currentProfile?.id ?? null, lib.games),
+      games: playerGames,
       emulators: lib.emulators,
       profiles: lib.profiles,
       currentProfile,
@@ -394,6 +404,7 @@ export default function App() {
     }),
     [
       lib,
+      playerGames,
       currentProfile,
       running,
       gamepads,
@@ -416,7 +427,7 @@ export default function App() {
   const promptPad = profileOverlay === "boot" ? seatState.pads.find(p => p.connected) :
     seatState.pads.find(p => p.connected && p.index === profileOverlay);
   const padInput = !["keyboard", "mouse"].includes(source);
-  const completedGame=ctx.games.find(g=>g.id===lastSession);
+  const completedGame=playerGames.find(g=>g.id===lastSession);
   return (
     <FocusScope id="shell" priority={-10} className="app">
       {!booted && (

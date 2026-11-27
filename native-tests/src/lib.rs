@@ -1,3 +1,5 @@
+#[path = "../../src-tauri/src/emulator_input.rs"]
+pub mod emulator_input;
 #[path = "../../src-tauri/src/emulator_install.rs"]
 pub mod emulator_install;
 #[path = "../../src-tauri/src/reconnect.rs"]
@@ -243,5 +245,108 @@ fn per_game_core_and_fullscreen_reach_the_process_and_check_never_launches_it() 
     std::fs::remove_file(core).unwrap();
     assert!(launcher::Launcher::local_command(&game,Some(&emu)).unwrap_err().contains("Cœur RetroArch introuvable"));
     game.emulation=None;
-    assert_eq!(launcher::Launcher::local_command(&game,Some(&emu)).unwrap().1[1],"default.dll");
+    assert_eq!(launcher::Launcher::local_command(&game,Some(&emu)).unwrap().1[..3],["--fullscreen","-L","default.dll"]);
+}
+
+#[test]
+fn windows_hid_accepts_padding_and_reports_short_writes() {
+    for (expected, written) in [(32,32), (78,78), (78,547)] {
+        assert!(led_report::check_write_count(expected,written).is_ok());
+    }
+    for count in [0, 77] {
+        assert!(led_report::check_write_count(78,count).unwrap_err().contains(&format!("{count}/78")));
+    }
+}
+
+#[test]
+fn lightbar_color_converts_screen_channels_before_building_reports() {
+    assert_eq!(led_report::lightbar_rgb([0, 255, 0]), [0, 255, 0]);
+    assert_eq!(led_report::lightbar_rgb([255; 3]), [255; 3]);
+    assert_eq!(led_report::lightbar_rgb([32, 128, 255]), [4, 55, 255]);
+    for bt in [false, true] {
+        let rgb = led_report::lightbar_rgb([121, 191, 255]);
+        let bytes = led_report::light_report(0x09cc, bt, rgb).unwrap();
+        let offset = if bt { 8 } else { 6 };
+        assert_eq!(&bytes[offset..offset+3], &[49, 133, 255]);
+    }
+}
+
+#[test]
+fn emulator_input_initialization_keeps_other_players_and_custom_bindings() {
+    let d=tempfile::tempdir().unwrap();
+    let root=d.path();
+    let gc=root.join("GCPadNew.ini");
+    let saved="[GCPad1]\nDevice = DInput/0/Keyboard Mouse\nButtons/A = X\n[GCPad2]\nDevice = Custom/0/Pad\nButtons/A = my-button\n";
+    std::fs::write(&gc,saved).unwrap();
+    let pads=vec![(1,"SDL/0/PS4 Controller".to_owned()),(2,"XInput/3/Gamepad".to_owned())];
+    emulator_input::dolphin(root,&pads).unwrap();
+    let read=|p:&std::path::Path|std::fs::read_to_string(p).unwrap();
+    let first=read(&gc);
+    assert!(first.contains("Buttons/A = (X) | `SDL/0/PS4 Controller:Button A`"));
+    assert!(first.contains("[GCPad2]\nDevice = Custom/0/Pad\nButtons/A = my-button"));
+    let wii=read(&root.join("WiimoteNew.ini"));
+    assert!(wii.contains("IR/Up = `SDL/0/PS4 Controller:Right Y+`"));
+    assert!(wii.contains("Nunchuk/Buttons/Z = `XInput/3/Gamepad:Trigger L`"));
+    emulator_input::dolphin(root,&pads).unwrap();
+    assert_eq!(first,read(&gc));
+    assert_eq!(read(&root.join("GCPadNew.ini.homeconsole.bak")),saved);
+    let ds=root.join("melonDS.toml");
+    std::fs::write(&ds,"[Instance0.Joystick]\nHK_Pause = 6\nA = 22\nB = -1\n").unwrap();
+    emulator_input::melonds(&ds).unwrap();
+    assert!(read(&ds).contains("HK_Pause = 6\nA = 22\nB = 0"));
+    let ps2=root.join("PCSX2.ini");
+    std::fs::write(&ps2,"[Pad1]\nCross = Keyboard/K\n").unwrap();
+    emulator_input::pcsx2(&ps2,&[(1,"SDL-0".into())]).unwrap();
+    let ps=read(&ps2);
+    assert!(ps.contains("Cross = Keyboard/K"));
+    assert!(ps.contains("Cross = SDL-0/FaceSouth"));
+    emulator_input::pcsx2(&ps2,&[(1,"SDL-0".into())]).unwrap();
+    assert_eq!(ps,read(&ps2));
+}
+
+#[test]
+fn default_fullscreen_uses_each_emulators_own_arguments() {
+    use models::*;
+    let dir=tempfile::tempdir().unwrap();
+    let path=dir.path().join("executable");
+    std::fs::write(&path,"fixture").unwrap();
+    let mut game=Game::new("jeu".into(),path.to_string_lossy().into(),GameKind::Emulated);
+    for (id,flags) in [("dolphin",vec!["-C","Dolphin.Display.Fullscreen=True"]),("rpcs3",vec!["--no-gui","--fullscreen"]),
+        ("pcsx2",vec!["-fullscreen"]),("cemu",vec!["-f"]),("melonds",vec!["--fullscreen"]),("ppsspp",vec!["--fullscreen"]),
+        ("vita3k",vec!["--fullscreen"]),("retroarch",vec!["--fullscreen"]),("ryujinx",vec!["--fullscreen"])] {
+        let profile=EmulatorProfile::new(id,path.to_str().unwrap(),"{rom}",&[]);
+        game.emulation=None;
+        let (_,args)=launcher::Launcher::local_command(&game,Some(&profile)).unwrap();
+        assert!(args.windows(flags.len()).any(|window|window==flags));
+        game.emulation=Some(EmulationOptions{core:None,fullscreen:false});
+        assert_eq!(launcher::Launcher::local_command(&game,Some(&profile)).unwrap().1.len(),1);
+    }
+}
+
+#[test]
+fn cemu_and_switch_profiles_leave_existing_configuration_intact() {
+    use emulator_input::{SonyPad,cemu,ryujinx};
+    let temp=tempfile::tempdir().unwrap();
+    let p=SonyPad{player:1,model:"PS4 Controller",product:0x09cc,release:0x0100};
+    cemu(temp.path(),&[],std::slice::from_ref(&p)).unwrap();
+    let path=temp.path().join("controllerProfiles/controller0.xml");
+    let profile=std::fs::read_to_string(&path).unwrap();
+    assert!(profile.contains("<api>SDLController</api>"));
+    assert!(profile.contains("4c050000cc09000000016800</uuid>"));
+    assert_eq!(profile.matches("<entry>").count(),24);
+    cemu(temp.path(),&[(1,2)],&[]).unwrap();
+    assert_eq!(std::fs::read_to_string(path).unwrap(),profile);
+    let config=temp.path().join("Config.json");
+    let initial=r#"{"input_config":[],"other":{"keep":1}}"#;
+    std::fs::write(&config,initial).unwrap();
+    ryujinx(&config,&p).unwrap();
+    let data:serde_json::Value=serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    assert_eq!(data["other"]["keep"],1);
+    assert_eq!(data["input_config"][0]["backend"],"GamepadSDL2");
+    assert!(data["input_config"][0]["id"].as_str().unwrap().ends_with("-054c-0000-cc09-000000016800"));
+    assert_eq!(std::fs::read_to_string(config.with_extension("json.homeconsole.bak")).unwrap(),initial);
+    let custom=r#"{"input_config":[{"player_index":"Player1","backend":"WindowKeyboard","version":2,"right_joycon":{"button_a":"P"}}]}"#;
+    std::fs::write(&config,custom).unwrap();
+    ryujinx(&config,&p).unwrap();
+    assert_eq!(std::fs::read_to_string(config).unwrap(),custom);
 }

@@ -1,3 +1,24 @@
+/// Windows pads interrupt writes to the longest output report in the descriptor.
+pub fn check_write_count(expected: usize, written: usize) -> Result<(), String> {
+    if written < expected {
+        return Err(format!("Écriture HID incomplète ({written}/{expected} octets)."));
+    }
+    Ok(())
+}
+
+/// The swatches use sRGB. The LED channels receive linear intensities.
+pub fn lightbar_rgb(srgb: [u8; 3]) -> [u8; 3] {
+    srgb.map(|channel| {
+        let value = f64::from(channel) / 255.0;
+        let linear = if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        };
+        (linear * 255.0).round() as u8
+    })
+}
+
 pub fn color_report(product: u16, rgb: [u8; 3]) -> Result<Vec<u8>, String> {
     match product {
         0x05c4 | 0x09cc => {

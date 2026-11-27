@@ -61,6 +61,7 @@ pub fn scan_folder(store: StoreState, path: String) -> Result<Vec<ScannedItem>, 
 pub async fn launch_game(
     app:tauri::AppHandle,
     outputs: Option<Vec<crate::game_output::Route>>,
+    direct_pads: Option<Vec<(u8,String)>>,
     bus: State<'_, crate::virtual_pads::OutputBus>,
     store: StoreState<'_>,
     launcher: LauncherState<'_>,
@@ -84,14 +85,38 @@ pub async fn launch_game(
         (game, emu.cloned())
     };
     let sender = bus.0.clone();
-    let lifetime = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(outputs.unwrap_or_default()))
+    let (lifetime, slots) = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(outputs.unwrap_or_default()))
         .await.map_err(|e| e.to_string())??;
     let launcher = launcher.inner().clone();
     let event_id=id.clone();
-    tauri::async_runtime::spawn_blocking(move || launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime,||{
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        if let Some(emu) = emulator.as_ref().filter(|e| {
+            game.kind == crate::models::GameKind::Emulated
+                && ["dolphin", "melonds", "rpcs3", "pcsx2", "cemu", "ryujinx"].contains(&e.id.as_str())
+        }) {
+            use tauri::{Emitter, Manager};
+            let (exe, args) = Launcher::local_command(&game, Some(emu))?;
+            let direct = direct_pads.unwrap_or_default();
+            let sources = if direct.is_empty() { Ok((vec![], false)) }
+                else { crate::controller_led::sony_inputs(&direct) };
+            let prepared = sources.and_then(|(sony, single)| {
+                crate::emulator_input::prepare(
+                    &emu.id, &exe, &args, &slots, &sony, single, app.path().document_dir().ok().as_deref(),
+                )
+            });
+            if let Err(error) = prepared {
+                let message = format!("{} démarre avec les commandes disponibles. Configuration automatique interrompue : {error}", emu.name);
+                log::warn!("{message}");
+                let _ = app.emit("controller-output-error", message);
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = (direct_pads,slots);
+        launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime,||{
         use tauri::Emitter;
         let _=app.emit("steam-launch-pending",&event_id);
-    }))
+    })})
         .await.map_err(|e|e.to_string())??;
     // mark as played
     {

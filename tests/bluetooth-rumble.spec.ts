@@ -57,3 +57,19 @@ test('DS4 Bluetooth native association drives color and rumble without a browser
   await page.waitForTimeout(150);await page.evaluate(()=>(window as any).denyHid=true);await button.click();
   await expect(page.locator('.toasts')).toContainText('Accès HID refusé');
 });
+
+test('la DualShock associée utilise son moteur Gamepad si les deux sorties HID échouent',async({page})=>{
+  await settings(page,true);
+  await page.getByRole('button',{name:/Connexion matérielle/}).click();
+  await page.getByRole('button',{name:'DualShock 4 · Bluetooth 1',exact:true}).click();
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.denyHid=true;
+    w.pad.vibrationActuator={playEffect:async(_:string,p:any)=>{w.effects.push(p);return 'complete';}};
+  });
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
+  await expect(page.locator('.toasts')).toContainText('Commande terminée');
+  expect(await page.evaluate(()=>(window as any).effects)).toEqual([{duration:200,strongMagnitude:.3,weakMagnitude:.3}]);
+});

@@ -23,12 +23,25 @@ type Scene = {
 let scene: Scene | null = null,
   serial = 0;
 let session: { game: Game; restore: () => void } | null = null;
+let waitingForSession = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 function show(next: Scene | null, duration?: number) {
   clearTimeout(timer);
   scene = next;
   publish();
   if (duration) timer = setTimeout(() => show(null), duration);
+}
+export function gameOwnsController() {
+  return pending.size > 0 || waitingForSession || document.documentElement.dataset.gaming === "true";
+}
+// A successful IPC response hands ownership to the running-process inventory.
+export function syncSessionInput(ids:string[]) {
+  if (session && ids.includes(session.game.id)) {
+    document.documentElement.dataset.gaming="true";
+    waitingForSession=false;
+  } else if (!pending.size) {
+    waitingForSession=false;
+  }
 }
 export function useGameTransition() {
   return useSyncExternalStore(subscribe, () => scene);
@@ -43,6 +56,7 @@ export function steamWaiting(id: string) {
 export function gameExited(id: string, success: boolean, seconds?: number) {
   if (!session || session.game.id !== id) return;
   const ended = session;
+  waitingForSession=false;
   session = null;
   show(
     { game: ended.game, serial: ++serial, phase: "return", success, seconds },
@@ -70,13 +84,14 @@ export async function launchGame(game: Game, ctx: AppCtx) {
   try {
     if (stop) await api.stopGame(game.id);
     else {
+      waitingForSession=true;
       session = { game, restore: () => ctx.returnToGame(game.id) };
       show({ game, serial: ticket, phase: "prepare" });
       sfx.launch();
       await api.launchGame(game.id, game.controller, () => {
         if (scene?.serial === ticket)
           show({ game, serial: ticket, phase: "launch" });
-      });
+      }, game.kind === "emulated" ? game.emulator : null);
     }
     if (!stop && scene?.serial === ticket) {
       const delay = Math.max(1, 600 - (performance.now() - started));
@@ -92,6 +107,7 @@ export async function launchGame(game: Game, ctx: AppCtx) {
   } catch (error) {
     if (!stop && scene?.serial === ticket) {
       session = null;
+      waitingForSession=false;
       show(null);
     }
     toast.error(

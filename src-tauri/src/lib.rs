@@ -1,3 +1,4 @@
+mod emulator_input;
 mod check_game;
 mod emulator_install;
 mod install_command;

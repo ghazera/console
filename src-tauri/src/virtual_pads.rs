@@ -5,15 +5,15 @@ use std::time::Duration;
 pub struct Request {
     pub routes: Vec<Route>,
     pub lifetime: Weak<()>,
-    pub reply: mpsc::Sender<Result<(), String>>,
+    pub reply: mpsc::Sender<Result<Vec<(u8, u32)>, String>>,
 }
 pub struct OutputBus(pub mpsc::Sender<Request>);
 
 impl OutputBus {
-    pub fn prepare(&self, routes: Vec<Route>) -> Result<Arc<()>, String> {
+    pub fn prepare(&self, routes: Vec<Route>) -> Result<(Arc<()>, Vec<(u8, u32)>), String> {
         let lifetime = Arc::new(());
         if routes.is_empty() {
-            return Ok(lifetime);
+            return Ok((lifetime, Vec::new()));
         }
         if routes.len() > 4 {
             return Err("Quatre sorties Xbox maximum.".into());
@@ -37,10 +37,10 @@ impl OutputBus {
                 reply,
             })
             .map_err(|_| "Lecture des manettes natives indisponible.")?;
-        answer
+        let slots = answer
             .recv_timeout(Duration::from_secs(10))
             .map_err(|_| "La sortie Xbox ne répond pas.")??;
-        Ok(lifetime)
+        Ok((lifetime, slots))
     }
 }
 
@@ -85,6 +85,7 @@ pub mod windows {
         target: Xbox360Wired<Client>,
         last: Option<XGamepad>,
         feedback: Option<Feedback>,
+        feedback_error: Option<String>,
     }
 
     impl Output {
@@ -108,9 +109,14 @@ pub mod windows {
         }
     }
 
+    enum Motors {
+        Gilrs([Effect; 2]),
+        DualShock(crate::controller_led::GameRumble),
+    }
+
     struct Feedback {
         notifications: std::pin::Pin<Box<vigem_client::XRequestNotification>>,
-        motors: [Effect; 2],
+        motors: Motors,
         gain: f32,
     }
 
@@ -120,7 +126,10 @@ pub mod windows {
             source: GamepadId,
             target: &mut Xbox360Wired<Client>,
             gain: f32,
+            path: Option<&str>,
         ) -> Result<Self, String> {
+            let hardware = hardware(&input.gamepad(source));
+            let ff = input.gamepad(source).is_ff_supported();
             let mut motor = |kind| -> Result<Effect, String> {
                 let effect = EffectBuilder::new()
                     .gamepads(&[source])
@@ -136,14 +145,19 @@ pub mod windows {
                     .map_err(|e| e.to_string())?;
                 Ok(effect)
             };
-            let motors = [
-                motor(BaseEffectType::Strong {
-                    magnitude: u16::MAX,
-                })?,
-                motor(BaseEffectType::Weak {
-                    magnitude: u16::MAX,
-                })?,
-            ];
+            let hid = path.map(|p| crate::controller_led::GameRumble::open(p, hardware));
+            let motors = match hid {
+                Some(Ok(writer)) => Motors::DualShock(writer),
+                Some(Err(e)) if !ff => return Err(e),
+                _ => Motors::Gilrs([
+                    motor(BaseEffectType::Strong {
+                        magnitude: u16::MAX,
+                    })?,
+                    motor(BaseEffectType::Weak {
+                        magnitude: u16::MAX,
+                    })?,
+                ]),
+            };
             let mut notifications =
                 Box::pin(target.request_notification().map_err(|e| e.to_string())?);
             notifications.as_mut().request();
@@ -155,20 +169,27 @@ pub mod windows {
         }
 
         fn update(&mut self) -> Result<(), String> {
+            if let Motors::DualShock(writer) = &self.motors {
+                writer.check()?;
+            }
             if let Some(message) = self
                 .notifications
                 .as_mut()
                 .poll(false)
                 .map_err(|e| e.to_string())?
             {
-                for (effect, intensity) in self
-                    .motors
-                    .iter()
-                    .zip([message.large_motor, message.small_motor])
-                {
-                    effect
-                        .set_gain(self.gain * f32::from(intensity) / 255.)
-                        .map_err(|e| e.to_string())?;
+                let levels = [message.large_motor, message.small_motor];
+                match &self.motors {
+                    Motors::DualShock(writer) => {
+                        writer.set(levels.map(|v| (self.gain * f32::from(v)).round() as u8))?
+                    }
+                    Motors::Gilrs(effects) => {
+                        for (effect, intensity) in effects.iter().zip(levels) {
+                            effect
+                                .set_gain(self.gain * f32::from(intensity) / 255.)
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
                 }
                 self.notifications.as_mut().request();
             }
@@ -190,12 +211,13 @@ pub mod windows {
             req: &Request,
             input: &mut Gilrs,
             ids: &HashMap<GamepadId, u64>,
-        ) -> Result<(), String> {
+        ) -> Result<Vec<(u8, u32)>, String> {
             if self.lifetime.upgrade().is_some() {
                 return Err("Une session utilise déjà les manettes virtuelles.".into());
             }
             self.pads.clear();
             let mut pads = Vec::new();
+            let mut slots = Vec::new();
             for route in &req.routes {
                 let source = ids
                     .iter()
@@ -215,16 +237,28 @@ pub mod windows {
                     .plugin()
                     .and_then(|_| target.wait_ready())
                     .map_err(|e| format!("Connexion Xbox refusée : {e}"))?;
-                let feedback = if route.rumble_gain > 0. && input.gamepad(source).is_ff_supported()
+                if let Ok(slot @ 0..=3) = target.get_user_index() {
+                    slots.push((route.player, slot));
+                }
+                let feedback = if route.rumble_gain > 0.
+                    && (route.rumble_path.is_some() || input.gamepad(source).is_ff_supported())
                 {
                     Some(Feedback::new(
                         input,
                         source,
                         &mut target,
                         route.rumble_gain,
-                    )?)
+                        route.rumble_path.as_deref(),
+                    ))
                 } else {
                     None
+                };
+                let (feedback, feedback_error) = match feedback.transpose() {
+                    Ok(active) => (active, None),
+                    Err(e) => (
+                        None,
+                        Some(format!("Vibration de J{} indisponible : {e}", route.player)),
+                    ),
                 };
                 pads.push(Output {
                     route: {
@@ -247,11 +281,12 @@ pub mod windows {
                     target,
                     last: None,
                     feedback,
+                    feedback_error,
                 });
             }
             self.lifetime = req.lifetime.clone();
             self.pads = pads;
-            Ok(())
+            Ok(slots)
         }
 
         fn reconnect(
@@ -333,8 +368,25 @@ pub mod windows {
                 if let Some(d) = devices.iter_mut().find(|d| d.id == candidate) {
                     d.occupied = true;
                 }
-                if out.route.rumble_gain > 0. && input.gamepad(id).is_ff_supported() {
-                    match Feedback::new(input, id, &mut out.target, out.route.rumble_gain) {
+                let path = out.route.rumble_path.as_deref().filter(|path| {
+                    !manual
+                        && out.route.auto_reconnect
+                        && out.hardware.is_some()
+                        && crate::controller_led::sony_inputs(&[(
+                            out.route.player,
+                            (*path).to_owned(),
+                        )])
+                        .is_ok_and(|(pads, _)| {
+                            pads.iter().any(|p| {
+                                p.model == "PS4 Controller"
+                                    && out.hardware == Some((0x054c, p.product))
+                            })
+                        })
+                });
+                if out.route.rumble_gain > 0.
+                    && (path.is_some() || input.gamepad(id).is_ff_supported())
+                {
+                    match Feedback::new(input, id, &mut out.target, out.route.rumble_gain, path) {
                         Ok(feedback) => out.feedback = Some(feedback),
                         Err(e) => error(format!("Vibration indisponible après reconnexion : {e}")),
                     }
@@ -379,6 +431,9 @@ pub mod windows {
                 self.scanned = Some(Instant::now());
             }
             self.pads.retain_mut(|out| {
+                if let Some(message) = out.feedback_error.take() {
+                    error(message);
+                }
                 let Some(source) = out.source else {
                     return true;
                 };

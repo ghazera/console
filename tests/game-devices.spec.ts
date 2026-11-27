@@ -33,6 +33,14 @@ test('USB lightbar choice sends RGB to the selected device and reports access er
   await page.screenshot({path:'docs/media/joueur-couleur-usb.png'});
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();
   expect(await page.evaluate(()=>(window as any).ledCalls.at(-1))).toEqual({path:'device-one',rgb:[121,191,255]});
+  await page.getByRole('button',{name:/Couleur du joueur/}).click();
+  await page.getByRole('button',{name:'Fuchsia',exact:true}).click();
+  const green=page.getByRole('slider',{name:'Vert',exact:true});
+  await green.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(green).toHaveValue("1");
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).ledCalls.at(-1))).toEqual({path:'device-one',rgb:[255,1,190]});
   await page.evaluate(()=>(window as any).pads[0].connected=false);
   await expect(page.getByRole('button',{name:/Connexion matérielle/})).toHaveCount(0);
 

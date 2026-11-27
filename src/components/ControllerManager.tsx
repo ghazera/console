@@ -1,3 +1,4 @@
+import { LightbarColor } from "./LightbarColor";
 import { identifyController } from "../identifyController";
 import { AvatarMark } from "./PlayerAvatar";
 import { avatarGradient } from "../avatars";
@@ -26,14 +27,6 @@ import {
 import { NativeControllerPower } from "./NativeControllerPower";
 import { AudioOutputSettings } from "./AudioOutputSettings";
 const ControllerScene = lazy(() => import("./ControllerScene"));
-const colors = [
-  ["#b9ee64", "Vert aurore"],
-  ["#79bfff", "Bleu glacier"],
-  ["#ff8eb0", "Rose nébuleuse"],
-  ["#f6c66a", "Ambre"],
-  ["#b89aff", "Violet"],
-  ["#eeeeee", "Blanc"],
-];
 const actionNames: Record<string, string> = {
   confirm: "Confirmer",
   back: "Retour",
@@ -320,27 +313,9 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     ]}
                     onChange={(profile) => controllers.assignProfile(c.index, profile)}
                   />
-                  <SettingChoice
-                    label="Couleur du joueur"
-                    note={c.ledPath ? "Cette couleur commande aussi la barre lumineuse de la manette associée."
-                      : "La couleur est mémorisée pour ce joueur. Associez une barre lumineuse compatible pour l’appliquer à la manette."}
-                    value={c.config.color}
-                    options={(colors.some(([value]) => value === c.config.color)
-                      ? colors
-                      : [...colors, [c.config.color, "Couleur actuelle"]]
-                    ).map(([value, label]) => ({
-                      value,
-                      label,
-                      visual: (
-                        <span
-                          className="color-choice-swatch"
-                          style={{ background: value }}
-                        />
-                      ),
-                    }))}
-                    onChange={(color) => setControllerColor(c,color)}
-
-                  />
+                  <LightbarColor label="Couleur du joueur" value={c.config.color}
+                    note={c.ledPath ? "La couleur s’applique aussi à la barre lumineuse." : "Associez une barre lumineuse pour lui appliquer cette couleur."}
+                    onChange={(color)=>setControllerColor(c,color)} />
                   <ControllerLed controller={c} />
 
                 </>

@@ -342,13 +342,13 @@ export function GameOptions({
             </b>
           </button>
         )}
-        {draft.kind==="emulated" && draft.emulator && Object.hasOwn(fullscreenFlags,draft.emulator) && <button className="setting-row" aria-pressed={!!draft.emulation?.fullscreen}
-          onClick={()=>patch({emulation:{...draft.emulation,fullscreen:!draft.emulation?.fullscreen}})}>
-          <span>Affichage au lancement</span><b>{draft.emulation?.fullscreen?"Forcer le plein écran":"Réglage de l’émulateur"}</b>
+        {draft.kind==="emulated" && draft.emulator && Object.hasOwn(fullscreenFlags,draft.emulator) && <button className="setting-row" aria-pressed={(draft.emulation?.fullscreen ?? true)}
+          onClick={()=>patch({emulation:{...draft.emulation,fullscreen:!(draft.emulation?.fullscreen ?? true)}})}>
+          <span>Affichage au lancement</span><b>{(draft.emulation?.fullscreen ?? true)?"Plein écran":"Réglage de l’émulateur"}</b>
         </button>}
         {draft.kind==="emulated" && draft.emulator==="retroarch" && isTauri && <>
           <button className="setting-row" onClick={async()=>{
-            try{const core=await api.pickFile("core");if(core)patch({emulation:{fullscreen:false,...draft.emulation,core}});}catch(e){toast.error(String(e));}
+            try{const core=await api.pickFile("core");if(core)patch({emulation:{fullscreen:true,...draft.emulation,core}});}catch(e){toast.error(String(e));}
           }}><span>Cœur RetroArch du jeu</span><b>{draft.emulation?.core?.split(/[\\/]/).pop() || "Réglage de l’émulateur"}</b></button>
           {draft.emulation?.core && <button className="btn" onClick={()=>patch({emulation:{...draft.emulation!,core:null}})}>Utiliser le cœur du profil</button>}
         </>}

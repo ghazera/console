@@ -1,9 +1,10 @@
+import { gameOwnsController } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { playRumble } from "./rumble";
 import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
-import { onGamepad } from "./api";
+import { isTauri, onGamepad } from "./api";
 import { navBus, type NavAction } from "./navBus";
 import { controllers, correctedAxis } from "./controllers";
 import { preferences } from "./preferences";
@@ -93,6 +94,7 @@ export function useConsoleInput() {
       }
     };
     let lastHaptic = -Infinity;
+    let waitForRelease = false;
     const repeat = (dir: NavAction | null, now: number, name: string) => {
       if (!dir) {
         held = null;
@@ -139,12 +141,26 @@ export function useConsoleInput() {
     const poll = () => {
       const now = performance.now();
       if (disposed) return;
-      if ((document.documentElement.dataset.gaming === "true" || document.documentElement.dataset.externalMedia === "true") && !document.hasFocus()) {
+      if (gameOwnsController() || (isTauri && !document.hasFocus())) {
+        waitForRelease = true;
+        eraseSince = 0;
+        lastPad = -1;
         held = null;
-        sleepTimer = setTimeout(poll, 500);
+        sleepTimer = setTimeout(poll, 100);
         return;
       }
       const pads = inputPads();
+      if (waitForRelease) {
+        const active = controllers.get().host;
+        const host = pads.find(p => p.index === active);
+        const config = inputPreferences();
+        if (host && (host.buttons.some(b => b.pressed) || [config.axisX, config.axisY, config.scrollAxis].some(i => Math.abs(host.axes[i] ?? 0) > config.deadzone))) {
+          frame = requestAnimationFrame(poll);
+          return;
+        }
+        for (const pad of pads) previousButtons.set(pad.index, new Set(pad.buttons.flatMap((b,i)=>b.pressed?[i]:[])));
+        waitForRelease = false;
+      }
       // A connection button must not activate the menu underneath its profile prompt.
       for (const candidate of pads) {
         if (!controllers.get().pads.some(c=>c.connected && c.index===candidate.index && c.name===candidate.id))
@@ -265,6 +281,10 @@ export function useConsoleInput() {
     };
     frame = requestAnimationFrame(poll);
     const key = (e: KeyboardEvent) => {
+      if (gameOwnsController()) {
+        if (["Enter"," ","ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
+        return;
+      }
       setSource("keyboard");
       const target = e.target as HTMLElement;
       if (

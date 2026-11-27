@@ -42,7 +42,7 @@ Pour utiliser votre propre installation, choisissez son exécutable dans les mê
 | PlayStation Vita | Vita3K | Le fichier `ux0/app/<TITLEID>/eboot.bin` du titre installé. Le lanceur passe `-r <TITLEID>` à Vita3K. |
 | Wii U | Cemu | WUA, WUD, WUX ou RPX avec `-g {rom}` |
 
-Les fichiers de jeu, les firmwares nécessaires et les réglages propres à chaque système viennent de votre installation. Plusieurs systèmes utilisent ISO. Vérifiez le profil sélectionné pour ce format. Pour une Wiimote émulée, le tactile DS ou les mouvements, configurez les entrées correspondantes dans l’émulateur.
+Les fichiers de jeu, les firmwares nécessaires et les réglages propres à chaque système viennent de votre installation. Plusieurs systèmes utilisent ISO. Vérifiez le profil sélectionné pour ce format. Les jeux qui exigent un accessoire Wii particulier, le tactile DS ou des gestes spécifiques peuvent demander un réglage supplémentaire dans l’émulateur.
 
 Le test d’installation a téléchargé et extrait les archives Windows de melonDS, PPSSPP, PCSX2, RPCS3, Cemu et Vita3K sous Linux avec libarchive. Pour chaque archive, il a vérifié le SHA-256, la présence de l’exécutable Windows et la réutilisation de l’installation au second appel. Les domaines de téléchargement de Dolphin, Ryubing et RetroArch étaient inaccessibles depuis cet environnement. Le premier démarrage des émulateurs sous Windows reste à vérifier.
 
@@ -73,9 +73,31 @@ La transition de lancement reprend le visuel du jeu. Pour Steam, elle indique qu
 
 Sur la fiche, **Vérifier ce jeu** contrôle le fichier local ou l’installation Steam. Pour un jeu émulé, la console vérifie aussi l’exécutable et prépare les mêmes arguments que pour le lancement, sans démarrer le jeu. Pour RetroArch, un cœur indiqué dans les arguments est vérifié sur le disque. La sélection automatique d’un cœur et les BIOS restent gérés par l’émulateur. Utilisez **Options du jeu → Retrouver le fichier du jeu** si un fichier a été déplacé, ou **Configurer l’émulateur** pour réparer un chemin d’installation. [Capture du diagnostic](media/verification-jeu.png)
 
-Dans **Options du jeu**, un titre RetroArch peut employer son propre fichier de cœur. Le plein écran peut être imposé par titre pour RetroArch, PCSX2 et Cemu. En l’absence de choix pour le titre, les arguments du profil d’émulateur s’appliquent.
+Dans **Options du jeu**, un titre RetroArch peut employer son propre fichier de cœur. Les neuf émulateurs du catalogue démarrent avec leurs options natives de plein écran par défaut. Pour un titre qui doit suivre les préférences de son émulateur, choisissez **Affichage au lancement → Réglage de l’émulateur**. Les préférences déjà enregistrées pour un titre sont conservées.
 
 Pour une sortie Xbox virtuelle, le diagnostic vérifie la disponibilité de ViGEmBus et indique l’entrée native de chaque joueur. **Comparer les boutons** montre les appuis physiques et leur affectation Xbox prévue pour ce jeu. Le jeu et Steam Input peuvent appliquer leurs propres réglages ensuite. Après avoir quitté un titre, **Menu rapide → Ajuster les commandes** rouvre ses réglages manette. Confirmez avec **Revenir aux options → Enregistrer**. [Vidéo du diagnostic avec entrées manette et réponses natives simulées](media/verification-jeu.mp4)
+
+## Commandes des émulateurs sous Windows
+
+Sélectionnez votre profil à la connexion de la manette. Dans **Réglages → Manettes & navigation → Joueur**, la ligne **Connexion matérielle** indique la connexion USB ou Bluetooth associée. Si deux exemplaires identiques sont branchés, choisissez la connexion. Pour attribuer des ports distincts dans Dolphin avec deux modèles identiques, la sortie Xbox virtuelle permet d’utiliser les indices XInput attribués par Windows.
+
+| Émulateur | Préparation des commandes au lancement |
+| --- | --- |
+| Dolphin | HomeConsole configure les ports des joueurs reconnus pour les manettes GameCube et les Wiimotes émulées. Sur Wii, le stick gauche déplace le Nunchuk, le droit pointe, R2 actionne B et R1 secoue la Wiimote. Les affectations clavier restent disponibles. Les profils de manettes déjà personnalisés dans Dolphin gardent la priorité. |
+| melonDS 1.1 | Avec une seule DualShock 4 en entrée directe, les boutons DS non affectés sont configurés sur la première manette SDL. Le cercle correspond à A, la croix à B. Les affectations existantes et les raccourcis sont conservés. |
+| PCSX2 2.8 | Après l’assistant initial de PCSX2, les deux premiers ports acceptent la sortie Xbox virtuelle ou une manette Sony seule en SDL. Les affectations existantes au clavier restent disponibles. Un port déjà configuré pour une manette garde son profil. |
+| Cemu 2.6 | Une DualShock 4 associée à J1 ou la sortie Xbox virtuelle de J1 reçoit un profil Wii U GamePad si le port est libre. |
+| RPCS3 | Sur une installation sans profil global par défaut, HomeConsole crée les affectations du pilote DualShock 4, DualSense ou XInput pour les joueurs reconnus. |
+| Ryujinx | Pour les installations SDL2 avec un fichier de configuration existant, HomeConsole prépare le Pro Controller de J1 avec une DualShock 4 et conserve les affectations personnalisées. Les autres variantes utilisent leur configuration native. |
+| PPSSPP, Vita3K, RetroArch | Ces émulateurs utilisent leur gestion native des manettes. Pour un remappage HomeConsole, activez la sortie Xbox virtuelle et sélectionnez-la dans l’émulateur si nécessaire. |
+
+Les fichiers de configuration existants que HomeConsole modifie sont sauvegardés à côté de l’original avec le suffixe `.homeconsole.bak`. Pendant une session, les boutons de navigation sont réservés au jeu, même si la fenêtre de HomeConsole reprend le focus. Relâchez les commandes en quittant le jeu pour reprendre la navigation. Un second jeu DS de test lit directement le bouton A. Avec la configuration produite par HomeConsole, un appui SDL simulé a fait passer l’écran du rouge au vert et son relâchement l’a ramené au rouge. Les fenêtres de Dolphin 2503 et de melonDS 1.1 ont été mesurées à 1280 × 720 sur un écran Linux virtuel de même taille avec des jeux de test. [Capture GameCube](media/dolphin-plein-ecran.png) · [Capture Nintendo DS](media/melonds-plein-ecran.png)
+
+## Régler la DualShock 4
+
+Dans **Joueur → Couleur du joueur**, choisissez une des 23 teintes ou ajustez les canaux rouge, vert et bleu, puis appliquez. La console convertit la couleur de l’écran en intensités lumineuses. Le diffuseur et les LED de chaque exemplaire influencent le rendu. La couleur du joueur est renvoyée en quittant le jeu. [Palette RVB](media/joueur-couleur-usb.png)
+
+Dans **Matériel → Tester les vibrations**, vérifiez que les vibrations sont activées et que l’intensité est supérieure à zéro. HomeConsole envoie le démarrage puis l’arrêt des moteurs à la manette associée. Si Windows refuse une écriture, la console essaie l’autre canal HID. Pour un test dans l’interface, elle peut également utiliser le moteur exposé par la Gamepad API. En jeu, la sortie Xbox virtuelle peut transmettre les demandes de vibration à la DualShock 4 par HID. Une application externe qui détient un accès exclusif à la manette peut empêcher cet envoi.
 
 ## YouTube depuis le canapé
 

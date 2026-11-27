@@ -7,6 +7,8 @@ pub struct Route {
     pub source: u64,
     pub player: u8,
     pub auto_reconnect: bool,
+    #[serde(default)]
+    pub rumble_path: Option<String>,
     pub rumble_gain: f32,
     pub buttons: [usize; 17],
     pub axis_x: usize,
@@ -90,6 +92,7 @@ mod tests {
     fn game_axes_preserve_neutral_calibrate_swap_and_invert() {
         let mut route = Route {
             source: 1, player: 1, auto_reconnect: true,
+            rumble_path: None,
             rumble_gain: 0.5,
             buttons: std::array::from_fn(|i| i),
             axis_x: 1,

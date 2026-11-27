@@ -151,9 +151,9 @@ impl Launcher {
 
 fn emulator_args(game:&Game, emu:&EmulatorProfile) -> Result<Vec<String>, String> {
     let mut args=parse_args(&emu.args)?;
-    let Some(options)=&game.emulation else { return Ok(args) };
+    let options = game.emulation.as_ref();
     if emu.id=="retroarch" {
-        if let Some(core)=&options.core {
+        if let Some(core)=options.and_then(|o| o.core.as_ref()) {
             let path=Path::new(core);
             if !path.is_absolute() || !path.is_file() {
                 return Err(format!("Cœur RetroArch introuvable : {core}. Choisissez son fichier dans Options du jeu."));
@@ -171,11 +171,16 @@ fn emulator_args(game:&Game, emu:&EmulatorProfile) -> Result<Vec<String>, String
             args.extend(kept);
         }
     }
-    if options.fullscreen {
-        let flags:std::collections::HashMap<String,String>=serde_json::from_str(include_str!("../../src/emulatorFullscreen.json")).map_err(|e|e.to_string())?;
+    if options.is_none_or(|o| o.fullscreen) {
+        let flags:std::collections::HashMap<String,Vec<String>>=serde_json::from_str(include_str!("../../src/emulatorFullscreen.json")).map_err(|e|e.to_string())?;
         if let Some(flag)=flags.get(&emu.id) {
             if emu.id=="pcsx2" { args.retain(|arg|arg!="-nofullscreen"); }
-            if !args.contains(flag) { args.insert(0,flag.clone()); }
+            if emu.id == "dolphin" {
+                if !args.windows(2).any(|pair| pair == flag) { args.extend(flag.iter().cloned()); }
+            } else {
+                let missing:Vec<_> = flag.iter().filter(|arg| !args.contains(arg)).cloned().collect();
+                args.splice(0..0, missing);
+            }
         }
     }
     Ok(args)

@@ -1,33 +1,128 @@
 use serde::Serialize;
 #[derive(Serialize)]
-pub struct LedDevice { path: String, name: String, transport: &'static str, rumble: bool }
+pub struct LedDevice {
+    path: String,
+    name: String,
+    transport: &'static str,
+    rumble: bool,
+}
 
 #[cfg(windows)]
-fn bluetooth(d:&hidapi::DeviceInfo) -> bool { matches!(d.bus_type(),hidapi::BusType::Bluetooth) }
+fn bluetooth(d: &hidapi::DeviceInfo) -> bool {
+    matches!(d.bus_type(), hidapi::BusType::Bluetooth)
+}
 #[cfg(windows)]
 fn supported(d: &hidapi::DeviceInfo) -> bool {
-    d.vendor_id()==0x054c && matches!(d.bus_type(),hidapi::BusType::Usb|hidapi::BusType::Bluetooth) &&
-    d.usage_page()==1 && d.usage()==5 && crate::led_report::supports(d.product_id(),bluetooth(d))
+    d.vendor_id() == 0x054c
+        && matches!(
+            d.bus_type(),
+            hidapi::BusType::Usb | hidapi::BusType::Bluetooth
+        )
+        && d.usage_page() == 1
+        && d.usage() == 5
+        && crate::led_report::supports(d.product_id(), bluetooth(d))
 }
 #[cfg(windows)]
-fn open(path:&str) -> Result<(hidapi::HidDevice,u16,bool),String> {
-    let api=hidapi::HidApi::new().map_err(|e|e.to_string())?;
-    let d=api.device_list().find(|d| supported(d) && d.path().to_string_lossy()==path)
+fn open(path: &str) -> Result<(hidapi::HidDevice, u16, bool), String> {
+    let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+    let d = api
+        .device_list()
+        .find(|d| supported(d) && d.path().to_string_lossy() == path)
         .ok_or("Manette déconnectée ou modèle/connexion non compatible.")?;
-    let device=d.open_device(&api).map_err(|e|format!("Accès HID refusé (pilote, Steam Input ou DS4Windows) : {e}"))?;
-    Ok((device,d.product_id(),bluetooth(d)))
+    let device = d
+        .open_device(&api)
+        .map_err(|e| format!("Accès HID refusé (pilote, Steam Input ou DS4Windows) : {e}"))?;
+    Ok((device, d.product_id(), bluetooth(d)))
 }
 #[cfg(windows)]
-fn write(device:&hidapi::HidDevice, report:&[u8]) -> Result<(),String> {
-    let size=device.write(report).map_err(|e|format!("Écriture HID refusée : {e}"))?;
-    if size!=report.len() {return Err("Écriture HID incomplète.".into());} Ok(())
+fn write(device: &hidapi::HidDevice, report: &[u8], bluetooth: bool) -> Result<(), String> {
+    let interrupt = || {
+        let size = device.write(report).map_err(|e| e.to_string())?;
+        crate::led_report::check_write_count(report.len(), size)
+    };
+    // Some Windows BT stacks require SET_REPORT on the control channel.
+    if bluetooth {
+        if let Err(control) = device.send_output_report(report) {
+            interrupt().map_err(|e| {
+                format!("Échec HID Bluetooth (contrôle : {control}, écriture : {e})")
+            })?;
+        }
+        Ok(())
+    } else {
+        interrupt().or_else(|interrupt_error| {
+            device.send_output_report(report).map_err(|control| {
+                format!("Échec HID USB (écriture : {interrupt_error}, contrôle : {control})")
+            })
+        })
+    }
 }
+// Keep HID I/O off the 4 ms virtual input loop. Effects supersede one another.
+#[cfg(windows)]
+pub struct GameRumble {
+    latest: std::sync::Arc<std::sync::Mutex<[u8; 2]>>,
+    wake: std::sync::mpsc::SyncSender<()>,
+    errors: std::sync::mpsc::Receiver<String>,
+}
+#[cfg(windows)]
+impl GameRumble {
+    pub fn open(path: &str, hardware: Option<(u16, u16)>) -> Result<Self, String> {
+        let (device, pid, bt) = open(path)?;
+        if !matches!(pid, 0x05c4 | 0x09cc) || hardware.is_some_and(|ids| ids != (0x054c, pid)) {
+            return Err("La sortie HID ne correspond pas à la DualShock 4 sélectionnée.".into());
+        }
+        let latest = std::sync::Arc::new(std::sync::Mutex::new([0, 0]));
+        let state = latest.clone();
+        let (wake, requests) = std::sync::mpsc::sync_channel(1);
+        let (fail, errors) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let send = |[strong, weak]: [u8; 2]| {
+                write(
+                    &device,
+                    &crate::led_report::rumble_report(pid, bt, strong, weak)?,
+                    bt,
+                )
+            };
+            while requests.recv().is_ok() {
+                let Ok(motors) = state.lock().map(|v| *v) else {
+                    break;
+                };
+                if let Err(e) = send(motors) {
+                    let _ = fail.send(e);
+                    break;
+                }
+            }
+            let _ = send([0, 0]);
+        });
+        Ok(Self {
+            latest,
+            wake,
+            errors,
+        })
+    }
+    pub fn check(&self) -> Result<(), String> {
+        match self.errors.try_recv() {
+            Ok(e) => Err(e),
+            Err(std::sync::mpsc::TryRecvError::Empty) => Ok(()),
+            Err(_) => Err("Sortie de vibration déconnectée.".into()),
+        }
+    }
+    pub fn set(&self, motors: [u8; 2]) -> Result<(), String> {
+        *self.latest.lock().map_err(|e| e.to_string())? = motors;
+        match self.wake.try_send(()) {
+            Ok(()) | Err(std::sync::mpsc::TrySendError::Full(())) => Ok(()),
+            Err(_) => Err("Sortie de vibration déconnectée.".into()),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ControllerDevice {
     path: String,
     name: String,
     vendor: u16,
     product: u16,
+    #[serde(skip)]
+    release: u16,
     transport: &'static str,
     led: bool,
     rumble: bool,
@@ -37,22 +132,28 @@ pub struct ControllerDevice {
 pub async fn controller_devices() -> Result<Vec<ControllerDevice>, String> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(enumerate_controllers).await.map_err(|e| e.to_string())?
+        tauri::async_runtime::spawn_blocking(enumerate_controllers)
+            .await
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(windows))]
-    { Ok(vec![]) }
+    {
+        Ok(vec![])
+    }
 }
 
 #[cfg(windows)]
 fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
     let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
-    Ok(api.device_list()
+    Ok(api
+        .device_list()
         .filter(|d| d.usage_page() == 1 && matches!(d.usage(), 4 | 5))
         .map(|d| ControllerDevice {
             path: d.path().to_string_lossy().into_owned(),
             name: d.product_string().unwrap_or("Manette").into(),
             vendor: d.vendor_id(),
             product: d.product_id(),
+            release: d.release_number(),
             transport: match d.bus_type() {
                 hidapi::BusType::Bluetooth => "Bluetooth",
                 hidapi::BusType::Usb => "USB",
@@ -60,62 +161,146 @@ fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
             },
             led: supported(d),
             rumble: supported(d) && matches!(d.product_id(), 0x05c4 | 0x09cc),
-        }).collect())
+        })
+        .collect())
+}
+#[cfg(windows)]
+pub fn sony_inputs(
+    requested: &[(u8, String)],
+) -> Result<(Vec<crate::emulator_input::SonyPad>, bool), String> {
+    let inventory = enumerate_controllers()?;
+    let model = |d: &ControllerDevice| match (d.vendor, d.product) {
+        (0x054c, 0x05c4 | 0x09cc) => Some("PS4 Controller"),
+        (0x054c, 0x0ce6) => Some("DualSense Wireless Controller"),
+        (0x054c, 0x0df2) => Some("DualSense Edge Wireless Controller"),
+        _ => None,
+    };
+    let mut result = Vec::new();
+    for (seat, path) in requested {
+        let Some(d) = inventory.iter().find(|d| &d.path == path && d.led) else {
+            continue;
+        };
+        let Some(name) = model(d) else {
+            continue;
+        };
+        if (1..=4).contains(seat)
+            && inventory
+                .iter()
+                .filter(|other| model(other) == Some(name))
+                .count()
+                == 1
+        {
+            result.push(crate::emulator_input::SonyPad {
+                player: *seat,
+                model: name,
+                product: d.product,
+                release: d.release,
+            });
+        }
+    }
+    Ok((result, inventory.len() == 1))
 }
 #[tauri::command]
 pub fn led_devices() -> Result<Vec<LedDevice>, String> {
-    #[cfg(windows)] {
-        let api=hidapi::HidApi::new().map_err(|e|e.to_string())?;
-        Ok(api.device_list().filter(|d| supported(d)).map(|d| LedDevice {
-            path:d.path().to_string_lossy().into_owned(),
-            name:d.product_string().unwrap_or("Manette PlayStation").into(),
-            transport:if bluetooth(d) {"Bluetooth"} else {"USB"},
-            rumble:matches!(d.product_id(),0x05c4|0x09cc),
-        }).collect())
+    #[cfg(windows)]
+    {
+        let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+        Ok(api
+            .device_list()
+            .filter(|d| supported(d))
+            .map(|d| LedDevice {
+                path: d.path().to_string_lossy().into_owned(),
+                name: d.product_string().unwrap_or("Manette PlayStation").into(),
+                transport: if bluetooth(d) { "Bluetooth" } else { "USB" },
+                rumble: matches!(d.product_id(), 0x05c4 | 0x09cc),
+            })
+            .collect())
     }
-    #[cfg(not(windows))] { Ok(vec![]) }
+    #[cfg(not(windows))]
+    {
+        Ok(vec![])
+    }
 }
 #[tauri::command]
-pub fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String> {
-    #[cfg(windows)] {
-        let (device,product,bt)=open(&path)?;
-        if bt && matches!(product, 0x0ce6 | 0x0df2) {
-            use std::sync::{Mutex, OnceLock};
-            static SEQUENCES: OnceLock<Mutex<std::collections::HashMap<String, u8>>> = OnceLock::new();
-            let mut sequences = SEQUENCES.get_or_init(Default::default).lock().map_err(|e| e.to_string())?;
-            let seq = sequences.entry(path).or_default();
-            for color in [None, Some(rgb)] {
-                let report = crate::led_report::dualsense_bt_light(*seq, color);
-                *seq = (*seq + 1) & 15;
-                write(&device, &report)?;
+pub async fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let (device, product, bt) = open(&path)?;
+            let rgb = crate::led_report::lightbar_rgb(rgb);
+            if bt && matches!(product, 0x0ce6 | 0x0df2) {
+                use std::sync::{Mutex, OnceLock};
+                static SEQUENCES: OnceLock<Mutex<std::collections::HashMap<String, u8>>> =
+                    OnceLock::new();
+                let mut sequences = SEQUENCES
+                    .get_or_init(Default::default)
+                    .lock()
+                    .map_err(|e| e.to_string())?;
+                let seq = sequences.entry(path).or_default();
+                for color in [None, Some(rgb)] {
+                    let report = crate::led_report::dualsense_bt_light(*seq, color);
+                    *seq = (*seq + 1) & 15;
+                    write(&device, &report, bt)?;
+                }
+                return Ok(());
             }
-            return Ok(());
-        }
-        write(&device,&crate::led_report::light_report(product,bt,rgb)?)
+            write(
+                &device,
+                &crate::led_report::light_report(product, bt, rgb)?,
+                bt,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())?;
     }
-    #[cfg(not(windows))] { let _=(path,rgb); Err("Sortie HID disponible sous Windows.".into()) }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, rgb);
+        Err("Sortie HID disponible sous Windows.".into())
+    }
 }
 #[tauri::command]
-pub async fn rumble_controller(path:String, strong:u8, weak:u8, duration:u64) -> Result<(),String> {
-    if !(1..=1000).contains(&duration) {return Err("Durée de vibration hors limites (1–1000 ms).".into());}
-    #[cfg(windows)] {
+pub async fn rumble_controller(
+    path: String,
+    strong: u8,
+    weak: u8,
+    duration: u64,
+) -> Result<(), String> {
+    if !(1..=1000).contains(&duration) {
+        return Err("Durée de vibration hors limites (1–1000 ms).".into());
+    }
+    #[cfg(windows)]
+    {
         // One bounded pulse per device. Navigation cannot replace a running manual test.
-        static BUSY: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+        static BUSY: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+            std::sync::OnceLock::new();
         tauri::async_runtime::spawn_blocking(move || {
-            let busy=BUSY.get_or_init(Default::default);
-            if !busy.lock().map_err(|e|e.to_string())?.insert(path.clone()) {return Err("Une vibration est déjà en cours.".into());}
-            let result=(|| {
-                let (device,product,bt)=open(&path)?;
-                let start=crate::led_report::rumble_report(product,bt,strong,weak)?;
-                let stop=crate::led_report::rumble_report(product,bt,0,0)?;
-                let started=write(&device,&start);
-                if started.is_ok() {std::thread::sleep(std::time::Duration::from_millis(duration));}
-                let stopped=write(&device,&stop);
+            let busy = BUSY.get_or_init(Default::default);
+            if !busy.lock().map_err(|e| e.to_string())?.insert(path.clone()) {
+                return Err("Une vibration est déjà en cours.".into());
+            }
+            let result = (|| {
+                let (device, product, bt) = open(&path)?;
+                let start = crate::led_report::rumble_report(product, bt, strong, weak)?;
+                let stop = crate::led_report::rumble_report(product, bt, 0, 0)?;
+                let started = write(&device, &start, bt);
+                if started.is_ok() {
+                    std::thread::sleep(std::time::Duration::from_millis(duration));
+                }
+                let stopped = write(&device, &stop, bt);
                 started.and(stopped)
             })();
-            if let Ok(mut guard)=busy.lock() {guard.remove(&path);}
+            if let Ok(mut guard) = busy.lock() {
+                guard.remove(&path);
+            }
             result
-        }).await.map_err(|e|e.to_string())?
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
-    #[cfg(not(windows))] { let _=(path,strong,weak); Err("Vibrations HID disponibles sous Windows.".into()) }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, strong, weak);
+        Err("Vibrations HID disponibles sous Windows.".into())
+    }
 }

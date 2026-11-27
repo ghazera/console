@@ -226,6 +226,10 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
   await expect(
     page.getByRole("button", { name: "Arrêter", exact: true }),
   ).toBeVisible();
+  // A foreground WebView must ignore the controller even before Windows transfers focus.
+  await page.evaluate(()=>{window.focus();(window as any).setButton(9,1);});
+  await page.waitForTimeout(250);
+  await expect(page.getByRole("dialog",{name:"Menu rapide"})).toHaveCount(0);
   await page.evaluate(() => {
     const w = window as any;
     w.running = [];
@@ -235,6 +239,9 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
     "1 min 23 s",
   );
   await expect(card).toBeFocused();
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("dialog",{name:"Menu rapide"})).toHaveCount(0);
+  await page.evaluate(()=>(window as any).setButton(9,0));
   await page.screenshot({ path: info.outputPath("retour.png") });
   await page.getByRole("button",{name:"Ouvrir le menu rapide"}).click();
   await page.getByRole("button",{name:/Ajuster les commandes/}).click();
@@ -249,7 +256,7 @@ test("diagnostic du jeu, correction du cœur et comparaison isolée des entrées
   const report=page.getByRole("dialog",{name:"Vérifier ce jeu"});
   await expect(report).toContainText("Configuration à corriger");
   await report.getByRole("button",{name:"Options du jeu"}).click();
-  await page.getByRole("button",{name:/Affichage au lancement/}).click();
+  await expect(page.getByRole("button",{name:/Affichage au lancement/})).toHaveAttribute("aria-pressed","true");
   await page.getByRole("button",{name:/Cœur RetroArch du jeu/}).click();
   await page.getByRole("button",{name:/Manette pour ce jeu/}).click();
   await page.getByRole("button",{name:"Xbox virtuelle",exact:true}).click();

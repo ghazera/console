@@ -1,4 +1,4 @@
-import type { InputPad } from "./inputPads";
+import { inputPads, type InputPad } from "./inputPads";
 import { api, isTauri } from "./api";
 import type { Controller } from "./controllers";
 type Pulse = { duration:number; strongMagnitude:number; weakMagnitude:number };
@@ -20,6 +20,16 @@ export async function playRumble(device:Controller, pad:InputPad|null|undefined,
       const pending=api.rumbleController(path,pulse);
       nativePending.set(device,pending);
       try {await pending;return device.connected && device.ledPath === path ? "complete" : "preempted";}
+      catch (hidError) {
+        const current = inputPads().find(p => p.index === device.index && p.id === device.name);
+        if (!device.connected || device.ledPath !== path) return "preempted";
+        if (!current?.vibrationActuator) throw hidError;
+        try {
+          return await current.vibrationActuator.playEffect("dual-rumble", pulse);
+        } catch (actuatorError) {
+          throw new Error(`${hidError} · Moteur Gamepad : ${actuatorError}`);
+        }
+      }
       finally {if(nativePending.get(device)===pending) nativePending.delete(device);}
     }
     if (!pad?.connected || pad.index!==device.index || pad.id!==device.name || !pad.vibrationActuator)

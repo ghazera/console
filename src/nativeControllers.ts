@@ -44,6 +44,11 @@ function applyColor(c: Controller) {
   });
 }
 
+export function restorePlayerLights() {
+  for (const p of controllers.get().pads)
+    if (p.connected && p.ledPath) applyColor(p);
+}
+
 function uniqueBrowserInput(p: Controller, pads: Controller[]) {
   const ids = hardwareIds(p.name);
   if (!ids) return false;

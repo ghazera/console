@@ -1,3 +1,4 @@
+import { LightbarColor } from "./LightbarColor";
 import { controllers, type Controller } from "../controllers";
 import { useState } from "react";
 import {
@@ -9,14 +10,6 @@ import {
 import { api, isTauri } from "../api";
 import { SettingChoice } from "./SettingControls";
 import { toast } from "../toast";
-const colors = [
-  { value: "#b9ee64", label: "Citron" },
-  { value: "#2080ff", label: "Bleu" },
-  { value: "#ff3040", label: "Rouge" },
-  { value: "#b040ff", label: "Violet" },
-  { value: "#ffffff", label: "Blanc" },
-  { value: "#000000", label: "Éteinte" },
-];
 export function ControllerLed({ controller }: { controller?: Controller }) {
   const { devices, error } = useNativeDevices();
   const [colorsByDevice, setColors] = useState<Record<string, string>>({});
@@ -82,29 +75,9 @@ export function ControllerLed({ controller }: { controller?: Controller }) {
       {devices
         .filter((d) => d.led)
         .map((d, i) => (
-          <SettingChoice
-            key={d.path}
-            label={`${d.name} · ${d.transport ?? "Inconnu"} ${i + 1}`}
-            value={colorsByDevice[d.path] ?? "unknown"}
-            options={[
-              { value: "unknown", label: "Choisir une couleur" },
-              ...colors.map((c) => ({
-                ...c,
-                visual: (
-                  <span
-                    style={{
-                      display: "block",
-                      width: 40,
-                      height: 40,
-                      borderRadius: "50%",
-                      background: c.value,
-                    }}
-                  />
-                ),
-              })),
-            ]}
+          <LightbarColor key={d.path} label={`${d.name} · ${d.transport ?? "Inconnu"} ${i + 1}`}
+            value={colorsByDevice[d.path]}
             onChange={async (value) => {
-              if (value === "unknown") return false;
               try {
                 await api.setControllerLed(
                   d.path,

@@ -27,7 +27,10 @@ export async function sendControllerColor(
           path,
           [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)),
         );
-        applied.set(controller, { path, color });
+        if (controller.connected && controller.ledPath === path) {
+          controller.outputError = undefined;
+          applied.set(controller, { path, color });
+        }
       }
     });
   pending.set(path, write);

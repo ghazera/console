@@ -1,5 +1,11 @@
 {
-  "retroarch": "--fullscreen",
-  "pcsx2": "-fullscreen",
-  "cemu": "-f"
+  "dolphin": ["-C", "Dolphin.Display.Fullscreen=True"],
+  "melonds": ["--fullscreen"],
+  "ryujinx": ["--fullscreen"],
+  "vita3k": ["--fullscreen"],
+  "ppsspp": ["--fullscreen"],
+  "retroarch": ["--fullscreen"],
+  "pcsx2": ["-fullscreen"],
+  "rpcs3": ["--no-gui", "--fullscreen"],
+  "cemu": ["-f"]
 }

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ video: { mode: "on", size: { width: 1280, height: 720 } } });
 
-async function openConsole(page: Page, emulator: boolean | "melonds" = false) {
+async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = false) {
   await page.addInitScript((emulator) => {
     const w = window as any,
       events = new Map<string, number>(),
@@ -10,7 +10,9 @@ async function openConsole(page: Page, emulator: boolean | "melonds" = false) {
     let seq = 0;
     const db = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
     db.games[0].path = "steam://rungameid/12345";
-    if(emulator === "melonds") {
+    if(emulator==="wii"){
+      Object.assign(db.games[0],{title:"Circuit des îles",path:"D:/ROM/Circuit.wbfs",kind:"emulated",emulator:"dolphin"});
+    } else if(emulator === "melonds") {
       Object.assign(db.games[0], {title:"Test des boutons DS", description:"La couleur de l’écran change à l’appui sur A.", path:"D:/ROM/Test des boutons DS.nds", kind:"emulated", emulator:"melonds"});
       db.emulators.push({id:"melonds",name:"melonDS",exe_path:"D:/Apps/melonDS.exe",args:"{rom}",extensions:["nds"]});
     } else if(emulator){
@@ -68,6 +70,9 @@ async function openConsole(page: Page, emulator: boolean | "melonds" = false) {
           events.set(args.event, args.handler);
           return args.handler;
         }
+        if(cmd==="dolphin_disc")return {system:"wii"};
+        if(cmd==="force_dolphin"){w.forcePid=args.pid;w.running=[];w.emit("game-exited",{id:args.id,success:true});return;}
+        if(cmd==="close_session_window" && emulator==="wii"){w.emit("dolphin-closing",{id:args.id,pid:147});return;}
         if (cmd === "get_library") return structuredClone(db);
         if (cmd === "select_profile") db.last_profile_id = args.id;
         if (cmd === "save_game")
@@ -226,6 +231,7 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await page.getByRole("dialog",{name:"Choisir le périphérique"}).getByRole("button",{name:/J1/}).click();
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
   await expect(page.locator(".game-transition")).toContainText(
     "En attente de Steam",
   );
@@ -316,7 +322,8 @@ test("choix clavier, rappel, reprise et fermeture de la session émulée", async
   await chooser.getByRole("button",{name:"Clavier et souris"}).focus();
   await page.screenshot({animations:"disabled",path:info.outputPath("choix-peripherique.png")});
   await page.keyboard.press("Enter");
-  await expect.poll(()=>page.evaluate(()=>(window as any).launches)).toEqual([{id:"demo-0",keyboard:true}]);
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).launches)).toEqual([{id:"demo-0",keyboard:true,emulatorLayout:{system:"ds",buttons:{}}}]);
   await page.evaluate(()=>(window as any).confirmLaunch());
   await expect(page.locator("html")).toHaveAttribute("data-gaming","true");
   const recall=()=>page.evaluate(()=>(window as any).emit("session-menu","demo-0"));
@@ -356,6 +363,59 @@ test("la manette de J2 choisie seule occupe le premier port sans envoyer J1 au j
   const chooser=page.getByRole("dialog",{name:"Choisir le périphérique"});
   await expect(chooser.getByRole("button",{name:"Tous les joueurs"})).toBeVisible();
   await chooser.getByRole("button",{name:/Xbox.*J2/}).click();
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>(window as any).launches[0]?.outputs.map((r:any)=>[r.player,r.source]))).toEqual([[1,23]]);
   await page.evaluate(()=>(window as any).confirmLaunch());
+});
+
+test("les commandes Wii du périphérique sont enregistrées et une fermeture bloquée reste récupérable",async({page},info)=>{
+  await page.setViewportSize({width:1280,height:640});
+  await openConsole(page,"wii");
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  await page.getByRole("button",{name:"Jouer",exact:true}).click();
+  await page.getByRole("button",{name:"Clavier et souris",exact:true}).click();
+  await page.getByRole("button",{name:"Boutons · A · Clic gauche",exact:true}).click();
+  await page.getByRole("button",{name:"Z",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Boutons · A · Z",exact:true})).toBeVisible();
+  await page.screenshot({path:info.outputPath("commandes-wii.png"),animations:"disabled"});
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).launches[0]?.emulatorLayout)).toEqual({system:"wii",buttons:{"Buttons/A":"Z"}});
+  expect(await page.evaluate(()=>(window as any).gameData.games[0].emulator_layouts["dolphin-keyboard"].buttons)).toEqual({"Buttons/A":"Z"});
+  await page.evaluate(()=>(window as any).confirmLaunch());
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","true");
+  await page.evaluate(()=>{const w=window as any;w.emit("system-resumed",null);w.emit("session-menu","demo-0")});
+  await page.getByRole("button",{name:"Fermer le jeu",exact:true}).click();
+  await expect(page.getByRole("status").filter({hasText:"Dolphin termine"})).toBeVisible();
+  await page.getByRole("button",{name:"Forcer l’arrêt de Dolphin"}).click({timeout:15000});
+  await page.getByRole("button",{name:"Annuler",exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).forcePid)).toBeUndefined();
+  await page.getByRole("button",{name:"Forcer l’arrêt de Dolphin"}).click();
+  await page.getByRole("button",{name:"Confirmer l’arrêt forcé"}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","false");
+  expect(await page.evaluate(()=>(window as any).forcePid)).toBe(147);
+});
+
+test("une disposition PlayStation Wii se modifie sans lancer le jeu et la reprise ignore le bouton maintenu",async({page},info)=>{
+  await openConsole(page,"wii");
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  await page.getByRole("button",{name:"Jouer",exact:true}).click();
+  const pad=page.getByRole("button",{name:/DualSense.*J1/});
+  await pad.click();
+  await page.getByRole("button",{name:"Boutons · A · Croix",exact:true}).click();
+  await page.getByRole("button",{name:"Carré",exact:true}).click();
+  await page.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).launches)).toEqual([]);
+  await pad.click();
+  const row=page.getByRole("button",{name:"Boutons · A · Carré",exact:true});
+  await row.focus();
+  await page.evaluate(()=>{const w=window as any;w.setButton(0,1);w.emit("system-resumed",null)});
+  await page.waitForTimeout(350);
+  await expect(page.getByRole("dialog",{name:"Commandes du jeu"})).toBeVisible();
+  await expect(row).toBeFocused();
+  await page.evaluate(()=>(window as any).setButton(0,0));
+  await page.screenshot({path:info.outputPath("commandes-playstation-wii.png"),animations:"disabled"});
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog",{name:"Choisir une entrée"})).toBeVisible();
 });

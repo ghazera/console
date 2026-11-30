@@ -66,6 +66,7 @@ export function associate(c: Controller, d?: NativeDevice, manual = false) {
     controllers.get().pads.some((p) => p !== c && p.nativePath === d.path)
   )
     return false;
+  if(manual)wakePaths.delete(c);
   if (manual && !controllers.update(c.index, { disableAutoAssociation: !d }))
     return false;
   controllers.attach(
@@ -90,6 +91,14 @@ export function enableDiscovery(c: Controller) {
   return true;
 }
 
+const wakePaths = new Map<Controller,string>();
+export function rediscoverAfterSleep() {
+  wakePaths.clear();
+  for(const pad of controllers.get().pads){
+    if(pad.connected && pad.nativePath)wakePaths.set(pad,pad.nativePath);
+  }
+  void discover();
+}
 let revision = 0;
 export async function discover() {
   if (!isTauri) return;
@@ -118,6 +127,18 @@ export async function discover() {
       ) {
         controllers.attach(p);
       }
+      const remembered=wakePaths.get(p);
+      if(remembered){
+        const exact=devices.find(d=>d.path===remembered);
+        if(p.nativePath===remembered && exact){
+          wakePaths.delete(p);
+          if(p.ledPath)applyColor(p);
+        }else if(p.association==="manual" && !p.nativePath && exact){
+          if(associate(p,exact))wakePaths.delete(p);
+        }else if(p.association!=="manual" || p.nativePath){
+          wakePaths.delete(p);
+        }
+      }
       if (
         !p.nativePath &&
         p.association !== "off" &&
@@ -127,6 +148,7 @@ export async function discover() {
       )
         associate(p, candidates[0]);
     }
+    for(const pad of wakePaths.keys())if(!pads.includes(pad))wakePaths.delete(pad);
     publish(devices);
   } catch (e) {
     if (request === revision) publish(inventory.devices, String(e));
@@ -171,6 +193,7 @@ export function startDiscovery() {
   window.addEventListener("focus", discover);
   return () => {
     revision++;
+    wakePaths.clear();
     clearInterval(timer);
     window.removeEventListener("focus", discover);
     unsubscribe();

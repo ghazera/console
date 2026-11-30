@@ -58,10 +58,21 @@ pub fn scan_folder(store: StoreState, path: String) -> Result<Vec<ScannedItem>, 
 }
 
 #[tauri::command]
+pub fn dolphin_disc(store: StoreState, id:String) -> Result<crate::emulator_input::title_profile::Disc,String>{
+    let path={
+        let s=store.lock().map_err(|e|e.to_string())?;
+        s.data.games.iter().find(|g|g.id==id && g.emulator.as_deref()==Some("dolphin"))
+            .ok_or("Jeu Dolphin introuvable.")?.path.clone()
+    };
+    crate::emulator_input::title_profile::disc(Path::new(&path))
+}
+
+#[tauri::command]
 pub async fn launch_game(
     app:tauri::AppHandle,
     outputs: Option<Vec<crate::game_output::Route>>,
     keyboard: Option<bool>,
+    emulator_layout: Option<crate::emulator_input::title_profile::Layout>,
     configure_pad: Option<bool>,
     xbox_source: Option<u64>,
     direct_pads: Option<Vec<(u8,String)>>,
@@ -94,11 +105,22 @@ pub async fn launch_game(
     let event_id=id.clone();
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
+        let mut config_lock=None;
+        #[cfg(not(windows))]
+        let config_lock=None::<std::fs::File>;
+        let mut ds_guard:Option<crate::emulator_input::ds_profile::Active>=None;
+        let mut profile_guard: Option<crate::emulator_input::title_profile::ActiveProfile> = None;
+        #[cfg(windows)]
         if let Some(emu) = emulator.as_mut().filter(|e| {
             game.kind == crate::models::GameKind::Emulated
                 && ["dolphin", "melonds", "rpcs3", "pcsx2", "cemu", "ryujinx"].contains(&e.id.as_str())
         }) {
             use tauri::{Emitter, Manager};
+            // A second HomeConsole process must not recover another live session’s profile.
+            let lock_path=app.path().app_data_dir().map_err(|e|e.to_string())?.join(format!("input-{}.lock",emu.id));
+            let lock=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(lock_path).map_err(|e|e.to_string())?;
+            lock.try_lock().map_err(|e|format!("Le profil de {} est utilisé par une autre session : {e}",emu.name))?;
+            config_lock=Some(lock);
             let (exe, args) = Launcher::local_command(&game, Some(emu))?;
             let direct = direct_pads.unwrap_or_default();
             let sources = if direct.is_empty() { Ok((vec![], vec![], false)) }
@@ -117,20 +139,53 @@ pub async fn launch_game(
                 if configure_pad==Some(true) && slots.is_empty() && sony.is_empty() {
                     return Err("Associez la connexion matérielle dans les réglages manette, ou choisissez le profil actuel de l’émulateur.".into());
                 }
+                if emu.id=="melonds" {
+                    use crate::emulator_input::ds_profile;
+                    let config=ds_profile::config(exe.parent().ok_or("Dossier de melonDS introuvable.")?);
+                    if let Some(layout)=&emulator_layout {
+                        let kb=keyboard==Some(true);
+                        let index=if kb {None} else if let Some((_,slot))=slots.iter().find(|(p,_)|*p==1) {
+                            Some(crate::xinput::slots().iter().position(|s|s==slot).ok_or("Port Xbox déconnecté.")?)
+                        } else if single && sony.len()==1 && sony[0].player==1 {None}
+                        else {return Err("Le port SDL de cette manette est ambigu. Choisissez une sortie Xbox virtuelle ou le profil actuel de melonDS.".into())};
+                        ds_guard=Some(ds_profile::activate(&config,layout,kb,index)?);
+                        emu.xinput_only=index.is_some();
+                        return Ok(());
+                    }
+                    ds_profile::recover(&config)?;
+                }
+                if emu.id == "dolphin" {
+                    use crate::emulator_input::{dolphin_user,title_profile};
+                    let disc=title_profile::disc(Path::new(&game.path));
+                    if disc.is_ok() || emulator_layout.is_some() {
+                        let disc=disc?;
+                        let user=dolphin_user(exe.parent().ok_or("Dossier Dolphin introuvable.")?,&args,app.path().document_dir().ok().as_deref())?;
+                        if let Some(layout)=&emulator_layout {
+                            let kb=keyboard==Some(true);
+                            let device=if kb {"DInput/0/Keyboard Mouse".into()}
+                                else if let Some((_,slot))=slots.iter().find(|(p,_)|*p==1){format!("XInput/{slot}/Gamepad")}
+                                else if let Some(p)=sony.iter().find(|p|p.player==1){format!("SDL/0/{}",p.model)}
+                                else {return Err("Le périphérique choisi est déconnecté.".into())};
+                            profile_guard=Some(title_profile::activate(&user,&disc,&device,kb,layout)?);
+                            return Ok(());
+                        }
+                        title_profile::recover(&user,&disc)?;
+                    }
+                }
                 crate::emulator_input::prepare(
                     emu, &exe, &args, &slots, &sony, single, app.path().document_dir().ok().as_deref(), keyboard.unwrap_or(false), configure_pad.unwrap_or(false),
                 )
             });
             if let Err(error) = prepared {
-                if configure_pad == Some(true) || keyboard == Some(true) { return Err(error); }
+                if configure_pad == Some(true) || keyboard == Some(true) || (direct.is_empty() && matches!(emu.id.as_str(),"dolphin"|"melonds")) { return Err(error); }
                 let message = format!("{} démarre avec les commandes disponibles. Configuration automatique interrompue : {error}", emu.name);
                 log::warn!("{message}");
                 let _ = app.emit("controller-output-error", message);
             }
         }
         #[cfg(not(windows))]
-        let _ = (direct_pads,slots,keyboard,xbox_source,configure_pad);
-        launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime,||{
+        let _ = (direct_pads,slots,keyboard,xbox_source,configure_pad,emulator_layout);
+        launcher.launch_session(reservation,&game,emulator.as_ref(),std::sync::Arc::new((lifetime,profile_guard,ds_guard,config_lock)),||{
         use tauri::Emitter;
         let _=app.emit("steam-launch-pending",&event_id);
     })})

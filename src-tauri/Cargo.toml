@@ -35,4 +35,4 @@ keyvalues-parser = "0.2"
 hidapi = "2.6"
 vigem-client = { version = "0.1.4", features = ["unstable_xtarget_notification"] }
 winreg = "0.55"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_WindowsProgramming", "Win32_System_Power", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController"] }

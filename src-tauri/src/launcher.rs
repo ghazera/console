@@ -5,9 +5,28 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 use std::time::Instant;
 
+// Windows unbiased interrupt time excludes suspend and hibernation.
+struct PlayClock {
+    fallback: Instant,
+    #[cfg(windows)] awake: Option<u64>,
+}
+impl PlayClock {
+    #[cfg(windows)]
+    fn ticks() -> Option<u64> {
+        let mut ticks=0;
+        (unsafe { windows_sys::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(&mut ticks) } != 0).then_some(ticks)
+    }
+    fn start() -> Self { Self {fallback:Instant::now(), #[cfg(windows)] awake:Self::ticks()} }
+    fn seconds(&self)->u64{
+        #[cfg(windows)]
+        if let Some((start,now))=self.awake.zip(Self::ticks()) {return now.saturating_sub(start)/10_000_000;}
+        self.fallback.elapsed().as_secs()
+    }
+}
+
 enum Process { Local(Child), #[cfg(windows)] Steam(u32, Option<std::path::PathBuf>) }
 
-struct Session { #[cfg(windows)] fullscreen:bool, _outputs: std::sync::Arc<()>, child: Process, started: Instant, accounted: u64, stopped: bool }
+struct Session { #[cfg(windows)] fullscreen:bool, _outputs: std::sync::Arc<dyn Send + Sync>, #[cfg(windows)] dolphin:bool, #[cfg(windows)] closing:Option<Instant>, child: Process, started: PlayClock, accounted: u64, stopped: bool }
 
 pub struct CompletedSession {
     pub id: String,
@@ -39,7 +58,7 @@ impl Launcher {
         self.launch_session(self.reserve()?, game, emulator, Arc::new(()), ||{})
     }
 
-    pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<()>, _steam_waiting:impl FnOnce()) -> Result<(),String> {
+    pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<dyn Send + Sync>, _steam_waiting:impl FnOnce()) -> Result<(),String> {
         if !self.running()?.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
         let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
             let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
@@ -49,7 +68,7 @@ impl Launcher {
             Process::Local(Self::spawn_local(game,emulator)?)
         };
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
-        children.insert(game.id.clone(), Session { #[cfg(windows)] fullscreen: game.emulation.as_ref().is_none_or(|options| options.fullscreen), _outputs:outputs, child, started: Instant::now(), accounted: 0, stopped: false });
+        children.insert(game.id.clone(), Session { #[cfg(windows)] fullscreen: game.emulation.as_ref().is_none_or(|options| options.fullscreen), _outputs:outputs, child, #[cfg(windows)] dolphin:emulator.is_some_and(|e|e.id=="dolphin"), #[cfg(windows)] closing:None, started: PlayClock::start(), accounted: 0, stopped: false });
         Ok(())
     }
 
@@ -119,10 +138,37 @@ impl Launcher {
         }
     }
 
+    #[cfg(windows)]
+    pub fn begin_dolphin_close(&self,id:&str)->Result<Option<(u32,bool)>,String>{
+        let mut sessions=self.children.lock().map_err(|e|e.to_string())?;
+        let session=sessions.get_mut(id).ok_or("Le jeu est terminé.")?;
+        let Process::Local(child)=&session.child else {return Ok(None)};
+        if !session.dolphin{return Ok(None)}
+        let first=session.closing.is_none();
+        session.closing.get_or_insert_with(Instant::now);
+        Ok(Some((child.id(),first)))
+    }
+
+    #[cfg(windows)]
+    pub fn force_dolphin(&self,id:&str,pid:u32,terminate:bool)->Result<bool,String>{
+        let mut sessions=self.children.lock().map_err(|e|e.to_string())?;
+        let Some(session)=sessions.get_mut(id) else {return Ok(false)};
+        let Process::Local(child)=&mut session.child else {return Err("Session non locale.".into())};
+        if child.id()!=pid || !session.dolphin || !session.closing.is_some_and(|t|t.elapsed().as_secs()>=8) {
+            return Err("La session ou la demande de fermeture a changé.".into());
+        }
+        if child.try_wait().map_err(|e|e.to_string())?.is_some(){return Ok(false);}
+        if terminate {
+            child.kill().map_err(|e|e.to_string())?;
+            session.stopped=true;
+        }
+        Ok(true)
+    }
+
     pub fn checkpoint(&self) -> Result<Vec<(String, u64)>, String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         Ok(children.iter_mut().map(|(id, session)| {
-            let elapsed = session.started.elapsed().as_secs();
+            let elapsed = session.started.seconds();
             let delta = elapsed.saturating_sub(session.accounted);
             session.accounted = elapsed;
             (id.clone(), delta)
@@ -156,7 +202,7 @@ impl Launcher {
                 #[cfg(windows)] Process::Steam(id, _) =>(!crate::steam_library::running(*id)?).then_some(true),
             };
             if let Some(success) = finished {
-                let total_seconds = session.started.elapsed().as_secs();
+                let total_seconds = session.started.seconds();
                 done.push(CompletedSession {
                     id: id.clone(),
                     seconds_since_checkpoint: total_seconds.saturating_sub(session.accounted),
@@ -172,6 +218,12 @@ impl Launcher {
 
 fn emulator_args(game:&Game, emu:&EmulatorProfile) -> Result<Vec<String>, String> {
     let mut args=parse_args(&emu.args)?;
+    if emu.id == "dolphin" {
+        // Closing the render window in batch mode exits after emulated shutdown.
+        if !args.iter().any(|arg| arg == "-b" || arg == "--batch") { args.insert(0, "-b".into()); }
+        args.extend(["-C".into(), "Dolphin.Interface.ConfirmStop=False".into(),
+            "-C".into(),"Dolphin.Analytics.PermissionAsked=True".into()]);
+    }
     let options = game.emulation.as_ref();
     if emu.id=="retroarch" {
         if let Some(core)=options.and_then(|o| o.core.as_ref()) {

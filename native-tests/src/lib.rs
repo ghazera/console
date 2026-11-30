@@ -322,7 +322,9 @@ fn default_fullscreen_uses_each_emulators_own_arguments() {
         let (_,args)=launcher::Launcher::local_command(&game,Some(&profile)).unwrap();
         assert!(args.windows(flags.len()).any(|window|window==flags));
         game.emulation=Some(EmulationOptions{core:None,fullscreen:false});
-        assert_eq!(launcher::Launcher::local_command(&game,Some(&profile)).unwrap().1.len(),1);
+        let args=launcher::Launcher::local_command(&game,Some(&profile)).unwrap().1;
+        assert!(!args.windows(flags.len()).any(|window|window==flags));
+        if id=="dolphin"{assert!(args.contains(&"-b".into()));assert!(args.contains(&"Dolphin.Interface.ConfirmStop=False".into()));}
     }
 }
 
@@ -390,4 +392,64 @@ fn keyboard_and_pad_profiles_can_alternate_without_losing_bindings() {
     assert_eq!(restored["input_config"][0],custom);
     assert_eq!(restored["input_config"][1]["player_index"],"Player2");
     assert_eq!(restored["screen"],42);
+}
+
+#[test]
+fn dolphin_title_layout_uses_the_disc_header_and_restores_custom_settings() {
+    use emulator_input::title_profile::*;
+    use std::fs;
+    let tmp=tempfile::tempdir().unwrap();
+    for (prefix, offset, system) in [(b"RVZ\x01",0x58,"wii"),(b"WBFS",512,"wii"),(b"WIA\x01",0x58,"gc"),(b"GCMC",0,"gc")] {
+        let mut image=vec![0u8;offset+32];
+        image[..4].copy_from_slice(prefix);
+        if prefix==b"WBFS" {image[8]=9;image[12]=1;}
+        let header=&mut image[offset..];
+        header[..6].copy_from_slice(b"TEST01");header[7]=2;
+        if system=="wii"{header[24..28].copy_from_slice(&0x5d1c9ea3u32.to_be_bytes());}
+        else{header[28..32].copy_from_slice(&0xc2339f3du32.to_be_bytes());}
+        let path=tmp.path().join("disc");fs::write(&path,image).unwrap();
+        let disk=disc(&path).unwrap();
+        assert_eq!(disk.system,system);
+        let ini=tmp.path().join("GameSettings/TEST01r2.ini");
+        fs::create_dir_all(ini.parent().unwrap()).unwrap();
+        let key=if system=="wii"{"WiimoteProfile1"}else{"PadProfile1"};
+        fs::write(&ini,format!("[Controls]\n{key} = Personnel\n[Video_Settings]\nSafeTextureCacheColorSamples = 0\n")).unwrap();
+        let mut layout=Layout{system:system.into(),buttons:[("Buttons/A".to_owned(),"Z".to_owned())].into()};
+        let active=activate(tmp.path(),&disk,"DInput/0/Keyboard Mouse",true,&layout).unwrap();
+        let during=fs::read_to_string(&ini).unwrap();
+        let name=during.lines().find_map(|l|l.strip_prefix(&format!("{key} = "))).unwrap();
+        let folder=if system=="wii"{"Wiimote"}else{"GCPad"};
+        let text=fs::read_to_string(tmp.path().join(format!("Config/Profiles/{folder}/{name}.ini"))).unwrap();
+        assert!(text.contains("Buttons/A = `Z`"));assert!(text.contains("Device = DInput/0/Keyboard Mouse"));
+        drop(active);
+        let after=fs::read_to_string(&ini).unwrap();
+        assert!(after.contains(&format!("{key} = Personnel")));assert!(after.contains("SafeTextureCacheColorSamples = 0"));assert!(!after.contains("HomeConsoleSession"));
+        layout.buttons.insert("Buttons/A".into(),"X\n[Other]".into());
+        assert!(activate(tmp.path(),&disk,"SDL/0/PS4 Controller",false,&layout).is_err());
+        assert_eq!(after,fs::read_to_string(ini).unwrap());
+    }
+}
+
+#[test]
+fn melon_ds_title_preserves_other_games_hotkeys_and_edits_on_exit() {
+    use emulator_input::{ds_profile,title_profile::Layout};
+    let temp=tempfile::tempdir().unwrap();
+    let file=temp.path().join("melonDS.toml");
+    std::fs::write(&file,"[Instance0.Keyboard]\nA = 75\nHK_Pause = 13\n[Instance0.Joystick]\nB = 12\n").unwrap();
+    let layout=Layout{system:"ds".into(),buttons:[("Buttons/A".into(),"Z".into())].into()};
+    let active=ds_profile::activate(&file,&layout,true,None).unwrap();
+    let configured=std::fs::read_to_string(&file).unwrap();
+    assert!(configured.contains("A = 90"));assert!(configured.contains("B = -1"));
+    std::fs::write(&file,configured.replace("HK_Pause = 13","HK_Pause = 9")).unwrap();
+    drop(active);
+    let restored=std::fs::read_to_string(&file).unwrap();
+    assert!(restored.contains("A = 75"));assert!(restored.contains("B = 12"));assert!(restored.contains("HK_Pause = 9"));assert!(!restored.contains("A = 90"));
+    let pad=Layout{system:"ds".into(),buttons:[("Buttons/A".into(),"Thumb R".into())].into()};
+    for (slot,raw) in [(Some(2),9),(None,8)]{
+        let active=ds_profile::activate(&file,&pad,false,slot).unwrap();
+        let live=std::fs::read_to_string(&file).unwrap();
+        assert!(live.contains(&format!("JoystickID = {}",slot.unwrap_or(0))));
+        assert!(live.contains(&format!("A = {raw}\n")));
+        drop(active);
+    }
 }

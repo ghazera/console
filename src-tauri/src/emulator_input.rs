@@ -1,4 +1,8 @@
 // Bootstrap native controller bindings in the emulator's own configuration.
+#[path="dolphin_profile.rs"]
+pub mod title_profile;
+#[path="melonds_profile.rs"]
+pub mod ds_profile;
 use std::{fs, io::Write, path::Path};
 
 pub struct SonyPad {
@@ -738,7 +742,7 @@ pub fn pcsx2(config: &Path, pads: &[(u8, String)]) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn dolphin_user(
+pub fn dolphin_user(
     dir: &Path,
     args: &[String],
     documents: Option<&Path>,

@@ -107,7 +107,7 @@ export const api = {
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null, choice: LaunchInput = "all") => {
+  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
     const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings,choice);
     const mapsControllers = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "");
     const players = controllers.get().pads.filter(p => p.connected);
@@ -121,6 +121,7 @@ export const api = {
     if (selected.some(p => !p.connected)) throw Error("La manette choisie a été déconnectée.");
     prepared?.();
     return invoke<void>("launch_game",{id,
+      ...(emulatorLayout ? {emulatorLayout} : {}),
       ...(emulator && choice === "keyboard" ? {keyboard:true} : {}),
       ...(mapsControllers && typeof choice === "object" ? {configurePad:true} : {}),
       ...(xboxSource !== undefined ? {xboxSource} : {}),

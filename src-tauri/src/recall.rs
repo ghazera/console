@@ -40,6 +40,27 @@ pub async fn resume_session(app: AppHandle, id: String) -> Result<(), String> {
 pub async fn close_session_window(app: AppHandle, id: String) -> Result<(), String> {
     request(app, id, true).await
 }
+#[tauri::command]
+pub async fn force_dolphin(
+    launcher: tauri::State<'_, std::sync::Arc<crate::launcher::Launcher>>,
+    id: String,
+    pid: u32,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let launcher = launcher.inner().clone();
+        return tauri::async_runtime::spawn_blocking(move || {
+            desktop::finish_dolphin(&launcher, &id, pid)
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (launcher, id, pid);
+        Err("Cette commande nécessite Windows.".into())
+    }
+}
 async fn request(app: AppHandle, id: String, close: bool) -> Result<(), String> {
     #[cfg(windows)]
     return tauri::async_runtime::spawn_blocking(move || desktop::request(&app, id, close))
@@ -210,6 +231,23 @@ pub mod desktop {
             Ok(search.found)
         }
     }
+    pub(super) fn finish_dolphin(launcher: &Launcher, id: &str, pid: u32) -> Result<(), String> {
+        if !launcher.force_dolphin(id, pid, false)? {
+            return Ok(());
+        }
+        // Dolphin handles a second close after a pending Wii power event internally.
+        if let Ok(window) = target(launcher, id)
+            && unsafe { PostMessageW(window, WM_CLOSE, 0, 0) } != 0
+        {
+            for _ in 0..15 {
+                std::thread::sleep(Duration::from_millis(200));
+                if !launcher.force_dolphin(id, pid, false)? {
+                    return Ok(());
+                }
+            }
+        }
+        launcher.force_dolphin(id, pid, true).map(|_| ())
+    }
     // Keep exclusive/full-monitor modes intact. Fit ordinary resizable game windows
     // on their own monitor, leaving launch dialogs and fixed-size tools alone.
     fn fit(window: HWND) -> bool {
@@ -281,6 +319,26 @@ pub mod desktop {
             }
             Action::Resume(_) | Action::Close(_) => true,
         };
+        if matches!(action, Action::Close(_))
+            && let Some((pid, first)) = launcher.begin_dolphin_close(active)?
+        {
+            *menu = Some(active.into());
+            MENU_OPEN.store(true, Ordering::Relaxed);
+            app.emit("session-menu", menu.clone())
+                .map_err(|e| e.to_string())?;
+            app.emit(
+                "dolphin-closing",
+                serde_json::json!({"id":active,"pid":pid}),
+            )
+            .map_err(|e| e.to_string())?;
+            if first {
+                let window = target(launcher, active)?;
+                if unsafe { PostMessageW(window, WM_CLOSE, 0, 0) } == 0 {
+                    return Err("La fenêtre Dolphin ne répond pas.".into());
+                }
+            }
+            return Ok(());
+        }
         if resume {
             let window = target(launcher, active)?;
             activate(window)?;
@@ -302,10 +360,40 @@ pub mod desktop {
             .map_err(|e| e.to_string())
     }
 
+    // The power callback never touches Tauri or HWNDs on the OS notification thread.
+    static RESUMED: AtomicBool = AtomicBool::new(false);
+    unsafe extern "system" fn power_event(
+        _: *const std::ffi::c_void,
+        event: u32,
+        _: *const std::ffi::c_void,
+    ) -> u32 {
+        if event == PBT_APMRESUMEAUTOMATIC {
+            RESUMED.store(true, Ordering::Release);
+        }
+        0
+    }
     pub fn start(app: AppHandle) {
         let (tx, rx) = mpsc::channel();
         app.manage(Bus(tx));
         std::thread::spawn(move || {
+            use windows_sys::Win32::System::Power::{
+                DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerRegisterSuspendResumeNotification,
+            };
+            let parameters = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
+                Callback: Some(power_event),
+                Context: null_mut(),
+            };
+            let mut registration = null_mut();
+            let power_error = unsafe {
+                PowerRegisterSuspendResumeNotification(
+                    DEVICE_NOTIFY_CALLBACK,
+                    (&raw const parameters).cast_mut().cast(),
+                    &mut registration,
+                )
+            };
+            if power_error != 0 {
+                log::warn!("Notifications de reprise Windows indisponibles ({power_error})");
+            }
             let launcher = app.state::<Arc<Launcher>>();
             let mut menu = None;
             let mut tracked = None;
@@ -314,12 +402,19 @@ pub mod desktop {
             let mut rescan = Instant::now();
             let mut registered = false;
             let mut prepare = None;
+            let mut release_after_wake = false;
             loop {
                 let request = rx.recv_timeout(Duration::from_millis(80));
                 let active = launcher
                     .running()
                     .ok()
                     .and_then(|ids| ids.into_iter().next());
+                if RESUMED.swap(false, Ordering::AcqRel) {
+                    chord = crate::game_output::RecallChord::default();
+                    release_after_wake = true;
+                    rescan = Instant::now();
+                    let _ = app.emit("system-resumed", ());
+                }
                 if active != tracked {
                     if registered {
                         unsafe {
@@ -371,7 +466,8 @@ pub mod desktop {
                 let held = active.is_some()
                     && (PAD_HELD.load(Ordering::Relaxed)
                         || crate::xinput::recall_held(&xbox_slots));
-                let controller_toggle = chord.update(held, now);
+                release_after_wake &= held;
+                let controller_toggle = chord.update(held && !release_after_wake, now);
                 let mut msg = MSG::default();
                 let hotkey = unsafe {
                     PeekMessageW(&mut msg, null_mut(), WM_HOTKEY, WM_HOTKEY, PM_REMOVE) != 0

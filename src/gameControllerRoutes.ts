@@ -53,6 +53,22 @@ export function sourceFor(
 
 export type LaunchInput = "keyboard" | "configured" | "all" | Controller;
 
+export function playerButtons(p:Controller) {
+  const config = p.config;
+  const buttons = Array.from({ length: 17 }, (_, i) => i);
+
+  for (const [action, output] of Object.entries(actions)) {
+    const input = config.buttonMap[action as keyof typeof actions];
+    const index = buttons.indexOf(input);
+    if (index === -1)
+      throw Error(
+        `J${p.player} : le bouton #${input} ne correspond pas à une entrée standard Xbox.`,
+      );
+    [buttons[index], buttons[output]] = [buttons[output], buttons[index]];
+  }
+  return buttons;
+}
+
 export async function gameControllerRoutes(
   readDevices: () => Promise<NativeGamepad[]>,
   settings?: GameInput | null,
@@ -76,23 +92,12 @@ export async function gameControllerRoutes(
       throw Error(`La manette de J${p.player} a été déconnectée.`);
     const source = sourceFor(p, inventory, players);
     const config = p.config;
-    const buttons = Array.from({ length: 17 }, (_, i) => i);
-    if (!settings?.buttons)
-      for (const [action, output] of Object.entries(actions)) {
-        const input = config.buttonMap[action as keyof typeof actions];
-        const index = buttons.indexOf(input);
-        if (index === -1)
-          throw Error(
-            `J${p.player} : le bouton #${input} ne correspond pas à une entrée standard Xbox.`,
-          );
-        [buttons[index], buttons[output]] = [buttons[output], buttons[index]];
-      }
     return {
       source,
       player: choice === "all" ? p.player : 1,
       autoReconnect:
         !config.disableAutoAssociation && p.gameSource === undefined,
-      buttons: settings?.buttons ?? buttons,
+      buttons: settings?.buttons ?? playerButtons(p),
       ...(p.ledRumble && p.ledPath ? {rumblePath:p.ledPath} : {}),
       rumbleGain: config.vibration ? config.rumbleStrength / 100 : 0,
       axisX: config.axisX,

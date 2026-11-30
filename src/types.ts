@@ -10,7 +10,10 @@ export interface NativeGamepad {
 
 export interface GameInput {mode:"inherit"|"direct"|"virtual"; buttons?:number[] | null}
 
+export interface EmulatorLayout {system: "gc" | "wii" | "ds"; buttons: Record<string,string>}
+
 export interface Game {
+  emulator_layouts?: Record<string,EmulatorLayout>;
   emulation?: {core?: string | null; fullscreen: boolean} | null;
   controller?: GameInput | null;
   id: string;

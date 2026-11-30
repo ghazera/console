@@ -24,9 +24,17 @@ Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. HomeCo
 
 **Jouer** ouvre un choix pour cette session. Sélectionnez **Clavier et souris**, une manette connectée ou **Tous les joueurs** pour conserver les places multijoueurs. Une manette choisie seule prend le port J1 du jeu, même si elle appartient à J2 dans la console. Avec **Clavier et souris**, HomeConsole démarre le jeu sans créer de sortie Xbox virtuelle. Sur un jeu PC ou Steam, les périphériques physiques restent visibles selon les réglages du titre et de Steam Input. **Profil actuel de l’émulateur** lance une ROM avec les commandes déjà enregistrées dans son émulateur. [Écran de sélection](media/choix-peripherique.png)
 
+Après avoir choisi une manette ou le clavier, **Commandes du jeu** affiche la disposition qui sera envoyée. Pour Wii, GameCube et Nintendo DS, sélectionnez une commande, puis son entrée physique. **Enregistrer** conserve le réglage pour ce jeu et cette famille de périphériques. **Lancer le jeu** applique aussi les changements. Le clavier et la manette peuvent avoir des dispositions différentes. En sortie Xbox virtuelle, les boutons tiennent compte de la permutation du joueur. Les axes marqués Xbox désignent les axes virtuels après calibration. [Manette PlayStation en 1080p](media/commandes-playstation-wii.png) · [Clavier en faible hauteur](media/commandes-wii-clavier.png) · [Vidéo de la modification avec une manette simulée](media/modifier-commandes-wii.mp4)
+
+Pour Dolphin, HomeConsole lit l’en-tête du disque ISO, GCM, RVZ, WIA ou WBFS. La configuration de la session utilise le profil de cette révision du jeu. Les anciens réglages sont rétablis après la sortie. Pour melonDS, HomeConsole applique les entrées du joueur dans la configuration de l’émulateur, puis rétablit les entrées précédentes. Les autres jeux peuvent utiliser le remappage de la sortie Xbox virtuelle. Leurs actions internes se règlent dans le jeu ou dans l’émulateur, accessible depuis cet écran.
+
 Pendant le jeu, appuyez sur **Ctrl + Alt + Origine** (touche Home) ou maintenez **L1 + R1 + Options** sur PlayStation, **LB + RB + Menu** sur Xbox pendant environ une seconde. HomeConsole revient en plein écran. Répétez le raccourci ou choisissez **Reprendre le jeu** pour retrouver sa fenêtre. **Fermer le jeu** lui transmet la demande de fermeture Windows. S’il demande une confirmation ou propose de sauvegarder, son dialogue revient au premier plan. À la fin du processus suivi, HomeConsole revient automatiquement en plein écran sur la jaquette. [Menu de rappel](media/rappel-session.png) · [Vidéo du parcours avec événements de session simulés](media/choix-et-rappel.mp4)
 
 Sous Windows, le rappel cible les fenêtres du processus lancé ou, pour Steam, celles des exécutables de son dossier d’installation. Un lanceur tiers qui démarre le jeu ailleurs peut nécessiter Alt + Tab. Le plein écran utilise les options de l’émulateur et ajuste les fenêtres de jeu redimensionnables sur leur propre moniteur. Un titre réglé sur **Réglage de l’émulateur** conserve son choix d’affichage.
+
+**Arrêter un jeu Wii ou GameCube.** HomeConsole demande à Dolphin de terminer l’émulation et attend la sortie du processus. Si Dolphin est encore ouvert après huit secondes, **Forcer l’arrêt de Dolphin** demande une confirmation. Dolphin reçoit une dernière occasion de terminer avant que Windows ferme le processus. Un arrêt forcé peut perdre la progression non sauvegardée.
+
+**Reprendre après la veille de Windows.** La console actualise les sessions et les sorties des manettes, puis réapplique la couleur aux périphériques retrouvés. Relâchez le bouton ou le stick maintenu au réveil pour naviguer. Le temps de jeu enregistré sous Windows exclut la veille et l’hibernation.
 
 ## Émulation
 
@@ -40,7 +48,7 @@ Pour utiliser votre propre installation, choisissez son exécutable dans les mê
 
 | Système | Profil | Fichier ou titre à sélectionner |
 | --- | --- | --- |
-| GameCube et Wii | Dolphin | Profils GameCube et Wii pour clavier/souris, manette PlayStation associée ou port XInput identifié. Sur Wii, le stick droit ou la souris pointe, R2 ou le clic droit actionne B, R1 ou Espace secoue la Wiimote. Un profil spécifique au jeu dans Dolphin peut prendre la priorité. |
+| GameCube et Wii | Dolphin | Profils GameCube et Wii pour clavier/souris, manette PlayStation associée ou port XInput identifié. Sur Wii, le stick droit ou la souris pointe, R2 ou le clic droit actionne B, R1 ou Espace secoue la Wiimote. Le choix **Profil actuel de l’émulateur** conserve les profils spécifiques configurés dans Dolphin. |
 | melonDS 1.1 | Le clavier conserve les touches déjà affectées. Pour une nouvelle configuration, K et J commandent A et B, les flèches la croix et la souris le tactile. Une manette Sony seule utilise les boutons SDL. Une Xbox identifiée ou virtuelle utilise son index XInput et sa croix directionnelle. |
 | PCSX2 | Après l’assistant initial, HomeConsole complète les affectations clavier ou ajoute les commandes du périphérique choisi aux ports pris en charge. Les profils particuliers d’un jeu restent prioritaires. |
 | Cemu | Le profil Wii U GamePad utilise le clavier, SDL pour la manette Sony ou XInput pour la Xbox. Lors d’un changement, HomeConsole archive le profil du périphérique précédent et le retrouve à sa prochaine sélection. Un profil composé peut être lancé en choisissant **Profil actuel de l’émulateur**. |
@@ -49,6 +57,12 @@ Pour utiliser votre propre installation, choisissez son exécutable dans les mê
 | PPSSPP, Vita3K, RetroArch | Ces émulateurs utilisent leurs profils natifs pour le clavier et la manette. Le choix du joueur filtre également les sorties Xbox virtuelles créées par HomeConsole. |
 
 Les fichiers de configuration existants que HomeConsole modifie sont sauvegardés à côté de l’original avec le suffixe `.homeconsole.bak`. Pendant une session, la navigation de HomeConsole reste suspendue jusqu’au rappel explicite du menu ou à la fermeture du jeu. Dans le menu de rappel, la sortie Xbox virtuelle reste au repos. Relâchez les commandes en quittant le jeu pour reprendre la navigation. Un second jeu DS de test lit directement le bouton A. Avec la configuration produite par HomeConsole, un appui SDL simulé a fait passer l’écran du rouge au vert et son relâchement l’a ramené au rouge. Le même test a été joué au clavier avec la configuration générée, avec passage au vert à l’appui sur K et retour au rouge au relâchement. Les fenêtres de Dolphin 2503 et de melonDS 1.1 ont été mesurées à 1280 × 720 sur un écran Linux virtuel de même taille avec des jeux de test. [Capture GameCube](media/dolphin-plein-ecran.png) · [Capture Nintendo DS](media/melonds-plein-ecran.png) · [Trois captures du véritable essai clavier dans melonDS, au repos, à l’appui et au relâchement](media/test-clavier-melonds.gif)
+
+### Essais sur émulateurs
+
+Dans melonDS 1.1 sous Linux, un programme de test lit le bouton A de la DS. Avec le profil par jeu produit par HomeConsole, l’ancienne touche K a laissé l’écran rouge. L’appui sur Z l’a fait passer au vert, puis son relâchement l’a ramené au rouge. [Quatre captures de l’essai](media/melonds-verification-remappage.png)
+
+Dans Dolphin 2503 sous Linux, deux exécutables de test en modes Wii et GameCube ont démarré en plein écran. La fermeture de la fenêtre de rendu a terminé chaque processus avec le code 0. Le chemin de fermeture Windows est compilé pour x64. La veille physique et la fermeture sur un PC Windows avec une DualShock restent à vérifier.
 
 ## Régler la DualShock 4
 

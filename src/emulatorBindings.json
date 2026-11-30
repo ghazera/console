@@ -1,0 +1,298 @@
+{
+  "wii": [
+    {
+      "action": "Buttons/A",
+      "pad": "Button A",
+      "keyboard": "Click 0"
+    },
+    {
+      "action": "Buttons/B",
+      "pad": "Trigger R",
+      "keyboard": "Click 1"
+    },
+    {
+      "action": "Buttons/1",
+      "pad": "Button X",
+      "keyboard": "U"
+    },
+    {
+      "action": "Buttons/2",
+      "pad": "Button Y",
+      "keyboard": "I"
+    },
+    {
+      "action": "Buttons/-",
+      "pad": "Back",
+      "keyboard": "BACK"
+    },
+    {
+      "action": "Buttons/+",
+      "pad": "Start",
+      "keyboard": "RETURN"
+    },
+    {
+      "action": "Buttons/Home",
+      "pad": "Thumb R",
+      "keyboard": "HOME"
+    },
+    {
+      "action": "D-Pad/Up",
+      "pad": "Pad N",
+      "keyboard": "UP"
+    },
+    {
+      "action": "D-Pad/Down",
+      "pad": "Pad S",
+      "keyboard": "DOWN"
+    },
+    {
+      "action": "D-Pad/Left",
+      "pad": "Pad W",
+      "keyboard": "LEFT"
+    },
+    {
+      "action": "D-Pad/Right",
+      "pad": "Pad E",
+      "keyboard": "RIGHT"
+    },
+    {
+      "action": "IR/Up",
+      "pad": "Right Y+",
+      "keyboard": "Cursor Y-"
+    },
+    {
+      "action": "IR/Down",
+      "pad": "Right Y-",
+      "keyboard": "Cursor Y+"
+    },
+    {
+      "action": "IR/Left",
+      "pad": "Right X-",
+      "keyboard": "Cursor X-"
+    },
+    {
+      "action": "IR/Right",
+      "pad": "Right X+",
+      "keyboard": "Cursor X+"
+    },
+    {
+      "action": "Shake/X",
+      "pad": "Shoulder R",
+      "keyboard": "SPACE"
+    },
+    {
+      "action": "Shake/Y",
+      "pad": "Shoulder R",
+      "keyboard": "SPACE"
+    },
+    {
+      "action": "Shake/Z",
+      "pad": "Shoulder R",
+      "keyboard": "SPACE"
+    },
+    {
+      "action": "Nunchuk/Buttons/C",
+      "pad": "Shoulder L",
+      "keyboard": "Q"
+    },
+    {
+      "action": "Nunchuk/Buttons/Z",
+      "pad": "Trigger L",
+      "keyboard": "E"
+    },
+    {
+      "action": "Nunchuk/Stick/Up",
+      "pad": "Left Y+",
+      "keyboard": "W"
+    },
+    {
+      "action": "Nunchuk/Stick/Down",
+      "pad": "Left Y-",
+      "keyboard": "S"
+    },
+    {
+      "action": "Nunchuk/Stick/Left",
+      "pad": "Left X-",
+      "keyboard": "A"
+    },
+    {
+      "action": "Nunchuk/Stick/Right",
+      "pad": "Left X+",
+      "keyboard": "D"
+    }
+  ],
+  "gc": [
+    {
+      "action": "Buttons/A",
+      "pad": "Button A",
+      "keyboard": "K"
+    },
+    {
+      "action": "Buttons/B",
+      "pad": "Button B",
+      "keyboard": "J"
+    },
+    {
+      "action": "Buttons/X",
+      "pad": "Button X",
+      "keyboard": "U"
+    },
+    {
+      "action": "Buttons/Y",
+      "pad": "Button Y",
+      "keyboard": "I"
+    },
+    {
+      "action": "Buttons/Z",
+      "pad": "Shoulder R",
+      "keyboard": "SPACE"
+    },
+    {
+      "action": "Buttons/Start",
+      "pad": "Start",
+      "keyboard": "RETURN"
+    },
+    {
+      "action": "Main Stick/Up",
+      "pad": "Left Y+",
+      "keyboard": "W"
+    },
+    {
+      "action": "Main Stick/Down",
+      "pad": "Left Y-",
+      "keyboard": "S"
+    },
+    {
+      "action": "Main Stick/Left",
+      "pad": "Left X-",
+      "keyboard": "A"
+    },
+    {
+      "action": "Main Stick/Right",
+      "pad": "Left X+",
+      "keyboard": "D"
+    },
+    {
+      "action": "C-Stick/Up",
+      "pad": "Right Y+",
+      "keyboard": "T"
+    },
+    {
+      "action": "C-Stick/Down",
+      "pad": "Right Y-",
+      "keyboard": "G"
+    },
+    {
+      "action": "C-Stick/Left",
+      "pad": "Right X-",
+      "keyboard": "F"
+    },
+    {
+      "action": "C-Stick/Right",
+      "pad": "Right X+",
+      "keyboard": "H"
+    },
+    {
+      "action": "Triggers/L",
+      "pad": "Trigger L",
+      "keyboard": "Q"
+    },
+    {
+      "action": "Triggers/R",
+      "pad": "Trigger R",
+      "keyboard": "E"
+    },
+    {
+      "action": "Triggers/L-Analog",
+      "pad": "Trigger L",
+      "keyboard": "Q"
+    },
+    {
+      "action": "Triggers/R-Analog",
+      "pad": "Trigger R",
+      "keyboard": "E"
+    },
+    {
+      "action": "D-Pad/Up",
+      "pad": "Pad N",
+      "keyboard": "UP"
+    },
+    {
+      "action": "D-Pad/Down",
+      "pad": "Pad S",
+      "keyboard": "DOWN"
+    },
+    {
+      "action": "D-Pad/Left",
+      "pad": "Pad W",
+      "keyboard": "LEFT"
+    },
+    {
+      "action": "D-Pad/Right",
+      "pad": "Pad E",
+      "keyboard": "RIGHT"
+    }
+  ],
+  "ds": [
+    {
+      "action": "Buttons/A",
+      "pad": "Button B",
+      "keyboard": "K"
+    },
+    {
+      "action": "Buttons/B",
+      "pad": "Button A",
+      "keyboard": "J"
+    },
+    {
+      "action": "Buttons/X",
+      "pad": "Button Y",
+      "keyboard": "I"
+    },
+    {
+      "action": "Buttons/Y",
+      "pad": "Button X",
+      "keyboard": "U"
+    },
+    {
+      "action": "Buttons/L",
+      "pad": "Shoulder L",
+      "keyboard": "Q"
+    },
+    {
+      "action": "Buttons/R",
+      "pad": "Shoulder R",
+      "keyboard": "E"
+    },
+    {
+      "action": "Buttons/Start",
+      "pad": "Start",
+      "keyboard": "RETURN"
+    },
+    {
+      "action": "Buttons/Select",
+      "pad": "Back",
+      "keyboard": "SPACE"
+    },
+    {
+      "action": "D-Pad/Up",
+      "pad": "Pad N",
+      "keyboard": "UP"
+    },
+    {
+      "action": "D-Pad/Down",
+      "pad": "Pad S",
+      "keyboard": "DOWN"
+    },
+    {
+      "action": "D-Pad/Left",
+      "pad": "Pad W",
+      "keyboard": "LEFT"
+    },
+    {
+      "action": "D-Pad/Right",
+      "pad": "Pad E",
+      "keyboard": "RIGHT"
+    }
+  ]
+}

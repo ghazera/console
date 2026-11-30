@@ -1,47 +1,180 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { useControllers } from "../controllers";
+import { LaunchBindings } from "./LaunchBindings";
+import { useControllers, type Controller } from "../controllers";
 import { controllerModel } from "../controllerIdentity";
-import { chooseDevice, useLaunchChoice, useRecalledGame } from "../gameActions";
+import {
+  type Closing,
+  useClosing,
+  chooseDevice,
+  useLaunchChoice,
+  useRecalledGame,
+} from "../gameActions";
 import { IconGamepad, IconUsers, IconSettings } from "../icons";
 import type { AppCtx } from "../ctx";
 import { toast } from "../toast";
 import { Modal } from "./Modal";
 
-export function SessionControls({ctx}: {ctx: AppCtx}) {
-  const choice = useLaunchChoice();
-  const recalled = useRecalledGame();
-  const {pads, host} = useControllers();
-  const [busy, setBusy] = useState(false);
-  if (choice) {
-    const players = pads.filter(p => p.connected);
-    return <Modal title="Choisir le périphérique" className="session-modal" priority={45} onClose={() => chooseDevice()}>
+function LaunchSelection({
+  choice,
+}: {
+  choice: NonNullable<ReturnType<typeof useLaunchChoice>>;
+}) {
+  const { pads, host } = useControllers();
+  const [input, setInput] = useState<Controller | "keyboard">();
+  if (input)
+    return (
+      <LaunchBindings
+        game={choice.game}
+        ctx={choice.ctx}
+        input={input}
+        back={() => setInput(undefined)}
+      />
+    );
+  const players = pads.filter((p) => p.connected);
+  return (
+    <Modal
+      title="Choisir le périphérique"
+      className="session-modal"
+      priority={45}
+      onClose={() => chooseDevice()}
+    >
       <p className="session-title">{choice.game.title}</p>
       <div className="session-devices">
-        <button data-nav-initial={!players.length || undefined} onClick={() => chooseDevice("keyboard")}><span aria-hidden="true" className="session-keyboard">⌨︎</span><span>Clavier et souris</span></button>
-        {players.map(p => <button key={p.index} data-nav-initial={p.index === host || undefined} onClick={() => chooseDevice(p)}>
-          <IconGamepad/><span>{controllerModel(p.name) === "Manette" ? p.name : controllerModel(p.name)}</span><small>J{p.player}</small>
-        </button>)}
-        {players.length > 1 && <button onClick={() => chooseDevice("all")}><IconUsers/><span>Tous les joueurs</span></button>}
-        {choice.game.kind === "emulated" && <button onClick={() => chooseDevice("configured")}><IconSettings/><span>Profil actuel de l’émulateur</span></button>}
+        <button
+          data-nav-initial={!players.length || undefined}
+          onClick={() => setInput("keyboard")}
+        >
+          <span aria-hidden="true" className="session-keyboard">
+            ⌨︎
+          </span>
+          <span>Clavier et souris</span>
+        </button>
+        {players.map((p) => (
+          <button
+            key={p.index}
+            data-nav-initial={p.index === host || undefined}
+            onClick={() => setInput(p)}
+          >
+            <IconGamepad />
+            <span>
+              {controllerModel(p.name) === "Manette"
+                ? p.name
+                : controllerModel(p.name)}
+            </span>
+            <small>J{p.player}</small>
+          </button>
+        ))}
+        {players.length > 1 && (
+          <button onClick={() => chooseDevice("all")}>
+            <IconUsers />
+            <span>Tous les joueurs</span>
+          </button>
+        )}
+        {choice.game.kind === "emulated" && (
+          <button onClick={() => chooseDevice("configured")}>
+            <IconSettings />
+            <span>Profil actuel de l’émulateur</span>
+          </button>
+        )}
       </div>
-      <p className="session-shortcut">Rappeler la console en jeu · Ctrl + Alt + Origine ou maintenir L1 + R1 + Options (LB + RB + Menu).</p>
-    </Modal>;
-  }
+      <p className="session-shortcut">
+        Rappeler la console en jeu · Ctrl + Alt + Origine ou maintenir L1 + R1 +
+        Options (LB + RB + Menu).
+      </p>
+    </Modal>
+  );
+}
+export function SessionControls({ ctx }: { ctx: AppCtx }) {
+  const choice = useLaunchChoice();
+  const recalled = useRecalledGame();
+  const closing = useClosing();
+  if (choice) return <LaunchSelection key={choice.game.id} choice={choice} />;
   if (!recalled) return null;
+  return (
+    <SessionMenu
+      key={recalled}
+      id={recalled}
+      title={ctx.games.find((g) => g.id === recalled)?.title}
+      closing={closing?.id === recalled ? closing : null}
+    />
+  );
+}
+function SessionMenu({
+  id,
+  title,
+  closing,
+}: {
+  id: string;
+  title?: string;
+  closing: Closing | null;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => setSlow(true), 8500);
+    return () => clearTimeout(timer);
+  }, [closing]);
   async function act(command: string) {
     if (busy) return;
     setBusy(true);
-    try { await invoke(command, {id: recalled}); }
-    catch (error) { toast.error(String(error)); }
-    finally { setBusy(false); }
+    try {
+      await invoke(command, {
+        id,
+        ...(command === "force_dolphin" ? { pid: closing?.pid } : {}),
+      });
+    } catch (error) {
+      toast.error(String(error));
+    } finally {
+      setBusy(false);
+    }
   }
-  const game = ctx.games.find(g => g.id === recalled);
-  return <Modal title="Jeu en cours" className="session-modal" priority={50}>
-    <p className="session-title">{game?.title}</p>
-    <div className="session-devices">
-      <button data-nav-initial disabled={busy} onClick={() => void act("resume_session")}>Reprendre le jeu</button>
-      <button disabled={busy} onClick={() => void act("close_session_window")}>Fermer le jeu</button>
-    </div>
-  </Modal>;
+
+  return (
+    <Modal title="Jeu en cours" className="session-modal" priority={50}>
+      <p className="session-title">{title}</p>
+      {closing && (
+        <p role="status">
+          {confirm
+            ? "Les données non sauvegardées peuvent être perdues."
+            : slow
+              ? "Dolphin est toujours ouvert."
+              : "Dolphin termine l’émulation…"}
+        </p>
+      )}
+      <div className="session-devices">
+        <button
+          data-nav-initial
+          disabled={busy}
+          onClick={() => void act("resume_session")}
+        >
+          Reprendre le jeu
+        </button>
+        {!closing && (
+          <button
+            disabled={busy}
+            onClick={() => void act("close_session_window")}
+          >
+            Fermer le jeu
+          </button>
+        )}
+        {closing &&
+          slow &&
+          (confirm ? (
+            <>
+              <button onClick={() => setConfirm(false)}>Annuler</button>
+              <button disabled={busy} onClick={() => void act("force_dolphin")}>
+                Confirmer l’arrêt forcé
+              </button>
+            </>
+          ) : (
+            <button onClick={() => setConfirm(true)}>
+              Forcer l’arrêt de Dolphin
+            </button>
+          ))}
+      </div>
+    </Modal>
+  );
 }

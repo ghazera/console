@@ -29,6 +29,8 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
     const inhibited = () => blocked || idle.pending > 0 || document.hidden ||
       Array.from(document.querySelectorAll('[role="dialog"], [aria-busy="true"]')).some(el=>!el.closest('.departure')) ||
       Array.from(document.querySelectorAll("video")).some(v => !v.paused && !v.ended);
+    const resume=()=>{idle.last=Date.now();idle.cancelHold();setPhase("off");setProgress(0);};
+    window.addEventListener("homeconsole:resume",resume);
     const preview = () => { if (!inhibited()) setPhase("entering"); };
     const activity = (e: Event) => {
       if (e instanceof PointerEvent && e.type === "pointermove" && !e.movementX && !e.movementY) return;
@@ -47,7 +49,7 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
       if (!active && p.saverEnabled && Date.now() - idle.last >= p.saverDelay * 60000) setPhase("entering");
       if (active) setTime(new Date());
     }, 1000);
-    return () => { clearInterval(tick); events.forEach(e => window.removeEventListener(e, activity, true)); window.removeEventListener("homeconsole:saver-preview", preview); window.removeEventListener("blur", idle.cancelHold); };
+    return () => { window.removeEventListener("homeconsole:resume",resume);clearInterval(tick); events.forEach(e => window.removeEventListener(e, activity, true)); window.removeEventListener("homeconsole:saver-preview", preview); window.removeEventListener("blur", idle.cancelHold); };
   }, [blocked, active, p.saverEnabled, p.saverDelay]);
   useEffect(() => {
     if (!active) return;

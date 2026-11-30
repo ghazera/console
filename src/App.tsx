@@ -2,9 +2,9 @@ import { YouTubeTV } from "./components/YouTubeTV";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
-import { gameExited,sessionMenu,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
+import { type Closing,dolphinClosing,reconcileAfterSleep,gameExited,sessionMenu,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
-import { restorePlayerLights, startDiscovery } from "./nativeControllers";
+import { rediscoverAfterSleep, restorePlayerLights, startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
 import { TabNavigation } from "./components/TabNavigation";
 import { MusicIndicator } from "./components/MusicIndicator";
@@ -113,6 +113,7 @@ export default function App() {
       if (live && !received && typeof id === "string") sessionMenu(id);
     }).catch(()=>{});
 
+    const closing=listen<Closing>("dolphin-closing",({payload})=>dolphinClosing(payload));
     const waiting=listen<string>("steam-launch-pending",({payload})=>steamWaiting(payload));
     const subscription = listen<{id: string; success: boolean; seconds?:number}>("game-exited", async ({payload}) => {
       if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
@@ -127,7 +128,7 @@ export default function App() {
       received = true;
       gameExited(payload.id, payload.success, payload.seconds);
     });
-    return () => { live = false; void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten()); void overlay.then(unlisten=>unlisten()); };
+    return () => { live = false; void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten());void closing.then(fn=>fn()); void overlay.then(unlisten=>unlisten()); };
   }, []);
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
@@ -173,6 +174,15 @@ export default function App() {
         : new Set(run),
     );
   }, []);
+  useEffect(()=>{
+    if(!isTauri)return;
+    const sub=listen("system-resumed",()=>{
+      window.dispatchEvent(new Event("homeconsole:resume"));
+      void Promise.all([refresh(),reconcileAfterSleep()]).catch(e=>toast.error(String(e)));
+      rediscoverAfterSleep();
+    });
+    return ()=>{void sub.then(f=>f());};
+  },[refresh]);
   const load = useCallback(async () => {
     try {
       await refresh();

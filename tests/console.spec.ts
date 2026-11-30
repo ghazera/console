@@ -347,6 +347,7 @@ test("native IPC launch/stop contract and actionable failure without replacing d
     .click();
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await page.getByRole("button",{name:"Clavier et souris"}).click();
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
   await expect(
     page.getByRole("button", { name: "Arrêter", exact: true }),
   ).toBeVisible();
@@ -372,6 +373,7 @@ test("native IPC launch/stop contract and actionable failure without replacing d
   });
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await page.getByRole("button",{name:"Clavier et souris"}).click();
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
   await expect(page.getByRole("status")).toContainText(
     "Vérifiez son chemin et son émulateur",
   );

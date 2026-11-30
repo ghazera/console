@@ -26,6 +26,8 @@ pub struct EmulationOptions {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Game {
+    #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")]
+    pub emulator_layouts:std::collections::BTreeMap<String,crate::emulator_input::title_profile::Layout>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub emulation: Option<EmulationOptions>,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -55,6 +57,7 @@ pub struct Game {
 impl Game {
     pub fn new(title: String, path: String, kind: GameKind) -> Self {
         Self {
+            emulator_layouts:Default::default(),
             controller: None,
             emulation: None,
             id: gen_id(),

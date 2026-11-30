@@ -152,9 +152,9 @@ export function useConsoleInput() {
       const pads = inputPads();
       if (waitForRelease) {
         const active = controllers.get().host;
-        const host = pads.find(p => p.index === active);
+        const controlling = active===null ? pads : pads.filter(p=>p.index===active);
         const config = inputPreferences();
-        if (host && (host.buttons.some(b => b.pressed) || [config.axisX, config.axisY, config.scrollAxis].some(i => Math.abs(host.axes[i] ?? 0) > config.deadzone))) {
+        if (controlling.some(pad => pad.buttons.some(b => b.pressed) || [config.axisX, config.axisY, config.scrollAxis].some(i => Math.abs(pad.axes[i] ?? 0) > config.deadzone))) {
           frame = requestAnimationFrame(poll);
           return;
         }
@@ -331,6 +331,8 @@ export function useConsoleInput() {
       held = null;
 
     };
+    const resume = () => { waitForRelease=true;held=null;eraseSince=0;lastPad=-1; };
+    window.addEventListener("homeconsole:resume",resume);
     const disconnect = (event: GamepadEvent) => {
       // A replacement can occupy the same index before the next animation frame.
       const remaining = inputPads().filter(
@@ -345,6 +347,7 @@ export function useConsoleInput() {
     window.addEventListener("pointermove", mouse);
     window.addEventListener("blur", blur);
     return () => {
+      window.removeEventListener("homeconsole:resume",resume);
       disposed = true;
       delete document.documentElement.dataset.padCursor;
       clearPadEvents();

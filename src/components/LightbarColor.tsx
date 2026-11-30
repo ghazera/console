@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Modal } from "./Modal";
 import { SettingRow } from "./SettingControls";
 import { toast } from "../toast";
@@ -30,15 +30,19 @@ export function LightbarColor({label,value,note,onChange}: {
         changeChannel(Number(node.dataset.channel),Number(node.value)+(action==="right"?1:-1));return true;
       }
     }}>
+      <div className="lightbar-preview" style={{"--light": draft} as CSSProperties}>
+        <div className="lightbar-housing" aria-hidden="true"><i/></div>
+        <div className="lightbar-caption"><strong>{palette.find(([c])=>c===draft)?.[1] ?? "Sur mesure"}</strong><code>{draft.toUpperCase()}</code></div>
+      </div>
       <div className="lightbar-palette">{palette.map(([color,name])=>
         <button key={color} aria-label={name} title={name} aria-pressed={draft===color}
           data-nav-initial={color===value || undefined} onClick={()=>setDraft(color)}>
-          <i style={{backgroundColor:color}}/>{name}
+          <i style={{backgroundColor:color}}/>
         </button>)}</div>
-      <fieldset className="lightbar-channels"><legend>Ajustement RVB · {draft.toUpperCase()}</legend>
+      <fieldset className="lightbar-channels"><legend>Ajustement RVB</legend>
         {channels.map((name,i)=>{
           const channel=parseInt(draft.slice(1+i*2,3+i*2),16);
-          return <label key={name}>{name}<input type="range" aria-label={name} data-channel={i} min={0} max={255} value={channel}
+          return <label key={name} style={{"--channel":["#ff676c","#78dfa0","#72adff"][i]} as CSSProperties}>{name}<input type="range" aria-label={name} data-channel={i} min={0} max={255} value={channel}
             onChange={event=>changeChannel(i,Number(event.target.value))}/><output>{channel}</output></label>;
         })}
       </fieldset>

@@ -1,7 +1,8 @@
 import { YouTubeTV } from "./components/YouTubeTV";
+import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
-import { gameExited,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
+import { gameExited,sessionMenu,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
 import { restorePlayerLights, startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
@@ -103,6 +104,15 @@ export default function App() {
   const [sessionOptions,setSessionOptions]=useState(false);
   useEffect(() => {
     if (!isTauri) return;
+    let live = true, received = false;
+    const overlay = listen<string | null>("session-menu",({payload})=>{
+      received = true;
+      if (live) sessionMenu(payload);
+    });
+    void overlay.then(()=>api.sessionMenu()).then(id=>{
+      if (live && !received && typeof id === "string") sessionMenu(id);
+    }).catch(()=>{});
+
     const waiting=listen<string>("steam-launch-pending",({payload})=>steamWaiting(payload));
     const subscription = listen<{id: string; success: boolean; seconds?:number}>("game-exited", async ({payload}) => {
       if (!payload.success) toast.show("Le processus du jeu s’est terminé avec un code non nul. Vérifiez le jeu si cet arrêt était inattendu.");
@@ -114,14 +124,10 @@ export default function App() {
       });
       restorePlayerLights();
       setLastSession(payload.id);
+      received = true;
       gameExited(payload.id, payload.success, payload.seconds);
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        await getCurrentWindow().unminimize();
-        await getCurrentWindow().setFocus();
-      } catch { toast.show("Jeu terminé. Revenez à HomeConsole avec Alt+Tab."); }
     });
-    return () => { void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten()); };
+    return () => { live = false; void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten()); void overlay.then(unlisten=>unlisten()); };
   }, []);
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
@@ -529,6 +535,7 @@ export default function App() {
         )}</Suspense>
       </main>
       <LaunchTransition/>
+      <SessionControls ctx={ctx}/>
       <footer className="hints">
         <div className="hint-group">
           <span className="hint-item">

@@ -87,6 +87,7 @@ test("Steam import and launch use the configured player, reject ambiguous inputs
       .first()
       .click();
     await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.getByRole("dialog",{name:"Choisir le périphérique"}).getByRole("button",{name:/J1/}).click();
   };
   await hardware();
   await choose(

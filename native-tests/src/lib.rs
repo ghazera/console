@@ -1,3 +1,6 @@
+#[cfg(windows)]
+#[path = "../../src-tauri/src/xinput.rs"]
+pub mod xinput;
 #[path = "../../src-tauri/src/emulator_input.rs"]
 pub mod emulator_input;
 #[path = "../../src-tauri/src/emulator_install.rs"]
@@ -279,7 +282,7 @@ fn emulator_input_initialization_keeps_other_players_and_custom_bindings() {
     let saved="[GCPad1]\nDevice = DInput/0/Keyboard Mouse\nButtons/A = X\n[GCPad2]\nDevice = Custom/0/Pad\nButtons/A = my-button\n";
     std::fs::write(&gc,saved).unwrap();
     let pads=vec![(1,"SDL/0/PS4 Controller".to_owned()),(2,"XInput/3/Gamepad".to_owned())];
-    emulator_input::dolphin(root,&pads).unwrap();
+    emulator_input::dolphin(root,&pads,false).unwrap();
     let read=|p:&std::path::Path|std::fs::read_to_string(p).unwrap();
     let first=read(&gc);
     assert!(first.contains("Buttons/A = (X) | `SDL/0/PS4 Controller:Button A`"));
@@ -287,12 +290,12 @@ fn emulator_input_initialization_keeps_other_players_and_custom_bindings() {
     let wii=read(&root.join("WiimoteNew.ini"));
     assert!(wii.contains("IR/Up = `SDL/0/PS4 Controller:Right Y+`"));
     assert!(wii.contains("Nunchuk/Buttons/Z = `XInput/3/Gamepad:Trigger L`"));
-    emulator_input::dolphin(root,&pads).unwrap();
+    emulator_input::dolphin(root,&pads,false).unwrap();
     assert_eq!(first,read(&gc));
     assert_eq!(read(&root.join("GCPadNew.ini.homeconsole.bak")),saved);
     let ds=root.join("melonDS.toml");
     std::fs::write(&ds,"[Instance0.Joystick]\nHK_Pause = 6\nA = 22\nB = -1\n").unwrap();
-    emulator_input::melonds(&ds).unwrap();
+    emulator_input::melonds(&ds,None).unwrap();
     assert!(read(&ds).contains("HK_Pause = 6\nA = 22\nB = 0"));
     let ps2=root.join("PCSX2.ini");
     std::fs::write(&ps2,"[Pad1]\nCross = Keyboard/K\n").unwrap();
@@ -328,18 +331,23 @@ fn cemu_and_switch_profiles_leave_existing_configuration_intact() {
     use emulator_input::{SonyPad,cemu,ryujinx};
     let temp=tempfile::tempdir().unwrap();
     let p=SonyPad{player:1,model:"PS4 Controller",product:0x09cc,release:0x0100};
-    cemu(temp.path(),&[],std::slice::from_ref(&p)).unwrap();
+    cemu(temp.path(),&[],std::slice::from_ref(&p),false).unwrap();
     let path=temp.path().join("controllerProfiles/controller0.xml");
     let profile=std::fs::read_to_string(&path).unwrap();
     assert!(profile.contains("<api>SDLController</api>"));
     assert!(profile.contains("4c050000cc09000000016800</uuid>"));
     assert_eq!(profile.matches("<entry>").count(),24);
-    cemu(temp.path(),&[(1,2)],&[]).unwrap();
-    assert_eq!(std::fs::read_to_string(path).unwrap(),profile);
+    cemu(temp.path(),&[(1,2)],&[],false).unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("<api>XInput</api><uuid>2</uuid>"));
+    cemu(temp.path(),&[],&[],true).unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("<api>Keyboard</api><uuid>keyboard</uuid>"));
+    std::fs::write(&path,"<custom/>").unwrap();
+    assert!(cemu(temp.path(),&[(1,2)],&[],false).is_err());
+    assert_eq!(std::fs::read_to_string(path).unwrap(),"<custom/>");
     let config=temp.path().join("Config.json");
     let initial=r#"{"input_config":[],"other":{"keep":1}}"#;
     std::fs::write(&config,initial).unwrap();
-    ryujinx(&config,&p).unwrap();
+    ryujinx(&config,&emulator_input::sony_guid(&p)).unwrap();
     let data:serde_json::Value=serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
     assert_eq!(data["other"]["keep"],1);
     assert_eq!(data["input_config"][0]["backend"],"GamepadSDL2");
@@ -347,6 +355,39 @@ fn cemu_and_switch_profiles_leave_existing_configuration_intact() {
     assert_eq!(std::fs::read_to_string(config.with_extension("json.homeconsole.bak")).unwrap(),initial);
     let custom=r#"{"input_config":[{"player_index":"Player1","backend":"WindowKeyboard","version":2,"right_joycon":{"button_a":"P"}}]}"#;
     std::fs::write(&config,custom).unwrap();
-    ryujinx(&config,&p).unwrap();
+    assert!(ryujinx(&config,&emulator_input::sony_guid(&p)).is_err());
     assert_eq!(std::fs::read_to_string(config).unwrap(),custom);
+}
+
+#[test]
+fn keyboard_and_pad_profiles_can_alternate_without_losing_bindings() {
+    use emulator_input::*;
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path();
+    let gc=root.join("GCPadNew.ini");
+    dolphin(root,&[(1,"SDL/0/PS4 Controller".into())],true).unwrap();
+    dolphin_keyboard(root).unwrap();
+    let first=std::fs::read_to_string(&gc).unwrap();
+    assert!(first.contains("Buttons/A = (`SDL/0/PS4 Controller:Button A`) | `DInput/0/Keyboard Mouse:K`"));
+    dolphin_keyboard(root).unwrap();
+    assert_eq!(first,std::fs::read_to_string(&gc).unwrap());
+    dolphin(root,&[(1,"XInput/2/Gamepad".into())],true).unwrap();
+    let switched=std::fs::read_to_string(gc).unwrap();
+    assert!(switched.contains("Buttons/A = (`XInput/2/Gamepad:Button A`) | `DInput/0/Keyboard Mouse:K`"));
+    assert!(std::fs::read_to_string(root.join("WiimoteNew.ini")).unwrap().contains("DInput/0/Keyboard Mouse:Cursor Y-"));
+    let ds=root.join("melonDS.toml");
+    melonds_keyboard(&ds).unwrap();
+    melonds(&ds,None).unwrap();
+    melonds(&ds,Some(1)).unwrap();
+    let ds=std::fs::read_to_string(ds).unwrap();
+    assert!(ds.contains("JoystickID = 1") && ds.contains("Up = 257") && ds.contains("A = 75"));
+    let ryu=root.join("Config.json");
+    let custom=serde_json::json!({"version":2,"backend":"WindowKeyboard","id":"0","player_index":"Player1","right_joycon":{"button_a":"P"}});
+    std::fs::write(&ryu,serde_json::json!({"input_config":[custom,{"player_index":"Player2"}],"screen":42}).to_string()).unwrap();
+    ryujinx(&ryu,"030000004c050000cc09000000016800").unwrap();
+    ryujinx_keyboard(&ryu).unwrap();
+    let restored:serde_json::Value=serde_json::from_slice(&std::fs::read(ryu).unwrap()).unwrap();
+    assert_eq!(restored["input_config"][0],custom);
+    assert_eq!(restored["input_config"][1]["player_index"],"Player2");
+    assert_eq!(restored["screen"],42);
 }

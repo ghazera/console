@@ -2,7 +2,7 @@
 
 [Télécharger HomeConsole pour Windows x64](https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/HomeConsole-Windows-x64.zip) · [SHA-256](downloads/SHA256SUMS)
 
-Décompressez le ZIP puis lancez **HomeConsole.exe** avec WebView2 installé.
+Décompressez le ZIP puis lancez **HomeConsole.exe** avec WebView2 installé. En jeu, **Ctrl + Alt + Origine**, **L1 + R1 + Options** ou **LB + RB + Menu** rappelle la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
 
 # HomeConsole
 

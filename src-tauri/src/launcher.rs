@@ -5,9 +5,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 use std::time::Instant;
 
-enum Process { Local(Child), #[cfg(windows)] Steam(u32) }
+enum Process { Local(Child), #[cfg(windows)] Steam(u32, Option<std::path::PathBuf>) }
 
-struct Session { _outputs: std::sync::Arc<()>, child: Process, started: Instant, accounted: u64, stopped: bool }
+struct Session { #[cfg(windows)] fullscreen:bool, _outputs: std::sync::Arc<()>, child: Process, started: Instant, accounted: u64, stopped: bool }
 
 pub struct CompletedSession {
     pub id: String,
@@ -44,12 +44,12 @@ impl Launcher {
         let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
             let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
             #[cfg(not(windows))] { let _=id; return Err("Le lancement Steam nécessite Windows.".into()); }
-            #[cfg(windows)] { crate::steam_library::start(id,_steam_waiting)?; Process::Steam(id) }
+            #[cfg(windows)] { crate::steam_library::start(id,_steam_waiting)?; Process::Steam(id, crate::steam_library::install_directory(id)) }
         } else {
             Process::Local(Self::spawn_local(game,emulator)?)
         };
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
-        children.insert(game.id.clone(), Session { _outputs:outputs, child, started: Instant::now(), accounted: 0, stopped: false });
+        children.insert(game.id.clone(), Session { #[cfg(windows)] fullscreen: game.emulation.as_ref().is_none_or(|options| options.fullscreen), _outputs:outputs, child, started: Instant::now(), accounted: 0, stopped: false });
         Ok(())
     }
 
@@ -82,8 +82,15 @@ impl Launcher {
 
     fn spawn_local(game:&Game, emulator:Option<&EmulatorProfile>) -> Result<Child,String> {
         let (program,args)=Self::local_command(game,emulator)?;
-        let child = Command::new(&program)
-            .current_dir(program.parent().ok_or("Dossier du programme introuvable")?)
+        let mut command = Command::new(&program);
+        if emulator.is_some_and(|e| e.xinput_only) {
+            // Make SDL joystick indices and raw buttons deterministic for this child only.
+            for (name,value) in [("SDL_JOYSTICK_HIDAPI","0"),("SDL_JOYSTICK_RAWINPUT","0"),("SDL_JOYSTICK_WGI","0"),
+                ("SDL_DIRECTINPUT_ENABLED","0"),("SDL_XINPUT_ENABLED","1"),("SDL_XINPUT_USE_OLD_JOYSTICK_MAPPING","0")] {
+                command.env(name,value);
+            }
+        }
+        let child = command.current_dir(program.parent().ok_or("Dossier du programme introuvable")?)
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -96,6 +103,20 @@ impl Launcher {
 
     pub fn running(&self) -> Result<Vec<String>, String> {
         Ok(self.children.lock().map_err(|e| e.to_string())?.keys().cloned().collect())
+    }
+
+    #[cfg(windows)]
+    pub fn wants_fullscreen(&self, id: &str) -> bool {
+        self.children.lock().ok().and_then(|s| s.get(id).map(|g|g.fullscreen)).unwrap_or(false)
+    }
+
+    #[cfg(windows)]
+    pub fn window_target(&self, id: &str) -> Result<(Option<u32>, Option<std::path::PathBuf>), String> {
+        let sessions = self.children.lock().map_err(|e| e.to_string())?;
+        match &sessions.get(id).ok_or("Le jeu est terminé.")?.child {
+            Process::Local(child) => Ok((Some(child.id()), None)),
+            Process::Steam(_, root) => Ok((None, root.clone())),
+        }
     }
 
     pub fn checkpoint(&self) -> Result<Vec<(String, u64)>, String> {
@@ -113,7 +134,7 @@ impl Launcher {
         if let Some(session) = children.get_mut(game_id) {
             let child = match &mut session.child {
                 Process::Local(child)=>child,
-                #[cfg(windows)] Process::Steam(_)=>return Err("Fermez ce jeu depuis Steam ou depuis son menu Quitter.".into()),
+                #[cfg(windows)] Process::Steam(..)=>return Err("Fermez ce jeu depuis Steam ou depuis son menu Quitter.".into()),
             };
             if child.try_wait().map_err(|e| e.to_string())?.is_none() {
                 child.kill().map_err(|e| format!("Arrêt refusé : {e}"))?;
@@ -132,7 +153,7 @@ impl Launcher {
         for (id, session) in children.iter_mut() {
             let finished = match &mut session.child {
                 Process::Local(child)=>child.try_wait().map_err(|e|e.to_string())?.map(|s|s.success()),
-                #[cfg(windows)] Process::Steam(id)=>(!crate::steam_library::running(*id)?).then_some(true),
+                #[cfg(windows)] Process::Steam(id, _) =>(!crate::steam_library::running(*id)?).then_some(true),
             };
             if let Some(success) = finished {
                 let total_seconds = session.started.elapsed().as_secs();

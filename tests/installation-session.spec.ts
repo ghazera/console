@@ -2,15 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ video: { mode: "on", size: { width: 1280, height: 720 } } });
 
-async function openConsole(page: Page, retroarch=false) {
-  await page.addInitScript((retroarch) => {
+async function openConsole(page: Page, emulator: boolean | "melonds" = false) {
+  await page.addInitScript((emulator) => {
     const w = window as any,
       events = new Map<string, number>(),
       callbacks = new Map<number, Function>();
     let seq = 0;
     const db = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
     db.games[0].path = "steam://rungameid/12345";
-    if(retroarch){
+    if(emulator === "melonds") {
+      Object.assign(db.games[0], {title:"Test des boutons DS", description:"La couleur de l’écran change à l’appui sur A.", path:"D:/ROM/Test des boutons DS.nds", kind:"emulated", emulator:"melonds"});
+      db.emulators.push({id:"melonds",name:"melonDS",exe_path:"D:/Apps/melonDS.exe",args:"{rom}",extensions:["nds"]});
+    } else if(emulator){
       db.games[0].path="D:/ROM/Super Circuit.sfc";
       db.games[0].kind="emulated";db.games[0].emulator="retroarch";
       db.emulators.push({id:"retroarch",name:"RetroArch",exe_path:"D:/Apps/RetroArch.exe",args:"{rom}",extensions:["sfc"]});
@@ -35,9 +38,10 @@ async function openConsole(page: Page, retroarch=false) {
     };
     const pads = [pad];
     w.secondCalls = [];
-    w.join = () =>
+    w.join = (name = pad.id) =>
       pads.push({
         ...pad,
+        id: name,
         index: 1,
         vibrationActuator: {
           playEffect: async (_: unknown, args: unknown) => {
@@ -72,6 +76,7 @@ async function openConsole(page: Page, retroarch=false) {
         if (cmd === "get_running") return [...w.running];
         if (cmd === "get_native_gamepads")
           return [
+            ...(w.extraNative ?? []),
             {
               id: 7,
               vendor: 0x054c,
@@ -112,16 +117,23 @@ async function openConsole(page: Page, retroarch=false) {
           await new Promise((r) => setTimeout(r, 150));
           return (e.exe_path = "D:\\HomeConsole\\Dolphin.exe");
         }
+        if (cmd === "resume_session" || cmd === "close_session_window") {
+          if(!w.running.includes(args.id)) throw Error("Session périmée");
+          w.sessionCommand=cmd;
+          w.emit("session-menu",null);
+          if(cmd==="close_session_window") {w.running=[];w.emit("game-exited",{id:args.id,success:true,seconds:12});}
+          return;
+        }
         if (cmd === "launch_game") {
           w.launches.push(args);
-          w.emit("steam-launch-pending", args.id);
+          if (db.games.some((g:any)=>g.id===args.id && g.path.startsWith("steam://"))) w.emit("steam-launch-pending", args.id);
           await new Promise<void>((r) => (w.confirmLaunch = r));
           w.running = [args.id];
         }
       },
     };
     w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  },retroarch);
+  },emulator);
   await page.goto("/");
   await page
     .getByRole("dialog", { name: "Choisir un profil" })
@@ -213,6 +225,7 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
   await page.getByRole("button", { name: "Revenir aux options" }).click();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.getByRole("dialog",{name:"Choisir le périphérique"}).getByRole("button",{name:/J1/}).click();
   await expect(page.locator(".game-transition")).toContainText(
     "En attente de Steam",
   );
@@ -285,4 +298,64 @@ test("YouTube sur TV ouvre le client configuré depuis le menu rapide",async({pa
   await page.screenshot({path:info.outputPath("youtube-tv.png")});
   await tv.getByRole("button",{name:"Ouvrir YouTube"}).click();
   expect(await page.evaluate(()=>(window as any).youtubeOpened)).toBe("fullscreen");
+});
+
+test("choix clavier, rappel, reprise et fermeture de la session émulée", async ({page},info)=>{
+  await page.setViewportSize({width:1280,height:720});
+  await openConsole(page,"melonds");
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  const play=page.getByRole("button",{name:"Jouer",exact:true});
+  await play.click();
+  const chooser=page.getByRole("dialog",{name:"Choisir le périphérique"});
+  await expect(chooser.getByRole("button",{name:/DualSense.*J1/})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chooser).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).launches)).toEqual([]);
+  await play.click();
+  await chooser.getByRole("button",{name:"Clavier et souris"}).focus();
+  await page.screenshot({animations:"disabled",path:info.outputPath("choix-peripherique.png")});
+  await page.keyboard.press("Enter");
+  await expect.poll(()=>page.evaluate(()=>(window as any).launches)).toEqual([{id:"demo-0",keyboard:true}]);
+  await page.evaluate(()=>(window as any).confirmLaunch());
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","true");
+  const recall=()=>page.evaluate(()=>(window as any).emit("session-menu","demo-0"));
+  await recall();
+  const menu=page.getByRole("dialog",{name:"Jeu en cours"});
+  const resume=menu.getByRole("button",{name:"Reprendre le jeu"});
+  await expect(resume).toBeFocused();
+  await page.screenshot({animations:"disabled",path:info.outputPath("rappel-session.png")});
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).sessionCommand)).toBe("resume_session");
+  await recall();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("button",{name:"Fermer le jeu"})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","false");
+  await expect(page.locator('[data-nav-id="library-demo-0"]')).toBeFocused();
+});
+
+test("la manette de J2 choisie seule occupe le premier port sans envoyer J1 au jeu",async({page})=>{
+  await openConsole(page,true);
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.extraNative=[{id:23,name:"Xbox",is_connected:true,vendor:0x045e,product:0x02ea}];
+    w.join("Xbox (Vendor: 045e Product: 02ea)");
+  });
+  await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:/Léa/}).click();
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  await page.getByRole("button",{name:"Options du jeu"}).click();
+  await page.getByRole("button",{name:/Manette pour ce jeu/}).click();
+  await page.getByRole("button",{name:"Xbox virtuelle",exact:true}).click();
+  await page.getByRole("button",{name:"Revenir aux options"}).click();
+  await page.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  await page.getByRole("button",{name:"Jouer",exact:true}).click();
+  const chooser=page.getByRole("dialog",{name:"Choisir le périphérique"});
+  await expect(chooser.getByRole("button",{name:"Tous les joueurs"})).toBeVisible();
+  await chooser.getByRole("button",{name:/Xbox.*J2/}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).launches[0]?.outputs.map((r:any)=>[r.player,r.source]))).toEqual([[1,23]]);
+  await page.evaluate(()=>(window as any).confirmLaunch());
 });

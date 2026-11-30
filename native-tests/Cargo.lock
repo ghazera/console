@@ -282,6 +282,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "walkdir",
+ "windows-sys 0.61.2",
  "winreg",
 ]
 

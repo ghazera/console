@@ -82,6 +82,7 @@ pub mod windows {
         hardware: Hardware,
         choice: Option<(u64, bool, Instant)>,
         wait_release: bool,
+        menu_release: bool,
         target: Xbox360Wired<Client>,
         last: Option<XGamepad>,
         feedback: Option<Feedback>,
@@ -278,6 +279,7 @@ pub mod windows {
                     hardware: hardware(&input.gamepad(source)),
                     choice: None,
                     wait_release: false,
+                    menu_release: false,
                     target,
                     last: None,
                     feedback,
@@ -372,11 +374,11 @@ pub mod windows {
                     !manual
                         && out.route.auto_reconnect
                         && out.hardware.is_some()
-                        && crate::controller_led::sony_inputs(&[(
+                        && crate::controller_led::emulator_inputs(&[(
                             out.route.player,
                             (*path).to_owned(),
                         )])
-                        .is_ok_and(|(pads, _)| {
+                        .is_ok_and(|(pads, _, _)| {
                             pads.iter().any(|p| {
                                 p.model == "PS4 Controller"
                                     && out.hardware == Some((0x054c, p.product))
@@ -499,6 +501,12 @@ pub mod windows {
                     thumb_rx: rx,
                     thumb_ry: ry,
                 };
+                let menu = crate::recall::desktop::menu_open();
+                if menu { out.menu_release = true; }
+                else if !values.iter().any(|&v| v > 0.2) && [lx,ly,rx,ry].iter().all(|v| v.unsigned_abs() < 7000) {
+                    out.menu_release = false;
+                }
+                let report = if out.menu_release { XGamepad::default() } else { report };
                 if out.last != Some(report) {
                     if let Err(e) = out.target.update(&report) {
                         error(format!("Sortie Xbox interrompue : {e}"));

@@ -85,9 +85,48 @@ impl Route {
     }
 }
 
+#[derive(Default)]
+pub struct RecallChord {
+    since: Option<std::time::Instant>,
+    fired: bool,
+}
+
+impl RecallChord {
+    pub fn update(&mut self, held: bool, now: std::time::Instant) -> bool {
+        if !held {
+            self.since = None;
+            self.fired = false;
+            return false;
+        }
+        let start = *self.since.get_or_insert(now);
+        if self.fired || now.duration_since(start) < std::time::Duration::from_millis(800) {
+            return false;
+        }
+        self.fired = true;
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recall_requires_a_hold_and_release_before_the_next_toggle() {
+        use std::time::{Duration,Instant};
+        let mut chord=RecallChord::default();
+        let start=Instant::now();
+        let mut sample=|held,ms|chord.update(held,start+Duration::from_millis(ms));
+        assert!(!sample(true,0));
+        assert!(!sample(false,650));
+        assert!(!sample(true,700));
+        assert!(!sample(true,1499));
+        assert!(sample(true,1500));
+        assert!(!sample(true,2600));
+        assert!(!sample(false,2650));
+        assert!(!sample(true,2700));
+        assert!(sample(true,3500));
+    }
+
     #[test]
     fn game_axes_preserve_neutral_calibrate_swap_and_invert() {
         let mut route = Route {

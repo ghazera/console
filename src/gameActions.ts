@@ -4,6 +4,7 @@ import type { AppCtx } from "./ctx";
 import type { Game } from "./types";
 import { toast } from "./toast";
 import { sfx } from "./sfx";
+import type { LaunchInput } from "./gameControllerRoutes";
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 const publish = () => listeners.forEach((notify) => notify());
@@ -23,6 +24,21 @@ type Scene = {
 let scene: Scene | null = null,
   serial = 0;
 let session: { game: Game; restore: () => void } | null = null;
+let choosing: {game: Game; ctx: AppCtx} | null = null;
+let recalled: string | null = null;
+export function sessionMenu(id: string | null) {
+  recalled = id;
+  if (id && scene?.game.id === id && scene.phase !== "return") show(null);
+  else publish();
+}
+export const useRecalledGame = () => useSyncExternalStore(subscribe, () => recalled);
+export const useLaunchChoice = () => useSyncExternalStore(subscribe, () => choosing);
+export function chooseDevice(input?: LaunchInput) {
+  const request = choosing;
+  choosing = null;
+  publish();
+  if (request && input !== undefined) void launchGame(request.game, request.ctx, input);
+}
 let waitingForSession = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 function show(next: Scene | null, duration?: number) {
@@ -32,7 +48,7 @@ function show(next: Scene | null, duration?: number) {
   if (duration) timer = setTimeout(() => show(null), duration);
 }
 export function gameOwnsController() {
-  return pending.size > 0 || waitingForSession || document.documentElement.dataset.gaming === "true";
+  return pending.size > 0 || (!recalled && (waitingForSession || document.documentElement.dataset.gaming === "true"));
 }
 // A successful IPC response hands ownership to the running-process inventory.
 export function syncSessionInput(ids:string[]) {
@@ -54,6 +70,7 @@ export function steamWaiting(id: string) {
     show({ ...scene, phase: "steam" });
 }
 export function gameExited(id: string, success: boolean, seconds?: number) {
+  if (recalled === id) sessionMenu(null);
   if (!session || session.game.id !== id) return;
   const ended = session;
   waitingForSession=false;
@@ -64,7 +81,7 @@ export function gameExited(id: string, success: boolean, seconds?: number) {
   );
   ended.restore();
 }
-export async function launchGame(game: Game, ctx: AppCtx) {
+export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput) {
   if (!isTauri) {
     toast.error(
       "Le lancement des jeux est disponible dans l’application PC HomeConsole.",
@@ -75,6 +92,11 @@ export async function launchGame(game: Game, ctx: AppCtx) {
   const stop = ctx.running.has(game.id);
   if (!stop && ctx.running.size) {
     toast.error("Quittez le jeu en cours avant d’en lancer un autre.");
+    return;
+  }
+  if (!stop && choice === undefined) {
+    choosing = {game, ctx};
+    publish();
     return;
   }
   pending.add(game.id);
@@ -91,7 +113,7 @@ export async function launchGame(game: Game, ctx: AppCtx) {
       await api.launchGame(game.id, game.controller, () => {
         if (scene?.serial === ticket)
           show({ game, serial: ticket, phase: "launch" });
-      }, game.kind === "emulated" ? game.emulator : null);
+      }, game.kind === "emulated" ? game.emulator : null, choice);
     }
     if (!stop && scene?.serial === ticket) {
       const delay = Math.max(1, 600 - (performance.now() - started));

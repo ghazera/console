@@ -17,8 +17,7 @@ test('real MP3 playback, fade/silence/playlist, independent volume and video inh
   await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
   await page.getByRole('button',{name:/Aperçu de veille/}).click();
   await expect(audio).toHaveAttribute('data-phase','out');
-  await expect(audio).toHaveAttribute('data-phase','gap');
-  expect(await audio.evaluate((a: HTMLAudioElement) => a.volume)).toBe(0);
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => [a.dataset.phase, a.volume]), {intervals:[30,60,100]}).toEqual(['gap',0]);
   await expect(audio).toHaveAttribute('data-track','veille01');
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.volume)).toBeCloseTo(0.35, 2);
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(1);

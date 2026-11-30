@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod xinput;
 mod emulator_input;
 mod check_game;
 mod emulator_install;
@@ -12,6 +14,7 @@ mod commands;
 mod gamepad;
 mod launcher;
 mod sessions;
+mod recall;
 mod controller_led;
 mod led_report;
 mod models;
@@ -39,6 +42,7 @@ pub fn run() {
             }
             app.manage(Mutex::new(store));
             app.manage(std::sync::Arc::new(Launcher::default()));
+            recall::start(app.handle().clone());
             gamepad::start(app.handle().clone());
             sessions::start(app.handle().clone());
 
@@ -77,6 +81,9 @@ pub fn run() {
             commands::launch_game,
             check_game::check_game,
             commands::stop_game,
+            recall::get_session_menu,
+            recall::resume_session,
+            recall::close_session_window,
             commands::get_running,
             commands::save_emulator,
             commands::pick_folder,

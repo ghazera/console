@@ -61,6 +61,9 @@ pub fn scan_folder(store: StoreState, path: String) -> Result<Vec<ScannedItem>, 
 pub async fn launch_game(
     app:tauri::AppHandle,
     outputs: Option<Vec<crate::game_output::Route>>,
+    keyboard: Option<bool>,
+    configure_pad: Option<bool>,
+    xbox_source: Option<u64>,
     direct_pads: Option<Vec<(u8,String)>>,
     bus: State<'_, crate::virtual_pads::OutputBus>,
     store: StoreState<'_>,
@@ -69,7 +72,7 @@ pub async fn launch_game(
 ) -> Result<(), String> {
     let reservation=launcher.reserve()?;
     if !launcher.running()?.is_empty() { return Err("Un jeu est déjà actif.".into()); }
-    let (game, emulator) = {
+    let (game, mut emulator) = {
         let s = store.lock().map_err(|e| e.to_string())?;
         let game = s
             .data
@@ -91,28 +94,42 @@ pub async fn launch_game(
     let event_id=id.clone();
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
-        if let Some(emu) = emulator.as_ref().filter(|e| {
+        if let Some(emu) = emulator.as_mut().filter(|e| {
             game.kind == crate::models::GameKind::Emulated
                 && ["dolphin", "melonds", "rpcs3", "pcsx2", "cemu", "ryujinx"].contains(&e.id.as_str())
         }) {
             use tauri::{Emitter, Manager};
             let (exe, args) = Launcher::local_command(&game, Some(emu))?;
             let direct = direct_pads.unwrap_or_default();
-            let sources = if direct.is_empty() { Ok((vec![], false)) }
-                else { crate::controller_led::sony_inputs(&direct) };
-            let prepared = sources.and_then(|(sony, single)| {
+            let sources = if direct.is_empty() { Ok((vec![], vec![], false)) }
+                else { crate::controller_led::emulator_inputs(&direct) };
+            let prepared = sources.and_then(|(sony, physical, single)| {
+                let mut slots = slots;
+                slots.extend(physical);
+                if let Some(source) = xbox_source {
+                    let devices=app.state::<crate::gamepad::Devices>();
+                    let inventory=devices.lock().map_err(|e|e.to_string())?;
+                    let pad=inventory.get(&source).filter(|p|p.is_connected).ok_or("Manette Xbox déconnectée.")?;
+                    let slot=pad.vendor.zip(pad.product).filter(|(vendor,product)| *vendor==0x045e && inventory.values().filter(|p|p.is_connected && p.vendor==Some(*vendor) && p.product==Some(*product)).count()==1)
+                        .and_then(|(v,p)|crate::xinput::unique_slot(v,p)).ok_or("Port Xbox ambigu. Choisissez une sortie virtuelle ou le profil actuel de l’émulateur.")?;
+                    slots.push((1,slot));
+                }
+                if configure_pad==Some(true) && slots.is_empty() && sony.is_empty() {
+                    return Err("Associez la connexion matérielle dans les réglages manette, ou choisissez le profil actuel de l’émulateur.".into());
+                }
                 crate::emulator_input::prepare(
-                    &emu.id, &exe, &args, &slots, &sony, single, app.path().document_dir().ok().as_deref(),
+                    emu, &exe, &args, &slots, &sony, single, app.path().document_dir().ok().as_deref(), keyboard.unwrap_or(false), configure_pad.unwrap_or(false),
                 )
             });
             if let Err(error) = prepared {
+                if configure_pad == Some(true) || keyboard == Some(true) { return Err(error); }
                 let message = format!("{} démarre avec les commandes disponibles. Configuration automatique interrompue : {error}", emu.name);
                 log::warn!("{message}");
                 let _ = app.emit("controller-output-error", message);
             }
         }
         #[cfg(not(windows))]
-        let _ = (direct_pads,slots);
+        let _ = (direct_pads,slots,keyboard,xbox_source,configure_pad);
         launcher.launch_session(reservation,&game,emulator.as_ref(),lifetime,||{
         use tauri::Emitter;
         let _=app.emit("steam-launch-pending",&event_id);
@@ -130,8 +147,13 @@ pub async fn launch_game(
 }
 
 #[tauri::command]
-pub fn stop_game(launcher: LauncherState, id: String) -> Result<bool, String> {
-    launcher.stop_game(&id)
+pub async fn stop_game(app:tauri::AppHandle, launcher: LauncherState<'_>, id: String) -> Result<bool, String> {
+    #[cfg(windows)] {
+        if !launcher.running()?.contains(&id) {return Ok(false);}
+        crate::recall::close_session_window(app,id).await?;
+        Ok(true)
+    }
+    #[cfg(not(windows))] { let _=app; launcher.stop_game(&id) }
 }
 
 #[tauri::command]

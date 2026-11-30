@@ -9,11 +9,18 @@ import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
 
 export function Home({ ctx }: { ctx: AppCtx }) {
+  const {focusGame, clearFocusGame, games: gameList} = ctx;
   useEffect(() => {
-    if (!ctx.focusGame) return;
-    const card = document.querySelector<HTMLElement>(`[data-nav-id="recent-${CSS.escape(ctx.focusGame)}"]`);
-    if (card) { card.focus(); ctx.clearFocusGame(); }
-  }, [ctx]);
+    if (!focusGame) return;
+    const card = document.querySelector<HTMLElement>(`[data-nav-id="recent-${CSS.escape(focusGame)}"]`);
+    if (!card) return;
+    // The outgoing session dialog restores its opener in a microtask.
+    const frame = requestAnimationFrame(() => {
+      card.focus();
+      if (document.activeElement === card) clearFocusGame();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusGame, clearFocusGame, gameList]);
   const recent = useMemo(
     () =>
       [...ctx.games]

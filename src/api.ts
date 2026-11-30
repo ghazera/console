@@ -1,6 +1,7 @@
 import { controllers } from "./controllers";
+import {controllerModel} from "./controllerIdentity";
 import presets from "./emulatorPresets.json";
-import { gameControllerRoutes } from "./gameControllerRoutes";
+import { gameControllerRoutes, sourceFor, type LaunchInput } from "./gameControllerRoutes";
 import type { NativeDevice } from "./nativeControllers";
 import { idle } from "./idle";
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
@@ -106,14 +107,26 @@ export const api = {
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null) => {
-    const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings);
+  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null, choice: LaunchInput = "all") => {
+    const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings,choice);
+    const mapsControllers = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "");
+    const players = controllers.get().pads.filter(p => p.connected);
+    const selected = choice === "all" ? players : typeof choice === "object" ? [choice] : [];
+    const direct = selected.filter(p => !outputs.some(r => r.player === (choice === "all" ? p.player : 1)));
+    const directPads = mapsControllers ? direct.filter(p => p.nativePath).map(p => [choice === "all" ? p.player : 1,p.nativePath]) : [];
+    let xboxSource: number | undefined;
+    if (mapsControllers && typeof choice === "object" && direct.includes(choice) && !choice.nativePath && controllerModel(choice.name) === "Xbox") {
+      xboxSource = sourceFor(choice, await api.nativeGamepads(), players);
+    }
+    if (selected.some(p => !p.connected)) throw Error("La manette choisie a été déconnectée.");
     prepared?.();
-    const directPads = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "") ? controllers.get().pads
-      .filter(p => p.connected && p.nativePath && !outputs.some(r=>r.player===p.player))
-      .map(p => [p.player,p.nativePath]) : [];
-    return invoke<void>("launch_game",{id,...(outputs.length ? {outputs} : {}),...(directPads.length ? {directPads} : {})});
+    return invoke<void>("launch_game",{id,
+      ...(emulator && choice === "keyboard" ? {keyboard:true} : {}),
+      ...(mapsControllers && typeof choice === "object" ? {configurePad:true} : {}),
+      ...(xboxSource !== undefined ? {xboxSource} : {}),
+      ...(outputs.length ? {outputs} : {}), ...(directPads.length ? {directPads} : {})});
   },
+  sessionMenu: () => invoke<string | null>("get_session_menu"),
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),
   getRunning: () =>
     isTauri ? invoke<string[]>("get_running") : Promise.resolve([]),

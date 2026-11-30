@@ -82,6 +82,8 @@ pub struct EmulatorProfile {
     pub id: String,
     pub name: String,
     pub exe_path: String,
+    #[serde(skip)]
+    pub xinput_only: bool,
     pub args: String, // ex: "-b -e {rom}"
     pub extensions: Vec<String>,
 }
@@ -92,6 +94,7 @@ impl EmulatorProfile {
             id: slugify(name),
             name: name.to_string(),
             exe_path: exe_path.to_string(),
+            xinput_only: false,
             args: args.to_string(),
             extensions: extensions.iter().map(|s| s.to_string()).collect(),
         }

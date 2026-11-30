@@ -43,8 +43,9 @@ pub fn start(app: tauri::AppHandle) {
             drop(store);
             if !done.is_empty() {
                 if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
+                    if let Err(e) = crate::recall::show_console(&window) {
+                        let _ = app.emit("controller-output-error", e);
+                    }
                 }
                 for session in done {
                     let _ = app.emit("game-exited", serde_json::json!({

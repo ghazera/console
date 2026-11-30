@@ -3447,11 +3447,27 @@ html[data-pad-cursor="hidden"], html[data-pad-cursor="hidden"] * { cursor: none 
 .launch-checks small {display:block;color:var(--text-dim);overflow-wrap:anywhere;margin-top:.2rem;}
 .routing-preview {display:grid;grid-template-columns:minmax(7rem,1fr) auto;gap:.35rem 1rem;padding:.55rem;border-inline-start:2px solid var(--accent);}
 
-.lightbar-modal .modal-panel { width: min(760px, 94vw); }
-.lightbar-palette { display:grid; grid-template-columns: repeat(auto-fit, minmax(100px,1fr)); gap: .45rem; }
-.lightbar-palette button { display:grid; justify-items:center; gap:.3rem; padding:.55em .2em; border:1px solid #ffffff32; border-radius:.65em; color:inherit; background:#ffffff09; font:inherit; font-size:.8em; }
-.lightbar-palette button[aria-pressed=true] { border-color:var(--accent); background:#ffffff20; }
-.lightbar-palette i { width:1.7em; height:1.7em; border-radius:50%; border:1px solid #ffffff40; }
-.lightbar-channels { margin:1em 0; padding:.5em .8em; border:1px solid #ffffff32; }
-.lightbar-channels label { display:grid; grid-template-columns:3.2em 1fr 2em; align-items:center; gap:.7em; }
-.lightbar-channels output { text-align:right; font-variant-numeric:tabular-nums; }
+.lightbar-modal .modal-panel, .session-modal .modal-panel { width:min(36rem,94vw); max-height:92dvh; overflow:auto; }
+.lightbar-preview { position:relative; isolation:isolate; overflow:hidden; border-radius:1rem; padding:clamp(.7rem,2.4vh,1.6rem) 1.25rem .8rem; background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--light) 18%,#13171f),#11161b 74%); }
+.lightbar-housing { margin:.3rem auto .7rem; width:68%; height:clamp(2.2rem,6vh,4rem); border-radius:20% 20% 42% 42% / 32% 32% 85% 85%; background:linear-gradient(#343b44,#1f252d 38%,#11151b 48%,#222831 96%); box-shadow:inset 0 1px 1px #ffffff52,0 .3rem .6rem #0007; display:grid; place-items:center; }
+.lightbar-housing i { width:74%; height:13%; border-radius:20% 20% 50% 50%; background:var(--light); box-shadow:0 0 .35rem var(--light),0 .1rem 1.2rem var(--light); }
+.lightbar-caption { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+.lightbar-caption code { color:#d7dfe6; font-size:.78em; letter-spacing:.08em; }
+.lightbar-palette { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:.3rem; margin:.8rem 0; }
+.lightbar-palette button { background:transparent; border:1px solid transparent; padding:4px; aspect-ratio:1; border-radius:50%; min-width:0; display:grid; }
+.lightbar-palette i { border-radius:50%; border:1px solid #ffffff38; }
+.lightbar-palette button[aria-pressed=true] { border-color:white; }
+.lightbar-palette button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.lightbar-channels { border:0; border-top:1px solid #ffffff20; margin:.6rem 0 .9rem; padding:.45rem 0 0; }
+.lightbar-channels legend { padding-right:.7rem; font-size:.85em; color:#ced7dc; }
+.lightbar-channels label { display:grid; grid-template-columns:3em 1fr 2.2em; gap:.8em; align-items:center; font-size:.85em; min-height:1.65rem; }
+.lightbar-channels input { width:100%; accent-color:var(--channel); }
+.lightbar-channels output { text-align:right; font-variant-numeric:tabular-nums; color:#c5cdd4; }
+.session-title { font-size:1.2em; margin:0 0 1em; }
+.session-devices { display:grid; gap:.5em; }
+.session-devices button { display:flex; gap:1em; align-items:center; text-align:left; border:1px solid #ffffff28; background:#ffffff0a; color:inherit; border-radius:.7em; font:inherit; padding:1em; }
+.session-devices small { margin-left:auto; color:var(--accent); }
+.session-shortcut { font-size:.83em; line-height:1.5; color:#c0cbd1; margin:1em 0 0; }
+@media(max-width:560px) { .lightbar-palette {grid-template-columns:repeat(8,minmax(0,1fr));} }
+.session-keyboard { width:24px; text-align:center; font-size:1.35em; line-height:1; }
+.session-modal .modal-panel { background:linear-gradient(145deg,#222c31,#141c22); }

@@ -105,6 +105,8 @@ pub fn start(app: AppHandle) {
         let mut outputs = crate::virtual_pads::windows::Outputs::default();
         #[cfg(windows)]
         let mut report_at = std::time::Instant::now();
+        #[cfg(windows)]
+        let mut chord_sample = std::time::Instant::now();
         let mut pulses = HashMap::new();
         loop {
             pulses.retain(|_, (end, _)| *end > std::time::Instant::now());
@@ -137,6 +139,13 @@ pub fn start(app: AppHandle) {
             if report_at.elapsed() >= std::time::Duration::from_millis(4) {
                 outputs.update(&mut gilrs,&id_map,next_id-1,|message| { let _ = app.emit("controller-output-error",message); });
                 report_at = std::time::Instant::now();
+            }
+            #[cfg(windows)]
+            if chord_sample.elapsed() >= std::time::Duration::from_millis(40) {
+                chord_sample = std::time::Instant::now();
+                let held = gilrs.gamepads().any(|(_, p)| p.is_connected() &&
+                    [Button::LeftTrigger, Button::RightTrigger, Button::Start].iter().all(|b| p.is_pressed(*b)));
+                crate::recall::desktop::set_pad_chord(held);
             }
             if sampled.elapsed() >= std::time::Duration::from_secs(5) {
                 if let Ok(mut devices) = connected_clone.lock() {

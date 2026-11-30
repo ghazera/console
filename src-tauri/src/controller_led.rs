@@ -165,9 +165,9 @@ fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
         .collect())
 }
 #[cfg(windows)]
-pub fn sony_inputs(
+pub fn emulator_inputs(
     requested: &[(u8, String)],
-) -> Result<(Vec<crate::emulator_input::SonyPad>, bool), String> {
+) -> Result<(Vec<crate::emulator_input::SonyPad>, Vec<(u8,u32)>, bool), String> {
     let inventory = enumerate_controllers()?;
     let model = |d: &ControllerDevice| match (d.vendor, d.product) {
         (0x054c, 0x05c4 | 0x09cc) => Some("PS4 Controller"),
@@ -175,11 +175,15 @@ pub fn sony_inputs(
         (0x054c, 0x0df2) => Some("DualSense Edge Wireless Controller"),
         _ => None,
     };
+    let mut physical = Vec::new();
     let mut result = Vec::new();
     for (seat, path) in requested {
-        let Some(d) = inventory.iter().find(|d| &d.path == path && d.led) else {
+        let Some(d) = inventory.iter().find(|d| &d.path == path) else {
             continue;
         };
+        if d.vendor == 0x045e && (1..=4).contains(seat) && inventory.iter().filter(|p|p.vendor==d.vendor && p.product==d.product).count()==1 && let Some(slot) = crate::xinput::unique_slot(d.vendor,d.product) {
+            physical.push((*seat, slot));
+        }
         let Some(name) = model(d) else {
             continue;
         };
@@ -198,7 +202,7 @@ pub fn sony_inputs(
             });
         }
     }
-    Ok((result, inventory.len() == 1))
+    Ok((result, physical, inventory.len() == 1))
 }
 #[tauri::command]
 pub fn led_devices() -> Result<Vec<LedDevice>, String> {

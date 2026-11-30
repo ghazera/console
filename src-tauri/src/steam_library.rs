@@ -10,7 +10,7 @@ fn field<'a>(obj: &'a Obj, key: &str) -> Option<&'a str> {
     obj.get(key)?.first()?.get_str()
 }
 
-pub fn installed(root: &Path) -> Result<Vec<ScannedItem>, String> {
+fn libraries(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut libraries = vec![root.to_path_buf()];
     let folders = root.join("steamapps/libraryfolders.vdf");
     if folders.is_file() {
@@ -37,8 +37,28 @@ pub fn installed(root: &Path) -> Result<Vec<ScannedItem>, String> {
     }
     libraries.sort();
     libraries.dedup();
+    Ok(libraries)
+}
+
+#[cfg(windows)]
+pub fn install_directory(id: u32) -> Option<PathBuf> {
+    let root: String = steam_key().ok()?.get_value("SteamPath").ok()?;
+    for library in libraries(Path::new(&root)).ok()? {
+        let apps = library.join("steamapps");
+        let Ok(text) = fs::read_to_string(apps.join(format!("appmanifest_{id}.acf"))) else { continue };
+        let manifest = keyvalues_parser::parse(&text).ok()?;
+        let data = manifest.value.get_obj()?;
+        if field(data, "appid")?.parse::<u32>().ok()? != id { continue; }
+        let name = Path::new(field(data, "installdir")?);
+        if name.components().count() != 1 || !matches!(name.components().next(), Some(std::path::Component::Normal(_))) { continue; }
+        return apps.join("common").join(name).canonicalize().ok();
+    }
+    None
+}
+
+pub fn installed(root: &Path) -> Result<Vec<ScannedItem>, String> {
     let mut games = BTreeMap::new();
-    for library in libraries {
+    for library in libraries(root)? {
         let dir = library.join("steamapps");
         let files = match fs::read_dir(&dir) {
             Ok(f) => f,

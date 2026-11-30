@@ -51,13 +51,18 @@ export function sourceFor(
   );
 }
 
+export type LaunchInput = "keyboard" | "configured" | "all" | Controller;
+
 export async function gameControllerRoutes(
   readDevices: () => Promise<NativeGamepad[]>,
   settings?: GameInput | null,
+  choice: LaunchInput = "all",
 ) {
-  if (settings?.mode === "direct") return [];
+  if (choice === "keyboard" || choice === "configured") return [];
   const players = controllers.get().pads.filter((p) => p.connected);
-  const virtual = players
+  if (choice !== "all" && !players.includes(choice)) throw Error("La manette choisie a été déconnectée.");
+  if (settings?.mode === "direct") return [];
+  const virtual = (choice === "all" ? players : [choice])
     .filter((p) => settings?.mode === "virtual" || p.config.virtualXbox)
     .sort((a, b) => a.player - b.player);
   if (!virtual.length && settings?.mode === "virtual")
@@ -84,7 +89,7 @@ export async function gameControllerRoutes(
       }
     return {
       source,
-      player: p.player,
+      player: choice === "all" ? p.player : 1,
       autoReconnect:
         !config.disableAutoAssociation && p.gameSource === undefined,
       buttons: settings?.buttons ?? buttons,

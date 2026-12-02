@@ -69,20 +69,44 @@ pub fn select_kodi(store: State<Mutex<Store>>, path: String) -> Result<(), Strin
         .edit(|data| data.settings.kodi_path = Some(path))
 }
 
-#[tauri::command]
-pub fn install_streaming(service: Service) -> Result<(), String> {
-    if !cfg!(windows) {
-        return Err("Windows requis.".into());
+pub(crate) fn open_link(uri: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+        let uri: Vec<u16> = uri.encode_utf16().chain(Some(0)).collect();
+        let status = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                windows_sys::w!("open"),
+                uri.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        } as isize;
+        if status > 32 {
+            return Ok(());
+        }
+        Err(format!(
+            "Windows ne peut pas ouvrir ce lien (code {status})."
+        ))
     }
-    let root = std::env::var_os("SystemRoot").ok_or("Dossier Windows introuvable.")?;
-    let mut child = std::process::Command::new(PathBuf::from(root).join("explorer.exe"))
-        .arg(service.install_uri())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
-    Ok(())
+    #[cfg(not(windows))]
+    {
+        let _ = uri;
+        Err("Windows requis.".into())
+    }
+}
+
+#[tauri::command]
+pub fn install_streaming(service: Service, website: Option<bool>) -> Result<(), String> {
+    let uri = service.install_uri();
+    if website == Some(true)
+        && let Some(product) = uri.strip_prefix("ms-windows-store://pdp/?ProductId=")
+    {
+        return open_link(&format!("https://apps.microsoft.com/detail/{product}"));
+    }
+    open_link(uri)
 }
 
 #[derive(serde::Serialize)]
@@ -98,6 +122,7 @@ pub async fn open_streaming(
     store: State<'_, Mutex<Store>>,
     service: Service,
     setup: bool,
+    dedicated: Option<bool>,
 ) -> Result<Outcome, String> {
     #[cfg(windows)]
     {
@@ -111,6 +136,9 @@ pub async fn open_streaming(
         let session = MediaSession::begin(&app)?;
         tauri::async_runtime::spawn_blocking(move || {
             let _session = session;
+            if matches!(service, Service::Netflix) && dedicated == Some(true) {
+                return netflix::launch(&app);
+            }
             if matches!(service, Service::Twitch) {
                 let path = custom
                     .map(PathBuf::from)
@@ -147,10 +175,16 @@ pub async fn open_streaming(
     }
     #[cfg(not(windows))]
     {
-        let _ = (app, store, service, setup);
+        let _ = (app, store, service, setup, dedicated);
         Err("Windows requis.".into())
     }
 }
 
 #[cfg(windows)]
 pub mod desktop;
+
+#[cfg(windows)]
+mod fullscreen;
+
+#[cfg(windows)]
+mod netflix;

@@ -3537,3 +3537,65 @@ html[data-display=tv] :is(button,input):focus-visible {outline:3px solid var(--a
 .streaming-tile[data-service=prime] {--service-light:#1277b1;--service-dark:#082643}
 @media (prefers-reduced-motion:reduce) {.streaming-art i {transition:none}}
 html[data-motion=reduced] .streaming-art i {transition:none}
+
+/* Motion is local to the artwork and type; the controller's hit targets stay still. */
+@keyframes heading-settle {
+  from {opacity:.45;translate:0 .32em}
+  to {opacity:1;translate:0 0}
+}
+@keyframes rail-draw {
+  from {opacity:.15;transform:scaleX(.04)}
+  to {opacity:1;transform:scaleX(1)}
+}
+@keyframes light-travel {
+  0% {transform:translateX(-140%) skewX(-18deg);opacity:0}
+  25% {opacity:.75}
+  100% {transform:translateX(300%) skewX(-18deg);opacity:0}
+}
+@keyframes play-engage {35%{transform:translateX(2px) scale(.88)} 70%{transform:translateX(-.6px) scale(1.05)}}
+@keyframes favorite-engage {35%{transform:rotate(-13deg) scale(.8)} 68%{transform:rotate(7deg) scale(1.14)}}
+@keyframes folder-open {45%{transform:skewX(-11deg) scaleY(.55)}}
+@keyframes bar-meter {35%{transform:scaleY(.28)} 70%{transform:scaleY(1.12)}}
+@keyframes cover-caption-in {from {opacity:.6;translate:.3em 0} to {opacity:1;translate:0 0}}
+.live-wave {position:absolute;inset:auto auto 12% 12%;display:flex;align-items:end;height:7%;gap:.16em;color:#e7d4ff}
+.live-wave b {width:.18em;height:70%;border-radius:1em;background:currentColor;transform-origin:center bottom}
+.live-wave b:nth-child(2) {height:95%}
+.live-wave b:nth-child(3) {height:55%}
+.live-wave b:nth-child(4) {height:80%}
+
+@media (prefers-reduced-motion:no-preference) {
+  html[data-effects=on][data-motion=system] {
+    & :is(.page-heading h1,.detail-title,.panel-heading h2,.settings-content h2,.profile-name) {
+      animation:heading-settle .33s cubic-bezier(.16,.78,.28,1) both;
+    }
+    & :is(.panel-heading,.detail-stats,.shelf .section-heading) {position:relative}
+    & :is(.panel-heading,.detail-stats,.shelf .section-heading)::before {
+      content:"";position:absolute;left:0;top:100%;height:2px;width:min(5.5rem,25%);
+      pointer-events:none;transform-origin:left;background:linear-gradient(90deg,var(--accent),transparent);
+      animation:rail-draw .48s cubic-bezier(.16,.78,.28,1) both;
+    }
+    & .detail-stats::before {top:0}
+    & :is(.streaming-art,.youtube-art,.profile-avatar-big) {position:relative;overflow:hidden}
+    & :is(.streaming-art,.youtube-art,.profile-avatar-big)::after {
+      content:"";position:absolute;inset:0 auto 0 0;width:45%;opacity:0;pointer-events:none;
+      background:linear-gradient(90deg,transparent,#ffffff24,transparent);
+    }
+    & :is(button:focus,button:hover) > :is(.streaming-art,.youtube-art,.profile-avatar-big)::after {animation:light-travel .65s ease-out}
+    & :is(button:focus,button:hover) .live-wave b {animation:bar-meter .45s ease-in-out 2}
+    & .live-wave b:nth-child(2) {animation-delay:.08s!important}
+    & .live-wave b:nth-child(3) {animation-delay:.16s!important}
+    & .live-wave b:nth-child(4) {animation-delay:.21s!important}
+    & :is(button:focus,button:hover) .play-triangle {transform-origin:center;animation:play-engage .42s ease-out}
+    & .favorite-on .favorite-star {transform-origin:center;animation:favorite-engage .5s ease-out}
+    & :is(button:focus,button:hover) .folder-flap {transform-origin:50% 80%;animation:folder-open .5s ease-out}
+    & :is(.card-slot:focus .game-title,.youtube-tile:focus .youtube-caption strong,.settings-nav-item.active .settings-category-icon) {
+      animation:cover-caption-in .28s ease-out;
+    }
+  }
+}
+.streaming-options .panel-actions {
+  flex-wrap:wrap;
+  justify-content:flex-start;
+  gap:.65rem;
+}
+.streaming-options .panel-actions .btn {max-width:100%;white-space:normal;text-align:start}

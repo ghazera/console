@@ -461,7 +461,7 @@ export default function App() {
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
-        <LivingBackdrop page={page} paused={!booted || loadError || profileOverlay !== null || quick || running.size > 0} />
+        <LivingBackdrop page={page} paused={externalMedia || !booted || loadError || profileOverlay !== null || quick || running.size > 0} />
       </div>
       <header className="topbar" data-global-nav>
         <button

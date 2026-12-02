@@ -100,6 +100,57 @@ fn download(
     Ok(())
 }
 
+fn extract_7z(archive: &Path, content: &Path) -> Result<(), String> {
+    let mut reader = sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty())
+        .map_err(|e| e.to_string())?;
+    reader
+        .for_each_entries(|entry, input| {
+            let mut path = content.to_path_buf();
+            for part in entry.name.trim_end_matches(['/', '\\']).split(['/', '\\']) {
+                if part == "." {
+                    continue;
+                }
+                if part.is_empty() || part.ends_with(['.', ' ']) || part.contains(':') {
+                    return Err(std::io::Error::other("Chemin invalide dans l’archive.").into());
+                }
+                path.push(part);
+            }
+            if entry.is_directory {
+                fs::create_dir_all(path)?;
+            } else {
+                fs::create_dir_all(
+                    path.parent()
+                        .ok_or_else(|| std::io::Error::other("Dossier manquant."))?,
+                )?;
+                let mut out = File::create_new(path)?;
+                if std::io::copy(input, &mut out)? != entry.size {
+                    return Err(std::io::Error::other("Fichier incomplet.").into());
+                }
+            }
+            Ok(true)
+        })
+        .map_err(|e| e.to_string())
+}
+fn extract_zip(tar: &Path, archive: &Path, content: &Path) -> Result<(), String> {
+    let mut command = Command::new(tar);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let result = command
+        .args(["-xf"])
+        .arg(archive)
+        .arg("-C")
+        .arg(content)
+        .output()
+        .map_err(|e| format!("Impossible d’ouvrir l’extracteur d’archives du système : {e}"))?;
+    if !result.status.success() {
+        return Err(String::from_utf8_lossy(&result.stderr).trim().to_string());
+    }
+    Ok(())
+}
+
 pub fn install(
     p: &Package,
     root: &Path,
@@ -147,26 +198,12 @@ pub fn install(
     )?;
     progress("extract", 0, None);
     fs::create_dir(&content).map_err(|e| e.to_string())?;
-    let mut command = Command::new(tar);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
+    if p.url.ends_with(".7z") {
+        extract_7z(&archive, &content)
+    } else {
+        extract_zip(tar, &archive, &content)
     }
-    let result = command
-        .args(["-xf"])
-        .arg(&archive)
-        .arg("-C")
-        .arg(&content)
-        .output()
-        .map_err(|e| format!("Impossible d’ouvrir l’extracteur d’archives du système : {e}"))?;
-    if !result.status.success() {
-        return Err(format!(
-            "Extraction de {} impossible : {}",
-            p.label,
-            String::from_utf8_lossy(&result.stderr).trim()
-        ));
-    }
+    .map_err(|e| format!("Extraction de {} impossible : {e}", p.label))?;
     let exe = executable(&content, &p.exe)?;
     let relative = exe.strip_prefix(&content).map_err(|e| e.to_string())?;
     match fs::rename(&content, &destination) {
@@ -179,6 +216,21 @@ pub fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn extracts_lzma_without_system_tar() {
+        let temp = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("archive");
+        fs::write(
+            &archive,
+            include_bytes!("../../native-tests/fixtures/dolphin-layout-lzma.7z"),
+        )
+        .unwrap();
+        extract_7z(&archive, temp.path()).unwrap();
+        assert_eq!(
+            fs::read(temp.path().join("Dolphin-x64/readme.txt")).unwrap(),
+            b"HomeConsole LZMA regression\n"
+        );
+    }
     #[test]
     fn catalog_hash_and_executable_are_checked() {
         let dir = tempfile::tempdir().unwrap();

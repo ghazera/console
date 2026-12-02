@@ -46,6 +46,8 @@ Sur Windows x64, ouvrez **Réglages → Émulateurs**, sélectionnez le système
 
 **Ouvrir l’émulateur pour le configurer** donne accès au premier démarrage de l’émulateur. Selon le système, ajoutez votre BIOS, votre firmware, vos clés ou vos jeux installés. Pour RetroArch, installez un cœur adapté à la console et associez-le au contenu. Vous pouvez aussi préciser le cœur dans les arguments du profil, par exemple `-L "cores/snes9x_libretro.dll" "{rom}"` pour des jeux Super Nintendo avec Snes9x installé.
 
+Les paquets 7z de Dolphin, PCSX2, RPCS3 et RetroArch utilisent le décodeur LZMA/LZMA2 intégré à HomeConsole. La vérification SHA-256 précède toujours l’extraction.
+
 Pour utiliser votre propre installation, choisissez son exécutable dans les mêmes réglages. L’application vérifie les fichiers à l’ouverture du catalogue et au retour dans la fenêtre. « Chemin introuvable » permet de repérer un exécutable déplacé. Dans **Ajouter**, sélectionnez la ROM ou scannez son dossier. L’émulateur proposé peut être changé avant l’ajout ou dans les options du jeu. Le lanceur conserve les chemins contenant des espaces.
 
 | Système | Profil | Fichier ou titre à sélectionner |
@@ -82,15 +84,20 @@ Ouvrez **Bibliothèque → Applications**. Les quatre services apparaissent auss
 
 **Twitch.** HomeConsole ouvre Kodi pour Windows en plein écran et affiche l’extension vidéo Twitch. À la première utilisation, installez Kodi 21 ou ultérieur, puis Twitch depuis les extensions vidéos de Kodi. Si Kodi est installé ailleurs, utilisez **Choisir kodi.exe**. Si l’extension manque ou que le contrôle local est désactivé, **Configurer Kodi** ouvre ses réglages et ses menus. Le lanceur dialogue avec Kodi sur `127.0.0.1:9090`. Laissez le contrôle à distance sur le réseau désactivé. La navigation utilise la prise en charge des manettes de Kodi. Quittez Kodi pour revenir à la console. [Kodi pour Windows](https://kodi.tv/download/windows/) · [Extension Twitch](https://github.com/anxdpanic/plugin.video.twitch)
 
-**Netflix, Disney+ et Prime Video.** Chaque tuile ouvre l’application Microsoft Store de l’utilisateur Windows connecté. Si elle manque, choisissez **Ouvrir le Microsoft Store**, installez-la, puis revenez sur **Réessayer**. Les applications utilisent leur propre lecteur et leurs protections de lecture. [Netflix](https://apps.microsoft.com/detail/9WZDNCRFJ3TJ) · [Disney+](https://apps.microsoft.com/detail/9NXQXXLFST89) · [Prime Video](https://apps.microsoft.com/detail/9P6RC76MSMMJ)
+**Netflix, Disney+ et Prime Video.** Chaque tuile ouvre l’application Microsoft Store de l’utilisateur Windows connecté. Si elle manque, choisissez **Ouvrir le Microsoft Store**, installez-la, puis revenez sur **Réessayer**. En cas de refus du protocole Store, **Voir la fiche Microsoft en ligne** ouvre la même fiche dans votre navigateur. Les applications utilisent leur propre lecteur et leurs protections de lecture. [Netflix](https://apps.microsoft.com/detail/9WZDNCRFJ3TJ) · [Disney+](https://apps.microsoft.com/detail/9NXQXXLFST89) · [Prime Video](https://apps.microsoft.com/detail/9P6RC76MSMMJ)
 
 | Dans une fenêtre de streaming reconnue | Commande |
 | --- | --- |
-| Déplacer le pointeur | Stick gauche |
+| Parcourir les éléments dans l’ordre du lecteur | L1 / R1 ou LB / RB |
+| Envoyer les flèches du clavier | Croix directionnelle |
+| Valider le focus après une direction ou une gâchette haute | Croix / A |
+| Revenir au pointeur | Déplacer le stick gauche |
 | Cliquer sur un profil, un titre ou une commande du lecteur | Croix / A |
 | Faire défiler sous le pointeur | Stick droit vertical |
 | Envoyer Échap au lecteur | Rond / B |
 | Rappeler HomeConsole | Maintenir Partager / Vue + Options / Menu une seconde |
+
+Les fenêtres reconnues passent en plein écran sur leur moniteur. Pour afficher les commandes depuis la bibliothèque, sélectionnez la tuile puis appuyez sur **Triangle / Y** ou **F2** (clic droit à la souris). Si la redirection du Store vers Netflix empêche Windows d’identifier la fenêtre, choisissez **Ouvrir Netflix dans une fenêtre Edge dédiée**. Ce mode utilise le site officiel avec un profil Edge réservé à HomeConsole. La première connexion à Netflix peut être nécessaire. [Commandes de Netflix](media/netflix-commandes.webp)
 
 La musique et la veille de HomeConsole sont suspendues pendant la session. Le pointeur assisté s’arrête quand une autre fenêtre prend le premier plan. Si Windows ne fournit pas l’identité de la fenêtre, utilisez la souris ou le clavier. La connexion et certaines recherches peuvent demander une saisie au clavier. Une fermeture ou un retour avec **Alt + Tab** rend la main à HomeConsole.
 

@@ -12,6 +12,8 @@ Pour régénérer les médias, lancer le serveur Vite puis exécuter `node scrip
 
 Les captures montrent le rendu de la console à 1920 × 1080 et celui du démarrage à 2520 × 1080. La capture de reconnexion utilise deux places de jeu simulées. [Réglages en mode Téléviseur](reglages-televiseur.webp) · [YouTube dans la bibliothèque](bibliotheque-youtube.webp) · [Reconnexion en jeu](reconnexion-en-jeu.webp) · [Démarrage ultra-large](intro-ultralarge.webp)
 
+Les options de Netflix sont accessibles depuis sa tuile avec Triangle / Y, F2 ou un clic droit. Cet enregistrement montre les transitions de l’interface et le traitement d’un refus du Store et d’une redirection Netflix simulés. [Capture des commandes](netflix-commandes.webp) · [Vidéo du parcours](options-streaming.mp4)
+
 ## Démonstrations précédentes
 
 - [Boot avec son — MP4](boot-son.mp4)

@@ -16,7 +16,7 @@ use windows::{
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, POINT, RECT},
-    Storage::Packaging::Appx::GetApplicationUserModelId,
+    Storage::Packaging::Appx::GetPackageFamilyName,
     System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
@@ -35,9 +35,24 @@ impl Drop for Apartment {
     }
 }
 
-fn matches_window(hwnd: HWND, id: &str) -> bool {
+fn package_matches(window: HWND, family: &str) -> bool {
     unsafe {
-        // A PWA or ApplicationFrameHost may share a process with other applications.
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, &mut pid);
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let mut value = [0u16; 256];
+        let mut len = value.len() as u32;
+        let ok = GetPackageFamilyName(process, &mut len, value.as_mut_ptr()) == 0;
+        CloseHandle(process);
+        ok && String::from_utf16_lossy(&value[..len.saturating_sub(1) as usize])
+            .eq_ignore_ascii_case(family)
+    }
+}
+fn matches_window(hwnd: HWND, id: &str, family: &str) -> bool {
+    unsafe {
         if let Ok(store) =
             SHGetPropertyStoreForWindow::<IPropertyStore>(windows::Win32::Foundation::HWND(hwnd))
             && let Ok(mut value) = store.GetValue(&PKEY_AppUserModel_ID)
@@ -45,25 +60,60 @@ fn matches_window(hwnd: HWND, id: &str) -> bool {
             let mut s = [0u16; 512];
             let converted = PropVariantToString(&value, &mut s).is_ok();
             let _ = PropVariantClear(&mut value);
-            if converted && s[0] != 0 {
-                return String::from_utf16_lossy(
-                    &s[..s.iter().position(|v| *v == 0).unwrap_or(s.len())],
-                )
-                .eq_ignore_ascii_case(id);
+            if converted
+                && String::from_utf16_lossy(&s[..s.iter().position(|v| *v == 0).unwrap_or(s.len())])
+                    .eq_ignore_ascii_case(id)
+            {
+                return true;
             }
         }
-        let mut pid = 0;
-        GetWindowThreadProcessId(hwnd, &mut pid);
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if process.is_null() {
+        if package_matches(hwnd, family) {
+            return true;
+        }
+        // UWP can render inside a shared ApplicationFrameHost. Only accept its packaged child.
+        if super::fullscreen::class(hwnd) != "ApplicationFrameWindow" {
             return false;
         }
-        let mut s = [0u16; 512];
-        let mut len = s.len() as u32;
-        let ok = GetApplicationUserModelId(process, &mut len, s.as_mut_ptr()) == 0;
-        CloseHandle(process);
-        ok && String::from_utf16_lossy(&s[..len.saturating_sub(1) as usize])
-            .eq_ignore_ascii_case(id)
+        unsafe extern "system" fn visit(child: HWND, data: isize) -> i32 {
+            let state = unsafe { &mut *(data as *mut (&str, bool)) };
+            if package_matches(child, state.0) {
+                state.1 = true;
+                return 0;
+            }
+            1
+        }
+        let mut state = (family, false);
+        EnumChildWindows(hwnd, Some(visit), &mut state as *mut _ as isize);
+        state.1
+    }
+}
+pub(super) fn press(hwnd: HWND, key: u16, shift: bool) {
+    if unsafe { GetForegroundWindow() } != hwnd {
+        return;
+    }
+    let event = |key, up| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
+                ..Default::default()
+            },
+        },
+    };
+    let keys = [
+        event(VK_SHIFT, false),
+        event(key, false),
+        event(key, true),
+        event(VK_SHIFT, true),
+    ];
+    let batch = if shift { &keys[..] } else { &keys[1..3] };
+    unsafe {
+        SendInput(
+            batch.len() as u32,
+            batch.as_ptr(),
+            std::mem::size_of::<INPUT>() as i32,
+        );
     }
 }
 
@@ -105,72 +155,73 @@ pub(super) fn launch(app: &tauri::AppHandle, service: Service) -> Result<Outcome
             {
                 return Err("Windows a refusé le lancement de cette application.".into());
             }
-            let start = Instant::now();
-            let mut away = false;
-            let mut inspected = std::ptr::null_mut();
-            let mut checked_at: Option<Instant> = None;
-            let mut target = std::ptr::null_mut();
-            loop {
-                let front = unsafe { GetForegroundWindow() };
-                if RETURN.swap(false, Ordering::AcqRel) && front == target && !target.is_null() {
-                    crate::recall::desktop::activate(home)?;
-                    break;
-                }
-                if away && front == home {
-                    break;
-                }
-                let check = front != inspected
-                    || checked_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
-                if !front.is_null() && front != home {
-                    away = true;
-                    if check && matches_window(front, &id) {
-                        if front != target
-                            && unsafe {
-                                GetWindow(front, GW_OWNER).is_null()
-                                    && GetWindowLongPtrW(front, GWL_STYLE) as u32 & WS_MAXIMIZEBOX
-                                        != 0
-                                    && IsZoomed(front) == 0
-                            }
-                        {
-                            unsafe {
-                                ShowWindowAsync(front, SW_MAXIMIZE);
-                            }
-                        }
-                        target = front;
-                    } else if check && front == target {
-                        target = std::ptr::null_mut();
-                    }
-                }
-                if check {
-                    inspected = front;
-                    checked_at = Some(Instant::now());
-                }
-                if !target.is_null() && unsafe { IsWindowVisible(target) } == 0 {
-                    release_pointer();
-                    if front.is_null()
-                        || front == unsafe { GetShellWindow() }
-                        || front == unsafe { GetDesktopWindow() }
-                    {
-                        let _ = crate::recall::desktop::activate(home);
-                    }
-                    break;
-                }
-                TARGET.store(
-                    if front == target { target as isize } else { 0 },
-                    Ordering::Release,
-                );
-                if !away && start.elapsed() > Duration::from_secs(20) {
-                    return Err(
-                        "Windows a accepté le lancement, mais la fenêtre ne s’est pas affichée."
-                            .into(),
-                    );
-                }
-                std::thread::sleep(Duration::from_millis(160));
-            }
-            return Ok(Outcome::Returned);
+            return watch(home, |hwnd| matches_window(hwnd, &id, family));
         }
     }
     Ok(Outcome::Missing)
+}
+
+pub(super) fn watch(home: HWND, mut matches: impl FnMut(HWND) -> bool) -> Result<Outcome, String> {
+    let start = Instant::now();
+    let mut away = false;
+    let mut identified = false;
+    let mut fullscreen = super::fullscreen::Fullscreen::default();
+    let mut inspected = std::ptr::null_mut();
+    let mut checked_at: Option<Instant> = None;
+    let mut target = std::ptr::null_mut();
+    loop {
+        let front = unsafe { GetForegroundWindow() };
+        if RETURN.swap(false, Ordering::AcqRel) && front == target && !target.is_null() {
+            crate::recall::desktop::activate(home)?;
+            break;
+        }
+        if away && front == home {
+            if !identified {
+                return Err("La fenêtre de streaming n’a pas été reconnue par Windows.".into());
+            }
+            break;
+        }
+        let check =
+            front != inspected || checked_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
+        if !front.is_null() && front != home {
+            away = true;
+            if check && matches(front) {
+                identified = true;
+                target = front;
+            } else if check && front == target {
+                target = std::ptr::null_mut();
+            }
+        }
+        if front == target && !target.is_null() {
+            fullscreen.apply(target);
+        }
+        if check {
+            inspected = front;
+            checked_at = Some(Instant::now());
+        }
+        if !target.is_null() && unsafe { IsWindowVisible(target) } == 0 {
+            release_pointer();
+            if front.is_null()
+                || front == unsafe { GetShellWindow() }
+                || front == unsafe { GetDesktopWindow() }
+            {
+                let _ = crate::recall::desktop::activate(home);
+            }
+            break;
+        }
+        TARGET.store(
+            if front == target { target as isize } else { 0 },
+            Ordering::Release,
+        );
+        if !identified && start.elapsed() > Duration::from_secs(20) {
+            return Err(
+                        "Windows n’a pas identifié la fenêtre de streaming. Revenez dans HomeConsole avec Alt + Tab."
+                            .into(),
+                    );
+        }
+        std::thread::sleep(Duration::from_millis(160));
+    }
+    Ok(Outcome::Returned)
 }
 
 #[derive(Default)]
@@ -179,6 +230,7 @@ pub struct Pointer {
     sample: Option<Instant>,
     armed: bool,
     previous: [bool; 2],
+    navigation: crate::media_navigation::Navigation,
     scroll: Option<Instant>,
     chord: Option<Instant>,
 }
@@ -209,6 +261,8 @@ impl Pointer {
         let mut scroll = 0f32;
         let mut buttons = [false; 2];
         let mut chord = false;
+        use crate::media_navigation::Direction::*;
+        let mut direction = None;
         for (_, pad) in input.gamepads() {
             let axis = (pad.value(Axis::LeftStickX), pad.value(Axis::LeftStickY));
             if axis.0.abs() + axis.1.abs() > stick.0.abs() + stick.1.abs() {
@@ -220,13 +274,32 @@ impl Pointer {
             }
             buttons[0] |= pad.is_pressed(Button::South);
             buttons[1] |= pad.is_pressed(Button::East);
+            direction = direction.or_else(|| {
+                [
+                    (Button::DPadUp, Up),
+                    (Button::DPadDown, Down),
+                    (Button::DPadLeft, Left),
+                    (Button::DPadRight, Right),
+                    (Button::LeftTrigger, Previous),
+                    (Button::RightTrigger, Next),
+                ]
+                .into_iter()
+                .find(|(b, _)| pad.is_pressed(*b))
+                .map(|(_, d)| d)
+            });
             chord |= pad.is_pressed(Button::Select) && pad.is_pressed(Button::Start);
         }
         if !self.armed {
             self.armed = !buttons.contains(&true)
+                && direction.is_none()
                 && !chord
                 && scroll.abs() < 0.3
                 && stick.0.abs().max(stick.1.abs()) < 0.24;
+            if self.armed {
+                self.previous = buttons;
+                self.navigation = Default::default();
+                self.chord = None;
+            }
             return;
         }
         if chord {
@@ -248,12 +321,30 @@ impl Pointer {
                 return;
             }
             let (dx, dy) = (delta(stick.0), -delta(stick.1));
+            if let Some(d) = self.navigation.step(
+                Instant::now(),
+                direction,
+                dx != 0 || dy != 0 || scroll.abs() > 0.45,
+            ) {
+                let key = match d {
+                    Up => VK_UP,
+                    Down => VK_DOWN,
+                    Left => VK_LEFT,
+                    Right => VK_RIGHT,
+                    Previous | Next => VK_TAB,
+                };
+                press(hwnd, key, d == Previous);
+            }
             if dx != 0 || dy != 0 {
                 pos.x = (pos.x + dx).clamp(rect.left, rect.right - 1);
                 pos.y = (pos.y + dy).clamp(rect.top, rect.bottom - 1);
                 SetCursorPos(pos.x, pos.y);
             }
+            if buttons[0] && !self.previous[0] && self.navigation.keyboard {
+                press(hwnd, VK_RETURN, false);
+            }
             if buttons[0]
+                && !self.navigation.keyboard
                 && !self.previous[0]
                 && GetAncestor(WindowFromPoint(pos), GA_ROOT) == hwnd
                 && GetForegroundWindow() == hwnd
@@ -289,18 +380,8 @@ impl Pointer {
                 SendInput(1, &event, std::mem::size_of::<INPUT>() as i32);
                 self.scroll = Some(Instant::now());
             }
-            if buttons[1] && !self.previous[1] && GetForegroundWindow() == hwnd {
-                let events = [0, KEYEVENTF_KEYUP].map(|flags| INPUT {
-                    r#type: INPUT_KEYBOARD,
-                    Anonymous: INPUT_0 {
-                        ki: KEYBDINPUT {
-                            wVk: VK_ESCAPE,
-                            dwFlags: flags,
-                            ..Default::default()
-                        },
-                    },
-                });
-                SendInput(2, events.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+            if buttons[1] && !self.previous[1] {
+                press(hwnd, VK_ESCAPE, false);
             }
         }
         self.previous = buttons;

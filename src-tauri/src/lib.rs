@@ -9,6 +9,8 @@ mod desktop;
 mod media;
 mod streaming;
 #[cfg(windows)]
+mod media_navigation;
+#[cfg(windows)]
 mod kodi_twitch;
 mod steam_library;
 mod game_output;

@@ -32,7 +32,7 @@ function I({ size = 16, className, style, children, fill, stroke }: IconProps) {
 
 export const IconPlay = (p: IconProps) => (
   <I {...p} fill="currentColor" stroke="none">
-    <path d="M7 4.8c0-1.1 1.2-1.8 2.2-1.2l10.4 6.2c1 .6 1 2 0 2.6L9.2 20.2C8.2 20.8 7 20 7 19V4.8z" />
+    <path className="play-triangle" d="M7 4.8c0-1.1 1.2-1.8 2.2-1.2l10.4 6.2c1 .6 1 2 0 2.6L9.2 20.2C8.2 20.8 7 20 7 19V4.8z" />
   </I>
 );
 
@@ -44,13 +44,13 @@ export const IconStop = (p: IconProps) => (
 
 export const IconStar = (p: IconProps) => (
   <I {...p} fill="currentColor" stroke="none">
-    <path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
+    <path className="favorite-star" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
   </I>
 );
 
 export const IconStarOff = (p: IconProps) => (
   <I {...p}>
-    <path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
+    <path className="favorite-star" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9 2.9-6z" />
   </I>
 );
 
@@ -100,6 +100,7 @@ export const IconGamepad = (p: IconProps) => (
 export const IconFolder = (p: IconProps) => (
   <I {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+    <path className="folder-flap" d="M3.5 11h17l-2.2 7.5h-13z" fill="currentColor" fillOpacity=".15" strokeWidth="1.5" />
   </I>
 );
 

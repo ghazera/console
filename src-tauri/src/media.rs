@@ -54,15 +54,9 @@ pub async fn open_youtube_tv(
         return Err("Le client YouTube TV nécessite Windows.".into());
     }
     if downloads {
-        let root = std::env::var_os("SystemRoot").ok_or("Dossier Windows introuvable.")?;
-        let mut child = std::process::Command::new(PathBuf::from(root).join("explorer.exe"))
-            .arg("https://github.com/shy1132/VacuumTube/releases/latest")
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        return Ok(());
+        return crate::streaming::open_link(
+            "https://github.com/shy1132/VacuumTube/releases/latest",
+        );
     }
     let _session = crate::streaming::MediaSession::begin(&app)?;
     let path = youtube_tv_path(store)?

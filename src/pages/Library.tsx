@@ -17,6 +17,7 @@ export function Library({
   ctx: AppCtx;
   mediaBusy: boolean;
 }) {
+  const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [mediaSupported, setMediaSupported] = useState(false);
   useEffect(() => {
     if (!isTauri) return;
@@ -85,6 +86,15 @@ export function Library({
       id="library"
       className="library console-screen"
       onAction={(a) => {
+        if (
+          a === "menu" &&
+          document.activeElement instanceof HTMLButtonElement &&
+          document.activeElement.dataset.service &&
+          !document.activeElement.disabled
+        ) {
+          setOptionsFor(document.activeElement.dataset.service);
+          return true;
+        }
         if (a === "back") {
           ctx.goHome();
           return true;
@@ -168,6 +178,8 @@ export function Library({
               <StreamingTile
                 key={service.id}
                 service={service}
+                options={optionsFor === service.id}
+                setOptions={(open) => setOptionsFor(open ? service.id : null)}
                 disabled={mediaBusy}
               />
             ))}

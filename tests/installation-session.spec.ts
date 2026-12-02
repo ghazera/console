@@ -100,12 +100,12 @@ async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = f
               e.exe_path ? "found" : "unset",
             ]),
           );
-        if(cmd==="install_streaming"){w.storeFor=args.service;return;}
+        if(cmd==="install_streaming"){w.storeFor=args.service;w.storeWebsite=args.website;if(w.noStore && !args.website)throw Error("Windows ne peut pas ouvrir ce lien (code 31).");return;}
         if(cmd==="select_kodi"){w.kodiFile=args.path;return;}
         if(cmd==="open_streaming"){
           w.streamCalls=(w.streamCalls??[]).concat(args);
-          if(w.streamError)throw Error(w.streamError);
-          if(!w.available?.includes(args.service) && !args.setup)return "missing";
+          if(w.streamError && !args.dedicated)throw Error(w.streamError);
+          if(!w.available?.includes(args.service) && !args.setup && !args.dedicated)return "missing";
           w.emit("media-session",true);
           return new Promise(resolve=>{w.closeStream=()=>{w.emit("media-session",false);resolve("returned")};});
         }
@@ -531,4 +531,53 @@ test("une erreur de Twitch donne accès à la configuration de Kodi",async({page
   expect(await page.evaluate(()=>(window as any).streamCalls.at(-1))).toEqual({service:"twitch",setup:true});
   await page.evaluate(()=>(window as any).closeStream());
   await expect(page.getByRole("button",{name:"Twitch",exact:true})).toBeFocused();
+});
+
+test("Netflix propose une fiche web si le Store refuse le lien et une fenêtre dédiée si nécessaire",async({page},info)=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.getByRole("button",{name:"Applications",exact:true}).click();
+  const tile=page.getByRole("button",{name:"Netflix",exact:true});
+  await tile.click();
+  const dialog=page.getByRole("dialog",{name:"Netflix"});
+  await page.evaluate(()=>(window as any).noStore=true);
+  await dialog.getByRole("button",{name:"Ouvrir le Microsoft Store"}).click();
+  await expect(dialog.getByRole("alert")).toContainText("31");
+  await dialog.getByRole("button",{name:"Voir la fiche Microsoft en ligne"}).click();
+  expect(await page.evaluate(()=>(window as any).storeWebsite)).toBe(true);
+  await page.evaluate(()=>(window as any).streamError="La fenêtre de streaming n’a pas été reconnue par Windows.");
+  await dialog.getByRole("button",{name:"Réessayer"}).click();
+  await expect(dialog.getByRole("alert")).toContainText("reconnue");
+  const alternate=dialog.getByRole("button",{name:/fenêtre Edge dédiée/});
+  await alternate.focus();
+  await page.screenshot({path:info.outputPath("netflix-commandes.png"),animations:"disabled"});
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-external-media","true");
+  expect(await page.evaluate(()=>(window as any).streamCalls.at(-1))).toEqual({service:"netflix",setup:false,dedicated:true});
+  await page.evaluate(()=>(window as any).closeStream());await expect(tile).toBeFocused();
+});
+test("le mouvement accompagne le focus et respecte les préférences",async({page})=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.getByRole("button",{name:"Applications",exact:true}).click();
+  const twitch=page.getByRole("button",{name:"Twitch",exact:true});
+  await twitch.focus();
+  const meter=twitch.locator(".live-wave b").first();
+  await expect(meter).toHaveCSS("animation-name","bar-meter");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(meter).toHaveCSS("animation-name","none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.evaluate(()=>document.documentElement.dataset.effects="off");
+  await expect(meter).toHaveCSS("animation-name","none");
+  await expect(twitch).toBeFocused();
+});
+
+test("F2 ouvre les commandes de Netflix même si le client est installé",async({page})=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  const tile=page.getByRole("button",{name:"Netflix",exact:true});await tile.focus();await page.keyboard.press("F2");
+  const modal=page.getByRole("dialog",{name:"Netflix",exact:true});
+  await expect(modal.getByRole("button",{name:"Ouvrir l’application",exact:true})).toBeVisible();
+  await expect(modal.getByRole("button",{name:/fenêtre Edge dédiée/})).toBeVisible();
+  await page.keyboard.press("Escape");await expect(tile).toBeFocused();
 });

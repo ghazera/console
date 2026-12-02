@@ -1,3 +1,5 @@
+export type DirectSeat = { player: number; path: string; model: string };
+
 export type GameKind = 'native' | 'emulated';
 export interface NativeGamepad {
   vendor?:number | null;

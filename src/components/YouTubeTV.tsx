@@ -1,55 +1,68 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import { Modal } from "./Modal";
 
 export function YouTubeTV({
-  onLaunch,
+  onReturn,
   disabled,
 }: {
-  onLaunch: () => void;
+  onReturn: () => void;
   disabled: boolean;
 }) {
-  const [windows, setWindows] = useState(false),
-    [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(false),
     [path, setPath] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
-    let alive = true;
-    void api
-      .desktopOptions()
-      .then((o) => {
-        if (alive) setWindows(!!o?.windows);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const tile = useRef<HTMLButtonElement>(null);
+  const pending = useRef(false);
   async function run(action: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError("");
     try {
       await action();
     } catch (e) {
       setError(String(e));
+      setOpen(true);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
-  if (!windows) return null;
+  async function launch() {
+    setOpen(false);
+    try {
+      await api.openYoutube();
+    } finally {
+      onReturn();
+      requestAnimationFrame(() => tile.current?.focus({ preventScroll: true }));
+    }
+  }
   return (
     <>
       <button
-        className="setting-row"
-        disabled={disabled}
-        onClick={() => {
-          setOpen(true);
-          void run(async () => setPath(await api.youtubePath()));
-        }}
+        ref={tile}
+        className="youtube-tile"
+        data-nav-id="library-youtube"
+        aria-label="YouTube sur TV"
+        disabled={disabled || busy}
+        onClick={() =>
+          void run(async () => {
+            const found = await api.youtubePath();
+            setPath(found);
+            if (found) await launch();
+            else setOpen(true);
+          })
+        }
       >
-        <span>YouTube sur TV</span>
-        <small>VacuumTube</small>
+        <span className="youtube-art" aria-hidden="true">
+          <i />
+        </span>
+        <span className="youtube-caption">
+          <strong>YouTube</strong>
+          <small>Application TV</small>
+        </span>
       </button>
       {open && (
         <Modal
@@ -71,13 +84,7 @@ export function YouTubeTV({
               <button
                 className="btn accent"
                 disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await api.openYoutube();
-                    setOpen(false);
-                    onLaunch();
-                  })
-                }
+                onClick={() => void run(launch)}
               >
                 Ouvrir YouTube
               </button>

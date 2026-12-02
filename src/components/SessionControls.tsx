@@ -1,3 +1,4 @@
+import { SessionSeats } from "./SessionSeats";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { LaunchBindings } from "./LaunchBindings";
@@ -135,6 +136,7 @@ function SessionMenu({
   return (
     <Modal title="Jeu en cours" className="session-modal" priority={50}>
       <p className="session-title">{title}</p>
+      {!closing && <SessionSeats id={id}/>}
       {closing && (
         <p role="status">
           {confirm

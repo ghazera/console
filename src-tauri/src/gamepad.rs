@@ -65,6 +65,8 @@ pub fn start(app: AppHandle) {
     let connected: Arc<Mutex<HashMap<u64, GamepadInfo>>> = Arc::new(Mutex::new(HashMap::new()));
     let connected_clone = connected.clone();
     app.manage(connected);
+    let seat_state=crate::virtual_pads::SeatState::default();
+    app.manage(seat_state.clone());
     let (tx,identify)=std::sync::mpsc::channel();
     app.manage(IdentifyBus(tx));
     let (tx,requests) = std::sync::mpsc::channel::<crate::virtual_pads::Request>();
@@ -106,6 +108,8 @@ pub fn start(app: AppHandle) {
         #[cfg(windows)]
         let mut report_at = std::time::Instant::now();
         #[cfg(windows)]
+        let mut seat_sample=std::time::Instant::now();
+        #[cfg(windows)]
         let mut chord_sample = std::time::Instant::now();
         let mut pulses = HashMap::new();
         loop {
@@ -139,6 +143,11 @@ pub fn start(app: AppHandle) {
             if report_at.elapsed() >= std::time::Duration::from_millis(4) {
                 outputs.update(&mut gilrs,&id_map,next_id-1,|message| { let _ = app.emit("controller-output-error",message); });
                 report_at = std::time::Instant::now();
+            }
+            #[cfg(windows)]
+            if seat_sample.elapsed()>=std::time::Duration::from_millis(150){
+                if let Some(game)=outputs.publish_seats(&seat_state){crate::recall::desktop::lost_controllers(&app,game);}
+                seat_sample=std::time::Instant::now();
             }
             #[cfg(windows)]
             if chord_sample.elapsed() >= std::time::Duration::from_millis(40) {

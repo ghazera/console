@@ -90,7 +90,7 @@ async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = f
               name: "DualSense",
             },
           ];
-        if (cmd === "controller_devices") return [];
+        if (cmd === "controller_devices") return w.hidDevices ?? [];
         if (cmd === "desktop_options")
           return { windows: true, installEmulators: true };
         if (cmd === "emulator_paths")
@@ -103,7 +103,13 @@ async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = f
         if(cmd==="youtube_tv_path")return w.youtubePath??null;
         if(cmd==="pick_file")return args.kind==="core"?"D:/cores/snes9x_libretro.dll":"D:/Apps/VacuumTube.exe";
         if(cmd==="select_youtube_tv")w.youtubePath=args.path;
-        if(cmd==="open_youtube_tv")w.youtubeOpened=args.downloads?"downloads":"fullscreen";
+        if(cmd==="open_youtube_tv"){
+          w.youtubeOpened=args.downloads?"downloads":"fullscreen";
+          if(!args.downloads){
+            w.emit("youtube-started",null);
+            return new Promise<void>(resolve=>{w.closeYoutube=resolve;});
+          }
+        }
         if(cmd==="check_game"){
           w.checkArgs=args;
           return [{title:"Fichier du jeu",ok:true,detail:db.games[0].path},
@@ -294,16 +300,27 @@ test("diagnostic du jeu, correction du cœur et comparaison isolée des entrées
   await expect(page.locator(".routing-preview b").last()).toHaveText("A");
   expect(await page.evaluate(()=>(window as any).launches.length)).toBe(0);
 });
-test("YouTube sur TV ouvre le client configuré depuis le menu rapide",async({page},info)=>{
+test("YouTube sur TV démarre directement depuis sa tuile de bibliothèque",async({page},info)=>{
   await openConsole(page);
-  await page.getByRole("button",{name:"Ouvrir le menu rapide"}).click();
-  await page.getByRole("button",{name:/YouTube sur TV/}).click();
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.getByRole("button",{name:"Applications",exact:true}).click();
+  const tile=page.getByRole("button",{name:"YouTube sur TV",exact:true});
+  await tile.click();
   const tv=page.getByRole("dialog",{name:"YouTube sur TV"});
   await tv.getByRole("button",{name:"Choisir VacuumTube.exe"}).click();
   await expect(tv).toContainText("D:/Apps/VacuumTube.exe");
   await page.screenshot({path:info.outputPath("youtube-tv.png")});
   await tv.getByRole("button",{name:"Ouvrir YouTube"}).click();
   expect(await page.evaluate(()=>(window as any).youtubeOpened)).toBe("fullscreen");
+  await expect(page.locator("html")).toHaveAttribute("data-external-media","true");
+  await page.evaluate(()=>(window as any).closeYoutube());
+  await expect(page.locator("html")).not.toHaveAttribute("data-external-media","true");
+  await expect(tile).toBeFocused();
+  await page.screenshot({path:info.outputPath("youtube-bibliotheque.png")});
+  await page.evaluate(()=>(window as any).youtubeOpened=null);
+  await tile.click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).youtubeOpened)).toBe("fullscreen");
+  await expect(tv).toHaveCount(0);
 });
 
 test("choix clavier, rappel, reprise et fermeture de la session émulée", async ({page},info)=>{
@@ -418,4 +435,49 @@ test("une disposition PlayStation Wii se modifie sans lancer le jeu et la repris
   await page.screenshot({path:info.outputPath("commandes-playstation-wii.png"),animations:"disabled"});
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog",{name:"Choisir une entrée"})).toBeVisible();
+});
+
+test("le rappel conserve les sièges virtuels et guide la reconnexion en jeu",async({page},info)=>{
+  await openConsole(page,"wii");
+  await page.evaluate(()=>{
+    const w=window as any;
+    const ipc=w.__TAURI_INTERNALS__,call=ipc.invoke;
+    w.seats=[{player:1,connected:false},{player:2,connected:true}];
+    ipc.invoke=(cmd:string,args:any)=>cmd==="get_session_seats"?Promise.resolve(w.seats):call(cmd,args);
+    w.running=["demo-0"];
+    w.emit("session-menu","demo-0");
+  });
+  const menu=page.getByRole("dialog",{name:"Jeu en cours"});
+  await expect(menu).toContainText("Partager / Vue + ↑");
+  await page.screenshot({path:info.outputPath("reconnexion-en-jeu.png")});
+  await page.evaluate(()=>(window as any).seats[0].connected=true);
+  await expect(menu.getByText("Connectée",{exact:true})).toHaveCount(2);
+  await menu.getByRole("button",{name:"Reprendre le jeu"}).click();
+  expect(await page.evaluate(()=>(window as any).sessionCommand)).toBe("resume_session");
+});
+
+test("une entrée directe garde son identité quand une autre DualSense apparaît", async ({page}) => {
+  await openConsole(page, "wii");
+  await page.evaluate(() => {
+    const w=window as any;
+    w.hidDevices=[{path:"hid-a",name:"DualSense",vendor:0x054c,product:0x0ce6,transport:"usb",led:false,rumble:false}];
+    window.dispatchEvent(new Event("focus"));
+  });
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.locator('[data-nav-id="library-demo-0"]').click();
+  await page.getByRole("button",{name:"Jouer",exact:true}).click();
+  await page.getByRole("button",{name:/DualSense.*J1/}).click();
+  await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).launches[0]?.directPads)).toEqual([[1,"hid-a"]]);
+  await page.evaluate(()=>(window as any).confirmLaunch());
+  await expect(page.locator("html")).toHaveAttribute("data-gaming","true");
+  await page.evaluate(()=>(window as any).emit("session-menu","demo-0"));
+  const menu=page.getByRole("dialog",{name:"Jeu en cours"});
+  await expect(menu).toContainText("Détectée par Windows");
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.hidDevices=[{...w.hidDevices[0],path:"hid-b"}];
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(menu).toContainText("En entrée directe, le jeu gère la reconnexion.");
 });

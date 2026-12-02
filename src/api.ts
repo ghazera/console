@@ -107,7 +107,7 @@ export const api = {
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  launchGame: async (id: string, settings?:Game["controller"], prepared?:()=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
+  launchGame: async (id: string, settings?:Game["controller"], prepared?:(direct:import("./types").DirectSeat[])=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
     const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings,choice);
     const mapsControllers = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "");
     const players = controllers.get().pads.filter(p => p.connected);
@@ -119,13 +119,15 @@ export const api = {
       xboxSource = sourceFor(choice, await api.nativeGamepads(), players);
     }
     if (selected.some(p => !p.connected)) throw Error("La manette choisie a été déconnectée.");
-    prepared?.();
+    prepared?.(direct.flatMap(p => p.nativePath ? [{
+      player: choice === "all" ? p.player : 1, path: p.nativePath, model: controllerModel(p.name)
+    }] : []));
     return invoke<void>("launch_game",{id,
       ...(emulatorLayout ? {emulatorLayout} : {}),
       ...(emulator && choice === "keyboard" ? {keyboard:true} : {}),
       ...(mapsControllers && typeof choice === "object" ? {configurePad:true} : {}),
       ...(xboxSource !== undefined ? {xboxSource} : {}),
-      ...(outputs.length ? {outputs} : {}), ...(directPads.length ? {directPads} : {})});
+      ...(outputs.length ? {outputs, ...(direct.length ? {mixedInputs:true} : {})} : {}), ...(directPads.length ? {directPads} : {})});
   },
   sessionMenu: () => invoke<string | null>("get_session_menu"),
   stopGame: (id: string) => invoke<boolean>("stop_game", { id }),

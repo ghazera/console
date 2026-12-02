@@ -1,3 +1,5 @@
+import { YouTubeTV } from "../components/YouTubeTV";
+import { api, isTauri } from "../api";
 import { IconPlus, IconSort } from "../icons";
 import { useEffect, useMemo, useState } from "react";
 import type { AppCtx } from "../ctx";
@@ -6,11 +8,35 @@ import { FocusScope } from "../navigation/FocusScope";
 import { OskField } from "../OskField";
 import { usePreferences } from "../preferences";
 const FILTERS = ["Tous les jeux", "Favoris", "Récents", "PC", "Émulés"];
-export function Library({ ctx }: { ctx: AppCtx }) {
-  const {focusGame, clearFocusGame, games: gameList} = ctx;
+export function Library({
+  ctx,
+  mediaBusy,
+  onMediaReturn,
+}: {
+  ctx: AppCtx;
+  mediaBusy: boolean;
+  onMediaReturn: () => void;
+}) {
+  const [mediaSupported, setMediaSupported] = useState(false);
+  useEffect(() => {
+    if (!isTauri) return;
+    let live = true;
+    void api
+      .desktopOptions()
+      .then((o) => {
+        if (live) setMediaSupported(!!o?.windows);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const { focusGame, clearFocusGame, games: gameList } = ctx;
   useEffect(() => {
     if (!focusGame) return;
-    const card = document.querySelector<HTMLElement>(`[data-nav-id="library-${CSS.escape(focusGame)}"]`);
+    const card = document.querySelector<HTMLElement>(
+      `[data-nav-id="library-${CSS.escape(focusGame)}"]`,
+    );
     if (!card) return;
     // The outgoing session dialog restores its opener in a microtask.
     const frame = requestAnimationFrame(() => {
@@ -44,6 +70,12 @@ export function Library({ ctx }: { ctx: AppCtx }) {
         ),
     [ctx.games, filter, search, sort],
   );
+  const appsFilter = FILTERS.length;
+  const showTube =
+    mediaSupported &&
+    (filter === 0 || filter === appsFilter) &&
+    "youtube sur tv".includes(search.trim().toLocaleLowerCase("fr"));
+  const count = games.length + Number(showTube);
   return (
     <FocusScope
       id="library"
@@ -59,7 +91,9 @@ export function Library({ ctx }: { ctx: AppCtx }) {
         <div>
           <h1>
             Bibliothèque
-            <span className="heading-count">{ctx.games.length}</span>
+            <span className="heading-count">
+              {ctx.games.length + Number(mediaSupported)}
+            </span>
           </h1>
         </div>
         <button className="btn secondary" onClick={() => ctx.setPage("add")}>
@@ -68,19 +102,21 @@ export function Library({ ctx }: { ctx: AppCtx }) {
       </div>
       <div className="library-toolbar">
         <div className="filters">
-          {FILTERS.map((f, i) => (
-            <button
-              key={f}
-              data-nav-initial={i === 0 || undefined}
-              data-nav-id={`filter-${i}`}
-              data-down="library-search"
-              className={`filter-chip ${i === filter ? "active" : ""}`}
-              aria-pressed={i === filter}
-              onClick={() => setFilter(i)}
-            >
-              {f}
-            </button>
-          ))}
+          {(mediaSupported ? [...FILTERS, "Applications"] : FILTERS).map(
+            (f, i) => (
+              <button
+                key={f}
+                data-nav-initial={i === 0 || undefined}
+                data-nav-id={`filter-${i}`}
+                data-down="library-search"
+                className={`filter-chip ${i === filter ? "active" : ""}`}
+                aria-pressed={i === filter}
+                onClick={() => setFilter(i)}
+              >
+                {mediaSupported && i === 0 ? "Tout" : f}
+              </button>
+            ),
+          )}
         </div>
         <button
           className="btn sort-button"
@@ -96,9 +132,15 @@ export function Library({ ctx }: { ctx: AppCtx }) {
           label="Rechercher un jeu"
           navId="library-search"
           navUp={`filter-${filter}`}
-          navDown={games[0] ? `library-${games[0].id}` : undefined}
+          navDown={
+            showTube
+              ? "library-youtube"
+              : games[0]
+                ? `library-${games[0].id}`
+                : undefined
+          }
           value={search}
-          placeholder="Titre du jeu…"
+          placeholder={mediaSupported ? "Jeu ou application…" : "Titre du jeu…"}
           onSubmit={setSearch}
           maxLength={80}
         />
@@ -108,12 +150,15 @@ export function Library({ ctx }: { ctx: AppCtx }) {
           </button>
         )}
         <span className="muted">
-          {games.length} résultat{games.length > 1 ? "s" : ""}
+          {count} résultat{count > 1 ? "s" : ""}
         </span>
       </div>
       <div className="library-scroll" data-scroll>
-        {games.length ? (
+        {count ? (
           <div className="library-grid">
+            {showTube && (
+              <YouTubeTV disabled={mediaBusy} onReturn={onMediaReturn} />
+            )}
             {games.map((g) => (
               <button
                 className="card-slot"

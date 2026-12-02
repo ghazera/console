@@ -108,7 +108,8 @@ test('a software-decoded 4K display gets the lighter stream with the same durati
   }}));
   await page.goto('/');
   const film=page.locator('.boot-film');
-  await expect.poll(()=>film.evaluate((el:HTMLVideoElement)=>el.videoWidth)).toBe(1280);
+  await expect(film).toHaveAttribute('src',/intro-signal-30\.mp4/);
+  await expect.poll(()=>film.evaluate((el:HTMLVideoElement)=>[el.videoWidth,el.videoHeight])).toEqual([1920,1080]);
   expect(await film.evaluate((el:HTMLVideoElement)=>el.duration)).toBeCloseTo(5.8,2);
   await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
 });
@@ -130,4 +131,15 @@ test('autoplay denial keeps the picture moving and a gesture unlocks the current
   const before=await film.evaluate((el:HTMLVideoElement)=>el.currentTime);
   await page.keyboard.press('Space');
   await expect.poll(()=>film.evaluate((el:HTMLVideoElement)=>!el.muted && !el.paused && el.currentTime)).toBeGreaterThan(before);
+});
+
+test('le film remplit un écran ultra-large et conserve son ratio',async({page},info)=>{
+  await page.setViewportSize({width:2520,height:1080});
+  await page.goto('/');
+  const film=page.locator('.boot-film');
+  await expect(film).toHaveCSS('object-fit','cover');
+  await expect.poll(()=>film.evaluate((el:HTMLVideoElement)=>el.currentTime)).toBeGreaterThan(1.25);
+  const box=await film.boundingBox();
+  expect(box?.width).toBe(2520);expect(box?.height).toBe(1080);
+  await page.screenshot({path:info.outputPath('intro-ultralarge.png')});
 });

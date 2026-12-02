@@ -104,6 +104,7 @@ pub mod desktop {
 
     enum Action {
         Toggle,
+        Recover(String),
         Resume(String),
         Close(String),
     }
@@ -113,6 +114,12 @@ pub mod desktop {
     static PAD_HELD: AtomicBool = AtomicBool::new(false);
     pub fn set_pad_chord(held: bool) {
         PAD_HELD.store(held, Ordering::Relaxed);
+    }
+    pub fn lost_controllers(app: &AppHandle, game: String) {
+        let _ = app
+            .state::<Bus>()
+            .0
+            .send(Request(Action::Recover(game), None));
     }
     pub fn request(app: &AppHandle, id: String, close: bool) -> Result<(), String> {
         let (tx, rx) = mpsc::channel();
@@ -129,7 +136,7 @@ pub mod desktop {
             .map_err(|_| "La fenêtre du jeu ne répond pas.")?
     }
 
-    pub(super) fn activate(window: HWND) -> Result<(), String> {
+    pub(crate) fn activate(window: HWND) -> Result<(), String> {
         unsafe {
             if IsIconic(window) != 0 {
                 ShowWindowAsync(window, SW_RESTORE);
@@ -155,7 +162,7 @@ pub mod desktop {
         }
     }
 
-    fn image_path(pid: u32) -> Option<PathBuf> {
+    pub(crate) fn image_path(pid: u32) -> Option<PathBuf> {
         use std::{ffi::OsString, os::windows::ffi::OsStringExt};
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
@@ -313,6 +320,16 @@ pub mod desktop {
         let resume = match action {
             Action::Resume(id) | Action::Close(id) if id != active => {
                 return Err("La session a changé.".into());
+            }
+            Action::Recover(ref id) => {
+                if id != active || menu.is_some() {
+                    return Ok(());
+                }
+                let foreground = unsafe { GetForegroundWindow() };
+                if !target(launcher, active).is_ok_and(|w| w == foreground) {
+                    return Ok(());
+                }
+                false
             }
             Action::Toggle => {
                 menu.as_deref() == Some(active) && console.is_focused().unwrap_or(false)

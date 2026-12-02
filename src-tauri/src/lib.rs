@@ -87,6 +87,7 @@ pub fn run() {
             recall::force_dolphin,
             recall::close_session_window,
             commands::get_running,
+            virtual_pads::get_session_seats,
             commands::save_emulator,
             commands::pick_folder,
             commands::pick_file,

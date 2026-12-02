@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { saverThemes } from "./saverThemes";
 
 export interface Preferences {
+  tvDisplay: boolean;
   saverEnabled: boolean;
   saverDelay: number;
   saverTheme: number;
@@ -32,6 +33,7 @@ export interface Preferences {
   rememberProfile: boolean;
 }
 const defaults: Preferences = {
+  tvDisplay: false,
   saverEnabled: true,
   saverDelay: 5,
   saverTheme: 0,
@@ -78,7 +80,7 @@ function read(): Preferences {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     const result = { ...defaults };
     for (const key of [
-      "saverEnabled", "saverClock", "saverAnimation",
+      "tvDisplay", "saverEnabled", "saverClock", "saverAnimation",
       "musicEnabled",
       "intro",
       "reducedMotion",

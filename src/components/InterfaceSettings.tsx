@@ -76,6 +76,11 @@ export function InterfaceSettings({
               "Selon le système",
             )}
             {toggle("Éclairage d’ambiance", "effects", "Activé", "Discret")}
+            <SettingChoice label="Distance de lecture" value={p.tvDisplay}
+              options={[
+                {value:false,label:"Bureau",description:"Densité standard pour un écran proche."},
+                {value:true,label:"Téléviseur",description:"Texte agrandi, contraste renforcé et marges adaptées au salon."},
+              ]} onChange={tvDisplay=>preferences.set({tvDisplay})}/>
             <DesktopDisplay />
           </>
         )}

@@ -34,6 +34,8 @@ Sous Windows, le rappel cible les fenêtres du processus lancé ou, pour Steam, 
 
 **Arrêter un jeu Wii ou GameCube.** HomeConsole demande à Dolphin de terminer l’émulation et attend la sortie du processus. Si Dolphin est encore ouvert après huit secondes, **Forcer l’arrêt de Dolphin** demande une confirmation. Dolphin reçoit une dernière occasion de terminer avant que Windows ferme le processus. Un arrêt forcé peut perdre la progression non sauvegardée.
 
+**Rebrancher une manette en partie.** Avec ViGEmBus installé, choisissez **Réserver le port en jeu** dans les commandes Wii, GameCube ou DS, ou utilisez la sortie Xbox virtuelle du jeu. Le port reste présent si la manette se déconnecte. Si toutes les entrées sont virtuelles et que la dernière manette disparaît pendant que le jeu est au premier plan, le menu de session s’ouvre. Une manette reconnue sans ambiguïté peut reprendre sa place si l’association automatique est autorisée. Pour choisir explicitement une autre manette, maintenez **Partager / Vue + une direction** pendant une seconde (↑ J1, → J2, ↓ J3, ← J4). Relâchez les commandes, puis choisissez **Reprendre le jeu**. En entrée directe, le jeu ou l’émulateur gère la reconnexion. [Menu de reconnexion](media/reconnexion-en-jeu.webp)
+
 **Reprendre après la veille de Windows.** La console actualise les sessions et les sorties des manettes, puis réapplique la couleur aux périphériques retrouvés. Relâchez le bouton ou le stick maintenu au réveil pour naviguer. Le temps de jeu enregistré sous Windows exclut la veille et l’hibernation.
 
 ## Émulation
@@ -72,7 +74,7 @@ Dans **Matériel → Tester les vibrations**, vérifiez que les vibrations sont 
 
 ## YouTube depuis le canapé
 
-Dans **Menu rapide → YouTube sur TV**, ouvrez VacuumTube. Cette application de bureau embarque YouTube Leanback, l’interface de YouTube pour téléviseurs et consoles. Le menu détecte les installations Windows courantes et accepte aussi la sélection de **VacuumTube.exe**. Si le client manque, **Téléchargements du projet** ouvre ses versions publiées. La console lance le client en plein écran et suspend sa musique pendant l’utilisation. La connexion au compte et la lecture sont gérées par VacuumTube. [Capture du menu](media/youtube-tv.png) · [Projet VacuumTube](https://github.com/shy1132/VacuumTube)
+Dans **Bibliothèque → Applications**, sélectionnez **YouTube sur TV**. La tuile apparaît aussi dans **Tout** et dans la recherche. Au premier lancement, HomeConsole détecte VacuumTube ou propose de choisir **VacuumTube.exe** et d’ouvrir les téléchargements du projet. Les fois suivantes, la tuile lance directement le client TV en plein écran. VacuumTube possède sa propre fenêtre et gère le compte, la navigation et la lecture. HomeConsole suspend sa musique et ses commandes jusqu’à la fermeture du client. [Tuile dans la bibliothèque](media/bibliotheque-youtube.webp) · [Projet VacuumTube](https://github.com/shy1132/VacuumTube)
 
 ### Netflix sur téléviseur
 

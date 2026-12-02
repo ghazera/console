@@ -210,3 +210,18 @@ test('navigation haptics use the host actuator, can be disabled and tolerate ref
   await expect(page.getByRole('button',{name:'Ouvrir Forza Horizon 5',exact:true})).toBeFocused();
   expect(await page.evaluate(()=>(window as any).rumble.args.weakMagnitude)).toBe(.25);
 });
+
+test('lecture TV persistante et réglages navigables à distance',async({page},info)=>{
+  await page.setViewportSize({width:1920,height:1080});
+  await enter(page);
+  await page.getByRole('button',{name:'Interface & son',exact:true}).click();
+  const row=page.getByRole('button',{name:/Distance de lecture/});
+  await choose(page,/Distance de lecture/,/Téléviseur/);
+  await expect(page.locator('html')).toHaveAttribute('data-display','tv');
+  await row.focus();
+  await page.screenshot({path:info.outputPath('reglages-televiseur.png')});
+  await page.keyboard.press('ArrowDown');
+  await expect(row).not.toBeFocused();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-display','tv');
+});

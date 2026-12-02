@@ -2,7 +2,33 @@ use crate::game_output::Route;
 use std::sync::{Arc, Weak, mpsc};
 use std::time::Duration;
 
+#[derive(Clone, PartialEq, serde::Serialize)]
+pub struct SessionSeat {
+    pub player: u8,
+    pub connected: bool,
+}
+#[derive(Clone, Default, PartialEq)]
+pub struct SessionSeats {
+    game: String,
+    seats: Vec<SessionSeat>,
+}
+pub type SeatState = Arc<std::sync::Mutex<SessionSeats>>;
+#[tauri::command]
+pub fn get_session_seats(
+    state: tauri::State<SeatState>,
+    id: String,
+) -> Result<Vec<SessionSeat>, String> {
+    let state = state.lock().map_err(|e| e.to_string())?;
+    Ok(if state.game == id {
+        state.seats.clone()
+    } else {
+        vec![]
+    })
+}
+
 pub struct Request {
+    pub game: String,
+    pub mixed_inputs: bool,
     pub routes: Vec<Route>,
     pub lifetime: Weak<()>,
     pub reply: mpsc::Sender<Result<Vec<(u8, u32)>, String>>,
@@ -10,7 +36,12 @@ pub struct Request {
 pub struct OutputBus(pub mpsc::Sender<Request>);
 
 impl OutputBus {
-    pub fn prepare(&self, routes: Vec<Route>) -> Result<(Arc<()>, Vec<(u8, u32)>), String> {
+    pub fn prepare(
+        &self,
+        game: String,
+        routes: Vec<Route>,
+        mixed_inputs: bool,
+    ) -> Result<(Arc<()>, Vec<(u8, u32)>), String> {
         let lifetime = Arc::new(());
         if routes.is_empty() {
             return Ok((lifetime, Vec::new()));
@@ -32,6 +63,8 @@ impl OutputBus {
         let (reply, answer) = mpsc::channel();
         self.0
             .send(Request {
+                game,
+                mixed_inputs,
                 routes,
                 lifetime: Arc::downgrade(&lifetime),
                 reply,
@@ -200,6 +233,8 @@ pub mod windows {
 
     #[derive(Default)]
     pub struct Outputs {
+        game: String,
+        mixed_inputs: bool,
         pads: Vec<Output>,
         scanned: Option<Instant>,
         observed_connection: u64,
@@ -207,6 +242,37 @@ pub mod windows {
     }
 
     impl Outputs {
+        pub fn publish_seats(&self, state: &SeatState) -> Option<String> {
+            let next = if self.lifetime.upgrade().is_none() {
+                SessionSeats::default()
+            } else {
+                SessionSeats {
+                    game: self.game.clone(),
+                    seats: self
+                        .pads
+                        .iter()
+                        .map(|p| SessionSeat {
+                            player: p.route.player,
+                            connected: p.source.is_some(),
+                        })
+                        .collect(),
+                }
+            };
+            let mut last = state.lock().ok()?;
+            if *last == next {
+                return None;
+            }
+            let lost = crate::reconnect::needs_session_menu(
+                last.game == next.game,
+                self.mixed_inputs,
+                last.seats.iter().filter(|s| s.connected).count(),
+                next.seats.iter().filter(|s| s.connected).count(),
+                next.seats.len(),
+            );
+            *last = next;
+            lost.then(|| self.game.clone())
+        }
+
         pub fn open(
             &mut self,
             req: &Request,
@@ -286,6 +352,8 @@ pub mod windows {
                     feedback_error,
                 });
             }
+            self.game = req.game.clone();
+            self.mixed_inputs = req.mixed_inputs;
             self.lifetime = req.lifetime.clone();
             self.pads = pads;
             Ok(slots)
@@ -365,7 +433,12 @@ pub mod windows {
                 out.route.source = candidate;
                 out.source = Some(id);
                 out.hardware = hardware(&input.gamepad(id));
-                out.wait_release = manual;
+                out.wait_release = true;
+                if manual {
+                    out.route.rumble_path = None;
+                    // The claim identifies the new source for this connection only.
+                    out.route.auto_reconnect = false;
+                }
                 out.choice = None;
                 if let Some(d) = devices.iter_mut().find(|d| d.id == candidate) {
                     d.occupied = true;
@@ -443,21 +516,6 @@ pub mod windows {
                 if !pad.is_connected() || ids.get(&source) != Some(&out.route.source) {
                     return out.disconnect(last_connection, &mut error);
                 }
-                if out.wait_release {
-                    if pad.is_pressed(Button::Select)
-                        || [
-                            Button::DPadUp,
-                            Button::DPadRight,
-                            Button::DPadDown,
-                            Button::DPadLeft,
-                        ]
-                        .iter()
-                        .any(|b| pad.is_pressed(*b))
-                    {
-                        return true;
-                    }
-                    out.wait_release = false;
-                }
                 use Button::*;
                 let values = [
                     South,
@@ -492,6 +550,14 @@ pub mod windows {
                     pad.value(Axis::RightStickX),
                     -pad.value(Axis::RightStickY),
                 ]);
+                if out.wait_release {
+                    if values.iter().any(|v| *v > 0.2)
+                        || [lx, ly, rx, ry].iter().any(|v| v.unsigned_abs() > 7000)
+                    {
+                        return true;
+                    }
+                    out.wait_release = false;
+                }
                 let report = XGamepad {
                     buttons: vigem_client::XButtons(bits),
                     left_trigger,
@@ -502,11 +568,18 @@ pub mod windows {
                     thumb_ry: ry,
                 };
                 let menu = crate::recall::desktop::menu_open();
-                if menu { out.menu_release = true; }
-                else if !values.iter().any(|&v| v > 0.2) && [lx,ly,rx,ry].iter().all(|v| v.unsigned_abs() < 7000) {
+                if menu {
+                    out.menu_release = true;
+                } else if !values.iter().any(|&v| v > 0.2)
+                    && [lx, ly, rx, ry].iter().all(|v| v.unsigned_abs() < 7000)
+                {
                     out.menu_release = false;
                 }
-                let report = if out.menu_release { XGamepad::default() } else { report };
+                let report = if out.menu_release {
+                    XGamepad::default()
+                } else {
+                    report
+                };
                 if out.last != Some(report) {
                     if let Err(e) = out.target.update(&report) {
                         error(format!("Sortie Xbox interrompue : {e}"));

@@ -294,6 +294,12 @@ export function LaunchBindings({
         </div>
       </div>
       <div className="binding-scroll" data-scroll>
+        {!kb && !editing && disc && <button className="setting-row" aria-pressed={virtual}
+          onClick={()=>setRouting({...routing, mode:virtual?"direct":"virtual"})}>
+          <span><strong>Réserver le port en jeu</strong><small>La sortie Xbox virtuelle garde la place du joueur en cas de déconnexion. Pilote ViGEmBus requis.</small></span>
+          <b>{virtual?"Activé":"Activer"}</b>
+        </button>}
+
         {editing ? (
           <>
             <h3>

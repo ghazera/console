@@ -1,4 +1,3 @@
-import { YouTubeTV } from "./components/YouTubeTV";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
@@ -91,13 +90,14 @@ export default function App() {
   });
   const [externalMedia,setExternalMedia]=useState(false);
   useEffect(()=>{
+    if(!isTauri)return;
+    const sub=listen("youtube-started",()=>setExternalMedia(true));
+    return ()=>{void sub.then(f=>f());};
+  },[]);
+  useEffect(()=>{
     if(!externalMedia)return;
     document.documentElement.dataset.externalMedia="true";
-    const back=()=>setExternalMedia(false);
-    window.addEventListener("focus",back);
-    window.addEventListener("pointerdown",back,{once:true});
-    window.addEventListener("keydown",back,{once:true});
-    return ()=>{delete document.documentElement.dataset.externalMedia;window.removeEventListener("focus",back);window.removeEventListener("pointerdown",back);window.removeEventListener("keydown",back);};
+    return ()=>{delete document.documentElement.dataset.externalMedia;};
   },[externalMedia]);
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [lastSession,setLastSession]=useState<string|null>(null);
@@ -222,6 +222,7 @@ export default function App() {
   useEffect(() => {
     sfx.setEnabled(lib.settings.sound_enabled);
     sfx.setVolume(prefs.volume / 100);
+    document.documentElement.dataset.display = prefs.tvDisplay ? "tv" : "desktop";
     document.documentElement.dataset.motion = prefs.reducedMotion
       ? "reduced"
       : "system";
@@ -536,7 +537,7 @@ export default function App() {
           (booted || shellPrepared) && ready && (
             <>
               {page === "home" && <Home ctx={ctx} />}
-              {page === "library" && <Library ctx={ctx} />}
+              {page === "library" && <Library ctx={ctx} mediaBusy={externalMedia || launchPending || running.size>0} onMediaReturn={()=>setExternalMedia(false)}/>}
               {page === "add" && <Add ctx={ctx} />}
               {page === "settings" && <Settings ctx={ctx} />}
               {page === "detail" && <Detail ctx={ctx} />}
@@ -677,7 +678,6 @@ export default function App() {
             {completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
               <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>
             </button>}
-            {isTauri && <YouTubeTV disabled={launchPending || running.size>0} onLaunch={()=>setExternalMedia(true)}/>}
             {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>

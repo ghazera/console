@@ -163,11 +163,46 @@ try {
         });
         ctx.restore();
       }
+      // Project each iris lip separately. The three rings open with the stereo cues.
+      function iris(t) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalCompositeOperation = "screen";
+        for (const [layer, beat] of s.passes.entries()) {
+          const advance = smooth(beat - .7, beat + 1.55, t);
+          const light = smooth(beat - .65, beat, t) * (1 - smooth(s.assembly, s.lock + .22, t));
+          if (light <= 0) continue;
+          const radius = height * (.15 + layer * .1 + advance * advance * .89);
+          ctx.save();
+          ctx.rotate(-.43 + layer * .44 + advance * .23);
+          ctx.scale(1, .42 + advance * .32);
+          const gradient = ctx.createLinearGradient(-radius, -radius, radius, radius);
+          gradient.addColorStop(0, "#2a4d76");
+          gradient.addColorStop(.34, "#7ca9b9");
+          gradient.addColorStop(.50, "#e1ffed");
+          gradient.addColorStop(.61, "#498b9b");
+          gradient.addColorStop(1, "#314265");
+          ctx.strokeStyle = gradient;
+          for (let blade = 0; blade < 8; blade++) {
+            const start = blade * Math.PI / 4 + advance * .48 + layer * .22;
+            for (const [offset, width, opacity] of [[0, 7, .30], [5, 1.8, .83], [13, 1, .40]]) {
+              ctx.globalAlpha = light * opacity;
+              ctx.lineWidth = width;
+              ctx.beginPath();
+              ctx.arc(0, 0, radius + offset, start, start + .66);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       window.renderFrame = (t, format) => {
         scene.draw(t);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
         ctx.drawImage(back, 0, 0);
+        iris(t);
         filaments(t);
         ctx.save();
         ctx.globalCompositeOperation = "screen";
@@ -185,17 +220,17 @@ try {
           ctx.globalAlpha = appear;
           ctx.textBaseline = "middle";
           ctx.letterSpacing = "-2.4px";
-          ctx.font = "590 52px Inter";
+          ctx.font = "590 66px Inter";
           const first = ctx.measureText("home").width;
-          ctx.font = "330 52px Inter";
+          ctx.font = "330 66px Inter";
           const second = ctx.measureText("console").width;
           const x = cx - (first + second) / 2,
-            y = height * 0.676 + (1 - appear) * 8;
+            y = height * 0.70 + (1 - appear) * 8;
           ctx.fillStyle = "#eef7f4";
-          ctx.font = "590 52px Inter";
+          ctx.font = "590 66px Inter";
           ctx.fillText("home", x, y);
           ctx.fillStyle = "#c0d5d5";
-          ctx.font = "330 52px Inter";
+          ctx.font = "330 66px Inter";
           ctx.fillText("console", x + first, y);
           ctx.restore();
         }
@@ -315,7 +350,7 @@ try {
     "-i",
     film,
     "-vf",
-    "fps=30,scale=1280:720",
+    "fps=30",
     "-c:v",
     "libx264",
     "-threads",

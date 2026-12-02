@@ -23,7 +23,10 @@ export function LivingBackdrop({ paused, page = 'home' }: { paused: boolean; pag
       !prefs.reducedMotion && !reduced.matches && prefs.effects;
     const draw = () => drawLivingBackdrop(context, canvas.width, canvas.height, elapsed.current, hue, pulse);
     const tick = (now: number) => {
-      if (!canMove()) return;
+      if (!canMove()) {
+        canvas.dataset.motion = "paused";
+        return;
+      }
       frame = requestAnimationFrame(tick);
       if (previous && now - previous < 1000 / 30) return;
       const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 0;

@@ -97,7 +97,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               aria-current={section === i ? "page" : undefined}
               onClick={() => flushSync(() => setSection(i))}
             >
-              <span className="settings-nav-index" aria-hidden="true">0{i+1}</span><s.icon size={22} />
+              <span className="settings-category-icon" aria-hidden="true"><s.icon size={22}/></span>
               {s.label}
             </button>
           ))}

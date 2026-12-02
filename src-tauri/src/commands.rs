@@ -76,6 +76,7 @@ pub async fn launch_game(
     configure_pad: Option<bool>,
     xbox_source: Option<u64>,
     direct_pads: Option<Vec<(u8,String)>>,
+    mixed_inputs: Option<bool>,
     bus: State<'_, crate::virtual_pads::OutputBus>,
     store: StoreState<'_>,
     launcher: LauncherState<'_>,
@@ -99,7 +100,8 @@ pub async fn launch_game(
         (game, emu.cloned())
     };
     let sender = bus.0.clone();
-    let (lifetime, slots) = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(outputs.unwrap_or_default()))
+    let route_game=id.clone();
+    let (lifetime, slots) = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(route_game,outputs.unwrap_or_default(),mixed_inputs.unwrap_or(false)))
         .await.map_err(|e| e.to_string())??;
     let launcher = launcher.inner().clone();
     let event_id=id.clone();

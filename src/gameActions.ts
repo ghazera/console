@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { api, isTauri } from "./api";
 import type { AppCtx } from "./ctx";
-import type { EmulatorLayout, Game } from "./types";
+import type { DirectSeat, EmulatorLayout, Game } from "./types";
 import { toast } from "./toast";
 import { sfx } from "./sfx";
 import type { LaunchInput } from "./gameControllerRoutes";
@@ -23,7 +23,8 @@ type Scene = {
 };
 let scene: Scene | null = null,
   serial = 0;
-let session: { game: Game; restore: () => void } | null = null;
+let session: { game: Game; direct: DirectSeat[]; restore: () => void } | null = null;
+export function sessionDirectSeats(id: string) { return session?.game.id === id ? session.direct : []; }
 let choosing: {game: Game; ctx: AppCtx} | null = null;
 let recalled: string | null = null;
 export type Closing = {id:string;pid:number};
@@ -70,7 +71,7 @@ function show(next: Scene | null, duration?: number) {
   if (duration) timer = setTimeout(() => show(null), duration);
 }
 export function gameOwnsController() {
-  return pending.size > 0 || (!recalled && (waitingForSession || document.documentElement.dataset.gaming === "true"));
+  return document.documentElement.dataset.externalMedia==="true" || pending.size > 0 || (!recalled && (waitingForSession || document.documentElement.dataset.gaming === "true"));
 }
 // A successful IPC response hands ownership to the running-process inventory.
 export function syncSessionInput(ids:string[]) {
@@ -130,10 +131,11 @@ export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, 
     if (stop) await api.stopGame(game.id);
     else {
       waitingForSession=true;
-      session = { game, restore: () => ctx.returnToGame(game.id) };
+      session = { game, direct: [], restore: () => ctx.returnToGame(game.id) };
       show({ game, serial: ticket, phase: "prepare" });
       sfx.launch();
-      await api.launchGame(game.id, game.controller, () => {
+      await api.launchGame(game.id, game.controller, (direct) => {
+        if (session?.game.id === game.id) session.direct = direct;
         if (scene?.serial === ticket)
           show({ game, serial: ticket, phase: "launch" });
       }, game.kind === "emulated" ? game.emulator : null, choice, layout);

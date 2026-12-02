@@ -24,12 +24,8 @@
 .boot-still {
   object-fit: cover;
 }
-@media (min-aspect-ratio: 16/9) {
-  .boot-film,
-  .boot-still {
-    object-fit: contain;
-  }
-}
+/* Keep the emblem centred when a wide screen crops the top and bottom. */
+.boot-film, .boot-still { object-position: 50% 46%; }
 .origin-preparation {
   position: absolute;
   top: 77%;
@@ -97,4 +93,9 @@
   to {
     opacity: 0;
   }
+}
+
+@media (min-aspect-ratio: 24/9) {
+  .boot-film,.boot-still {object-position:50% 57%;}
+  .origin-preparation {top:auto;bottom:2.5%;}
 }

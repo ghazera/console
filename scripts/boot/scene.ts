@@ -153,7 +153,7 @@ void main(){
     p.xy=rot(rz)*p.xy; n.xy=rot(rz)*n.xy;
     p.xy+=(1.-assemble)*vec2(-signPiece*.85,signPiece*.37);
     float perspective=2.9/(2.9-p.z);
-    screen=p.xy*mix(.51,.42,settle)*perspective;
+    screen=p.xy*mix(.68,.53,settle)*perspective;
     normal=n; depth=-p.z*.3; tint.a=ramp(1.61,2.49);
   }
   if(kind>.5 && kind<1.5) gl_Position=vec4(screen.x/aspect,screen.y,0.,1.);
@@ -182,6 +182,7 @@ void main(){
   float u=dot(point.xy,vec2(.72,.47));
   float sweep=mix(-1.15,1.22,smoothstep(${cue.assembly},4.79,t));
   float polished=gauss((u-sweep)/.115);
+  float rim=gauss((point.x-point.y*.67+1.55-2.85*smoothstep(${cue.lock},${cue.rest},t))/.074);
   float facet=smoothstep(-.6,.7,point.y*.72+point.x*.39);
   vec3 metal=mix(vec3(.045,.16,.22),vec3(.51,.80,.76),facet);
   float reflection=dot(n,normalize(vec3(-.48,.77,1.1)));
@@ -191,7 +192,7 @@ void main(){
   metal+=edge*(.20+.89*max(0.,dot(n,normalize(vec3(-.4,.65,.3)))))*vec3(.65,.91,.95);
   float etch=.5+.5*cos((point.y+point.x*.19)*125.);
   metal+=vec3(.16,.32,.34)*etch*.13;
-  metal+=vec3(.42,.78,.58)*impact*.73;
+  metal+=vec3(.42,.78,.58)*impact*.73 + vec3(.38,.57,.70)*rim;
   gl_FragColor=vec4(metal,tint.a);
 }`;
 

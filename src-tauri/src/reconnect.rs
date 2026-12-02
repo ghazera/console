@@ -32,9 +32,37 @@ pub fn replacement(
         .then_some((only.id, false))
 }
 
+/// Recall the session once, when its last reserved input disappears during play.
+pub fn needs_session_menu(
+    same_game: bool,
+    mixed_inputs: bool,
+    previous_online: usize,
+    online: usize,
+    reserved: usize,
+) -> bool {
+    same_game && !mixed_inputs && reserved > 0 && previous_online > 0 && online == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_losing_the_last_virtual_input_recalls_the_same_session() {
+        assert!(needs_session_menu(true, false, 1, 0, 2));
+        for (same, mixed, previous, current, reserved) in [
+            (true, false, 2, 1, 2),  // another player is still connected
+            (true, true, 1, 0, 1),   // a direct player may still be playing
+            (true, false, 0, 0, 1),  // already reported
+            (true, false, 1, 0, 0),  // session ended
+            (false, false, 1, 0, 1), // changed game
+            (true, false, 0, 1, 1),  // recovered
+        ] {
+            assert!(!needs_session_menu(
+                same, mixed, previous, current, reserved
+            ));
+        }
+    }
+
     fn pad(id: u64, claim: Option<u8>) -> Candidate {
         Candidate {
             id,

@@ -111,8 +111,12 @@ pub fn start(app: AppHandle) {
         let mut seat_sample=std::time::Instant::now();
         #[cfg(windows)]
         let mut chord_sample = std::time::Instant::now();
+        #[cfg(windows)]
+        let mut media_pointer = crate::streaming::desktop::Pointer::default();
         let mut pulses = HashMap::new();
         loop {
+            #[cfg(windows)]
+            media_pointer.tick(&gilrs);
             pulses.retain(|_, (end, _)| *end > std::time::Instant::now());
             if let Ok((source, gain, reply)) = identify.try_recv() {
                 let result = id_map

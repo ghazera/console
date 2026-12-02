@@ -1,3 +1,5 @@
+import { streamingServices } from "../streamingServices";
+import { StreamingTile } from "../components/StreamingTile";
 import { YouTubeTV } from "../components/YouTubeTV";
 import { api, isTauri } from "../api";
 import { IconPlus, IconSort } from "../icons";
@@ -11,11 +13,9 @@ const FILTERS = ["Tous les jeux", "Favoris", "Récents", "PC", "Émulés"];
 export function Library({
   ctx,
   mediaBusy,
-  onMediaReturn,
 }: {
   ctx: AppCtx;
   mediaBusy: boolean;
-  onMediaReturn: () => void;
 }) {
   const [mediaSupported, setMediaSupported] = useState(false);
   useEffect(() => {
@@ -71,11 +71,15 @@ export function Library({
     [ctx.games, filter, search, sort],
   );
   const appsFilter = FILTERS.length;
-  const showTube =
-    mediaSupported &&
-    (filter === 0 || filter === appsFilter) &&
-    "youtube sur tv".includes(search.trim().toLocaleLowerCase("fr"));
-  const count = games.length + Number(showTube);
+  const includeApps = mediaSupported && (filter === 0 || filter === appsFilter);
+  const query = search.trim().toLocaleLowerCase("fr");
+  const showTube = includeApps && "youtube sur tv".includes(query);
+  const services = includeApps
+    ? streamingServices.filter((app) =>
+        app.title.toLocaleLowerCase("fr").includes(query),
+      )
+    : [];
+  const count = games.length + Number(showTube) + services.length;
   return (
     <FocusScope
       id="library"
@@ -92,7 +96,8 @@ export function Library({
           <h1>
             Bibliothèque
             <span className="heading-count">
-              {ctx.games.length + Number(mediaSupported)}
+              {ctx.games.length +
+                (mediaSupported ? 1 + streamingServices.length : 0)}
             </span>
           </h1>
         </div>
@@ -135,9 +140,11 @@ export function Library({
           navDown={
             showTube
               ? "library-youtube"
-              : games[0]
-                ? `library-${games[0].id}`
-                : undefined
+              : services[0]
+                ? `library-${services[0].id}`
+                : games[0]
+                  ? `library-${games[0].id}`
+                  : undefined
           }
           value={search}
           placeholder={mediaSupported ? "Jeu ou application…" : "Titre du jeu…"}
@@ -156,9 +163,14 @@ export function Library({
       <div className="library-scroll" data-scroll>
         {count ? (
           <div className="library-grid">
-            {showTube && (
-              <YouTubeTV disabled={mediaBusy} onReturn={onMediaReturn} />
-            )}
+            {showTube && <YouTubeTV disabled={mediaBusy} />}
+            {services.map((service) => (
+              <StreamingTile
+                key={service.id}
+                service={service}
+                disabled={mediaBusy}
+              />
+            ))}
             {games.map((g) => (
               <button
                 className="card-slot"

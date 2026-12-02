@@ -7,6 +7,9 @@ mod install_command;
 mod reconnect;
 mod desktop;
 mod media;
+mod streaming;
+#[cfg(windows)]
+mod kodi_twitch;
 mod steam_library;
 mod game_output;
 mod virtual_pads;
@@ -61,6 +64,9 @@ pub fn run() {
             media::youtube_tv_path,
             media::select_youtube_tv,
             media::open_youtube_tv,
+            streaming::open_streaming,
+            streaming::install_streaming,
+            streaming::select_kodi,
             desktop::desktop_options,
             desktop::set_windows_startup,
             desktop::set_start_fullscreen,

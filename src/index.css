@@ -3520,3 +3520,20 @@ html[data-display=tv] :is(button,input):focus-visible {outline:3px solid var(--a
 .session-seats .seat-missing {border-color:#e8c67f80}
 .session-seats .seat-missing span {color:#f3d9a8}
 .session-seats p {grid-column:1/-1;margin:0;color:#dfe3dd;line-height:1.45}
+
+.streaming-art {
+  position:relative; isolation:isolate; overflow:hidden; aspect-ratio:3/4;
+  display:grid; place-items:center; border-radius:.85rem;
+  background:radial-gradient(ellipse at 68% 28%,var(--service-light),var(--service-dark) 72%);
+  box-shadow:inset 0 1px #ffffff38;
+}
+.streaming-art em {font:750 clamp(.95rem,1.8vw,2.4rem)/1 Inter,sans-serif;letter-spacing:-.06em;color:#fff;z-index:1}
+.streaming-art i {position:absolute;width:135%;height:65%;border:1px solid #ffffff3b;border-radius:50%;transform:rotate(-30deg) translateY(36%);box-shadow:0 .7rem #ffffff08,0 1.5rem #ffffff06;transition:transform .35s ease}
+.streaming-tile:focus-visible .streaming-art i {transform:rotate(-22deg) translateY(26%)}
+.streaming-tile[data-service=twitch] {--service-light:#8253d1;--service-dark:#25163e}
+.streaming-tile[data-service=netflix] {--service-light:#8a151b;--service-dark:#210509}
+.streaming-tile[data-service=netflix] em {text-transform:uppercase;letter-spacing:.015em}
+.streaming-tile[data-service=disney] {--service-light:#166f7d;--service-dark:#071f38}
+.streaming-tile[data-service=prime] {--service-light:#1277b1;--service-dark:#082643}
+@media (prefers-reduced-motion:reduce) {.streaming-art i {transition:none}}
+html[data-motion=reduced] .streaming-art i {transition:none}

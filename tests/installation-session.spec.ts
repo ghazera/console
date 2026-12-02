@@ -100,14 +100,23 @@ async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = f
               e.exe_path ? "found" : "unset",
             ]),
           );
+        if(cmd==="install_streaming"){w.storeFor=args.service;return;}
+        if(cmd==="select_kodi"){w.kodiFile=args.path;return;}
+        if(cmd==="open_streaming"){
+          w.streamCalls=(w.streamCalls??[]).concat(args);
+          if(w.streamError)throw Error(w.streamError);
+          if(!w.available?.includes(args.service) && !args.setup)return "missing";
+          w.emit("media-session",true);
+          return new Promise(resolve=>{w.closeStream=()=>{w.emit("media-session",false);resolve("returned")};});
+        }
         if(cmd==="youtube_tv_path")return w.youtubePath??null;
         if(cmd==="pick_file")return args.kind==="core"?"D:/cores/snes9x_libretro.dll":"D:/Apps/VacuumTube.exe";
         if(cmd==="select_youtube_tv")w.youtubePath=args.path;
         if(cmd==="open_youtube_tv"){
           w.youtubeOpened=args.downloads?"downloads":"fullscreen";
           if(!args.downloads){
-            w.emit("youtube-started",null);
-            return new Promise<void>(resolve=>{w.closeYoutube=resolve;});
+            w.emit("media-session",true);
+            return new Promise<void>(resolve=>{w.closeYoutube=()=>{w.emit("media-session",false);resolve();};});
           }
         }
         if(cmd==="check_game"){
@@ -480,4 +489,46 @@ test("une entrée directe garde son identité quand une autre DualSense apparaî
     window.dispatchEvent(new Event("focus"));
   });
   await expect(menu).toContainText("En entrée directe, le jeu gère la reconnexion.");
+});
+
+test("les quatre services TV se lancent, proposent leur installation et rendent la manette",async({page},info)=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.getByRole("button",{name:"Applications",exact:true}).click();
+  await expect(page.locator(".library-grid > button")).toHaveCount(5);
+  await page.getByRole("button",{name:"Twitch",exact:true}).focus();
+  await page.screenshot({path:info.outputPath("applications-streaming.png"),animations:"disabled"});
+  for(const [id,title] of [["twitch","Twitch"],["netflix","Netflix"],["disney","Disney+"],["prime","Prime Video"]]){
+    const tile=page.getByRole("button",{name:title,exact:true});
+    await tile.click();
+    const modal=page.getByRole("dialog",{name:title,exact:true});
+    await modal.getByRole("button",{name:id==="twitch"?"Télécharger Kodi":"Ouvrir le Microsoft Store"}).click();
+    expect(await page.evaluate(()=>(window as any).storeFor)).toBe(id);
+    await page.evaluate(id=>{(window as any).available=[id];},id);
+    await modal.getByRole("button",{name:"Réessayer"}).click();
+    await expect(page.locator("html")).toHaveAttribute("data-external-media","true");
+    await expect(page.getByRole("button",{name:"YouTube sur TV"})).toBeDisabled();
+    await page.evaluate(()=>(window as any).closeStream());
+    await expect(tile).toBeFocused();
+    expect(await page.evaluate(()=>(window as any).streamCalls.at(-1))).toEqual({service:id,setup:false});
+  }
+  await page.getByRole("button",{name:/Rechercher un jeu/}).click();
+  await page.keyboard.type("disney");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".library-grid > button")).toHaveCount(1);
+  await expect(page.getByRole("button",{name:"Disney+",exact:true})).toBeVisible();
+});
+test("une erreur de Twitch donne accès à la configuration de Kodi",async({page})=>{
+  await openConsole(page);
+  await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
+  await page.evaluate(()=>(window as any).streamError="Activez l’extension vidéo Twitch dans Kodi.");
+  await page.getByRole("button",{name:"Twitch",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Twitch"});
+  await expect(dialog.getByRole("alert")).toContainText("Activez l’extension");
+  await page.evaluate(()=>(window as any).streamError=null);
+  await dialog.getByRole("button",{name:"Configurer Kodi"}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-external-media","true");
+  expect(await page.evaluate(()=>(window as any).streamCalls.at(-1))).toEqual({service:"twitch",setup:true});
+  await page.evaluate(()=>(window as any).closeStream());
+  await expect(page.getByRole("button",{name:"Twitch",exact:true})).toBeFocused();
 });

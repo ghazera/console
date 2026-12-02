@@ -91,7 +91,7 @@ export default function App() {
   const [externalMedia,setExternalMedia]=useState(false);
   useEffect(()=>{
     if(!isTauri)return;
-    const sub=listen("youtube-started",()=>setExternalMedia(true));
+    const sub=listen<boolean>("media-session",event=>setExternalMedia(event.payload));
     return ()=>{void sub.then(f=>f());};
   },[]);
   useEffect(()=>{
@@ -537,7 +537,7 @@ export default function App() {
           (booted || shellPrepared) && ready && (
             <>
               {page === "home" && <Home ctx={ctx} />}
-              {page === "library" && <Library ctx={ctx} mediaBusy={externalMedia || launchPending || running.size>0} onMediaReturn={()=>setExternalMedia(false)}/>}
+              {page === "library" && <Library ctx={ctx} mediaBusy={externalMedia || launchPending || running.size>0}/>}
               {page === "add" && <Add ctx={ctx} />}
               {page === "settings" && <Settings ctx={ctx} />}
               {page === "detail" && <Detail ctx={ctx} />}

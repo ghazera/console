@@ -3,10 +3,8 @@ import { api } from "../api";
 import { Modal } from "./Modal";
 
 export function YouTubeTV({
-  onReturn,
   disabled,
 }: {
-  onReturn: () => void;
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false),
@@ -35,7 +33,6 @@ export function YouTubeTV({
     try {
       await api.openYoutube();
     } finally {
-      onReturn();
       requestAnimationFrame(() => tile.current?.focus({ preventScroll: true }));
     }
   }

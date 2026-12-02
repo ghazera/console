@@ -76,6 +76,22 @@ Dans **Matériel → Tester les vibrations**, vérifiez que les vibrations sont 
 
 Dans **Bibliothèque → Applications**, sélectionnez **YouTube sur TV**. La tuile apparaît aussi dans **Tout** et dans la recherche. Au premier lancement, HomeConsole détecte VacuumTube ou propose de choisir **VacuumTube.exe** et d’ouvrir les téléchargements du projet. Les fois suivantes, la tuile lance directement le client TV en plein écran. VacuumTube possède sa propre fenêtre et gère le compte, la navigation et la lecture. HomeConsole suspend sa musique et ses commandes jusqu’à la fermeture du client. [Tuile dans la bibliothèque](media/bibliotheque-youtube.webp) · [Projet VacuumTube](https://github.com/shy1132/VacuumTube)
 
-### Netflix sur téléviseur
+## Twitch, Netflix, Disney+ et Prime Video
 
-La version Windows de HomeConsole intègre le client de salon VacuumTube pour YouTube. Pour Netflix, aucune intégration de l’application Android TV avec lecture vérifiée sous Windows n’est disponible dans cette version. L’extension Netflix pour Kodi, souvent citée pour une interface de salon, annonce la suspension de son développement et limite la lecture résiduelle à certains appareils Linux ou Android en définition standard. [État du projet Kodi Netflix](https://github.com/CastagnaIT/plugin.video.netflix#main-features)
+Ouvrez **Bibliothèque → Applications**. Les quatre services apparaissent aussi dans **Tout** et dans la recherche. Les abonnements, les profils, les sous-titres et l’identification sont gérés par le service dans sa propre fenêtre. [Les applications dans la bibliothèque](media/applications-streaming.webp) · [Vidéo de navigation avec lancements simulés](media/navigation-streaming.mp4)
+
+**Twitch.** HomeConsole ouvre Kodi pour Windows en plein écran et affiche l’extension vidéo Twitch. À la première utilisation, installez Kodi 21 ou ultérieur, puis Twitch depuis les extensions vidéos de Kodi. Si Kodi est installé ailleurs, utilisez **Choisir kodi.exe**. Si l’extension manque ou que le contrôle local est désactivé, **Configurer Kodi** ouvre ses réglages et ses menus. Le lanceur dialogue avec Kodi sur `127.0.0.1:9090`. Laissez le contrôle à distance sur le réseau désactivé. La navigation utilise la prise en charge des manettes de Kodi. Quittez Kodi pour revenir à la console. [Kodi pour Windows](https://kodi.tv/download/windows/) · [Extension Twitch](https://github.com/anxdpanic/plugin.video.twitch)
+
+**Netflix, Disney+ et Prime Video.** Chaque tuile ouvre l’application Microsoft Store de l’utilisateur Windows connecté. Si elle manque, choisissez **Ouvrir le Microsoft Store**, installez-la, puis revenez sur **Réessayer**. Les applications utilisent leur propre lecteur et leurs protections de lecture. [Netflix](https://apps.microsoft.com/detail/9WZDNCRFJ3TJ) · [Disney+](https://apps.microsoft.com/detail/9NXQXXLFST89) · [Prime Video](https://apps.microsoft.com/detail/9P6RC76MSMMJ)
+
+| Dans une fenêtre de streaming reconnue | Commande |
+| --- | --- |
+| Déplacer le pointeur | Stick gauche |
+| Cliquer sur un profil, un titre ou une commande du lecteur | Croix / A |
+| Faire défiler sous le pointeur | Stick droit vertical |
+| Envoyer Échap au lecteur | Rond / B |
+| Rappeler HomeConsole | Maintenir Partager / Vue + Options / Menu une seconde |
+
+La musique et la veille de HomeConsole sont suspendues pendant la session. Le pointeur assisté s’arrête quand une autre fenêtre prend le premier plan. Si Windows ne fournit pas l’identité de la fenêtre, utilisez la souris ou le clavier. La connexion et certaines recherches peuvent demander une saisie au clavier. Une fermeture ou un retour avec **Alt + Tab** rend la main à HomeConsole.
+
+Les tests automatisés couvrent la bibliothèque, l’installation manquante, le retour du focus et les échanges JSON-RPC avec un serveur de test. La lecture sur compte abonné, les DRM et les commandes sur manette physique restent à vérifier sous Windows.

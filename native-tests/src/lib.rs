@@ -453,3 +453,7 @@ fn melon_ds_title_preserves_other_games_hotkeys_and_edits_on_exit() {
         drop(active);
     }
 }
+
+#[cfg(test)]
+#[path = "../../src-tauri/src/kodi_twitch.rs"]
+mod kodi_twitch;

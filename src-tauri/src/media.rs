@@ -64,14 +64,17 @@ pub async fn open_youtube_tv(
         });
         return Ok(());
     }
+    let _session = crate::streaming::MediaSession::begin(&app)?;
     let path = youtube_tv_path(store)?
         .ok_or("Installez VacuumTube ou choisissez son exécutable.")?
         .canonicalize()
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    return tauri::async_runtime::spawn_blocking(move || watch_client(app, &path))
-        .await
-        .map_err(|e| e.to_string())?;
+    return tauri::async_runtime::spawn_blocking(move || {
+        watch_client(&app, &path, "--fullscreen", || Ok(()))
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     #[cfg(not(windows))]
     {
         let _ = (app, path);
@@ -80,12 +83,17 @@ pub async fn open_youtube_tv(
 }
 
 #[cfg(windows)]
-fn watch_client(app: tauri::AppHandle, path: &Path) -> Result<(), String> {
+pub(crate) fn watch_client(
+    app: &tauri::AppHandle,
+    path: &Path,
+    argument: &str,
+    ready: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
     use std::{
         ptr::null_mut,
         time::{Duration, Instant},
     };
-    use tauri::{Emitter, Manager};
+    use tauri::Manager;
     use windows_sys::Win32::{
         Foundation::{HWND, LPARAM},
         UI::WindowsAndMessaging::*,
@@ -121,11 +129,12 @@ fn watch_client(app: tauri::AppHandle, path: &Path) -> Result<(), String> {
         }
         search.window
     };
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let mut child = std::process::Command::new(path)
         .current_dir(path.parent().ok_or("Dossier inaccessible.")?)
-        .arg("--fullscreen")
+        .arg(argument)
         .spawn()
-        .map_err(|e| format!("Ouverture de VacuumTube impossible : {e}"))?;
+        .map_err(|e| format!("Ouverture de {name} impossible : {e}"))?;
     std::thread::spawn(move || {
         let _ = child.wait();
     });
@@ -137,10 +146,18 @@ fn watch_client(app: tauri::AppHandle, path: &Path) -> Result<(), String> {
         tv = window();
     }
     if tv.is_null() {
-        return Err("La fenêtre de VacuumTube ne s’est pas ouverte.".into());
+        return Err(format!("La fenêtre de {name} ne s’est pas ouverte."));
     }
     crate::recall::desktop::activate(tv)?;
-    app.emit("youtube-started", ()).map_err(|e| e.to_string())?;
+    if let Err(error) = ready() {
+        if unsafe { GetForegroundWindow() } == tv
+            && let Some(main) = app.get_webview_window("main")
+            && let Ok(handle) = main.hwnd()
+        {
+            let _ = crate::recall::desktop::activate(handle.0);
+        }
+        return Err(error);
+    }
     let mut last_active = unsafe { GetForegroundWindow() } == tv;
     loop {
         std::thread::sleep(Duration::from_millis(350));

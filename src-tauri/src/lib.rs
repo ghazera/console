@@ -19,6 +19,10 @@ mod commands;
 mod gamepad;
 mod launcher;
 mod sessions;
+#[cfg(windows)]
+mod guide;
+#[cfg(windows)]
+mod sony_guide;
 mod recall;
 mod controller_led;
 mod led_report;

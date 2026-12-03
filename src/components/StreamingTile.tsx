@@ -107,10 +107,10 @@ export function StreamingTile({
             <p className="muted">
               L1 / R1 · élément précédent ou suivant. Croix / A · valider. Stick
               gauche · pointeur et clic avec Croix / A. Stick droit ·
-              défilement. Rond / B · Échap. Maintenez Partager / Vue + Options /
-              Menu pour revenir.
+              défilement. Rond / B · Échap.
             </p>
           )}
+          <p className="muted">Pour revenir à la console, appuyez sur PS, Guide Xbox ou Ctrl + Alt + Origine.</p>
           <div className="panel-actions">
             <button
               className="btn accent"

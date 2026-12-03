@@ -9,6 +9,9 @@ pub mod emulator_install;
 pub mod reconnect;
 #[path = "../../src-tauri/src/steam_library.rs"]
 pub mod steam_library;
+#[cfg(test)]
+#[path = "../../src-tauri/src/guide.rs"]
+mod guide;
 #[path = "../../src-tauri/src/game_output.rs"]
 pub mod game_output;
 // Compile the production persistence and process code without the graphical shell.

@@ -8,7 +8,11 @@ pub fn show_console(window: &WebviewWindow) -> Result<(), String> {
         .and_then(|_| window.set_fullscreen(true))
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    return desktop::activate(window.hwnd().map_err(|e| e.to_string())?.0);
+    {
+        desktop::activate(window.hwnd().map_err(|e| e.to_string())?.0)?;
+        // WebView2 owns keyboard navigation and document.hasFocus() inside the game menu.
+        window.as_ref().set_focus().map_err(|e| e.to_string())
+    }
     #[cfg(not(windows))]
     window.set_focus().map_err(|e| e.to_string())
 }
@@ -112,6 +116,10 @@ pub mod desktop {
     struct Bus(mpsc::Sender<Request>);
 
     static PAD_HELD: AtomicBool = AtomicBool::new(false);
+    static GUIDE_PRESSED: AtomicBool = AtomicBool::new(false);
+    pub fn guide_pressed() {
+        GUIDE_PRESSED.store(true, Ordering::Release);
+    }
     pub fn set_pad_chord(held: bool) {
         PAD_HELD.store(held, Ordering::Relaxed);
     }
@@ -332,7 +340,10 @@ pub mod desktop {
                 false
             }
             Action::Toggle => {
-                menu.as_deref() == Some(active) && console.is_focused().unwrap_or(false)
+                menu.as_deref() == Some(active)
+                    && console
+                        .hwnd()
+                        .is_ok_and(|w| w.0 == unsafe { GetForegroundWindow() })
             }
             Action::Resume(_) | Action::Close(_) => true,
         };
@@ -418,27 +429,41 @@ pub mod desktop {
             let mut xbox_slots = Vec::new();
             let mut rescan = Instant::now();
             let mut registered = false;
+            let mut tracked_media = 0;
+            let mut sony = None;
+            let mut guide_edge = crate::guide::ButtonEdge::default();
+            let mut key_edge = crate::guide::ButtonEdge::default();
+            let mut gate = crate::guide::ShortcutGate::default();
             let mut prepare = None;
             let mut release_after_wake = false;
             loop {
-                let request = rx.recv_timeout(Duration::from_millis(80));
+                let request =
+                    rx.recv_timeout(Duration::from_millis(if sony.is_some() { 24 } else { 80 }));
                 let active = launcher
                     .running()
                     .ok()
                     .and_then(|ids| ids.into_iter().next());
-                if RESUMED.swap(false, Ordering::AcqRel) {
-                    chord = crate::game_output::RecallChord::default();
-                    release_after_wake = true;
-                    rescan = Instant::now();
+                let media = crate::streaming::active_session();
+                let listening = active.is_some() || media != 0;
+                let woke = RESUMED.swap(false, Ordering::AcqRel);
+                if woke {
                     let _ = app.emit("system-resumed", ());
                 }
-                if active != tracked {
+                if active != tracked || media != tracked_media || woke {
+                    tracked_media = media;
                     if registered {
                         unsafe {
                             UnregisterHotKey(null_mut(), 1);
                         }
                     }
-                    registered = active.is_some()
+                    // Discard notifications from the previous registration before rearming.
+                    unsafe {
+                        let mut old = MSG::default();
+                        while PeekMessageW(&mut old, null_mut(), WM_HOTKEY, WM_HOTKEY, PM_REMOVE)
+                            != 0
+                        {}
+                    }
+                    registered = listening
                         && unsafe {
                             RegisterHotKey(
                                 null_mut(),
@@ -447,12 +472,16 @@ pub mod desktop {
                                 u32::from(VK_HOME),
                             ) != 0
                         };
-                    if active.is_some() && !registered {
-                        let _ = app.emit(
-                            "controller-output-error",
-                            "Ctrl + Alt + Origine est réservé par une autre application.",
-                        );
-                    }
+                    sony = listening.then(crate::sony_guide::listen);
+                    guide_edge = Default::default();
+                    key_edge = Default::default();
+                    gate = Default::default();
+                    GUIDE_PRESSED.store(false, Ordering::Release);
+                    chord = Default::default();
+                    release_after_wake = true;
+                    rescan = Instant::now();
+                }
+                if active != tracked {
                     prepare = active
                         .as_ref()
                         .filter(|id| launcher.wants_fullscreen(id))
@@ -462,8 +491,6 @@ pub mod desktop {
                         let _ = app.emit("session-menu", Option::<String>::None);
                     }
                     tracked = active.clone();
-                    chord = crate::game_output::RecallChord::default();
-                    rescan = Instant::now();
                 }
                 if let (Some(id), Some((at, attempts))) = (&active, prepare)
                     && Instant::now() >= at
@@ -476,19 +503,44 @@ pub mod desktop {
                     };
                 }
                 let now = Instant::now();
-                if active.is_some() && now >= rescan {
+                if listening && now >= rescan {
                     xbox_slots = crate::xinput::slots();
                     rescan = now + Duration::from_secs(2);
                 }
-                let held = active.is_some()
-                    && (PAD_HELD.load(Ordering::Relaxed)
-                        || crate::xinput::recall_held(&xbox_slots));
+                let (shoulders, guide) = if listening {
+                    crate::xinput::recall_buttons(&xbox_slots)
+                } else {
+                    (false, false)
+                };
+                let held = listening && (PAD_HELD.load(Ordering::Relaxed) || shoulders);
                 release_after_wake &= held;
-                let controller_toggle = chord.update(held && !release_after_wake, now);
+                let chord_pressed = chord.update(held && !release_after_wake, now);
                 let mut msg = MSG::default();
                 let hotkey = unsafe {
                     PeekMessageW(&mut msg, null_mut(), WM_HOTKEY, WM_HOTKEY, PM_REMOVE) != 0
+                        && msg.wParam == 1
                 };
+                // Sample only the shortcut keys. This also covers a refused hotkey registration.
+                let keyboard = listening
+                    && [VK_CONTROL, VK_MENU, VK_HOME]
+                        .iter()
+                        .all(|key| unsafe { GetAsyncKeyState(i32::from(*key)) < 0 });
+                let key_pressed = key_edge.pressed(keyboard);
+                let xinput_pressed = guide_edge.pressed(guide);
+                let gilrs_pressed = GUIDE_PRESSED.swap(false, Ordering::AcqRel);
+                let sony_pressed = sony
+                    .as_ref()
+                    .is_some_and(|s| s.swap(false, Ordering::AcqRel));
+                let toggle = listening
+                    && gate.accept(
+                        key_pressed
+                            || (registered && hotkey)
+                            || xinput_pressed
+                            || gilrs_pressed
+                            || sony_pressed
+                            || chord_pressed,
+                        now,
+                    );
                 let mut dispatch = |Request(action, reply): Request| {
                     let result = active
                         .as_deref()
@@ -505,8 +557,12 @@ pub mod desktop {
                 if let Ok(request) = request {
                     dispatch(request);
                 }
-                if controller_toggle || (hotkey && registered) {
-                    dispatch(Request(Action::Toggle, None));
+                if toggle {
+                    if media != 0 {
+                        crate::streaming::request_return(media);
+                    } else {
+                        dispatch(Request(Action::Toggle, None));
+                    }
                 }
             }
         });

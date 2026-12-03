@@ -69,7 +69,7 @@ pub fn launch(app: &tauri::AppHandle) -> Result<Outcome, String> {
         player.window = 0;
         player.processes.push(child);
     }
-    watch(home, |hwnd| {
+    watch(app, home, |hwnd| {
         if player.window != 0
             && hwnd != player.window as HWND
             && unsafe { IsWindowVisible(player.window as HWND) != 0 }

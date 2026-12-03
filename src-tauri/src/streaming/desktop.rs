@@ -155,13 +155,17 @@ pub(super) fn launch(app: &tauri::AppHandle, service: Service) -> Result<Outcome
             {
                 return Err("Windows a refusé le lancement de cette application.".into());
             }
-            return watch(home, |hwnd| matches_window(hwnd, &id, family));
+            return watch(app, home, |hwnd| matches_window(hwnd, &id, family));
         }
     }
     Ok(Outcome::Missing)
 }
 
-pub(super) fn watch(home: HWND, mut matches: impl FnMut(HWND) -> bool) -> Result<Outcome, String> {
+pub(super) fn watch(
+    app: &tauri::AppHandle,
+    home: HWND,
+    mut matches: impl FnMut(HWND) -> bool,
+) -> Result<Outcome, String> {
     let start = Instant::now();
     let mut away = false;
     let mut identified = false;
@@ -172,7 +176,9 @@ pub(super) fn watch(home: HWND, mut matches: impl FnMut(HWND) -> bool) -> Result
     loop {
         let front = unsafe { GetForegroundWindow() };
         if RETURN.swap(false, Ordering::AcqRel) && front == target && !target.is_null() {
-            crate::recall::desktop::activate(home)?;
+            super::request_return(super::active_session());
+        }
+        if super::recall_if_requested(app)? {
             break;
         }
         if away && front == home {

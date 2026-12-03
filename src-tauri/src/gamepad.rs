@@ -171,6 +171,10 @@ pub fn start(app: AppHandle) {
             }
             match gilrs.next_event() {
                 Some(Event { id, event, .. }) => {
+                    #[cfg(windows)]
+                    if matches!(event, EventType::ButtonPressed(Button::Mode, _)) {
+                        crate::recall::desktop::guide_pressed();
+                    }
                     match event {
                         EventType::Connected => {
                             let gid = gid_of(id, &mut id_map, &mut next_id);

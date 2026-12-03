@@ -80,8 +80,8 @@ function LaunchSelection({
         )}
       </div>
       <p className="session-shortcut">
-        Rappeler la console en jeu · Ctrl + Alt + Origine ou maintenir L1 + R1 +
-        Options (LB + RB + Menu).
+        Appuyez sur PS, Guide Xbox ou Ctrl + Alt + Origine pour passer du jeu à la console et revenir.
+        Si le bouton central est réservé, maintenez L1 + R1 + Options ou LB + RB + Menu.
       </p>
     </Modal>
   );

@@ -138,9 +138,15 @@ pub(crate) fn watch_client(
     while tv.is_null() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(200));
         tv = window();
+        if crate::streaming::recall_if_requested(app)? {
+            return Ok(());
+        }
     }
     if tv.is_null() {
         return Err(format!("La fenêtre de {name} ne s’est pas ouverte."));
+    }
+    if crate::streaming::recall_if_requested(app)? {
+        return Ok(());
     }
     crate::recall::desktop::activate(tv)?;
     if let Err(error) = ready() {
@@ -155,6 +161,9 @@ pub(crate) fn watch_client(
     let mut last_active = unsafe { GetForegroundWindow() } == tv;
     loop {
         std::thread::sleep(Duration::from_millis(350));
+        if crate::streaming::recall_if_requested(app)? {
+            break;
+        }
         if unsafe { IsWindowVisible(tv) } == 0 {
             tv = window();
             if tv.is_null() {

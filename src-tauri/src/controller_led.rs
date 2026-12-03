@@ -12,7 +12,7 @@ fn bluetooth(d: &hidapi::DeviceInfo) -> bool {
     matches!(d.bus_type(), hidapi::BusType::Bluetooth)
 }
 #[cfg(windows)]
-fn supported(d: &hidapi::DeviceInfo) -> bool {
+pub(crate) fn supported(d: &hidapi::DeviceInfo) -> bool {
     d.vendor_id() == 0x054c
         && matches!(
             d.bus_type(),

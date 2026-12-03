@@ -3,17 +3,46 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicUsize, Ordering},
     },
 };
 use tauri::{Emitter, State};
 
-static ACTIVE: AtomicBool = AtomicBool::new(false);
+// Even nonzero values identify sessions. Bit zero requests a recall for that session only.
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static NEXT: AtomicUsize = AtomicUsize::new(2);
+#[cfg(windows)]
+pub fn active_session() -> usize {
+    ACTIVE.load(Ordering::Acquire) & !1
+}
+#[cfg(windows)]
+pub fn request_return(session: usize) {
+    if session != 0 {
+        let _ = ACTIVE.compare_exchange(session, session | 1, Ordering::AcqRel, Ordering::Acquire);
+    }
+}
+#[cfg(windows)]
+pub fn recall_if_requested(app: &tauri::AppHandle) -> Result<bool, String> {
+    use tauri::Manager;
+    if ACTIVE.load(Ordering::Acquire) & 1 == 0 {
+        return Ok(false);
+    }
+    let main = app
+        .get_webview_window("main")
+        .ok_or("Console introuvable.")?;
+    crate::recall::show_console(&main)?;
+    Ok(true)
+}
 pub(crate) struct MediaSession(tauri::AppHandle);
 impl MediaSession {
     pub fn begin(app: &tauri::AppHandle) -> Result<Self, String> {
         ACTIVE
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .compare_exchange(
+                0,
+                NEXT.fetch_add(2, Ordering::Relaxed),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
             .map_err(|_| "Une application multimédia est déjà ouverte.")?;
         let session = Self(app.clone());
         app.emit("media-session", true).map_err(|e| e.to_string())?;
@@ -25,7 +54,7 @@ impl Drop for MediaSession {
         #[cfg(windows)]
         desktop::release_pointer();
         let _ = self.0.emit("media-session", false);
-        ACTIVE.store(false, Ordering::Release);
+        ACTIVE.store(0, Ordering::Release);
     }
 }
 

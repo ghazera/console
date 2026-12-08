@@ -14,9 +14,14 @@ async function enter(page:Page, pad=false) {
 }
 async function tap(page:Page,index:number) {
   await page.evaluate(async i=>{
-    const p=(window as any).testPad;p.buttons[i]={pressed:true,value:1};
-    await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
-    p.buttons[i]={pressed:false,value:0};await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+    const pad = (window as any).testPad;
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    // Hold for one input sample; slow rendering can turn a two-frame tap into a repeat.
+    await frame();
+    pad.buttons[i] = {pressed:true,value:1};
+    await frame();
+    pad.buttons[i] = {pressed:false,value:0};
+    await frame();
   },index);
 }
 test('controller-only choices have cancel/apply, preserve focus and save a chosen profile and color',async({page})=>{

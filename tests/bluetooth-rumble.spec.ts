@@ -24,7 +24,9 @@ async function settings(page:Page,native:boolean){
     Object.defineProperty(navigator,'getGamepads',{value:()=>[w.pad]});
     if(native){w.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd:string,args:any)=>{
       if(cmd==='get_library')return {games:[],emulators:[],profiles:[{id:'p',name:'Joueur',avatar:0,created_at:1}],last_profile_id:'p',settings:{sound_enabled:true}};
-      if(cmd==='get_running'||cmd==='get_native_gamepads')return [];
+      if(cmd==='get_running')return [];
+      if(cmd==='get_native_gamepads')return w.motorDevices ?? [];
+      if(cmd==='rumble_native'){w.motorPulse=args;return;}
       if(cmd==='controller_devices')return [{path:'ds4-bt',name:'DualShock 4',transport:'Bluetooth',led:true,rumble:true}];
       if(cmd==='set_controller_led'){w.leds.push(args);return;}
       if(cmd==='rumble_controller'){w.nativePulses.push(args);if(w.denyHid)throw new Error('Accès HID refusé');await new Promise(r=>setTimeout(r,args.duration));return;}
@@ -40,11 +42,11 @@ test('confirm haptic cannot preempt a manual browser vibration test',async({page
   await expect(page.locator('.toasts')).toContainText('Commande terminée');
   expect(await page.evaluate(()=>(window as any).effects)).toEqual([{duration:200,strongMagnitude:.3,weakMagnitude:.3}]);
 });
-test('DS4 Bluetooth native association drives color and rumble without a browser actuator',async({page})=>{
+test('DS4 Bluetooth native association drives color and rumble without a browser actuator',async({page},info)=>{
   await settings(page,true);
   await page.getByRole('button',{name:/Connexion matérielle/}).click();
   await page.getByRole('button',{name:'DualShock 4 · Bluetooth 1',exact:true}).click();
-  await page.screenshot({path:'docs/media/dualshock-bluetooth.png'});
+  await page.screenshot({path:info.outputPath('dualshock-bluetooth.png')});
   await page.getByRole('button',{name:'Appliquer',exact:true}).click();
   expect(await page.evaluate(()=>(window as any).leds)).toEqual([{path:'ds4-bt',rgb:[185,238,100]}]);
   await page.getByRole('button',{name:'Matériel',exact:true}).click();
@@ -53,7 +55,7 @@ test('DS4 Bluetooth native association drives color and rumble without a browser
   expect(await page.evaluate(()=>(window as any).nativePulses)).toEqual([{path:'ds4-bt',duration:200,strong:77,weak:77}]);
   await page.waitForTimeout(150);await tap(page,12);
   await expect.poll(()=>page.evaluate(()=>(window as any).nativePulses.length)).toBe(2);
-  expect(await page.evaluate(()=>(window as any).nativePulses[1])).toEqual({path:'ds4-bt',duration:18,strong:0,weak:38});
+  expect(await page.evaluate(()=>(window as any).nativePulses[1])).toEqual({path:'ds4-bt',duration:60,strong:19,weak:38});
   await page.waitForTimeout(150);await page.evaluate(()=>(window as any).denyHid=true);await button.click();
   await expect(page.locator('.toasts')).toContainText('Accès HID refusé');
 });
@@ -72,4 +74,47 @@ test('la DualShock associée utilise son moteur Gamepad si les deux sorties HID 
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   await expect(page.locator('.toasts')).toContainText('Commande terminée');
   expect(await page.evaluate(()=>(window as any).effects)).toEqual([{duration:200,strongMagnitude:.3,weakMagnitude:.3}]);
+});
+
+test('le joueur peut essayer Gamepad si le pilote HID accepte une commande silencieuse', async ({page},info) => {
+  await settings(page, true);
+  await page.getByRole('button', {name:/Connexion matérielle/}).click();
+  await page.getByRole('button', {name:'DualShock 4 · Bluetooth 1',exact:true}).click();
+  await page.getByRole('button', {name:'Appliquer',exact:true}).click();
+  await page.evaluate(() => {
+    const w=window as any;
+    w.pad.vibrationActuator={effects:['dual-rumble'],playEffect:async(_:string,p:any)=>{w.effects.push(p);return 'complete';}};
+  });
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await page.getByRole('button',{name:/Sortie de vibration des menus/}).click();
+  await page.getByRole('button',{name:'Gamepad en priorité',exact:true}).click();
+  await page.screenshot({path:info.outputPath('sortie-vibration.png'),animations:'disabled'});
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
+  await expect(page.locator('.toasts')).toContainText('via Gamepad');
+  expect(await page.evaluate(()=>(window as any).nativePulses)).toEqual([]);
+  expect(await page.evaluate(()=>(window as any).effects)).toHaveLength(1);
+});
+
+test('le test à zéro explique le réglage sans envoyer de commande', async ({page}) => {
+  await settings(page,false);
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await page.getByRole('button',{name:/Intensité du test/}).click();
+  await page.getByRole('slider',{name:'Intensité du test'}).press('Home');
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
+  await expect(page.locator('.toasts')).toContainText('Intensité à 0 %');
+  expect(await page.evaluate(()=>(window as any).effects)).toEqual([]);
+});
+
+test('la source native choisie reçoit les deux magnitudes sans actionneur WebView', async ({page}) => {
+  await settings(page,true);
+  await page.evaluate(()=>{(window as any).motorDevices=[{id:7,name:'Manette USB',is_connected:true}];});
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await page.getByRole('button',{name:/Manette dans les jeux/}).click();
+  await page.getByRole('button',{name:/Xbox virtuelle depuis Manette USB/}).click();
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
+  await expect(page.locator('.toasts')).toContainText('via moteur natif');
+  expect(await page.evaluate(()=>(window as any).motorPulse)).toEqual({source:7,strong:.3,weak:.3,duration:200});
 });

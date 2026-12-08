@@ -78,6 +78,7 @@ export const api = {
   openYoutube: (downloads=false)=>invoke<void>("open_youtube_tv",{downloads}),
   shutdownPC: () => invoke<void>("shutdown_pc"),
   emulatorPaths: () => invoke<Record<string, "unset" | "found" | "missing" | "unavailable">>("emulator_paths"),
+  rumbleNative: (source:number,strong:number,weak:number,duration:number)=>invoke<void>("rumble_native",{source,strong,weak,duration}),
   identifyNative: (source:number,gain:number)=>invoke<void>("identify_native",{source,gain}),
   openEmulatorSetup: (id:string)=>invoke<void>("open_emulator_setup",{id}),
   installEmulator: (id:string)=>invoke<string>("install_emulator",{id}),
@@ -215,7 +216,7 @@ export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const blocking = !["desktop_options", "emulator_paths", "get_running", "get_library", "get_native_gamepads", "rumble_controller", "controller_devices", "set_controller_led"].includes(command);
+  const blocking = !["desktop_options", "emulator_paths", "get_running", "get_library", "get_native_gamepads", "rumble_controller", "rumble_native", "controller_devices", "set_controller_led"].includes(command);
   if (blocking) idle.pending++;
   try { return await tauriInvoke<T>(command, args); }
   finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }

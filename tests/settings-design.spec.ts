@@ -193,7 +193,7 @@ test('navigation haptics use the host actuator, can be disabled and tolerate ref
   await page.keyboard.press('ArrowDown');
   expect(await page.evaluate(()=>(window as any).rumble)).toBeUndefined();
   await tap(page,13);
-  expect(await page.evaluate(()=>(window as any).rumble)).toEqual({kind:'dual-rumble',args:{duration:18,strongMagnitude:0,weakMagnitude:.15}});
+  expect(await page.evaluate(()=>(window as any).rumble)).toEqual({kind:'dual-rumble',args:{duration:60,strongMagnitude:.075,weakMagnitude:.15}});
   await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
   await page.getByRole('button',{name:'Matériel',exact:true}).click();
   await adjust(page,/Retour haptique des menus/,'0');

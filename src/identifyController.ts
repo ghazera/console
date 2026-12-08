@@ -3,7 +3,7 @@ import { sendControllerColor } from "./controllerColor";
 import { controllers, type Controller } from "./controllers";
 import { sourceFor } from "./gameControllerRoutes";
 import { inputPads } from "./inputPads";
-import { playRumble } from "./rumble";
+import { browserMotor, motorSource, playRumble } from "./rumble";
 
 export async function identifyController(c: Controller) {
   const pad = inputPads().find(
@@ -14,14 +14,14 @@ export async function identifyController(c: Controller) {
   let failure = "Aucun moteur ni barre lumineuse accessible.";
   if (c.config.vibration && gain > 0) {
     try {
-      if ((c.ledPath && c.ledRumble) || pad.vibrationActuator) {
+      if ((c.ledPath && c.ledRumble) || browserMotor(pad) || motorSource(c) !== undefined) {
         const result = await playRumble(
           c,
           pad,
           { duration: 420, strongMagnitude: gain, weakMagnitude: gain },
           true,
         );
-        if (result === "complete") return;
+        if (result.status === "complete") return;
         throw Error("Vibration interrompue.");
       }
       if (isTauri) {

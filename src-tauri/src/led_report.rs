@@ -40,11 +40,12 @@ pub fn supports(product: u16, _bluetooth: bool) -> bool {
 // HIDP output prefix 0xa2 is included in the Bluetooth CRC but not sent in the report.
 fn seal_bluetooth(report: &mut [u8]) {
     let mut crc = 0xffff_ffffu32;
-    for byte in std::iter::once(&0xa2).chain(report[..74].iter()) {
+    let payload_len = report.len() - 4;
+    for byte in std::iter::once(&0xa2).chain(report[..payload_len].iter()) {
         crc ^= *byte as u32;
         for _ in 0..8 { crc = (crc >> 1) ^ (0xedb8_8320 & (0u32.wrapping_sub(crc & 1))); }
     }
-    report[74..78].copy_from_slice(&(!crc).to_le_bytes());
+    report[payload_len..].copy_from_slice(&(!crc).to_le_bytes());
 }
 
 // Output report 0x31 shares the 47-byte common payload with USB, at byte 3.
@@ -81,4 +82,48 @@ pub fn rumble_report(product:u16, bluetooth:bool, strong:u8, weak:u8) -> Result<
     b[offset]=0x01; b[offset+3]=weak; b[offset+4]=strong;
     if bluetooth {seal_bluetooth(&mut b);}
     Ok(b)
+}
+
+// First-party DS4 revisions can expose both Bluetooth outputs. Use the long report
+// only if the descriptor declares its 333-byte payload (excluding the report ID).
+pub fn ds4_has_long_output(descriptor: &[u8]) -> bool {
+    let (mut id, mut size, mut count) = (0, 0u32, 0u32);
+    let mut saved = Vec::new();
+    let mut bits = 0u32;
+    let mut data = descriptor;
+    while let Some((&prefix, rest)) = data.split_first() {
+        if prefix == 0xfe {
+            let Some(tail) = rest.first().and_then(|len| rest.get(2 + *len as usize..)) else { return false };
+            data = tail;
+            continue;
+        }
+        let length = [0, 1, 2, 4][usize::from(prefix & 3)];
+        let Some((bytes, tail)) = rest.split_at_checked(length) else { return false };
+        data = tail;
+        let mut value = [0; 4];
+        value[..length].copy_from_slice(bytes);
+        let value = u32::from_le_bytes(value);
+        match prefix & 0xfc {
+            0x74 => size = value,
+            0x84 => id = value,
+            0x94 => count = value,
+            0xa4 => saved.push((id, size, count)),
+            0xb4 => {
+                let Some(state) = saved.pop() else { return false };
+                (id, size, count) = state;
+            }
+            0x90 if id == 0x15 => bits = bits.saturating_add(size.saturating_mul(count)),
+            _ => {}
+        }
+    }
+    bits == 333 * 8
+}
+
+pub fn ds4_long_rumble(strong: u8, weak: u8) -> Vec<u8> {
+    let mut report = vec![0; 334];
+    report[..5].copy_from_slice(&[0x15, 0xc0, 0xa0, 0x01, 0]);
+    report[6] = weak;
+    report[7] = strong;
+    seal_bluetooth(&mut report);
+    report
 }

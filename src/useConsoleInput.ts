@@ -1,6 +1,6 @@
 import { gameOwnsController } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
-import { playRumble } from "./rumble";
+import { browserMotor, motorSource, playRumble } from "./rumble";
 import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
@@ -81,12 +81,12 @@ export function useConsoleInput() {
         const pad = inputPads().find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
-        if (device?.config.vibration && intensity > 0 && (pad?.vibrationActuator || device.ledRumble) && now - lastHaptic >= 90) {
+        if (device?.config.vibration && intensity > 0 && (browserMotor(pad) || device.ledRumble || motorSource(device) !== undefined) && now - lastHaptic >= 90) {
           lastHaptic = now;
           try {
             void playRumble(device,pad,{
-              duration: action === "confirm" ? 35 : 18,
-              strongMagnitude: 0,
+              duration: action === "confirm" ? 90 : 60,
+              strongMagnitude: intensity / 200,
               weakMagnitude: intensity / 100,
             }).catch(() => {});
           } catch { /* Unsupported actuators leave navigation available. */ }

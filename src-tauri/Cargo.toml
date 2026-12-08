@@ -26,7 +26,8 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.12.5", features = [] }
 tauri-plugin-log = "2"
-gilrs = "0.11"
+# Skip idle motor writes that interrupt HID, WebView2 and game effects on Windows.
+gilrs = { git = "https://gitlab.com/gilrs-project/gilrs.git", rev = "5d30414d345fc9e823dc1a2879fe94561c944ec8" }
 walkdir = "2"
 rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots", "json"] }

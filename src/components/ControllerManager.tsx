@@ -3,7 +3,7 @@ import { identifyController } from "../identifyController";
 import { AvatarMark } from "./PlayerAvatar";
 import { avatarGradient } from "../avatars";
 import { inputPads } from "../inputPads";
-import { playRumble } from "../rumble";
+import { browserMotor, motorSource, playRumble } from "../rumble";
 import { setControllerColor } from "../controllerColor";
 import { useNativeDevices } from "../nativeControllers";
 import { ControllerLed } from "./ControllerLed";
@@ -69,7 +69,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
       setLive({
         axes: p ? [...p.axes] : [],
         buttons: p ? p.buttons.map((b) => b.value) : [],
-        rumble: !!p?.vibrationActuator,
+        rumble: !!browserMotor(p),
       });
     }, 50);
     return () => clearInterval(timer);
@@ -437,8 +437,14 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               {section === 3 && (
                 <>
                   <h3>Vibrations</h3>
-                  {(live.rumble || c.ledRumble) ? (
+                  {(live.rumble || c.ledRumble || motorSource(c) !== undefined) ? (
                     <>
+                      {live.rumble && c.ledRumble && (
+                        <SettingChoice label="Sortie de vibration des menus" value={c.config.rumbleDriver}
+                          options={[{ value: "auto", label: "HID en priorité" }, { value: "gamepad", label: "Gamepad en priorité" }]}
+                          note="Si le test se termine sans vibration, essayez l’autre sortie."
+                          onChange={rumbleDriver => update({ rumbleDriver })} />
+                      )}
                       {range("Retour haptique des menus", "navigationHaptics", 0, 50, 5, " %")}
                       {toggle(
                         "Vibrations",
@@ -481,8 +487,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                               }, true,
                             );
                             toast.show(
-                              result === "complete"
-                                ? "Commande terminée — confirmez physiquement la vibration."
+                              result.status === "complete"
+                                ? `Commande terminée via ${result.output}.`
                                 : "Vibration interrompue ou non disponible.",
                             );
                           } catch (error) {

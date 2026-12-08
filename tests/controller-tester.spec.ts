@@ -55,7 +55,7 @@ test('test mode captures physical navigation, raw axes and clicks without synthe
   await expect(page.locator('.test-buttons button').nth(6)).toHaveAttribute('data-seen','true');
   await dialog.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>(window as any).rumble?.[0])).toBe('dual-rumble');
-  await expect(page.getByText(/confirmez physiquement la sensation/)).toBeVisible();
+  await expect(page.getByText(/Commande de vibration terminée via Gamepad/)).toBeVisible();
   await expect(page.getByText(/Aucun test de mouvement n’est possible ici/)).toBeVisible();
   await input(page,[9]);
   await page.keyboard.press('Escape');

@@ -56,6 +56,47 @@ fn write(device: &hidapi::HidDevice, report: &[u8], bluetooth: bool) -> Result<(
         })
     }
 }
+// Motor commands use the interrupt endpoint first. A successful SET_REPORT on
+// the Bluetooth control channel alone is not evidence that the motors ran.
+#[cfg(windows)]
+struct RumbleOutput {
+    device: hidapi::HidDevice,
+    product: u16,
+    bluetooth: bool,
+    long_report: bool,
+}
+
+#[cfg(windows)]
+impl RumbleOutput {
+    fn open(path: &str) -> Result<Self, String> {
+        let (device, product, bluetooth) = open(path)?;
+        if !matches!(product, 0x05c4 | 0x09cc) {
+            return Err("Cette sortie de vibration nécessite une DualShock 4.".into());
+        }
+        let mut descriptor = [0; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
+        let long_report = bluetooth && device.get_report_descriptor(&mut descriptor)
+            .is_ok_and(|n| crate::led_report::ds4_has_long_output(&descriptor[..n]));
+        Ok(Self { device, product, bluetooth, long_report })
+    }
+
+    fn send(&mut self, strong: u8, weak: u8) -> Result<(), String> {
+        let interrupt = |packet: &[u8]| {
+            let written = self.device.write(packet).map_err(|e| e.to_string())?;
+            crate::led_report::check_write_count(packet.len(), written)
+        };
+        if self.long_report {
+            let long = crate::led_report::ds4_long_rumble(strong, weak);
+            if interrupt(&long).is_ok() { return Ok(()); }
+            self.long_report = false;
+        }
+        let packet = crate::led_report::rumble_report(self.product, self.bluetooth, strong, weak)?;
+        interrupt(&packet).or_else(|write_error| {
+            self.device.send_output_report(&packet).map_err(|control_error|
+                format!("Vibration HID refusée (écriture : {write_error}, contrôle : {control_error})."))
+        })
+    }
+}
+
 // Keep HID I/O off the 4 ms virtual input loop. Effects supersede one another.
 #[cfg(windows)]
 pub struct GameRumble {
@@ -66,8 +107,8 @@ pub struct GameRumble {
 #[cfg(windows)]
 impl GameRumble {
     pub fn open(path: &str, hardware: Option<(u16, u16)>) -> Result<Self, String> {
-        let (device, pid, bt) = open(path)?;
-        if !matches!(pid, 0x05c4 | 0x09cc) || hardware.is_some_and(|ids| ids != (0x054c, pid)) {
+        let mut output = RumbleOutput::open(path)?;
+        if hardware.is_some_and(|ids| ids != (0x054c, output.product)) {
             return Err("La sortie HID ne correspond pas à la DualShock 4 sélectionnée.".into());
         }
         let latest = std::sync::Arc::new(std::sync::Mutex::new([0, 0]));
@@ -75,23 +116,16 @@ impl GameRumble {
         let (wake, requests) = std::sync::mpsc::sync_channel(1);
         let (fail, errors) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let send = |[strong, weak]: [u8; 2]| {
-                write(
-                    &device,
-                    &crate::led_report::rumble_report(pid, bt, strong, weak)?,
-                    bt,
-                )
-            };
             while requests.recv().is_ok() {
                 let Ok(motors) = state.lock().map(|v| *v) else {
                     break;
                 };
-                if let Err(e) = send(motors) {
+                if let Err(e) = output.send(motors[0], motors[1]) {
                     let _ = fail.send(e);
                     break;
                 }
             }
-            let _ = send([0, 0]);
+            let _ = output.send(0, 0);
         });
         Ok(Self {
             latest,
@@ -284,14 +318,12 @@ pub async fn rumble_controller(
                 return Err("Une vibration est déjà en cours.".into());
             }
             let result = (|| {
-                let (device, product, bt) = open(&path)?;
-                let start = crate::led_report::rumble_report(product, bt, strong, weak)?;
-                let stop = crate::led_report::rumble_report(product, bt, 0, 0)?;
-                let started = write(&device, &start, bt);
+                let mut output = RumbleOutput::open(&path)?;
+                let started = output.send(strong, weak);
                 if started.is_ok() {
                     std::thread::sleep(std::time::Duration::from_millis(duration));
                 }
-                let stopped = write(&device, &stop, bt);
+                let stopped = output.send(0, 0);
                 started.and(stopped)
             })();
             if let Ok(mut guard) = busy.lock() {

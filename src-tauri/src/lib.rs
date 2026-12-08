@@ -81,6 +81,7 @@ pub fn run() {
             desktop::emulator_paths,
             gamepad::get_native_gamepads,
             gamepad::identify_native,
+            gamepad::rumble_native,
             controller_led::controller_devices,
             controller_led::led_devices,
             controller_led::set_controller_led,

@@ -127,6 +127,29 @@ fn sound_defaults_on_without_overriding_explicit_mute() {
     assert!(missing.settings.sound_enabled);
 }
 #[test]
+fn ds4_uses_long_bluetooth_rumble_only_for_the_declared_output() {
+    // ID 0x15 has 333 payload bytes. Input, feature and short output declarations do not qualify.
+    let mut descriptor = [0x85, 0x15, 0x75, 8, 0x96, 0x4d, 1, 0x91, 2];
+    assert!(led_report::ds4_has_long_output(&descriptor));
+    for tag in [0x81, 0xb1] {
+        descriptor[7] = tag;
+        assert!(!led_report::ds4_has_long_output(&descriptor));
+    }
+    descriptor[7] = 0x91;
+    descriptor[1] = 0x11;
+    assert!(!led_report::ds4_has_long_output(&descriptor));
+    assert!(!led_report::ds4_has_long_output(&descriptor[..5]));
+    let motor = led_report::ds4_long_rumble(128, 64);
+    assert_eq!(motor.len(), 334);
+    assert_eq!(&motor[..8], &[0x15, 0xc0, 0xa0, 1, 0, 0, 64, 128]);
+    assert!(motor[8..330].iter().all(|b| *b == 0));
+    assert_eq!(u32::from_le_bytes(motor[330..].try_into().unwrap()), 0x499fa59a);
+    let stop = led_report::ds4_long_rumble(0, 0);
+    assert_eq!(&stop[6..8], &[0, 0]);
+    assert_ne!(&stop[330..], &motor[330..]);
+}
+
+#[test]
 fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
     for pid in [0x05c4,0x09cc] {
         let b=led_report::light_report(pid,true,[12,34,56]).unwrap();

@@ -11,7 +11,14 @@ pub fn get_native_gamepads(devices: tauri::State<Devices>) -> Result<Vec<Gamepad
 }
 
 type PulseReply = std::sync::mpsc::Sender<Result<(), String>>;
-pub struct IdentifyBus(std::sync::mpsc::Sender<(u64, f32, PulseReply)>);
+pub struct IdentifyBus(std::sync::mpsc::Sender<(u64, MotorPulse, PulseReply)>);
+
+#[derive(Clone, Copy)]
+struct MotorPulse {
+    strong: f32,
+    weak: f32,
+    duration: u32,
+}
 
 #[tauri::command]
 pub async fn identify_native(
@@ -19,14 +26,25 @@ pub async fn identify_native(
     source: u64,
     gain: f32,
 ) -> Result<(), String> {
-    if !(0.0..=1.0).contains(&gain) {
+    rumble_native(bus, source, gain, 0.0, 420).await
+}
+
+#[tauri::command]
+pub async fn rumble_native(
+    bus: tauri::State<'_, IdentifyBus>,
+    source: u64,
+    strong: f32,
+    weak: f32,
+    duration: u32,
+) -> Result<(), String> {
+    if !(1..=1000).contains(&duration) || ![strong, weak].iter().all(|gain| (0.0..=1.0).contains(gain)) {
         return Err("Intensité invalide.".into());
     }
     let sender = bus.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let (reply, answer) = std::sync::mpsc::channel();
         sender
-            .send((source, gain, reply))
+            .send((source, MotorPulse { strong, weak, duration }, reply))
             .map_err(|_| "Lecture des manettes indisponible.")?;
         answer
             .recv_timeout(std::time::Duration::from_secs(2))
@@ -36,10 +54,10 @@ pub async fn identify_native(
     .map_err(|e| e.to_string())?
 }
 
-fn identify_effect(
+fn motor_effect(
     input: &mut Gilrs,
     id: GamepadId,
-    gain: f32,
+    pulse: MotorPulse,
 ) -> Result<gilrs::ff::Effect, String> {
     use gilrs::ff::{BaseEffect, BaseEffectType, EffectBuilder, Repeat, Ticks};
     let pad = input.gamepad(id);
@@ -48,11 +66,15 @@ fn identify_effect(
     }
     let effect = EffectBuilder::new()
         .gamepads(&[id])
-        .repeat(Repeat::For(Ticks::from_ms(420)))
+        .repeat(Repeat::For(Ticks::from_ms(pulse.duration)))
         .add_effect(BaseEffect {
             kind: BaseEffectType::Strong {
-                magnitude: (gain * 65535.) as u16,
+                magnitude: (pulse.strong * 65535.) as u16,
             },
+            ..Default::default()
+        })
+        .add_effect(BaseEffect {
+            kind: BaseEffectType::Weak { magnitude: (pulse.weak * 65535.) as u16 },
             ..Default::default()
         })
         .finish(input)
@@ -117,24 +139,24 @@ pub fn start(app: AppHandle) {
         loop {
             #[cfg(windows)]
             media_pointer.tick(&gilrs);
-            pulses.retain(|_, (end, _)| *end > std::time::Instant::now());
-            if let Ok((source, gain, reply)) = identify.try_recv() {
-                let result = id_map
-                    .iter()
-                    .find(|(_, n)| **n == source)
-                    .map(|(id, _)| *id)
-                    .ok_or("La manette est déconnectée.".to_owned())
-                    .and_then(|id| identify_effect(&mut gilrs, id, gain))
-                    .map(|effect| {
-                        pulses.insert(
-                            source,
-                            (
-                                std::time::Instant::now() + std::time::Duration::from_millis(450),
-                                effect,
-                            ),
-                        );
-                    });
-                let _ = reply.send(result);
+            pulses.retain(|_, (end, _, reply): &mut (_, gilrs::ff::Effect, PulseReply)| {
+                let active = *end > std::time::Instant::now();
+                if !active { let _ = reply.send(Ok(())); }
+                active
+            });
+            if let Ok((source, pulse, reply)) = identify.try_recv() {
+                let effect = id_map.iter().find(|(_, n)| **n == source)
+                    .map(|(id, _)| *id).ok_or("La manette est déconnectée.".to_owned())
+                    .and_then(|id| motor_effect(&mut gilrs, id, pulse));
+                match effect {
+                    Ok(effect) => {
+                        let end = std::time::Instant::now() + std::time::Duration::from_millis(u64::from(pulse.duration) + 50);
+                        if let Some((_, _, previous)) = pulses.insert(source, (end, effect, reply)) {
+                            let _ = previous.send(Err("Vibration interrompue.".into()));
+                        }
+                    }
+                    Err(message) => { let _ = reply.send(Err(message)); }
+                }
             }
             if let Ok(req) = requests.try_recv() {
                 #[cfg(windows)]
@@ -186,6 +208,7 @@ pub fn start(app: AppHandle) {
                         }
                         EventType::Disconnected => {
                             let gid = id_map.remove(&id).unwrap_or(0);
+                            if let Some((_, _, reply)) = pulses.remove(&gid) { let _ = reply.send(Err("Manette déconnectée.".into())); }
                             #[cfg(windows)]
                             outputs.disconnected(gid,next_id-1,|message| {let _ = app.emit("controller-output-error",message);});
                             if let Ok(mut map) = connected_clone.lock() {

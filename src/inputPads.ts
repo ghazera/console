@@ -4,7 +4,7 @@ export type InputPad = Pick<
   Gamepad,
   "id" | "index" | "connected" | "mapping" | "axes" | "buttons"
 > & {
-  vibrationActuator?: GamepadHapticActuator;
+  vibrationActuator?: GamepadHapticActuator & { effects?: readonly string[] };
 };
 const buttonNames = [
   "South",

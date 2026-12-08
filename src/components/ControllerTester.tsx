@@ -89,7 +89,7 @@ export function ControllerTester({ device, mappedButtons, onClose }: {device: Co
             const current = controllers.get().pads.find(c=>c.connected && c.index===device.index && c.name===device.name);
             if (!current || reconnect) return;
             const result=await playRumble(current,p,{duration:device.config.rumbleDuration,strongMagnitude:device.config.rumbleStrength/100,weakMagnitude:device.config.rumbleStrength/100},true);
-            toast.show(result==='complete' ? 'Commande de vibration terminée — confirmez physiquement la sensation.' : 'Vibration interrompue ou non disponible.');
+            toast.show(result.status==='complete' ? `Commande de vibration terminée via ${result.output}.` : 'Vibration interrompue ou non disponible.');
           } catch(e) { toast.error(`Vibration non disponible. ${String(e)}`); }
         }}>Tester les vibrations</button>
         <h3>Gyroscope / Sixaxis</h3>

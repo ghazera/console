@@ -13,6 +13,7 @@ import { launchGame } from "../gameActions";
 import { toast } from "../toast";
 import {
   IconPlay,
+  IconCheck,
   IconStop,
   IconSettings,
   IconStar,
@@ -110,7 +111,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   )}
                   {ctx.running.has(game.id) ? "Arrêter" : "Jouer"}
                 </button>
-                {isTauri && <button className="btn secondary" onClick={()=>setChecking(true)}>Vérifier ce jeu</button>}
+                {isTauri && <button className="btn secondary" onClick={()=>setChecking(true)}><IconCheck /> Vérifier ce jeu</button>}
                 <button
                   className={`btn secondary ${game.favorite ? "favorite-on" : ""}`}
                   aria-pressed={game.favorite}

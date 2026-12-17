@@ -1,0 +1,124 @@
+/* Keep the layout fixed. Only the shapes inside each icon move. */
+.brand .brand-mark { width: 1.65rem; height: 1.65rem; }
+.hero-players, .hero-playtime, .filter-chip, .shelf-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+}
+.hero-playtime { display: flex; }
+.hero-players svg, .hero-playtime svg { width: 1.2em; height: 1.2em; }
+.shelf-label { gap: .62rem; }
+.shelf-label h2 { margin: 0; }
+.shelf-label svg { width: 1.15rem; height: 1.15rem; color: var(--accent); }
+.shelf-label:has(.favorite-star) svg { color: #f4d686; }
+.shelf .section-heading { align-items: center; }
+.shelf-count {
+  padding: .18rem .48rem;
+  font-size: .68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: #e5f8ee0c;
+  box-shadow: inset 0 0 0 1px #e5f8ee1c;
+  border-radius: 2rem;
+  color: var(--text-dim);
+}
+.shelf:focus-within .text-button svg { color: var(--accent); }
+.filter-chip svg { width: 1.15em; height: 1.15em; }
+.filters { min-width: 0; }
+@media (min-width: 761px) and (max-width: 1120px) {
+  .filters { flex-wrap: wrap; }
+  .sort-button { flex-shrink: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-effects="on"][data-motion="system"] {
+    /* The gamepad moves DOM focus even when :focus-visible doesn't match. */
+    & :is(button:focus, button:hover, button[aria-current="page"],
+          .settings-section-heading, .shelf:focus-within .shelf-label, .hero-players) {
+      & :is(.icon-arrow, .icon-sort, .icon-grid, .icon-plus, .icon-key, .icon-gear) { overflow: visible; }
+      & .brand-mark path { animation: mark-build .5s var(--ease); }
+      & .brand-mark path:nth-child(2) { animation-delay: 55ms; }
+      & .brand-mark path:last-child { animation-delay: 110ms; }
+      & .home-roof { animation: roof-lift .5s var(--ease); }
+      & .home-door { transform-origin: 50% 80%; animation: door-open .55s var(--ease); }
+      & .icon-plus path { transform-origin: center; animation: plus-lock .48s var(--ease); }
+      & .icon-plus path + path { animation-delay: 70ms; }
+      & .icon-gear path { transform-origin: center; animation: gear-engage .7s var(--ease); }
+      & .icon-gear circle, & .chip-core, & .icon-stop rect {
+        transform-origin: center;
+        animation: core-beat .5s var(--ease);
+      }
+      & .book-spine { transform-box: fill-box; transform-origin: 50% 100%; animation: book-fan .65s ease-in-out; }
+      & .book-spine.middle { animation-delay: 55ms; }
+      & .book-spine.last { animation-delay: 110ms; }
+      & .pad-thumb { animation: thumb-roll .65s ease-in-out; }
+      & .pad-thumb.right { animation-direction: reverse; }
+      & .pad-keys { animation: key-tap .28s ease 2; }
+      & .icon-party circle { animation: icon-nod .48s var(--ease); }
+      & .icon-party circle:last-of-type { animation-delay: .1s; }
+      & .icon-chip path { animation: pins-connect .5s var(--ease); transform-origin: center; }
+      & .icon-key { transform-origin: 33% 63%; animation: key-turn .55s var(--ease); }
+      & .icon-info path:first-of-type, & .icon-shift path { animation: icon-nod .48s var(--ease); }
+      & .icon-info path:last-of-type { animation: stem-rise .5s var(--ease); transform-origin: 50% 70%; }
+      & .icon-arrow path { animation: diagonal-jump .44s var(--ease); }
+      & .icon-down path { animation: icon-step .46s var(--ease); }
+      & .icon-down path + path { animation-delay: 85ms; }
+      & .icon-sort path:first-child { animation: icon-step .48s var(--ease); }
+      & .icon-sort path:last-child { animation: icon-nod .48s var(--ease); }
+      & .icon-close path { transform-origin: center; animation: close-cross .48s var(--ease); }
+      & .icon-close path + path { animation-delay: 65ms; }
+      & .icon-erase path + path, & .icon-back path { animation: rewind-step .46s var(--ease); }
+      & .icon-monitor path:last-child { animation: monitor-scan .58s var(--ease); }
+      & .icon-cartridge { animation: cartridge-slot .52s var(--ease); }
+      & .icon-check path + path { stroke-dasharray: 1; animation: check-draw .48s var(--ease); }
+      & .icon-apps rect, & .icon-sparkle path {
+        transform-origin: center;
+        transform-box: fill-box;
+        animation: core-beat .42s var(--ease);
+      }
+      & .icon-apps rect:nth-child(2), & .icon-sparkle path + path { animation-delay: .06s; }
+      & .icon-apps rect:nth-child(3) { animation-delay: .12s; }
+      & .icon-apps rect:nth-child(4) { animation-delay: .18s; }
+      & .icon-trash path:nth-child(-n+2) { transform-origin: 18% 29%; animation: lid-open .5s var(--ease); }
+      & .icon-image circle { animation: icon-nod .5s var(--ease); }
+      & .icon-refresh { animation: gear-engage .6s var(--ease); }
+      & .favorite-star { transform-origin: center; animation: favorite-engage .52s ease-out; }
+    }
+    & :is(button:hover, button:focus, .hero-playtime) .icon-clock path {
+      transform-origin: center;
+      animation: clock-tick .7s var(--ease);
+    }
+    & .card-slot:is(:hover, :focus) .fav-badge::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 1px solid currentColor;
+      animation: star-ring .56s ease-out both;
+      pointer-events: none;
+    }
+  }
+}
+
+@keyframes mark-build {
+  30% { transform: translate(-2px, 3px); opacity: .44; }
+  65% { transform: translate(1px, -2px); }
+}
+@keyframes roof-lift { 35% { transform: translateY(-2px); } 65% { transform: translateY(1px); } }
+@keyframes door-open { 35% { transform: scaleY(.18); } 68% { transform: scaleY(1.2); } }
+@keyframes plus-lock { 50% { transform: rotate(100deg) scale(.75); } to { transform: rotate(180deg); } }
+@keyframes core-beat { 32% { transform: scale(.52); } 65% { transform: scale(1.16); } }
+@keyframes pins-connect { 40% { transform: scale(.68); opacity: .45; } }
+@keyframes key-turn { 38% { transform: rotate(-24deg); } 70% { transform: rotate(6deg); } }
+@keyframes icon-nod { 38% { transform: translateY(-3px); } 70% { transform: translateY(1px); } }
+@keyframes icon-step { 38% { transform: translateY(3px); } 70% { transform: translateY(-1px); } }
+@keyframes stem-rise { 30% { transform: scaleY(.5); } 64% { transform: scaleY(1.18); } }
+@keyframes diagonal-jump { 30% { transform: translate(-2px, 2px); } 65% { transform: translate(3px, -3px); } }
+@keyframes close-cross { 42% { transform: rotate(100deg) scale(.7); } to { transform: rotate(180deg); } }
+@keyframes rewind-step { 40% { transform: translateX(-3px); } 70% { transform: translateX(1px); } }
+@keyframes monitor-scan { 42% { transform: translateY(-5px); opacity: 1; } }
+@keyframes cartridge-slot { 35% { transform: translateY(-2px); } 65% { transform: translateY(1px) scaleY(.95); } }
+@keyframes check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lid-open { 45% { transform: rotate(-12deg); } }
+@keyframes clock-tick { from { transform: rotate(-125deg); } 70% { transform: rotate(10deg); } }
+@keyframes star-ring { from { opacity: .9; transform: scale(.75); } to { opacity: 0; transform: scale(1.55); } }

@@ -1,18 +1,22 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
 import { CinematicArt } from "../components/Artwork";
 import { preloadArtwork } from "../artworkCache";
 import { formatPlaytime } from "../cover";
-import { IconGrid, IconPlay, IconInfo, IconStop, IconArrow } from "../icons";
+import { IconGrid, IconPlay, IconInfo, IconStop, IconArrow, IconStar, IconDown, IconClock, IconUsers } from "../icons";
 import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
 
 export function Home({ ctx }: { ctx: AppCtx }) {
+  const collectionStart = useRef<HTMLButtonElement>(null);
   const {focusGame, clearFocusGame, games: gameList} = ctx;
   useEffect(() => {
     if (!focusGame) return;
-    const card = document.querySelector<HTMLElement>(`[data-nav-id="recent-${CSS.escape(focusGame)}"]`);
+    const target = CSS.escape(focusGame);
+    const card = document.querySelector<HTMLElement>(
+      `[data-nav-id="favorites-${target}"], [data-nav-id="recent-${target}"]`,
+    );
     if (!card) return;
     // The outgoing session dialog restores its opener in a microtask.
     const frame = requestAnimationFrame(() => {
@@ -27,28 +31,27 @@ export function Home({ ctx }: { ctx: AppCtx }) {
         .sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0)),
     [ctx.games],
   );
+  const favorites = useMemo(() => ordered.filter(g => g.favorite), [ordered]);
   const [selected, setSelected] = useState(() =>
     sessionStorage.getItem("homeconsole.home.focus"),
   );
   const active =
-    ctx.games.find((g) => g.id === selected) ?? ordered[0];
+    ctx.games.find((g) => g.id === selected) ?? favorites[0] ?? ordered[0];
   useEffect(() => {
     const seed = Array.from(active?.title ?? "HomeConsole").reduce((n, c) => n + c.charCodeAt(0), 0);
     // Keep a coherent blue/teal palette; game selection changes its temperature gently.
     window.dispatchEvent(new CustomEvent("homeconsole:ambience", { detail: 165 + seed % 65 }));
   }, [active?.id, active?.title]);
   const shelves = [
-    {
-      id: "recent",
-      title: "Mes jeux",
-      games: ordered,
-    },
-    {
-      id: "favorites",
-      title: "Favoris",
-      games: ctx.games.filter((g) => g.favorite),
-    },
-  ];
+    { id: "favorites", title: "Favoris", games: favorites, icon: IconStar },
+    { id: "recent", title: "Mes jeux", games: ordered, icon: IconGrid },
+  ].filter(s => s.games.length);
+  const cardId = (row: number, column: number) => {
+    const shelf = shelves[row];
+    if (!shelf) return undefined;
+    const game = shelf.games[Math.min(column, shelf.games.length - 1)];
+    return `${shelf.id}-${game.id}`;
+  };
   useEffect(() => {
     if (!active) return;
     const index = ordered.findIndex((g) => g.id === active.id);
@@ -126,8 +129,8 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                     {active.kind === "native" ? "PC" : "RÉTRO"}
                   </span>
                   <span>{active.genres.slice(0, 2).join(" · ")}</span>
-                  <span>
-                    {active.players} joueur{active.players > 1 ? "s" : ""}
+                  <span className="hero-players">
+                    <IconUsers size={17} /> {active.players} joueur{active.players > 1 ? "s" : ""}
                   </span>
                 </div>
                 <p className="hero-description">{active.description || ""}</p>
@@ -136,7 +139,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="btn-play"
                   data-nav-id="hero-play"
-                  data-down={`recent-${shelves[0].games[0]?.id}`}
+                  data-down={cardId(0, 0)}
                   onClick={() => launchGame(active, ctx)}
                 >
                   {ctx.running.has(active.id) ? (
@@ -153,13 +156,14 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="btn secondary"
                   data-nav-id="hero-detail"
-                  data-down={`recent-${shelves[0].games[0]?.id}`}
+                  data-down={cardId(0, 0)}
                   onClick={() => ctx.openGame(active.id)}
                 >
                   <IconInfo size={20} /> Détails
                 </button>
               </div>
               <p className="hero-playtime">
+                {active.playtime_secs > 0 && <IconClock size={16} />}
                 {formatPlaytime(active.playtime_secs) || ""}
               </p>
             </div>
@@ -174,63 +178,59 @@ export function Home({ ctx }: { ctx: AppCtx }) {
             </div>
           </section>
           <div className="home-shelves" data-scroll>
-            {shelves.map((shelf) => (
-              <section className="shelf" key={shelf.id}>
+            {shelves.map((shelf, row) => (
+              <section className="shelf" key={shelf.id} aria-label={shelf.title}>
                 <div className="section-heading">
-                  <div>
+                  <div className="shelf-label">
+                    <shelf.icon size={22} />
                     <h2>{shelf.title}</h2>
+                    <span className="shelf-count">{shelf.games.length}</span>
                   </div>
-                  <button
-                    className="text-button"
-                    onClick={() => ctx.setPage("library")}
-                  >
-                    Tout voir <IconArrow size={18} />
-                  </button>
+                  {shelf.id === "favorites" ? (
+                    <button className="text-button" data-nav-id="jump-collection"
+                      data-up="hero-detail" data-down={cardId(row + 1, 0)}
+                      data-left={cardId(row, shelf.games.length - 1)}
+                      onClick={() => collectionStart.current?.focus({preventScroll: true})}>
+                      Mes jeux <IconDown size={18} />
+                    </button>
+                  ) : (
+                    <button className="text-button" data-nav-id="open-library"
+                      data-down={cardId(row, 0)} onClick={() => ctx.setPage("library")}>
+                      Tout voir <IconArrow size={18} />
+                    </button>
+                  )}
                 </div>
-                {shelf.games.length ? (
-                  <div className="shelf-track">
-                    {shelf.games.map((g, index) => (
-                      <button
-                        key={g.id}
-                        className="card-slot"
-                        data-selected={active.id === g.id}
-                        data-up={
-                          shelf.id === "recent"
-                            ? "hero-play"
-                            : `recent-${shelves[0].games[Math.min(index, shelves[0].games.length - 1)]?.id}`
-                        }
-                        data-down={
-                          shelf.id === "recent" && shelves[1].games.length
-                            ? `favorites-${shelves[1].games[Math.min(index, shelves[1].games.length - 1)].id}`
-                            : undefined
-                        }
-                        data-nav-id={`${shelf.id}-${g.id}`}
-                        data-nav-initial={
-                          (shelf.id === "recent" &&
-                            shelf.games[0]?.id === g.id) ||
-                          undefined
-                        }
-                        onFocus={() => choose(g.id)}
-                        onClick={() => ctx.openGame(g.id)}
-                        aria-label={`Ouvrir ${g.title}`}
-                      >
-                        <GameCard game={g} running={ctx.running.has(g.id)} />
-                      </button>
-                    ))}
-                    {shelf.id === "recent" && (
-                      <button
-                        className="library-tile"
-                        onClick={() => ctx.setPage("library")}
-                      >
-                        <IconGrid size={34} />
-                        <strong>Bibliothèque</strong>
-                        <span>{ctx.games.length} jeux</span>
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="empty-inline">Aucun favori.</div>
-                )}
+                <div className="shelf-track">
+                  {shelf.games.map((g, index) => (
+                    <button
+                      key={g.id}
+                      className="card-slot"
+                      data-selected={active.id === g.id}
+                      ref={shelf.id === "recent" && index === 0 ? collectionStart : undefined}
+                      data-up={row === 0 ? "hero-play" : cardId(row - 1, index)}
+                      data-down={cardId(row + 1, index)}
+                      data-right={shelf.id === "favorites" && index === shelf.games.length - 1 ? "jump-collection" : undefined}
+                      data-nav-id={cardId(row, index)}
+                      data-nav-initial={(row === 0 && index === 0) || undefined}
+                      onFocus={() => choose(g.id)}
+                      onClick={() => ctx.openGame(g.id)}
+                      aria-label={`Ouvrir ${g.title}`}
+                    >
+                      <GameCard game={g} running={ctx.running.has(g.id)} />
+                    </button>
+                  ))}
+                  {shelf.id === "recent" && (
+                    <button
+                      className="library-tile"
+                      data-up="open-library"
+                      onClick={() => ctx.setPage("library")}
+                    >
+                      <IconGrid size={34} />
+                      <strong>Bibliothèque</strong>
+                      <span>{ctx.games.length} jeux</span>
+                    </button>
+                  )}
+                </div>
               </section>
             ))}
           </div>

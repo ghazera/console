@@ -134,9 +134,9 @@ test("controller only: profiles, shelf, tabs, grid, game options and quick guide
   await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await button(page, 0, 500); // held confirmation must not reopen or activate a game after the modal closes
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
   await button(page, 15);
-  await expect(page.locator('[data-nav-id="recent-demo-1"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-2"]')).toBeFocused();
   await button(page, 5);
   await expect(page.locator('[data-focus-scope="library"]')).toBeVisible();
   // Head controls precede the grid; use focus movement until the grid is reached.
@@ -225,6 +225,8 @@ test("analog deadzone, controlled repeat, focus trap and cancellation", async ({
 }) => {
   await bootGamepad(page);
   await enter(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   const original = await page.locator(":focus").getAttribute("data-nav-id");
   await page.evaluate(() => {
     (window as any).testPad.axes[0] = 0.2;

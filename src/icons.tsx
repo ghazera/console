@@ -37,7 +37,7 @@ export const IconPlay = (p: IconProps) => (
 );
 
 export const IconStop = (p: IconProps) => (
-  <I {...p} fill="currentColor" stroke="none">
+  <I {...p} className={`icon-stop ${p.className ?? ""}`} fill="currentColor" stroke="none">
     <rect x="5" y="5" width="14" height="14" rx="2.5" />
   </I>
 );
@@ -55,14 +55,14 @@ export const IconStarOff = (p: IconProps) => (
 );
 
 export const IconRefresh = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-refresh ${p.className ?? ""}`}>
     <path d="M21 12a9 9 0 1 1-2.6-6.4" />
     <path d="M21 3v6h-6" />
   </I>
 );
 
 export const IconImage = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-image ${p.className ?? ""}`}>
     <rect x="3" y="4" width="18" height="16" rx="3" />
     <circle cx="9" cy="10" r="1.6" />
     <path d="M21 16l-5-5L7 20" />
@@ -70,7 +70,7 @@ export const IconImage = (p: IconProps) => (
 );
 
 export const IconTrash = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-trash ${p.className ?? ""}`}>
     <path d="M4 7h16" />
     <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
     <path d="M6 7l1 13a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1l1-14" />
@@ -106,7 +106,8 @@ export const IconFolder = (p: IconProps) => (
 
 export const IconPlus = (p: IconProps) => (
   <I {...p} className={`icon-plus ${p.className ?? ""}`}>
-    <path d="M12 5v14M5 12h14" />
+    <path d="M12 4v16" />
+    <path d="M4 12h16" />
   </I>
 );
 
@@ -152,19 +153,21 @@ export function Glyph({
   );
 }
 export const IconArrow = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-arrow ${p.className ?? ""}`}>
     <path d="M6 18 18 6M6 6h12v12" />
   </I>
 );
 export const IconBack = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-back ${p.className ?? ""}`}>
     <path d="m10 5-7 7 7 7M3 12h18" />
   </I>
 );
 
 export const IconHome = (p: IconProps) => (
   <I {...p} className={`icon-home ${p.className ?? ""}`}>
-    <path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2h-4v-6h-4v6H6a2 2 0 0 1-2-2v-8z" />
+    <path className="home-base" d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9" />
+    <path className="home-roof" d="m2 12 9-8a1.5 1.5 0 0 1 2 0l9 8" />
+    <path className="home-door" d="M10 19v-5h4v5" />
   </I>
 );
 
@@ -194,6 +197,7 @@ export const IconKey = (p: IconProps) => (
 export const IconChip = (p: IconProps) => (
   <I {...p} className={`icon-chip ${p.className ?? ""}`}>
     <rect x="6" y="6" width="12" height="12" rx="2" />
+    <rect className="chip-core" x="9.5" y="9.5" width="5" height="5" rx=".8" fill="currentColor" stroke="none" />
     <path d="M9 1v5M15 1v5M9 18v5M15 18v5M1 9h5M1 15h5M18 9h5M18 15h5" />
   </I>
 );
@@ -201,35 +205,83 @@ export const IconChip = (p: IconProps) => (
 export const IconInfo = (p: IconProps) => (
   <I {...p} className={`icon-info ${p.className ?? ""}`}>
     <circle cx="12" cy="12" r="9" />
-    <path d="M12 8h.01M12 12v5" />
+    <path d="M12 8h.01" />
+    <path d="M11 12h1v5h1" />
   </I>
 );
 
 export const IconSparkle = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-sparkle ${p.className ?? ""}`}>
     <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
     <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
   </I>
 );
 
 export const IconClose = (p: IconProps) => (
-  <I {...p}>
-    <path d="m6 6 12 12M18 6 6 18" />
+  <I {...p} className={`icon-close ${p.className ?? ""}`}>
+    <path d="m6 6 12 12" />
+    <path d="M18 6 6 18" />
   </I>
 );
 export const IconSort = (p: IconProps) => (
-  <I {...p}>
-    <path d="M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4" />
+  <I {...p} className={`icon-sort ${p.className ?? ""}`}>
+    <path d="M7 3v18m-4-4 4 4 4-4" />
+    <path d="M17 21V3m-4 4 4-4 4 4" />
   </I>
 );
 export const IconErase = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-erase ${p.className ?? ""}`}>
     <path d="M9 5h12v14H9l-7-7Z" />
     <path d="m12 9 6 6m0-6-6 6" />
   </I>
 );
 export const IconShift = (p: IconProps) => (
-  <I {...p}>
+  <I {...p} className={`icon-shift ${p.className ?? ""}`}>
     <path d="m12 3 9 9h-5v8H8v-8H3Z" />
+  </I>
+);
+
+export const IconDown = (p: IconProps) => (
+  <I {...p} className={`icon-down ${p.className ?? ""}`}>
+    <path d="M5 6l7 6 7-6" opacity=".55" />
+    <path d="M5 12l7 6 7-6" />
+  </I>
+);
+
+export const IconClock = (p: IconProps) => (
+  <I {...p} className={`icon-clock ${p.className ?? ""}`}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 6.5V12l4 2" />
+  </I>
+);
+
+export const IconMonitor = (p: IconProps) => (
+  <I {...p} className={`icon-monitor ${p.className ?? ""}`}>
+    <rect x="2" y="4" width="20" height="13" rx="2" />
+    <path d="M12 17v3M8 20h8" />
+    <path d="M6 13h12" strokeWidth="1.5" opacity=".65" />
+  </I>
+);
+
+export const IconCartridge = (p: IconProps) => (
+  <I {...p} className={`icon-cartridge ${p.className ?? ""}`}>
+    <path d="M4 3h13l3 3v12H4Z" />
+    <path d="M8 3v6h8V3" />
+    <path d="M7 18v3h10v-3M10 18v3m4-3v3" strokeWidth="1.6" />
+  </I>
+);
+
+export const IconApps = (p: IconProps) => (
+  <I {...p} className={`icon-apps ${p.className ?? ""}`}>
+    {[3, 14].flatMap(y => [3, 14].map(x =>
+      <rect key={x + "-" + y} x={x} y={y} width="7" height="7" rx="1.8" />
+    ))}
+  </I>
+);
+
+export const IconCheck = (p: IconProps) => (
+  <I {...p} className={`icon-check ${p.className ?? ""}`}>
+    <path d="M12 2 3.5 5.5V11c0 5 4.5 9 8.5 11 4-2 8.5-6 8.5-11V5.5Z" />
+    <path d="m8 12 2.5 2.5 5.5-6" pathLength="1" />
   </I>
 );

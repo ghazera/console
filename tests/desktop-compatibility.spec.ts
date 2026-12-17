@@ -36,7 +36,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("tous les jeux à l’accueil, puis jeux avant les applications", async ({ page }) => {
-  const games = page.locator(".shelf").filter({hasText:"Mes jeux"}).locator(".card-slot");
+  await expect(page.locator(".shelf h2")).toHaveText(["Favoris", "Mes jeux"]);
+  const games = page.getByRole("region", {name:"Mes jeux", exact:true}).locator(".card-slot");
   await expect(games).toHaveCount(fixtureLibrary.games.length);
   await expect(games.first()).toHaveAttribute("data-nav-id", "recent-demo-0");
   await page.getByRole("button", {name:"Bibliothèque",exact:true}).click();

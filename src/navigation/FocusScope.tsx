@@ -148,9 +148,7 @@ export function FocusScope({
       attributes: true,
       attributeFilter: ["disabled", "hidden"],
     });
-    const focus = (e: FocusEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.dataset.navId) memory.set(id, el.dataset.navId);
+    const reveal = (el: HTMLElement) => {
       const hero = el.closest<HTMLElement>(".hero-stage");
       if (hero) {
         hero.scrollIntoView({ block: "start", behavior: "instant" });
@@ -167,6 +165,16 @@ export function FocusScope({
         behavior: "instant",
       });
     };
+    const focus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.dataset.navId) memory.set(id, el.dataset.navId);
+      reveal(el);
+    };
+    // Fullscreen changes can hide a selected cover without moving focus.
+    const revealShelf = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLElement && root.contains(el) && el.closest(".shelf")) reveal(el);
+    };
     const tab = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || activeScope() !== scope) return;
       const nodes = targets(root, !modal),
@@ -174,12 +182,14 @@ export function FocusScope({
       e.preventDefault();
       nodes[(i + (e.shiftKey ? -1 : 1) + nodes.length) % nodes.length]?.focus();
     };
+    if (id === "home") window.addEventListener("resize", revealShelf);
     root.addEventListener("focusin", focus);
     document.addEventListener("keydown", tab);
     restore();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(restoreFrame);
+      if (id === "home") window.removeEventListener("resize", revealShelf);
       root.removeEventListener("focusin", focus);
       document.removeEventListener("keydown", tab);
       scopes.splice(scopes.indexOf(scope), 1);

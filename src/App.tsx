@@ -22,6 +22,7 @@ import {
   IconArrow,
   IconGamepad,
   IconHome,
+  IconUsers,
   IconGrid,
   IconSettings,
   IconPlus,
@@ -469,7 +470,11 @@ export default function App() {
           onClick={() => setQuick(true)}
           aria-label="Ouvrir le menu rapide"
         >
-          <span className="brand-mark">◢</span>
+          <svg className="brand-mark" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+            <path d="M2 23 14 4h5L7 23Z" />
+            <path d="M10 23 22 4h4L14 23Z" opacity=".8" />
+            <path d="M17 23 25 10v13Z" />
+          </svg>
           <span>
             home<span className="brand-light">console</span>
           </span>
@@ -673,7 +678,7 @@ export default function App() {
                 openProfileSelect();
               }}
             >
-              Changer de profil <IconArrow size={18} />
+              <span><IconUsers /> Changer de profil</span><IconArrow size={18} />
             </button>
             {completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
               <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>

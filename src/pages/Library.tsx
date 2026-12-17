@@ -2,14 +2,23 @@ import { streamingServices } from "../streamingServices";
 import { StreamingTile } from "../components/StreamingTile";
 import { YouTubeTV } from "../components/YouTubeTV";
 import { api, isTauri } from "../api";
-import { IconPlus, IconSort } from "../icons";
+import { IconPlus, IconSort, IconGrid, IconStar, IconClock, IconMonitor, IconCartridge, IconApps } from "../icons";
 import { useEffect, useMemo, useState } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
 import { FocusScope } from "../navigation/FocusScope";
 import { OskField } from "../OskField";
 import { usePreferences } from "../preferences";
-const FILTERS = ["Tous les jeux", "Favoris", "Récents", "PC", "Émulés"];
+
+const FILTERS = [
+  { label: "Tous les jeux", icon: IconGrid },
+  { label: "Favoris", icon: IconStar },
+  { label: "Récents", icon: IconClock },
+  { label: "PC", icon: IconMonitor },
+  { label: "Émulés", icon: IconCartridge },
+];
+const APPS_FILTER = { label: "Applications", icon: IconApps };
+
 export function Library({
   ctx,
   mediaBusy,
@@ -117,10 +126,10 @@ export function Library({
       </div>
       <div className="library-toolbar">
         <div className="filters">
-          {(mediaSupported ? [...FILTERS, "Applications"] : FILTERS).map(
-            (f, i) => (
+          {(mediaSupported ? [...FILTERS, APPS_FILTER] : FILTERS).map(
+            ({ label, icon: FilterIcon }, i) => (
               <button
-                key={f}
+                key={label}
                 data-nav-initial={i === 0 || undefined}
                 data-nav-id={`filter-${i}`}
                 data-down="library-search"
@@ -128,7 +137,8 @@ export function Library({
                 aria-pressed={i === filter}
                 onClick={() => setFilter(i)}
               >
-                {mediaSupported && i === 0 ? "Tout" : f}
+                <FilterIcon />
+                {mediaSupported && i === 0 ? "Tout" : label}
               </button>
             ),
           )}

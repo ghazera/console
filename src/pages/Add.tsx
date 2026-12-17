@@ -5,7 +5,7 @@ import type { EmulatorProfile, Game, ScannedItem } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
 import { isTauri } from "../api";
 import { toast } from "../toast";
-import { IconFolder, IconPlus } from "../icons";
+import { IconFolder, IconMonitor, IconCartridge, IconGrid } from "../icons";
 
 function newId(): string {
   return `${Date.now().toString(16)}${Math.floor(Math.random() * 1e6).toString(16)}`;
@@ -164,12 +164,12 @@ export function Add({ ctx }: { ctx: AppCtx }) {
             addManual().catch(() => toast.error("Impossible d’ajouter le jeu."))
           }
         >
-          <IconPlus size={15} /> Ajouter un exe
+          <IconMonitor /> Ajouter un exe
         </button>
         <button className="btn" onClick={()=>addManual(true).catch(()=>toast.error("Impossible d’ajouter la ROM."))}>
-          <IconPlus size={15} /> Ajouter une ROM
+          <IconCartridge /> Ajouter une ROM
         </button>
-        {isTauri && <button className="btn" onClick={()=>void scanSteam()}>Jeux Steam installés</button>}
+        {isTauri && <button className="btn" onClick={()=>void scanSteam()}><IconGrid /> Jeux Steam installés</button>}
         {folder && (
           <span className="row-sub" title={folder}>
             {folder}

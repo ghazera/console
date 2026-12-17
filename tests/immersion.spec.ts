@@ -4,7 +4,7 @@ async function enter(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /Slyker/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
 }
 
 for (const [width, height] of [
@@ -43,7 +43,7 @@ for (const [width, height] of [
       .boundingBox();
     expect(heading!.y).toBeGreaterThanOrEqual(rect.scrollTop);
     await page.keyboard.press("ArrowDown");
-    await expect(page.locator('[data-nav-id^="favorites-"]:focus')).toHaveCount(
+    await expect(page.locator('[data-nav-id^="recent-"]:focus')).toHaveCount(
       1,
     );
     rect = await bounds();
@@ -53,7 +53,7 @@ for (const [width, height] of [
     await expect(page.locator(".detail-title")).toBeVisible();
     // Return while the new screen's entrance is still animating.
     await page.keyboard.press("Escape");
-    await expect(page.locator('[data-nav-id^="favorites-"]:focus')).toHaveCount(
+    await expect(page.locator('[data-nav-id^="recent-"]:focus')).toHaveCount(
       1,
     );
     rect = await bounds();
@@ -96,7 +96,9 @@ test("late image responses cannot overwrite rapid selection; missing art returns
     });
   });
   await page.reload();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused({timeout:12000});
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused({timeout:12000});
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   const art = page.locator(".hero-stage .cinematic-art");
   await expect(art).toHaveAttribute("data-art-ready", "true");
   const actionsY = await page
@@ -145,5 +147,5 @@ test("reduced motion skips visual departures and keeps immediate modal navigatio
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".departure")).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator('[data-nav-id="recent-demo-1"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-2"]')).toBeFocused();
 });

@@ -84,14 +84,14 @@ test("every rendered control has a directional path across screens, settings and
   await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await audit(page, ".profile-modal .modal-panel", false);
   await page.getByRole("button", { name: /Slyker/ }).click();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
   await page.evaluate(() => {
     const lib = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
     lib.games[0].trailer = "/__trailer.webm";
     localStorage.setItem("homeconsole.library.v1", JSON.stringify(lib));
   });
   await page.reload();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused({timeout:12000});
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused({timeout:12000});
   await audit(page, '[data-focus-scope="home"]');
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
   await audit(page, '[data-focus-scope="library"]');

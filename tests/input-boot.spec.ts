@@ -43,7 +43,7 @@ async function enter(page: Page) {
   await page.goto("/");
   await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
 }
 async function tabTo(page: Page, label: string | RegExp) {
   const dialog = page.getByRole("dialog").last();
@@ -126,7 +126,7 @@ for (const name of [
     await page.goto("/");
     await expect(page.locator(".profile-card").first()).toBeFocused({timeout:12000});
     await tap(page, 0);
-    await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+    await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
     await tap(page, 5); // Library.
     await expect(page.locator('[data-nav-id="filter-0"]')).toBeFocused();
     await tap(page, 13);
@@ -256,7 +256,7 @@ test("boot completes without skipping, replay follows sound settings, and suspen
   });
   const afterIntro = await page.evaluate(() => (window as any).audioStarts);
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
   expect(
     (await page.evaluate(() => (window as any).audioStarts)) - afterIntro,
   ).toBe(0);
@@ -331,7 +331,7 @@ test("trailer playback, seeking and volume are usable from the keyboard", async 
     );
   });
   await page.reload();
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused({timeout:12000});
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused({timeout:12000});
   await page.keyboard.press("Enter");
   await tabTo(page, "Lire la bande-annonce");
   await page.keyboard.press("Enter");
@@ -357,7 +357,7 @@ test("trailer playback, seeking and volume are usable from the keyboard", async 
   await page.keyboard.press("Enter");
   expect(await video.evaluate(el => el.volume)).toBe(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
 });
 
 test("boot signature renders finite audio with headroom and a silent tail", async ({

@@ -16,7 +16,7 @@ await expect(page.getByRole('progressbar',{name:'Préparation de la console'})).
 await page.screenshot({path:'docs/media/boot-sculpture-preparation.png'});
 await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});
 await page.waitForTimeout(1000);await page.keyboard.press('Enter');
-await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
 await page.getByRole('navigation',{name:'Navigation principale'}).getByRole('button',{name:'Réglages',exact:true}).click();
 await page.waitForTimeout(1000);await page.screenshot({path:'docs/media/navigation-navbar.png'});
 for(const key of ['ArrowDown','ArrowDown','Enter','ArrowRight','ArrowRight','Enter','ArrowDown','ArrowDown']){await page.keyboard.press(key);await page.waitForTimeout(300);}

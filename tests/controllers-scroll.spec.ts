@@ -5,7 +5,7 @@ async function enter(page: Page, second=false) {
   await page.getByRole("button", { name: /Slyker/ }).click();
   if(second) await page.getByRole("dialog",{name:/Joueur 2/}).getByRole("button",{name:/Slyker/}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
 }
 for (const [width, height, zoom] of [
   [1920, 1080, 1],
@@ -18,11 +18,11 @@ for (const [width, height, zoom] of [
     await page.evaluate((z) => {
       document.documentElement.style.zoom = String(z);
     }, zoom);
-    const first = page.locator('[data-nav-id="recent-demo-0"]');
+    const first = page.locator('[data-nav-id="favorites-demo-0"]');
     await first.focus();
     await page.keyboard.press("ArrowDown");
     await expect(
-      page.locator('[data-nav-id="favorites-demo-0"]'),
+      page.locator('[data-nav-id="recent-demo-0"]'),
     ).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await expect(first).toBeFocused();
@@ -74,7 +74,7 @@ test("host isolation, explicit pairing, profiles, reconnection and individual ca
 }) => {
   await pads(page);
   await enter(page,true);
-  const first = page.locator('[data-nav-id="recent-demo-0"]');
+  const first = page.locator('[data-nav-id="favorites-demo-0"]');
   await first.focus();
   await tap(page, 1, 13);
   await expect(first).toBeFocused();
@@ -141,7 +141,7 @@ test("fullscreen hero return and settings navigation stay visible", async ({
   await page.getByRole("button", { name: "Accueil", exact: true }).click();
   await page.locator('[data-nav-id="hero-detail"]').focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(page.locator('[data-nav-id="hero-play"]')).toBeFocused();
   const title = await page.locator(".home-title").boundingBox();

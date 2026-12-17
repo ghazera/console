@@ -1,5 +1,9 @@
 /* Keep the layout fixed. Only the shapes inside each icon move. */
-.brand .brand-mark { width: 1.65rem; height: 1.65rem; }
+.xeeron { display: inline-flex; gap: .65rem; align-items: center; }
+.xeeron .brand-mark { width: 2rem; height: 2rem; overflow: visible; }
+.xeeron-name { width: 6.7rem; height: auto; overflow: visible; color: #ebfff8; }
+.about-logo .brand-mark { width: 5rem; height: 5rem; }
+@media (max-width: 930px) { .brand .xeeron-name { display: none; } }
 .hero-players, .hero-playtime, .filter-chip, .shelf-label {
   display: inline-flex;
   align-items: center;
@@ -36,9 +40,12 @@
     & :is(button:focus, button:hover, button[aria-current="page"],
           .settings-section-heading, .shelf:focus-within .shelf-label, .hero-players) {
       & :is(.icon-arrow, .icon-sort, .icon-grid, .icon-plus, .icon-key, .icon-gear) { overflow: visible; }
-      & .brand-mark path { animation: mark-build .5s var(--ease); }
-      & .brand-mark path:nth-child(2) { animation-delay: 55ms; }
-      & .brand-mark path:last-child { animation-delay: 110ms; }
+      & .brand-mark path { animation: mark-build .55s var(--ease); }
+      & .brand-mark path:nth-of-type(1) { --dx: -10px; --dy: -10px; }
+      & .brand-mark path:nth-of-type(2) { --dx: 10px; --dy: -10px; animation-delay: 45ms; }
+      & .brand-mark path:nth-of-type(3) { --dx: 10px; --dy: 10px; animation-delay: 90ms; }
+      & .brand-mark path:nth-of-type(4) { --dx: -10px; --dy: 10px; animation-delay: 135ms; }
+      & .brand-mark path:last-child { transform-origin: center; animation: core-beat .54s .16s var(--ease); }
       & .home-roof { animation: roof-lift .5s var(--ease); }
       & .home-door { transform-origin: 50% 80%; animation: door-open .55s var(--ease); }
       & .icon-plus path { transform-origin: center; animation: plus-lock .48s var(--ease); }
@@ -101,8 +108,8 @@
 }
 
 @keyframes mark-build {
-  30% { transform: translate(-2px, 3px); opacity: .44; }
-  65% { transform: translate(1px, -2px); }
+  40% { transform: translate(var(--dx),var(--dy)); opacity: .58; }
+  78% { transform: translate(0,0); filter: brightness(1.6); }
 }
 @keyframes roof-lift { 35% { transform: translateY(-2px); } 65% { transform: translateY(1px); } }
 @keyframes door-open { 35% { transform: scaleY(.18); } 68% { transform: scaleY(1.2); } }

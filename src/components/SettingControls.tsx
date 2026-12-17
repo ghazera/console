@@ -73,10 +73,6 @@ export function SettingChoice<T extends Value>({
             if (!busy) setOpen(false);
           }}
         >
-          <p className="muted">
-            Choisissez une option, puis appliquez. Retour conserve le réglage
-            actuel.
-          </p>
           <div className="choice-grid">
             {options.map((o) => (
               <button

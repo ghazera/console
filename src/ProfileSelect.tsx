@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Xeeron } from "./components/Xeeron";
+import { useState, type ReactNode, type CSSProperties } from "react";
 import type { Profile } from "./types";
 import { AvatarMark, AvatarPicker } from "./components/PlayerAvatar";
-import { avatarGradient } from "./avatars";
+import { AVATAR_COLORS, avatarGradient } from "./avatars";
 import { IconPlus } from "./icons";
 import { OnscreenKeyboard } from "./OnscreenKeyboard";
 import { Modal } from "./components/Modal";
@@ -9,6 +10,9 @@ import { toast } from "./toast";
 
 interface Props {
   profiles: Profile[];
+  activeId?: string;
+  confirmGlyph: ReactNode;
+  backGlyph: ReactNode;
   seat?: {player:number;host:boolean;color:string};
   title: string;
   subtitle: string;
@@ -18,6 +22,9 @@ interface Props {
 }
 export function ProfileSelect({
   profiles,
+  activeId,
+  confirmGlyph,
+  backGlyph,
   seat,
   title,
   subtitle,
@@ -28,7 +35,9 @@ export function ProfileSelect({
   const [mode, setMode] = useState<"grid" | "color" | "name">(
     profiles.length ? "grid" : "color",
   );
-  const [avatar, setAvatar] = useState(0);
+  const [avatar, setAvatar] = useState(32);
+  const [spotlight, setSpotlight] = useState(profiles[0]?.avatar ?? avatar);
+  const tint = AVATAR_COLORS[(mode === "grid" ? spotlight : avatar) % 16]?.[0];
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -50,17 +59,22 @@ export function ProfileSelect({
             ? "Nom du profil"
             : title
       }
-      className="profile-modal"
+      className={`profile-modal profile-${mode}-mode`}
       priority={30}
       restoreFocus={!!onCancel}
       onClose={onCancel}
       onAction={(a) => {
         if (a === "back" && mode !== "grid") {
-          setMode("grid");
+          if (mode === "name") setMode("color");
+          else if (profiles.length) setMode("grid");
           return true;
         }
       }}
     >
+      <div className="profile-sky" aria-hidden="true" style={{"--tint": tint} as CSSProperties}>
+        <i/><i/><i/>
+      </div>
+      {mode === "grid" && <div className="profile-signature"><Xeeron /></div>}
       {seat && <div className="profile-seat" style={{borderColor:seat.color}}>
         <strong>Joueur {seat.player}</strong>{seat.host && <span>Hôte</span>}
       </div>}
@@ -72,6 +86,8 @@ export function ProfileSelect({
               key={p.id}
               className="profile-card"
               data-nav-id={p.id}
+              aria-current={p.id === activeId ? "true" : undefined}
+              onFocus={() => setSpotlight(p.avatar)}
               disabled={busy}
               onClick={() => run(() => onSelect(p.id))}
             >
@@ -84,7 +100,7 @@ export function ProfileSelect({
               <span className="profile-name">{p.name}</span>
             </button>
           ))}
-          <button className="profile-card add" onClick={() => setMode("color")}>
+          <button className="profile-card add" disabled={busy} onFocus={() => setSpotlight(8)} onClick={() => setMode("color")}>
             <span className="profile-avatar-big add">
               <IconPlus size={32} />
             </span>
@@ -113,6 +129,10 @@ export function ProfileSelect({
           onCancel={() => setMode("color")}
         />
       )}
+      {mode !== "name" && <div className="profile-legend">
+        <span>{confirmGlyph} Sélectionner</span>
+        {(onCancel || (profiles.length > 0 && mode === "color")) && <span>{backGlyph} Retour</span>}
+      </div>}
       {busy && (
         <p role="status" className="muted">
           Ouverture de votre espace…

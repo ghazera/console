@@ -20,7 +20,7 @@ export const AVATAR_COLORS = [
 
 export function avatarGradient(avatar: number): string {
   const [a, b] = AVATAR_COLORS[avatar % 16] ?? AVATAR_COLORS[0];
-  return `linear-gradient(135deg, ${a}, ${b})`;
+  return `radial-gradient(ellipse at 32% 14%, ${a}, ${b} 72%, color-mix(in srgb, ${b}, #0a122d 38%))`;
 }
 
 // The saved integer is form * 16 + color. Append forms without renumbering existing profiles.
@@ -61,6 +61,10 @@ export const AVATAR_COLLECTIONS = {
     "Papillon",
     "Montagne",
     "Flamme",
+  ],
+  Légendes: [
+    "Dragon", "Phénix", "Mage", "Samouraï",
+    "Esprit", "Golem", "Griffon", "Méduse",
   ],
 };
 export const AVATAR_FORMS = Object.values(AVATAR_COLLECTIONS).flat();

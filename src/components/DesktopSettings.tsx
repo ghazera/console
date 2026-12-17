@@ -77,7 +77,7 @@ export function DesktopDisplay() {
           <p role="status">Le réglage de démarrage Windows est inaccessible.</p>
         ) : (
           <SettingChoice
-            label="Ouvrir HomeConsole à la connexion Windows"
+            label="Ouvrir Xeeron à la connexion Windows"
             value={options.startup}
             options={yesNo}
             onChange={async (enabled) => {

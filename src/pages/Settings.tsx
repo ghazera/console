@@ -1,3 +1,4 @@
+import { Xeeron } from "../components/Xeeron";
 import { EmulatorInstaller } from "../components/EmulatorInstaller";
 import emulatorPresets from "../emulatorPresets.json";
 import { AvatarMark, AvatarPicker } from "../components/PlayerAvatar";
@@ -20,6 +21,8 @@ import { toast } from "../toast";
 import { avatarGradient } from "../avatars";
 import {
   IconArrow,
+  IconTrash,
+  IconSparkle,
   IconUsers,
   IconGamepad,
   IconChip,
@@ -56,22 +59,6 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     return () => { generation++; window.removeEventListener("focus", check); };
   }, [section, ctx.emulators]);
   const [previewBoot, setPreviewBoot] = useState(false);
-  const row = (
-    label: string,
-    value: string,
-    click: () => void,
-    note?: string,
-  ) => (
-    <button className="setting-row" key={label} onClick={click}>
-      <span>
-        <strong>{label}</strong>
-        {note && <small>{note}</small>}
-      </span>
-      <b>
-        {value} <IconArrow className="row-arrow" size={14} />
-      </b>
-    </button>
-  );
   const SectionIcon=SECTIONS[section].icon;
   return (
     <FocusScope
@@ -103,14 +90,22 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           ))}
         </nav>
         <section className="settings-panel" data-scroll key={section}>
-          <div className="settings-section-heading"><SectionIcon size={42}/><h2>{SECTIONS[section].label}</h2></div>
+          <div className="settings-section-heading">
+            <SectionIcon size={42}/>
+            <h2>{SECTIONS[section].label}</h2>
+          </div>
           {section === 0 && (
             <>
-              {row(
-                "Changer ou créer un profil",
-                ctx.currentProfile?.name ?? "Choisir",
-                ctx.openProfileSelect,
-              )}
+              <button className="account-switch" onClick={ctx.openProfileSelect}>
+                {ctx.currentProfile && <span className="profile-avatar" style={{background: avatarGradient(ctx.currentProfile.avatar)}}>
+                  <AvatarMark value={ctx.currentProfile.avatar} name={ctx.currentProfile.name}/>
+                </span>}
+                <span>
+                  <strong>{ctx.currentProfile?.name ?? "Bienvenue"}</strong>
+                  <span>Changer ou créer un profil</span>
+                </span>
+                <IconArrow size={24}/>
+              </button>
               <SettingChoice label="Retrouver le dernier profil au démarrage" value={prefs.rememberProfile} options={[{value:true,label:'Oui'},{value:false,label:'Non'}]} onChange={rememberProfile=>preferences.set({rememberProfile})}/>
               <SettingChoice label="Tri initial de la bibliothèque" value={prefs.sort} options={[{value:'recent',label:'Dernière session'},{value:'alpha',label:'Alphabétique'}]} onChange={sort=>preferences.set({sort})}/>
               <h3>Gestion des profils</h3>
@@ -128,13 +123,13 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
                       <span className="chip-inline">Actif</span>
                     )}
                   </span>
-                  <button className="text-button" aria-label={`Personnaliser ${p.name}`} onClick={()=>setPortrait({...p})}>Personnaliser</button>
+                  <button className="text-button" aria-label={`Personnaliser ${p.name}`} onClick={()=>setPortrait({...p})}><IconSparkle /> Personnaliser</button>
                   <button
                     className="text-button danger"
                     aria-label={`Supprimer le profil ${p.name}`}
                     onClick={() => setDeleting(p.id)}
                   >
-                    Supprimer
+                    <IconTrash /> Supprimer
                   </button>
                 </div>
               ))}
@@ -188,9 +183,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           {section === 4 && (
             <>
               <p className="muted">
-                La clé RAWG complète les informations des jeux hors Steam. Le
-                mécanisme Steam existant reste utilisé en repli par
-                l’application PC.
+                Ajoutez une clé RAWG pour enrichir les fiches de vos jeux hors Steam.
               </p>
               <OskField
                 label="Clé RAWG"
@@ -217,17 +210,15 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           )}
           {section === 5 && (
             <>
-              <div className="about-logo">◢</div>
-              <h3>HomeConsole</h3>
+              <div className="about-logo"><Xeeron symbolOnly /></div>
+              <h3>Xeeron</h3>
               <p className="muted">
-                HomeConsole réunit vos jeux PC et vos classiques dans un espace
+                Xeeron réunit vos jeux PC et vos classiques dans un espace
                 conçu pour le salon. Les fonctions de lancement et d’accès aux
                 fichiers nécessitent l’application PC.
               </p>
               <p className="muted">
-                Les préférences visuelles et de navigation sont locales à cet
-                appareil. Les jeux, profils et paramètres existants continuent
-                d’utiliser le stockage Tauri dans l’application native.
+                Vos profils, votre bibliothèque et vos réglages sont conservés sur cet appareil.
               </p>
             </>
           )}

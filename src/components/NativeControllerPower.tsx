@@ -93,7 +93,7 @@ export function NativeControllerPower({
       {isTauri && (desktop || controller) && (
         <section>
           <h3>Mode bureau · Xbox 360</h3>
-          <p>Pour les jeux ouverts hors de HomeConsole, activez la sortie avant de lancer le jeu et laissez HomeConsole ouvert. ViGEmBus est requis. Évitez de lancer DS4Windows en parallèle.</p>
+          <p>Pour les jeux ouverts hors de Xeeron, activez la sortie avant de lancer le jeu et laissez Xeeron ouvert. ViGEmBus est requis. Évitez de lancer DS4Windows en parallèle.</p>
           <button className="btn" disabled={switching} aria-pressed={desktop}
             onClick={async () => {
               setSwitching(true);
@@ -108,7 +108,7 @@ export function NativeControllerPower({
             }}>
             {desktop ? "Arrêter la sortie Xbox du bureau" : `Activer la sortie Xbox du bureau pour J${controller?.player}`}
           </button>
-          <p className="muted">Au lancement depuis HomeConsole, les réglages du jeu prennent le relais. Pour conserver la conversion, choisissez Xbox virtuelle dans « Manette dans les jeux ».</p>
+          <p className="muted">Au lancement depuis Xeeron, les réglages du jeu prennent le relais. Pour conserver la conversion, choisissez Xbox virtuelle dans « Manette dans les jeux ».</p>
         </section>
       )}
       <h3>Batterie des manettes</h3>

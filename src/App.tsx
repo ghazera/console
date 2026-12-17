@@ -1,3 +1,4 @@
+import { Xeeron } from "./components/Xeeron";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
 import { ShutdownControl } from "./components/DesktopSettings";
@@ -467,17 +468,11 @@ export default function App() {
       <header className="topbar" data-global-nav>
         <button
           className="brand"
+          title="Xeeron"
           onClick={() => setQuick(true)}
           aria-label="Ouvrir le menu rapide"
         >
-          <svg className="brand-mark" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
-            <path d="M2 23 14 4h5L7 23Z" />
-            <path d="M10 23 22 4h4L14 23Z" opacity=".8" />
-            <path d="M17 23 25 10v13Z" />
-          </svg>
-          <span>
-            home<span className="brand-light">console</span>
-          </span>
+          <Xeeron />
         </button>
         <TabNavigation active={page}>
           {SECTIONS.map((s) => (
@@ -605,6 +600,9 @@ export default function App() {
         <Suspense fallback={null}><ProfileSelect
           key={String(profileOverlay)}
           profiles={lib.profiles}
+          activeId={profileOverlay === "change" ? currentProfile?.id : undefined}
+          confirmGlyph={padInput ? <ActionGlyph action="confirm" kind={padKind} /> : <kbd>Entrée</kbd>}
+          backGlyph={padInput ? <ActionGlyph action="back" kind={padKind} /> : <kbd>Échap</kbd>}
           seat={promptPad && {player:promptPad.player, host:seatState.host === promptPad.index || seatState.host === null, color:promptPad.config.color}}
           title={
             typeof profileOverlay === "number"
@@ -649,7 +647,7 @@ export default function App() {
               <strong>{currentProfile?.name ?? "Bienvenue"}</strong>
               <p className="muted">
                 {gamepads.length
-                  ? `${gamepads.length} manette(s) connectée(s)`
+                  ? `${gamepads.length} manette${gamepads.length > 1 ? "s connectées" : " connectée"}`
                   : "Navigation au clavier et à la souris"}
               </p>
             </div>
@@ -660,6 +658,7 @@ export default function App() {
               <button
                 className="setting-row"
                 key={s.id}
+                aria-current={page === s.id ? "page" : undefined}
                 onClick={() => {
                   setQuick(false);
                   setPage(s.id);
@@ -686,7 +685,7 @@ export default function App() {
             {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>
-            Revenir à HomeConsole
+            Revenir à Xeeron
           </button>
         </Modal>
       )}

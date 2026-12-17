@@ -41,14 +41,14 @@ async function visibleMotion(page: Page) {
 test('background visibly flows without artwork and leaves controls stable', async ({page}) => {
   await page.route('**/library_hero.jpg', route=>route.abort());
   await enter(page);
-  const button=page.locator('[data-nav-id="favorites-demo-0"]');
+  const button=page.locator('[data-nav-id="recent-demo-0"]');
   await expect(button).toBeFocused();
   const before=await button.boundingBox();
   await visibleMotion(page);
   expect(await button.boundingBox()).toEqual(before);
   await expect(button).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('[data-nav-id="favorites-demo-2"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="recent-demo-1"]')).toBeFocused();
 });
 
 test('loaded artwork keeps priority while motion remains visible around it', async ({page}) => {
@@ -74,7 +74,7 @@ test('loaded artwork keeps priority while motion remains visible around it', asy
 test('selection details and tab marker animate without moving controls and respect reduced motion',async({page})=>{
   await enter(page);
   await page.keyboard.press('ArrowRight');
-  const selected=page.locator('[data-nav-id="favorites-demo-2"]');
+  const selected=page.locator('[data-nav-id="recent-demo-1"]');
   await expect(selected).toBeFocused();
   await expect(selected.locator('.card-reflection')).toHaveCSS('animation-name','card-reflect');
   const box=await selected.boundingBox();
@@ -167,7 +167,7 @@ test('the visible world flows on Library, Add and Settings without replacing its
 
 test('card reflection changes pixels inside the cover while leaving its exterior untouched',async({page})=>{
   await enter(page);
-  const cover=page.locator('[data-nav-id="favorites-demo-0"] .cover');
+  const cover=page.locator('[data-nav-id="recent-demo-0"] .cover');
   await page.waitForTimeout(700);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.addStyleTag({content:'*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }'});

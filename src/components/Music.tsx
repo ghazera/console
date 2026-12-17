@@ -37,7 +37,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     const unlock = () => { unlocked = true; play(); };
     const ended = () => { index = (index + 1) % 2; };
     audio.addEventListener("ended", ended);
-    audio.addEventListener("error", () => { if (disposed) return; audio.dataset.state = "unavailable"; unlocked = false; toast.error("La musique n’a pas pu être chargée. Réessayez après avoir relancé HomeConsole."); });
+    audio.addEventListener("error", () => { if (disposed) return; audio.dataset.state = "unavailable"; unlocked = false; toast.error("La musique n’a pas pu être chargée. Réessayez après avoir relancé Xeeron."); });
     window.addEventListener("keydown", unlock, true);
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("homeconsole:interaction", unlock);

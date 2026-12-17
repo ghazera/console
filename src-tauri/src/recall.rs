@@ -324,7 +324,7 @@ pub mod desktop {
     ) -> Result<(), String> {
         let console = app
             .get_webview_window("main")
-            .ok_or("Fenêtre HomeConsole indisponible.")?;
+            .ok_or("Fenêtre Xeeron indisponible.")?;
         let resume = match action {
             Action::Resume(id) | Action::Close(id) if id != active => {
                 return Err("La session a changé.".into());

@@ -1,12 +1,20 @@
+# Xeeron
+
+[![Xeeron](docs/media/intro-signal.webp)](docs/media/intro-signal.mp4)
+
 > Application native et veille : voir [le guide et les limites de validation](docs/native-and-screensaver.md).
 
-[Télécharger HomeConsole pour Windows x64](https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/HomeConsole-Windows-x64.zip) · [SHA-256](downloads/SHA256SUMS)
+[Télécharger Xeeron pour Windows x64](https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Xeeron-Windows-x64.zip) · [SHA-256](downloads/SHA256SUMS)
 
-Décompressez le ZIP puis lancez **HomeConsole.exe** avec WebView2 installé. En jeu ou en streaming, appuyez sur **PS**, **Guide Xbox** ou **Ctrl + Alt + Origine** pour rappeler la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
+Décompressez le ZIP puis lancez **Xeeron.exe** avec WebView2 installé. En jeu ou en streaming, appuyez sur **PS**, **Guide Xbox** ou **Ctrl + Alt + Origine** pour rappeler la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
 
-Pour utiliser une manette PlayStation dans un jeu ouvert hors de HomeConsole, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. Le pilote ViGEmBus est nécessaire. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)
+Pour utiliser une manette PlayStation dans un jeu ouvert en dehors de Xeeron, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. Le pilote ViGEmBus est nécessaire. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)
 
-# HomeConsole
+L’accueil affiche les huit derniers jeux lancés dans les 14 derniers jours, puis les favoris et la collection. Les rangées vides sont masquées. L’expiration ne supprime ni les jeux ni le temps de jeu.
+
+Choisissez parmi 41 avatars et 16 couleurs dans **Réglages → Votre espace → Personnaliser**. [Profils](docs/media/xeeron-profiles.webp) · [Avatars](docs/media/xeeron-edit.webp) · [Réglages](docs/media/xeeron-settings.webp)
+
+Les profils et réglages de HomeConsole restent disponibles. Si vous utilisiez le lancement à la connexion Windows, réactivez-le depuis Xeeron après avoir remplacé l’ancien exécutable.
 
 Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **les sources `src-tauri` sont présentes**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.
 
@@ -41,7 +49,7 @@ Vite utilise le port strict 1420. Sur une installation neuve, vous créez le pre
 
 Dans le clavier visuel, Entrée / A / Croix active la touche sélectionnée ; « Valider » termine la saisie. Entrée depuis le champ de texte valide directement. La saisie physique, le curseur, les sélections, les majuscules, les accents et l’effacement restent disponibles.
 
-L’introduction dure 5,8 secondes. L’ouverture des trois anneaux lumineux, l’assemblage de l’emblème et la signature stéréo sont enregistrés ensemble en 1080p à 60 images/s. Le film remplit la fenêtre, y compris en ultra-large. La console prépare ensuite la bibliothèque et ouvre les profils. Vous pouvez revoir la séquence dans **Réglages → Interface & son → Apparence → Revoir l’introduction**. Le son suit le volume et la sourdine. Le mode mouvement réduit et la désactivation des effets affichent une image fixe. [Voir l’introduction avec le son](docs/media/intro-signal.mp4)
+L’introduction dure 5,8 secondes. Le passage des quatre faisceaux, l’assemblage de l’emblème Xeeron et la signature stéréo sont enregistrés ensemble en 1080p à 60 images/s. Le film remplit la fenêtre, y compris en ultra-large. La console prépare ensuite la bibliothèque et ouvre les profils. Vous pouvez revoir la séquence dans **Réglages → Interface & son → Apparence → Revoir l’introduction**. Le son suit le volume et la sourdine. Le mode mouvement réduit et la désactivation des effets affichent une image fixe. [Voir l’introduction avec le son](docs/media/intro-signal.mp4)
 
 Le mode **Téléviseur** agrandit les textes et réserve une marge autour des réglages. Activez-le dans **Réglages → Interface & son → Apparence → Distance de lecture**. Sur Windows, **Bibliothèque → Applications** regroupe YouTube sur TV, Twitch via Kodi, Netflix, Disney+ et Prime Video. [Réglages sur téléviseur](docs/media/reglages-televiseur.webp) · [Applications de streaming](docs/media/applications-streaming.webp) · [Installation et commandes](docs/lancement-jeux.md#twitch-netflix-disney-et-prime-video)
 

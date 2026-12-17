@@ -221,7 +221,7 @@ pub(super) fn watch(
         );
         if !identified && start.elapsed() > Duration::from_secs(20) {
             return Err(
-                        "Windows n’a pas identifié la fenêtre de streaming. Revenez dans HomeConsole avec Alt + Tab."
+                        "Windows n’a pas identifié la fenêtre de streaming. Revenez dans Xeeron avec Alt + Tab."
                             .into(),
                     );
         }

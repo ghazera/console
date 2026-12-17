@@ -294,7 +294,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     onChange={(index) => {
                       if (index >= 0) controllers.host(index);
                     }}
-                    note="Choisissez explicitement la manette qui pilote HomeConsole."
+                    note="Choisissez explicitement la manette qui pilote Xeeron."
                   />
                   <SettingChoice
                     label="Profil du joueur"

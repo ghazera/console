@@ -210,9 +210,9 @@ test('navigation haptics use the host actuator, can be disabled and tolerate ref
   await page.getByRole('button',{name:'Accueil',exact:true}).click();
   await expect(page.getByRole('button',{name:'Accueil',exact:true})).toBeFocused();
   await expect(page.locator('[data-focus-scope="home"]')).toBeVisible();
-  await tap(page,13);await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
+  await tap(page,13);await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
   await tap(page,15);
-  await expect(page.locator('[data-nav-id="favorites-demo-2"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="recent-demo-1"]')).toBeFocused();
   expect(await page.evaluate(()=>(window as any).rumble.args.weakMagnitude)).toBe(.25);
 });
 

@@ -159,7 +159,7 @@ pub fn install(
 ) -> Result<PathBuf, String> {
     let client = Client::builder()
         .https_only(true)
-        .user_agent("HomeConsole emulator installer")
+        .user_agent("Xeeron emulator installer")
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
         .build()

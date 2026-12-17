@@ -38,7 +38,7 @@ struct RawgGenre {
 /// description + visuels + note + genres. Couvre les jeux non présents sur Steam.
 pub fn fetch_game_info(title: &str, api_key: &str) -> Result<GameInfo, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("HomeConsole/0.1")
+        .user_agent("Xeeron/0.1")
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;

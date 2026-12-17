@@ -120,7 +120,7 @@ pub async fn launch_game(
                 && ["dolphin", "melonds", "rpcs3", "pcsx2", "cemu", "ryujinx"].contains(&e.id.as_str())
         }) {
             use tauri::{Emitter, Manager};
-            // A second HomeConsole process must not recover another live session’s profile.
+            // A second Xeeron process must not recover another live session’s profile.
             let lock_path=app.path().app_data_dir().map_err(|e|e.to_string())?.join(format!("input-{}.lock",emu.id));
             let lock=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(lock_path).map_err(|e|e.to_string())?;
             lock.try_lock().map_err(|e|format!("Le profil de {} est utilisé par une autre session : {e}",emu.name))?;

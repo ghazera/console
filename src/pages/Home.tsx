@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { AppCtx } from "../ctx";
 import { GameCard } from "../components/GameCard";
 import { CinematicArt } from "../components/Artwork";
@@ -8,14 +8,16 @@ import { IconGrid, IconPlay, IconInfo, IconStop, IconArrow, IconStar, IconDown, 
 import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
 
+const RECENT_WINDOW = 14 * 86400;
+const RECENT_LIMIT = 8;
+
 export function Home({ ctx }: { ctx: AppCtx }) {
-  const collectionStart = useRef<HTMLButtonElement>(null);
   const {focusGame, clearFocusGame, games: gameList} = ctx;
   useEffect(() => {
     if (!focusGame) return;
     const target = CSS.escape(focusGame);
     const card = document.querySelector<HTMLElement>(
-      `[data-nav-id="favorites-${target}"], [data-nav-id="recent-${target}"]`,
+      `[data-nav-id="recent-${target}"], [data-nav-id="favorites-${target}"], [data-nav-id="collection-${target}"]`,
     );
     if (!card) return;
     // The outgoing session dialog restores its opener in a microtask.
@@ -31,20 +33,38 @@ export function Home({ ctx }: { ctx: AppCtx }) {
         .sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0)),
     [ctx.games],
   );
+  const [now, setNow] = useState(() => Date.now());
+  const recent = useMemo(() => ordered.filter(g =>
+    g.last_played != null && g.last_played > 0 && (g.last_played + RECENT_WINDOW) * 1000 > now
+  ).slice(0, RECENT_LIMIT), [ordered, now]);
+  useEffect(() => {
+    // Update an idle console at the next expiry and after resuming from sleep.
+    const refresh = () => setNow(Date.now());
+    const oldest = recent.at(-1)?.last_played;
+    const timer = oldest ? window.setTimeout(refresh,
+      Math.min(RECENT_WINDOW * 1000, Math.max(1, (oldest + RECENT_WINDOW) * 1000 - Date.now()))
+    ) : undefined;
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [recent]);
   const favorites = useMemo(() => ordered.filter(g => g.favorite), [ordered]);
   const [selected, setSelected] = useState(() =>
     sessionStorage.getItem("homeconsole.home.focus"),
   );
   const active =
-    ctx.games.find((g) => g.id === selected) ?? favorites[0] ?? ordered[0];
+    ctx.games.find((g) => g.id === selected) ?? recent[0] ?? favorites[0] ?? ordered[0];
   useEffect(() => {
-    const seed = Array.from(active?.title ?? "HomeConsole").reduce((n, c) => n + c.charCodeAt(0), 0);
+    const seed = Array.from(active?.title ?? "Xeeron").reduce((n, c) => n + c.charCodeAt(0), 0);
     // Keep a coherent blue/teal palette; game selection changes its temperature gently.
     window.dispatchEvent(new CustomEvent("homeconsole:ambience", { detail: 165 + seed % 65 }));
   }, [active?.id, active?.title]);
   const shelves = [
+    { id: "recent", title: "Lancés récemment", games: recent, icon: IconClock },
     { id: "favorites", title: "Favoris", games: favorites, icon: IconStar },
-    { id: "recent", title: "Mes jeux", games: ordered, icon: IconGrid },
+    { id: "collection", title: "Mes jeux", games: ordered, icon: IconGrid },
   ].filter(s => s.games.length);
   const cardId = (row: number, column: number) => {
     const shelf = shelves[row];
@@ -186,12 +206,16 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                     <h2>{shelf.title}</h2>
                     <span className="shelf-count">{shelf.games.length}</span>
                   </div>
-                  {shelf.id === "favorites" ? (
-                    <button className="text-button" data-nav-id="jump-collection"
-                      data-up="hero-detail" data-down={cardId(row + 1, 0)}
+                  {shelves[row + 1] ? (
+                    <button className="text-button" data-nav-id={`jump-${shelf.id}`}
+                      data-up={row ? `jump-${shelves[row - 1].id}` : "hero-detail"}
+                      data-down={cardId(row + 1, 0)}
                       data-left={cardId(row, shelf.games.length - 1)}
-                      onClick={() => collectionStart.current?.focus({preventScroll: true})}>
-                      Mes jeux <IconDown size={18} />
+                      onClick={(event) => {
+                        const next = event.currentTarget.closest(".shelf")?.nextElementSibling;
+                        next?.querySelector<HTMLElement>(".card-slot")?.focus({preventScroll: true});
+                      }}>
+                      {shelves[row + 1].title} <IconDown size={18} />
                     </button>
                   ) : (
                     <button className="text-button" data-nav-id="open-library"
@@ -206,10 +230,9 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                       key={g.id}
                       className="card-slot"
                       data-selected={active.id === g.id}
-                      ref={shelf.id === "recent" && index === 0 ? collectionStart : undefined}
                       data-up={row === 0 ? "hero-play" : cardId(row - 1, index)}
                       data-down={cardId(row + 1, index)}
-                      data-right={shelf.id === "favorites" && index === shelf.games.length - 1 ? "jump-collection" : undefined}
+                      data-right={shelves[row + 1] && index === shelf.games.length - 1 ? `jump-${shelf.id}` : undefined}
                       data-nav-id={cardId(row, index)}
                       data-nav-initial={(row === 0 && index === 0) || undefined}
                       onFocus={() => choose(g.id)}
@@ -219,7 +242,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                       <GameCard game={g} running={ctx.running.has(g.id)} />
                     </button>
                   ))}
-                  {shelf.id === "recent" && (
+                  {shelf.id === "collection" && (
                     <button
                       className="library-tile"
                       data-up="open-library"

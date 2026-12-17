@@ -98,7 +98,7 @@ export function Boot({
       modal
       priority={100}
       className={`boot boot-sequence boot-origin ${still ? "origin-still" : ""}`}
-      label="Démarrage de HomeConsole"
+      label="Démarrage de Xeeron"
       restoreFocus={forceIntro}
       animateExit={false}
       onAction={(a) =>

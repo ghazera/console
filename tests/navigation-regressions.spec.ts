@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 async function tap(page:Page,index:number){await page.evaluate(async i=>{const p=(window as any).pad;p.buttons[i]={pressed:true,value:1};await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);p.buttons[i]={pressed:false,value:0};await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);},index);}
 async function start(page:Page){
   await page.addInitScript(()=>{const w=window as any;localStorage.setItem('homeconsole.preferences.v1',JSON.stringify({volume:0,musicEnabled:false,repeatDelay:1000}));w.pad={index:0,id:'Xbox navigation',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{value:()=>[w.pad]});});
-  await page.goto('/');await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});await tap(page,0);await expect(page.locator('[data-nav-id="favorites-demo-0"]')).toBeFocused();
+  await page.goto('/');await expect(page.locator('.profile-card').first()).toBeFocused({timeout:12000});await tap(page,0);await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
 }
 for(const size of [{width:1920,height:1080},{width:1280,height:600}])test(`physical controller reaches audio, volumes and every settings section at ${size.width}x${size.height}`,async({page})=>{
   await page.setViewportSize(size);await start(page);

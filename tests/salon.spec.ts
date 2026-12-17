@@ -48,7 +48,7 @@ test("le menu Windows applique les préférences, vérifie les chemins et confir
     page.getByRole("button", { name, exact: typeof name === "string" });
   await button("Réglages").click();
   await button("Interface & son").click();
-  await choose(page, /Ouvrir HomeConsole à la connexion Windows/, "Oui");
+  await choose(page, /Ouvrir Xeeron à la connexion Windows/, "Oui");
   await choose(page, /Plein écran à l’ouverture/, "Oui");
   await button(/^Affichage/).click();
   await expect(button(/^Affichage/)).toContainText("Quitter le plein écran");

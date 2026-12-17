@@ -27,7 +27,7 @@ pub fn get_session_seats(
 }
 
 // Keep the virtual target alive outside the launcher for games started by
-// another client. Starting a HomeConsole session transfers control to its routes.
+// another client. Starting a Xeeron session transfers control to its routes.
 #[derive(Default)]
 pub struct DesktopOutput(std::sync::Mutex<Option<Arc<()>>>);
 

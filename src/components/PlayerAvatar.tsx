@@ -19,12 +19,19 @@ export function AvatarMark({
   still?: boolean;
 }) {
   const form = avatarForm(value);
-  if (!form) return <>{name.charAt(0).toUpperCase() || "A"}</>;
+  if (!form) return (
+    <span className="portrait-letter" aria-hidden="true">
+      {Array.from(name.trim())[0]?.toLocaleUpperCase("fr") || "A"}
+    </span>
+  );
   return (
     <svg viewBox="0 0 64 64" className="avatar-mark" aria-hidden="true">
+      <g className="portrait-body" data-form={AVATAR_FORMS[form]}>
       {form === 1 && (
         <g>
-          <circle cx="32" cy="32" r="13" fill="currentColor" />
+          <circle cx="32" cy="32" r="15" fill="#ffdb95" />
+          <path fill="#f58960" d="M17 33q13 6 29-8-4 23-22 19z"/>
+          <path fill="none" stroke="#fff1d0" strokeWidth="2" d="M21 27q3-6 10-7"/>
           <g className={still ? undefined : "avatar-orbit"}>
             <ellipse
               cx="32"
@@ -41,12 +48,13 @@ export function AvatarMark({
         </g>
       )}
       {form === 2 && (
-        <g fill="currentColor">
-          <path d="M8 9 29 20h6L56 9l-4 30-20 17-20-17z" />
-          <path
-            fill="#202b42"
-            d="m17 32 10 4-4 4zm30 0-10 4 4 4zM27 46h10l-5 5z"
-          />
+        <g>
+          <path fill="#713744" d="m7 5 19 13h12L57 5l-4 33-21 20-21-20z"/>
+          <path fill="#ff8546" d="m10 11 16 8h12l16-8-4 20 7 6-25 20L7 37l7-6z"/>
+          <path fill="#ffbd66" d="M16 24l16-8 16 8-16 20z"/>
+          <path fill="#ffefd4" d="M8 36q14-5 24 9 10-14 24-9L32 57z"/>
+          <path className="portrait-eyes" fill="#19243b" d="m17 29 10 5-4 3zm30 0-10 5 4 3z"/>
+          <path fill="#19243b" d="M27 44h10l-5 6z"/>
         </g>
       )}
       {form === 3 && (
@@ -69,23 +77,13 @@ export function AvatarMark({
         <g fill="currentColor">
           <path d="m32 4 21 25-21 30-21-30z" opacity=".65" />
           <path d="M32 4v55L20 29z" />
-          <path d="M20 29h33L32 4z" opacity=".7" />
+          <path d="M20 29h33L32 4z" fill="#8feaff" />
+          <path d="M20 29h24L32 59z" fill="#8176fa"/>
+          <path className="portrait-light" d="M46 7l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
         </g>
       )}
-      {form >= 5 && (
-        <g
-          className={
-            !still &&
-            ["Baleine", "Fusée", "Fantôme", "Papillon", "Satellite"].includes(
-              AVATAR_FORMS[form],
-            )
-              ? "avatar-float"
-              : undefined
-          }
-        >
-          {illustrations[AVATAR_FORMS[form]]}
-        </g>
-      )}
+      {form >= 5 && illustrations[AVATAR_FORMS[form]]}
+      </g>
     </svg>
   );
 }
@@ -101,6 +99,8 @@ export function AvatarPicker({
 }) {
   const form = avatarForm(value),
     color = value % 16;
+  const [preview, setPreview] = useState<number | null>(null);
+  const shown = preview ?? value;
   const selected = AVATAR_FORMS[form];
   const collections = Object.entries(AVATAR_COLLECTIONS);
   const [collection, setCollection] = useState(
@@ -112,14 +112,14 @@ export function AvatarPicker({
     <div className="avatar-studio">
       <div
         className="avatar-preview"
-        style={{ background: avatarGradient(value) }}
+        style={{ background: avatarGradient(shown) }}
       >
-        <div className="avatar-portrait">
-          <AvatarMark value={value} name={name} />
+        <div key={shown} className="avatar-portrait">
+          <AvatarMark value={shown} name={name} />
         </div>
         <div className="avatar-preview-caption">
-          <strong>{selected}</strong>
-          <span>{COLOR_NAMES[color]}</span>
+          <strong>{AVATAR_FORMS[avatarForm(shown)]}</strong>
+          <span>{COLOR_NAMES[shown % 16]}</span>
         </div>
       </div>
       <div className="avatar-browser">
@@ -133,7 +133,7 @@ export function AvatarPicker({
               type="button"
               key={label}
               aria-pressed={collection === label}
-              onClick={() => setCollection(label)}
+              onClick={() => { setCollection(label); setPreview(null); }}
             >
               {label}
             </button>
@@ -152,6 +152,8 @@ export function AvatarPicker({
                 type="button"
                 className="avatar-tile"
                 aria-pressed={selected === label}
+                onFocus={() => setPreview(id)}
+                onBlur={() => setPreview(null)}
                 onClick={() => onChange(id)}
               >
                 <span
@@ -167,7 +169,7 @@ export function AvatarPicker({
           })}
         </div>
         <div className="avatar-color-group">
-          <span>Couleur</span>
+          <span>Couleur · {COLOR_NAMES[color]}</span>
           <div
             className="avatar-picker"
             role="group"
@@ -183,6 +185,8 @@ export function AvatarPicker({
                 aria-description={COLOR_NAMES[i]}
                 aria-pressed={color === i}
                 style={{ background: avatarGradient(i) }}
+                onFocus={() => setPreview(form * 16 + i)}
+                onBlur={() => setPreview(null)}
                 onClick={() => onChange(form * 16 + i)}
               />
             ))}

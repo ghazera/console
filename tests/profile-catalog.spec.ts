@@ -83,6 +83,7 @@ test("rename and change a portrait without changing the player identity", async 
     "Bestiaire",
     "Arcade",
     "Nature",
+    "Légendes",
     "Cosmos",
   ]) {
     await page.getByRole("button", { name: collection, exact: true }).focus();
@@ -93,7 +94,7 @@ test("rename and change a portrait without changing the player identity", async 
       page.locator(".avatar-sample").filter({ has: page.locator("svg:empty") }),
     ).toHaveCount(0);
   }
-  expect(seen.size).toBe(33);
+  expect(seen.size).toBe(41);
   await page.getByRole("button", { name: "Astronaute", exact: true }).click();
   await page.getByRole("button", { name: "Couleur 15", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer" }).focus();
@@ -112,4 +113,27 @@ test("rename and change a portrait without changing the player identity", async 
     avatar: 13 * 16 + 14,
   });
   expect(lib.profiles).toHaveLength(2);
+});
+
+test("Légendes previews on focus, saves only on confirmation and honors reduced motion", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button", {name: "Slyker", exact: true}).click();
+  await page.getByRole("button", {name: "Réglages", exact: true}).click();
+  await page.getByRole("button", {name: "Personnaliser Slyker"}).click();
+  await page.getByRole("button", {name: "Légendes", exact: true}).click();
+  const dragon = page.getByRole("button", {name: "Dragon", exact: true});
+  await dragon.focus();
+  const eyes = page.locator(".avatar-preview .portrait-eyes");
+  await expect(eyes).toHaveCSS("animation-name", "portrait-blink");
+  await expect(dragon).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Enter");
+  await expect(dragon).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".avatar-preview-caption strong")).toHaveText("Phénix");
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await dragon.focus();
+  await expect(eyes).toHaveCSS("animation-name", "none");
+  await page.getByRole("button", {name: "Enregistrer", exact: true}).click();
+  await expect(page.locator('.topbar-profile [data-form="Dragon"]')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homeconsole.library.v1")!).profiles[0].avatar)).toBe(33 * 16);
 });

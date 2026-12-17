@@ -1,3 +1,4 @@
+import { facets } from "../../src/xeeron";
 import { bootScore as cue } from "../../src/bootScore";
 
 // Each vertex carries its position, a normal (or ribbon parameters), and its material.
@@ -10,7 +11,7 @@ function geometry() {
   const vertex = (p: Vec3, n: Vec3, kind: number, piece: number) =>
     vertices.push(...p, ...n, kind, piece);
   // Continuous strips keep the moving specular threads smooth even in a close-up.
-  for (let strand = 0; strand < 72; strand++) {
+  for (let strand = 0; strand < 96; strand++) {
     const sample = (i: number, side: number) =>
       vertex(
         [i / 88, side, strand % 24],
@@ -78,21 +79,8 @@ function geometry() {
         vertex(p, [0, 0, -1], 2, piece);
     }
   }
-  plate(
-    [
-      [0.005, 0.035],
-      [0.69, 0.72],
-      [0.69, -0.59],
-    ],
-    0,
-  );
-  plate(
-    [
-      [-0.72, -0.68],
-      [-0.035, -0.005],
-      [0.67, -0.68],
-    ],
-    1,
+  facets.forEach((face, index) =>
+    plate(face.map(([x, y]) => [(x - 50) / 62, (50 - y) / 62]), index),
   );
   return {
     buffer: new Float32Array(vertices),
@@ -119,42 +107,44 @@ void main(){
   float depth=0.;
   if(kind<.5){
     float u=position.x, side=position.y, lane=position.z/23., bank=detail.x;
-    float orbit=ramp(.5,2.55), collapse=ramp(2.38,${cue.lock}), release=ramp(${cue.lock},4.85);
-    float angle=mix(-3.25,3.25,u)+bank*2.09+t*.87+lane*.27;
-    float radius=mix(2.9,.76,orbit)*(1.-collapse*.40+release*1.9);
-    float a=angle+sin(angle*1.6+bank)*.18;
-    vec2 ellipse=vec2(cos(a)*(1.43+lane*.24),sin(a)*(.27+.16*lane));
-    ellipse.y+=sin(a*2.+bank+t*.75)*(.065+.095*lane);
-    ellipse=rot(.28+bank*.84-t*.085)*ellipse;
-    screen=radius*ellipse;
-    float sweep=mix(-1.6,1.9,ramp(0.,2.0));
-    screen+=vec2(sweep*.22,.07)*(1.-orbit);
-    float wave=exp(-pow((u-fract(t*.34+bank*.32))/.15,2.));
-    float thin=max(pixel*1.1,.00145);
-    float width=mod(position.z,8.)<.5 ? .013 : thin;
-    screen+=rot(.28+bank*.84-t*.085)*vec2(-sin(a),cos(a))*side*width;
-    vec3 color=mix(vec3(.04,.50,.68),vec3(.54,.96,.68),lane);
-    if(bank>1.5) color=mix(vec3(.12,.33,.62),vec3(.67,.82,1.),lane);
-    float brightness=(.17+.69*wave)*(.38+.62*pow(sin(lane*17.+bank)*.5+.5,2.));
-    float entry=mix(${cue.passes[0]},mix(${cue.passes[1]},${cue.passes[2]},step(1.5,bank)),step(.5,bank));
-    float pass=exp(-pow((t-entry)/.14,2.));
-    tint=vec4(color,brightness*(1.+pass)*sin(u*3.14159)*ramp(.0,.5)*(1.-release));
+    // A rotating bundle of four arcs closes in the plane of the mark.
+    float fold=ramp(1.05,${cue.lock}), release=ramp(${cue.lock},4.18);
+    float angle=u*1.52+bank*1.5708+lane*.05+2.42*fold+.32*t;
+    float radius=(1.03+.29*lane+.11*sin(5.*u+t))*(1.-fold*.9+release*2.7);
+    vec2 axis=vec2(cos(angle),sin(angle));
+    float thin=max(pixel*1.2,.0014);
+    float width=mod(position.z,8.)<.5 ? .008 : thin;
+    screen=axis*(radius+side*width);
+    screen.y*=.63+.37*fold;
+    screen=rot(-.62+fold*.62)*screen;
+    float wave=exp(-pow(abs((u-fract(t*.63+bank*.25))/.12),2.));
+    vec3 color=mod(bank,2.)<.5 ? vec3(.53,1.,.47) : vec3(.19,.81,1.);
+    float brightness=(.07+.52*wave)*(.38+.62*pow(sin(lane*17.+bank)*.5+.5,2.));
+    tint=vec4(color,brightness*sin(u*3.14159)*ramp(.68,1.8)*(1.-release));
   } else if(kind<1.5){
     screen=position.xy*vec2(aspect,1.);
     point=vec3(screen,0.);
   } else {
-    float assemble=ramp(${cue.assembly},${cue.lock}), settle=ramp(${cue.lock},${cue.rest});
-    float signPiece=material.y*2.-1.;
+    float k=material.y;
+    float settle=ramp(${cue.lock},${cue.rest});
+    float assemble=ramp(${cue.assembly}+mod(k,2.)*.18,${cue.lock});
     vec3 p=position, n=detail;
-    float ry=(1.-assemble)*signPiece*1.65-.28+.30*settle;
-    float rz=(1.-assemble)*signPiece*.38-.055*(1.-settle);
+    vec2 arm=vec2(k<.5||k>2.5?-1.:1.,k<1.5?1.:-1.);
+    float ry=(1.-assemble)*arm.x*2.02-.24*(1.-settle);
+    float rz=(1.-assemble)*1.12-.06*(1.-settle);
+    if(k>3.5){
+      p.xy*=1.+.45*(1.-assemble);
+      ry=3.14159*(1.-assemble);
+      rz=1.5708*(1.-assemble);
+    }
     p.xz=rot(ry)*p.xz; n.xz=rot(ry)*n.xz;
-    p.yz=rot(-.19+.12*settle)*p.yz; n.yz=rot(-.19+.12*settle)*n.yz;
+    p.yz=rot(-.12+.12*settle)*p.yz; n.yz=rot(-.12+.12*settle)*n.yz;
+    if(k<3.5) p.xy+=(1.-assemble)*arm*vec2(1.8,1.38);
     p.xy=rot(rz)*p.xy; n.xy=rot(rz)*n.xy;
-    p.xy+=(1.-assemble)*vec2(-signPiece*.85,signPiece*.37);
     float perspective=2.9/(2.9-p.z);
-    screen=p.xy*mix(.68,.53,settle)*perspective;
-    normal=n; depth=-p.z*.3; tint.a=ramp(1.61,2.49);
+    screen=p.xy*mix(.61,.43,settle)*perspective;
+    normal=n; depth=-p.z*.3;
+    tint=vec4(k,0.,0.,k>3.5?ramp(.15,.83):ramp(1.56,2.28));
   }
   if(kind>.5 && kind<1.5) gl_Position=vec4(screen.x/aspect,screen.y,0.,1.);
   else gl_Position=vec4(screen.x/aspect,screen.y+.11,depth,1.);
@@ -172,7 +162,7 @@ void main(){
   float impact=exp(-4.5*lock)*step(${cue.lock},t);
   if(kind<1.5){
     vec2 p=point.xy-vec2(0.,.11);float r=length(p);
-    float tracer=gauss((r-.11-lock*2.6)/(.007+.023*lock))*impact;
+    float tracer=gauss(((abs(p.x)+abs(p.y))-.11-lock*2.6)/(.007+.023*lock))*impact;
     float beam=gauss(p.y/(.008+.027*lock))*exp(-abs(p.x)*2.8)*impact;
     float spark=gauss((t-${cue.ignition})/.17)*.6 + gauss((t-${cue.lock})/.21);
     float glow=(.16*exp(-r*4.) + .65*exp(-r*18.))*spark;
@@ -183,10 +173,13 @@ void main(){
   float sweep=mix(-1.15,1.22,smoothstep(${cue.assembly},4.79,t));
   float polished=gauss((u-sweep)/.115);
   float rim=gauss((point.x-point.y*.67+1.55-2.85*smoothstep(${cue.lock},${cue.rest},t))/.074);
-  float facet=smoothstep(-.6,.7,point.y*.72+point.x*.39);
-  vec3 metal=mix(vec3(.045,.16,.22),vec3(.51,.80,.76),facet);
+  float facet=smoothstep(-.72,.72,point.y*.92-point.x*.18);
+  vec3 metal=mod(tint.x,2.)<.5
+    ? mix(vec3(.18,.79,.51),vec3(.85,1.,.42),facet)
+    : mix(vec3(.19,.46,.99),vec3(.39,.98,.97),facet);
+  if(tint.x>3.5) metal=vec3(.75,1.,1.);
   float reflection=dot(n,normalize(vec3(-.48,.77,1.1)));
-  metal*=.26+1.12*max(0.,reflection);
+  metal*=.21+1.02*max(0.,reflection);
   metal+=vec3(.65,.89,.98)*(polished*.61+.16*gauss((u-sweep+.24)/.024));
   float edge=1.-abs(n.z);
   metal+=edge*(.20+.89*max(0.,dot(n,normalize(vec3(-.4,.65,.3)))))*vec3(.65,.91,.95);

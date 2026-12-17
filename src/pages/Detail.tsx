@@ -366,7 +366,7 @@ export function GameOptions({
         </button>
         <div className="danger-zone">
           <p>
-            Retirer ce jeu de HomeConsole ne désinstalle rien et ne supprime
+            Retirer ce jeu de Xeeron ne désinstalle rien et ne supprime
             aucun fichier du PC.
           </p>
           <button

@@ -220,7 +220,7 @@ pub fn activate(
         .join(format!("{profile}.ini"));
     create_profile(&path, &content)?;
     if fs::read_to_string(&path).map_err(|e| e.to_string())? != content {
-        return Err("Le profil géré par HomeConsole a été modifié dans Dolphin.".into());
+        return Err("Le profil géré par Xeeron a été modifié dans Dolphin.".into());
     }
     // InputConfig::LoadConfig requires a non-empty global INI before it loads title profiles.
     edit_config(&config.join(ini), |lines| {

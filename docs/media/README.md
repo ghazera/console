@@ -4,9 +4,15 @@ Ces fichiers sont versionnés dans `homeconsole-refonte` pour rester accessibles
 
 ## Introduction actuelle
 
-Le film local dure 5,8 secondes. Trois anneaux lumineux se déploient au passage des filaments dans le champ stéréo, les deux pièces de l’emblème se verrouillent à 3,16 s et la dernière note accompagne le nom à 3,74 s. Le fichier ci-dessous est celui que lit l’application. Sur un affichage de plus de 2560 × 1440 pixels au total, la console interroge les capacités du décodeur. Elle utilise une version 1080p à 30 images/s si le navigateur ne confirme pas un décodage fluide et économe. Les deux films utilisent la même piste sonore. L’image fixe et la piste audio seule servent au mode mouvement réduit ou à la désactivation des effets. [Film avec son](intro-signal.mp4) · [Image fixe](intro-signal.webp) · [Signature stéréo](intro-signal.m4a)
+Le film local dure 5,8 secondes. Quatre faisceaux traversent le champ stéréo. Les facettes du X se rejoignent à 2,96 s et le nom Xeeron apparaît à 3,52 s. Le fichier ci-dessous est celui que lit l’application. Sur un affichage de plus de 2560 × 1440 pixels au total, la console interroge les capacités du décodeur. Elle utilise une version 1080p à 30 images/s si le navigateur ne confirme pas un décodage fluide et économe. Les deux films utilisent la même piste sonore. L’image fixe et la piste audio seule servent au mode mouvement réduit ou à la désactivation des effets. [Film avec son](intro-signal.mp4) · [Image fixe](intro-signal.webp) · [Signature stéréo](intro-signal.m4a)
 
 Pour régénérer les médias, lancer le serveur Vite puis exécuter `node scripts/render-boot.mjs` avec Chromium et FFmpeg disponibles. Le script dessine les 348 images et réalise le mixage stéréo à 48 kHz à partir des mêmes repères temporels.
+
+Le logo des menus et la géométrie de l’introduction utilisent les coordonnées de `src/xeeron.ts`. Pour recréer les icônes de bureau, lancer `node scripts/brand-icon.mjs`, puis `npm run tauri -- icon public/favicon.svg -o /tmp/xeeron-icons` et copier les fichiers PNG, ICO et ICNS produits dans `src-tauri/icons`.
+
+## Écrans de Xeeron
+
+[Choisir un profil](xeeron-profiles.webp) · [Personnaliser un avatar](xeeron-edit.webp) · [Réglages](xeeron-settings.webp)
 
 ## Interface de salon
 

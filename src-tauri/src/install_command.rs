@@ -12,7 +12,7 @@ pub async fn install_emulator(
     id: String,
 ) -> Result<String, String> {
     if !cfg!(all(windows, target_arch = "x86_64")) {
-        return Err("L’installation intégrée nécessite HomeConsole Windows x64.".into());
+        return Err("L’installation intégrée nécessite Xeeron Windows x64.".into());
     }
     static ACTIVE: AtomicBool = AtomicBool::new(false);
     if ACTIVE.swap(true, Ordering::AcqRel) {

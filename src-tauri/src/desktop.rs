@@ -17,7 +17,7 @@ mod startup {
     use std::{ffi::OsString, io};
     use winreg::{RegKey, enums::*};
     const PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NAME: &str = "HomeConsole";
+    const NAME: &str = "Xeeron";
     fn command() -> io::Result<OsString> {
         let mut value = OsString::from("\"");
         value.push(std::env::current_exe()?);
@@ -38,7 +38,16 @@ mod startup {
     pub fn set(enabled: bool) -> io::Result<()> {
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(PATH)?;
         if enabled {
-            return key.set_value(NAME, &command()?);
+            key.set_value(NAME, &command()?)?;
+            // Retire only our previous portable launcher in this same location.
+            let previous = std::env::current_exe()?.with_file_name("HomeConsole.exe");
+            let mut quoted = OsString::from("\"");
+            quoted.push(previous);
+            quoted.push("\"");
+            if key.get_value::<OsString, _>("HomeConsole").ok() == Some(quoted) {
+                key.delete_value("HomeConsole")?;
+            }
+            return Ok(());
         }
         match key.delete_value(NAME) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),

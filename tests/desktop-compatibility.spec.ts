@@ -36,10 +36,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("tous les jeux à l’accueil, puis jeux avant les applications", async ({ page }) => {
-  await expect(page.locator(".shelf h2")).toHaveText(["Favoris", "Mes jeux"]);
+  await expect(page.locator(".shelf h2")).toHaveText(["Lancés récemment", "Favoris", "Mes jeux"]);
   const games = page.getByRole("region", {name:"Mes jeux", exact:true}).locator(".card-slot");
   await expect(games).toHaveCount(fixtureLibrary.games.length);
-  await expect(games.first()).toHaveAttribute("data-nav-id", "recent-demo-0");
+  await expect(games.first()).toHaveAttribute("data-nav-id", "collection-demo-0");
   await page.getByRole("button", {name:"Bibliothèque",exact:true}).click();
   const tiles = page.locator(".library-grid > *");
   await expect(tiles.first()).toHaveClass(/card-slot/);

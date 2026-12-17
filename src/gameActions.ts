@@ -108,7 +108,7 @@ export function gameExited(id: string, success: boolean, seconds?: number) {
 export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, layout?:EmulatorLayout) {
   if (!isTauri) {
     toast.error(
-      "Le lancement des jeux est disponible dans l’application PC HomeConsole.",
+      "Le lancement des jeux est disponible dans l’application PC Xeeron.",
     );
     return;
   }

@@ -21,5 +21,5 @@ jobs:
       - run: npx tauri build --bundles nsis
       - uses: actions/upload-artifact@v4
         with:
-          name: HomeConsole-Windows-unsigned
+          name: Xeeron-Windows-unsigned
           path: src-tauri/target/release/bundle/nsis/*.exe

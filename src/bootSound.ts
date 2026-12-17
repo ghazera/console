@@ -1,6 +1,6 @@
 import { bootScore as cue } from "./bootScore";
 
-/** Original five-second stereo ident. The oscillators and light passes use the same score. */
+/** Xeeron stereo ident. The oscillators and light passes use the same score. */
 export function composeBoot(
   audio: BaseAudioContext,
   destination: AudioNode,
@@ -8,7 +8,7 @@ export function composeBoot(
 ): () => void {
   const now = audio.currentTime;
   const bus = audio.createGain();
-  bus.gain.value = 2.0;
+  bus.gain.value = 1.65;
   bus.connect(destination);
   const sources: AudioScheduledSourceNode[] = [];
   const nodes: AudioNode[] = [bus];
@@ -77,15 +77,19 @@ export function composeBoot(
     nodes.push(oscillator, stereo);
   }
 
-  // A point of glass wakes up, then three partials pass across the stereo field.
-  tone(1174, 1170, cue.ignition, 0.53, 0.009, 0.058, -0.18);
-  tone(73, 55, 0.02, 2.68, 0.69, 0.17, 0);
-  tone(110, 146.83, 0.38, 2.9, 1.12, 0.077, 0, "triangle");
-  const pitches = [293.66, 440, 659.25];
+  // The central crystal rings first. The four faces answer in alternating channels.
+  tone(987.77, 987.77, cue.ignition, 1.53, .028, .062, 0);
+  tone(1978, 1975.53, cue.ignition + .009, .91, .017, .021, .2);
+  tone(61.74, 82.41, .02, 3.14, 1.35, .145, 0);
+  tone(123.47, 123.47, .24, 2.8, .91, .065, -.26, "triangle");
+  const pitches = [329.63, 493.88, 739.99, 622.25];
   cue.passes.forEach((at, i) => {
-    const pan = [-0.76, 0.68, -0.31][i];
-    tone(pitches[i] * 0.97, pitches[i], at, 0.65, 0.022, 0.096, pan);
-    tone(pitches[i] * 2.71, pitches[i] * 2.68, at, 0.31, 0.007, 0.039, pan);
+    const pan = [-.78, .74, -.47, .41][i];
+    const f = pitches[i];
+    tone(f, f, at, 1.68, .033, .101, pan);
+    tone(f * 2.005, f * 2, at, .78, .013, .041, pan * .72);
+    tone(f * 3, f * 3, at, .32, .009, .012, -pan);
+    tone(f / 2, f / 2, at + .07, 1.38, .20, .051, -pan * .55);
   });
 
   // A filtered air sweep tightens up to the moment the two plates meet.
@@ -106,7 +110,7 @@ export function composeBoot(
       pan = audio.createStereoPanner();
     const at = 0.35,
       span = cue.lock - at;
-    const { gain, start, end } = envelope(at, span, span - 0.09, 0.19);
+    const { gain, start, end } = envelope(at, span, span - 0.18, 0.105);
     const fraction = Math.max(0, offset - at) / span;
     source.buffer = noise;
     source.loop = true;
@@ -123,15 +127,17 @@ export function composeBoot(
     nodes.push(source, filter, pan);
   }
 
-  // Body, metallic contact and a resolved D-add9 voicing; the fifth lands with the type.
-  tone(104, 43, cue.lock, 0.61, 0.009, 0.29, 0);
-  tone(1580, 790, cue.lock, 0.125, 0.003, 0.067, 0.1, "triangle");
-  tone(73.42, 73.42, cue.lock, 2.21, 0.045, 0.15, 0);
-  tone(220, 220, cue.lock + 0.014, 1.94, 0.049, 0.115, -0.34);
-  tone(293.66, 293.66, cue.lock + 0.032, 2.03, 0.085, 0.097, 0.24);
-  tone(369.99, 369.99, cue.lock + 0.07, 2.07, 0.12, 0.067, -0.53);
-  tone(659.25, 659.25, cue.reveal, 1.45, 0.035, 0.076, 0.56);
-  tone(880.6, 880, cue.reveal + 0.045, 1.24, 0.019, 0.042, -0.39);
+  // Low impact, then a wide E major ninth. A high B settles over the wordmark.
+  tone(151, 41.2, cue.lock, .58, .007, .235, 0);
+  tone(1568, 1318, cue.lock, .15, .005, .029, .05, "triangle");
+  for (const [i, f] of [82.407, 164.81, 246.94, 415.30, 622.25, 739.99].entries()) {
+    const pan = [0, -.2, .24, -.49, .6, -.35][i];
+    const gain = .14 / (1 + i * .38);
+    tone(f, f, cue.lock + i * .025, 2.40, .05 + i * .026, gain, pan);
+    tone(f * 1.004, f * 1.001, cue.lock + .13, 2.12, .17, gain * .35, -pan);
+  }
+  tone(988, 987.77, cue.reveal, 1.72, .028, .068, .18);
+  tone(1318.51, 1318.51, cue.reveal + .24, 1.51, .05, .037, -.35);
   let disposed = false;
   const disconnect = () => {
     if (disposed) return;

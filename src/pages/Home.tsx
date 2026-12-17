@@ -21,10 +21,9 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [focusGame, clearFocusGame, gameList]);
-  const recent = useMemo(
+  const ordered = useMemo(
     () =>
       [...ctx.games]
-        .filter((g) => g.last_played)
         .sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0)),
     [ctx.games],
   );
@@ -32,7 +31,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     sessionStorage.getItem("homeconsole.home.focus"),
   );
   const active =
-    ctx.games.find((g) => g.id === selected) ?? recent[0] ?? ctx.games[0];
+    ctx.games.find((g) => g.id === selected) ?? ordered[0];
   useEffect(() => {
     const seed = Array.from(active?.title ?? "HomeConsole").reduce((n, c) => n + c.charCodeAt(0), 0);
     // Keep a coherent blue/teal palette; game selection changes its temperature gently.
@@ -41,8 +40,8 @@ export function Home({ ctx }: { ctx: AppCtx }) {
   const shelves = [
     {
       id: "recent",
-      title: "Récents",
-      games: recent.length ? recent : ctx.games.slice(0, 6),
+      title: "Mes jeux",
+      games: ordered,
     },
     {
       id: "favorites",
@@ -52,7 +51,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
   ];
   useEffect(() => {
     if (!active) return;
-    const ordered = recent.length ? recent : ctx.games;
     const index = ordered.findIndex((g) => g.id === active.id);
     // Only adjacent games; rapid selection cancels work not yet started.
     const timer = setTimeout(() => {
@@ -62,7 +60,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [active, recent, ctx.games]);
+  }, [active, ordered]);
   const choose = (id: string) => {
     setSelected(id);
     sessionStorage.setItem("homeconsole.home.focus", id);
@@ -169,7 +167,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
               <span>VOTRE COLLECTION</span>
               <b key={active.id}>
                 {String(
-                  ctx.games.findIndex((g) => g.id === active.id) + 1,
+                  ordered.findIndex((g) => g.id === active.id) + 1,
                 ).padStart(2, "0")}
               </b>
               <span>/ {String(ctx.games.length).padStart(2, "0")}</span>

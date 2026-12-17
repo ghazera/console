@@ -52,6 +52,7 @@ pub fn run() {
             app.manage(Mutex::new(store));
             app.manage(std::sync::Arc::new(Launcher::default()));
             recall::start(app.handle().clone());
+            app.manage(virtual_pads::DesktopOutput::default());
             gamepad::start(app.handle().clone());
             sessions::start(app.handle().clone());
 
@@ -101,6 +102,8 @@ pub fn run() {
             recall::close_session_window,
             commands::get_running,
             virtual_pads::get_session_seats,
+            virtual_pads::desktop_xbox_active,
+            virtual_pads::set_desktop_xbox,
             commands::save_emulator,
             commands::pick_folder,
             commands::pick_file,

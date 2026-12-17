@@ -456,7 +456,7 @@ export default function App() {
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
-      <Music ready={booted && ready && !loadError} blocked={externalMedia || running.size > 0} />
+      <Music ready={booted && ready && !loadError} blocked={launchPending || externalMedia || running.size > 0} />
       <Screensaver blocked={externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
       <div className="backdrop">
         <div className="backdrop-default" />

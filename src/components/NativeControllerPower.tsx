@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "../toast";
 import { api, isTauri } from "../api";
 import type { NativeGamepad } from "../types";
 import { SettingChoice } from "./SettingControls";
@@ -8,6 +9,8 @@ export function NativeControllerPower({
 }: {
   controller?: Controller;
 }) {
+  const [desktop, setDesktop] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [pads, setPads] = useState<NativeGamepad[]>([]),
     [error, setError] = useState(false);
   useEffect(() => {
@@ -19,6 +22,8 @@ export function NativeControllerPower({
       pending = true;
       try {
         const data = await api.nativeGamepads();
+        const active = await api.desktopXboxActive().catch(() => false);
+        if (alive) setDesktop(!!active);
         if (alive) {
           setPads(
             data.filter((p) => p.is_connected).sort((a, b) => a.id - b.id),
@@ -85,6 +90,27 @@ export function NativeControllerPower({
             jeu.
           </p>
         )}
+      {isTauri && (desktop || controller) && (
+        <section>
+          <h3>Mode bureau · Xbox 360</h3>
+          <p>Pour les jeux ouverts hors de HomeConsole, activez la sortie avant de lancer le jeu et laissez HomeConsole ouvert. ViGEmBus est requis. Évitez de lancer DS4Windows en parallèle.</p>
+          <button className="btn" disabled={switching} aria-pressed={desktop}
+            onClick={async () => {
+              setSwitching(true);
+              try {
+                await api.setDesktopXbox(desktop ? undefined : controller);
+                setDesktop(!desktop);
+              } catch (e) {
+                toast.error(String(e));
+              } finally {
+                setSwitching(false);
+              }
+            }}>
+            {desktop ? "Arrêter la sortie Xbox du bureau" : `Activer la sortie Xbox du bureau pour J${controller?.player}`}
+          </button>
+          <p className="muted">Au lancement depuis HomeConsole, les réglages du jeu prennent le relais. Pour conserver la conversion, choisissez Xbox virtuelle dans « Manette dans les jeux ».</p>
+        </section>
+      )}
       <h3>Batterie des manettes</h3>
       {!isTauri ? (
         <p>

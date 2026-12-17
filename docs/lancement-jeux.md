@@ -18,7 +18,9 @@ Une nouvelle manette ouvre le choix du joueur avec son numéro et la mention Hô
 
 Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèques du client Steam de l’utilisateur Windows, y compris sur d’autres disques. Ajoutez un titre, ouvrez sa fiche puis choisissez **Jouer**. HomeConsole lance son AppID avec Steam et suit l’état communiqué par le client. Si Steam demande de se connecter ou de confirmer un lancement, utilisez sa fenêtre. Quittez le jeu depuis son menu ou depuis Steam pour revenir à la console.
 
-Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. HomeConsole suit le processus lancé et enregistre le temps écoulé. Si un exécutable ouvre un autre lanceur puis se ferme, choisissez directement l’exécutable du jeu lorsque celui-ci le permet.
+Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. Choisissez l’exécutable dans le dossier du titre, y compris pour EA et Ubisoft. Si ce programme se ferme avant de montrer une fenêtre stable, HomeConsole attend jusqu’à 90 secondes une nouvelle fenêtre de jeu dans cette installation. La musique reste coupée et les sorties Xbox restent réservées. Le temps passé à attendre est exclu du compteur. Si vous annulez la connexion au lanceur, utilisez **Arrêter** dans la console pour terminer l’attente.
+
+Le suivi dépend de la visibilité de la fenêtre et des droits de lecture du processus Windows. Un programme lancé hors du dossier du titre ou un jeu protégé qui masque son exécutable peut échapper à la détection. Évitez de sélectionner le client EA ou Ubisoft lui-même.
 
 ## Choisir son périphérique et rappeler la console
 
@@ -68,11 +70,22 @@ Dans melonDS 1.1 sous Linux, un programme de test lit le bouton A de la DS. Avec
 
 Dans Dolphin 2503 sous Linux, deux exécutables de test en modes Wii et GameCube ont démarré en plein écran. La fermeture de la fenêtre de rendu a terminé chaque processus avec le code 0. Le chemin de fermeture Windows est compilé pour x64. La veille physique et la fermeture sur un PC Windows avec une DualShock restent à vérifier.
 
-## Régler la DualShock 4
+## Utiliser une manette PlayStation comme manette Xbox
+
+La conversion en manette Xbox 360 utilise le pilote Windows [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases). Ce projet est archivé. Le pilote reste un prérequis distinct et HomeConsole ne l’installe pas. Fermez DS4Windows et évitez une seconde conversion par Steam Input.
+
+Dans **Réglages → Manettes & navigation → Matériel**, sélectionnez la manette physique.
+
+- **Jeu lancé par HomeConsole** — Dans **Manette dans les jeux**, choisissez **Xbox virtuelle · reconnaître à la connexion** ou choisissez l’entrée physique précise. Au lancement, sélectionnez cette manette. Le réglage du jeu doit autoriser la sortie virtuelle.
+- **Jeu lancé par une autre application** — Dans **Mode bureau · Xbox 360**, activez la sortie pour le joueur choisi puis ouvrez le jeu. Gardez HomeConsole ouvert. Le bouton d’arrêt libère la sortie. Un lancement depuis HomeConsole termine le mode bureau et utilise les réglages de la session.
+
+Vérifiez la sortie dans `joy.cpl` sous Windows. Les sticks, les gâchettes, les boutons et les vibrations compatibles passent par la sortie Xbox. Si le jeu réagit deux fois, choisissez uniquement la sortie Xbox dans ses paramètres. HomeConsole ne masque pas la manette physique au système et ne convertit ni le pavé tactile ni le gyroscope.
+
+## Régler la DualShock 4 ou la DualSense
 
 Dans **Joueur → Couleur du joueur**, choisissez une des 23 teintes ou ajustez les canaux rouge, vert et bleu, puis appliquez. La console convertit la couleur de l’écran en intensités lumineuses. Le diffuseur et les LED de chaque exemplaire influencent le rendu. La couleur du joueur est renvoyée en quittant le jeu. [Palette RVB](media/joueur-couleur-usb.png)
 
-Dans **Matériel → Tester les vibrations**, vérifiez que les vibrations sont activées et que l’intensité est supérieure à zéro. HomeConsole envoie le démarrage puis l’arrêt des moteurs à la manette associée. Si Windows refuse une écriture, la console essaie l’autre canal HID. Pour un test dans l’interface, elle peut également utiliser le moteur exposé par la Gamepad API. En jeu, la sortie Xbox virtuelle peut transmettre les demandes de vibration à la DualShock 4 par HID. Une application externe qui détient un accès exclusif à la manette peut empêcher cet envoi.
+Dans **Matériel → Tester les vibrations**, vérifiez que les vibrations sont activées et que l’intensité est supérieure à zéro. HomeConsole envoie le démarrage puis l’arrêt des moteurs à la manette associée. Si Windows refuse une écriture, la console essaie l’autre canal HID. Pour un test dans l’interface, elle peut également utiliser le moteur exposé par la Gamepad API. En jeu, la sortie Xbox virtuelle peut transmettre les demandes de vibration à la DualShock 4, à la DualSense et à la DualSense Edge par HID. Pour les retours dans les menus, réglez **Retour haptique des menus** au-dessus de 0 %. Si la manette ne répond pas, vérifiez **Joueur → Connexion matérielle**. Une application externe qui détient un accès exclusif à la manette peut empêcher cet envoi.
 
 ## YouTube depuis le canapé
 

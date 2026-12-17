@@ -26,6 +26,43 @@ pub fn get_session_seats(
     })
 }
 
+// Keep the virtual target alive outside the launcher for games started by
+// another client. Starting a HomeConsole session transfers control to its routes.
+#[derive(Default)]
+pub struct DesktopOutput(std::sync::Mutex<Option<Arc<()>>>);
+
+impl DesktopOutput {
+    pub fn release(&self) -> Result<(), String> {
+        self.0.lock().map_err(|e| e.to_string())?.take();
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn desktop_xbox_active(output: tauri::State<DesktopOutput>) -> Result<bool, String> {
+    Ok(output.0.lock().map_err(|e| e.to_string())?.is_some())
+}
+
+#[tauri::command]
+pub async fn set_desktop_xbox(
+    output: tauri::State<'_, DesktopOutput>,
+    launcher: tauri::State<'_, Arc<crate::launcher::Launcher>>,
+    bus: tauri::State<'_, OutputBus>,
+    route: Option<Route>,
+) -> Result<(), String> {
+    let _reservation = launcher.reserve()?;
+    let Some(route) = route else { return output.release() };
+    if !launcher.running()?.is_empty() {
+        return Err("Quittez le jeu avant d’activer le mode bureau.".into());
+    }
+    let sender = bus.0.clone();
+    let (guard, _) = tauri::async_runtime::spawn_blocking(move ||
+        OutputBus(sender).prepare(String::new(), vec![route], true)
+    ).await.map_err(|e| e.to_string())??;
+    *output.0.lock().map_err(|e| e.to_string())? = Some(guard);
+    Ok(())
+}
+
 pub struct Request {
     pub game: String,
     pub mixed_inputs: bool,
@@ -145,7 +182,7 @@ pub mod windows {
 
     enum Motors {
         Gilrs([Effect; 2]),
-        DualShock(crate::controller_led::GameRumble),
+        Sony(crate::controller_led::GameRumble),
     }
 
     struct Feedback {
@@ -181,7 +218,7 @@ pub mod windows {
             };
             let hid = path.map(|p| crate::controller_led::GameRumble::open(p, hardware));
             let motors = match hid {
-                Some(Ok(writer)) => Motors::DualShock(writer),
+                Some(Ok(writer)) => Motors::Sony(writer),
                 Some(Err(e)) if !ff => return Err(e),
                 _ => Motors::Gilrs([
                     motor(BaseEffectType::Strong {
@@ -203,7 +240,7 @@ pub mod windows {
         }
 
         fn update(&mut self) -> Result<(), String> {
-            if let Motors::DualShock(writer) = &self.motors {
+            if let Motors::Sony(writer) = &self.motors {
                 writer.check()?;
             }
             if let Some(message) = self
@@ -214,7 +251,7 @@ pub mod windows {
             {
                 let levels = [message.large_motor, message.small_motor];
                 match &self.motors {
-                    Motors::DualShock(writer) => {
+                    Motors::Sony(writer) => {
                         writer.set(levels.map(|v| (self.gain * f32::from(v)).round() as u8))?
                     }
                     Motors::Gilrs(effects) => {
@@ -453,8 +490,7 @@ pub mod windows {
                         )])
                         .is_ok_and(|(pads, _, _)| {
                             pads.iter().any(|p| {
-                                p.model == "PS4 Controller"
-                                    && out.hardware == Some((0x054c, p.product))
+                                out.hardware == Some((0x054c, p.product))
                             })
                         })
                 });

@@ -501,7 +501,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     </>
                   ) : (
                     <p>
-                      Vibrations non exposées par cette fenêtre. Pour une DualShock 4, associez la manette native dans Joueur (USB ou Bluetooth).
+                      Vibrations non exposées par cette fenêtre. Pour une DualShock 4 ou DualSense, associez la manette native dans Joueur (USB ou Bluetooth).
                     </p>
                   )}
                   <NativeControllerPower controller={c} />

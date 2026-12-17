@@ -56,8 +56,14 @@ fn write(device: &hidapi::HidDevice, report: &[u8], bluetooth: bool) -> Result<(
         })
     }
 }
-// Motor commands use the interrupt endpoint first. A successful SET_REPORT on
-// the Bluetooth control channel alone is not evidence that the motors ran.
+// The DualSense sequence is shared by light and motor reports, even across handles.
+#[cfg(windows)]
+fn next_sequence() -> u8 {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    static NEXT: AtomicU8 = AtomicU8::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed) & 15
+}
+
 #[cfg(windows)]
 struct RumbleOutput {
     device: hidapi::HidDevice,
@@ -70,30 +76,31 @@ struct RumbleOutput {
 impl RumbleOutput {
     fn open(path: &str) -> Result<Self, String> {
         let (device, product, bluetooth) = open(path)?;
-        if !matches!(product, 0x05c4 | 0x09cc) {
-            return Err("Cette sortie de vibration nécessite une DualShock 4.".into());
+        let ds4_bt = bluetooth && matches!(product, 0x05c4 | 0x09cc);
+        if ds4_bt {
+            // Request calibration to switch out of basic Bluetooth mode.
+            let mut calibration = [0; 37];
+            calibration[0] = 0x02;
+            let _ = device.get_feature_report(&mut calibration);
         }
         let mut descriptor = [0; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
-        let long_report = bluetooth && device.get_report_descriptor(&mut descriptor)
+        let long_report = ds4_bt && device.get_report_descriptor(&mut descriptor)
             .is_ok_and(|n| crate::led_report::ds4_has_long_output(&descriptor[..n]));
         Ok(Self { device, product, bluetooth, long_report })
     }
 
     fn send(&mut self, strong: u8, weak: u8) -> Result<(), String> {
-        let interrupt = |packet: &[u8]| {
-            let written = self.device.write(packet).map_err(|e| e.to_string())?;
-            crate::led_report::check_write_count(packet.len(), written)
-        };
-        if self.long_report {
+        let packet = crate::led_report::rumble_report(
+            self.product, self.bluetooth, strong, weak, next_sequence(),
+        )?;
+        // A declared 0x15 output can accept writes without driving the motors.
+        // Prefer Sony's standard 0x11 on the BT control channel.
+        let result = write(&self.device, &packet, self.bluetooth);
+        if result.is_err() && self.long_report {
             let long = crate::led_report::ds4_long_rumble(strong, weak);
-            if interrupt(&long).is_ok() { return Ok(()); }
-            self.long_report = false;
+            return write(&self.device, &long, true);
         }
-        let packet = crate::led_report::rumble_report(self.product, self.bluetooth, strong, weak)?;
-        interrupt(&packet).or_else(|write_error| {
-            self.device.send_output_report(&packet).map_err(|control_error|
-                format!("Vibration HID refusée (écriture : {write_error}, contrôle : {control_error})."))
-        })
+        result
     }
 }
 
@@ -109,7 +116,7 @@ impl GameRumble {
     pub fn open(path: &str, hardware: Option<(u16, u16)>) -> Result<Self, String> {
         let mut output = RumbleOutput::open(path)?;
         if hardware.is_some_and(|ids| ids != (0x054c, output.product)) {
-            return Err("La sortie HID ne correspond pas à la DualShock 4 sélectionnée.".into());
+            return Err("La sortie HID ne correspond pas à la manette Sony sélectionnée.".into());
         }
         let latest = std::sync::Arc::new(std::sync::Mutex::new([0, 0]));
         let state = latest.clone();
@@ -194,7 +201,7 @@ fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
                 _ => "Inconnu",
             },
             led: supported(d),
-            rumble: supported(d) && matches!(d.product_id(), 0x05c4 | 0x09cc),
+            rumble: supported(d),
         })
         .collect())
 }
@@ -250,7 +257,7 @@ pub fn led_devices() -> Result<Vec<LedDevice>, String> {
                 path: d.path().to_string_lossy().into_owned(),
                 name: d.product_string().unwrap_or("Manette PlayStation").into(),
                 transport: if bluetooth(d) { "Bluetooth" } else { "USB" },
-                rumble: matches!(d.product_id(), 0x05c4 | 0x09cc),
+                rumble: true,
             })
             .collect())
     }
@@ -267,17 +274,8 @@ pub async fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String
             let (device, product, bt) = open(&path)?;
             let rgb = crate::led_report::lightbar_rgb(rgb);
             if bt && matches!(product, 0x0ce6 | 0x0df2) {
-                use std::sync::{Mutex, OnceLock};
-                static SEQUENCES: OnceLock<Mutex<std::collections::HashMap<String, u8>>> =
-                    OnceLock::new();
-                let mut sequences = SEQUENCES
-                    .get_or_init(Default::default)
-                    .lock()
-                    .map_err(|e| e.to_string())?;
-                let seq = sequences.entry(path).or_default();
                 for color in [None, Some(rgb)] {
-                    let report = crate::led_report::dualsense_bt_light(*seq, color);
-                    *seq = (*seq + 1) & 15;
+                    let report = crate::led_report::dualsense_bt_light(next_sequence(), color);
                     write(&device, &report, bt)?;
                 }
                 return Ok(());
@@ -319,10 +317,20 @@ pub async fn rumble_controller(
             }
             let result = (|| {
                 let mut output = RumbleOutput::open(&path)?;
-                let started = output.send(strong, weak);
-                if started.is_ok() {
-                    std::thread::sleep(std::time::Duration::from_millis(duration));
-                }
+                // Short, low-amplitude menu pulses may not overcome motor inertia.
+                // Spin up briefly, then honour the requested level. Never energise
+                // a disabled channel. Game feedback bypasses this menu envelope.
+                let boost = |v: u8| if v == 0 { 0 } else { v.max(105) };
+                let attack = duration.min(32);
+                let started = (|| -> Result<(), String> {
+                    output.send(boost(strong), boost(weak))?;
+                    std::thread::sleep(std::time::Duration::from_millis(attack));
+                    if duration > attack {
+                        output.send(strong, weak)?;
+                        std::thread::sleep(std::time::Duration::from_millis(duration - attack));
+                    }
+                    Ok(())
+                })();
                 let stopped = output.send(0, 0);
                 started.and(stopped)
             })();

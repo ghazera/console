@@ -157,17 +157,26 @@ fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
         assert_eq!(&b[8..11],&[12,34,56]);assert_eq!(&b[6..8],&[0,0]);
         // Golden CRC independently generated with Python zlib (HIDP 0xa2 prefix).
         assert_eq!(u32::from_le_bytes(b[74..78].try_into().unwrap()),0x4dc4866d);
-        let motor=led_report::rumble_report(pid,true,128,64).unwrap();
+        let motor=led_report::rumble_report(pid,true,128,64,0).unwrap();
         assert_eq!(motor[3],1);assert_eq!(&motor[6..8],&[64,128]);
         assert_eq!(&motor[8..11],&[0,0,0]);
-        let stop=led_report::rumble_report(pid,true,0,0).unwrap();
+        let stop=led_report::rumble_report(pid,true,0,0,0).unwrap();
         assert_eq!(stop[3],1);assert_eq!(&stop[6..8],&[0,0]);assert_ne!(&motor[74..],&stop[74..]);
-        let usb=led_report::rumble_report(pid,false,128,64).unwrap();
+        let usb=led_report::rumble_report(pid,false,128,64,0).unwrap();
         assert_eq!(usb.len(),32);assert_eq!(usb[1],1);assert_eq!(&usb[4..6],&[64,128]);
     }
     assert!(led_report::supports(0x0ce6,true));assert!(led_report::supports(0x0ce6,false));
 
-    assert!(led_report::rumble_report(0x0ce6,false,0,0).is_err());
+    for pid in [0x0ce6, 0x0df2] {
+        let bt = led_report::rumble_report(pid, true, 128, 64, 7).unwrap();
+        assert_eq!(&bt[..7], &[0x31, 0x70, 0x10, 3, 0, 64, 128]);
+        assert_eq!(u32::from_le_bytes(bt[74..].try_into().unwrap()), 0x8bbebad6);
+        let usb = led_report::rumble_report(pid, false, 128, 64, 0).unwrap();
+        assert_eq!(usb.len(), 48);
+        assert_eq!(&usb[..5], &[2, 3, 0, 64, 128]);
+        let stop = led_report::rumble_report(pid, true, 0, 0, 8).unwrap();
+        assert_eq!(&stop[3..7], &[3, 0, 0, 0]);
+    }
 }
 
 #[test]

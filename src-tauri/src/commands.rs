@@ -77,6 +77,7 @@ pub async fn launch_game(
     xbox_source: Option<u64>,
     direct_pads: Option<Vec<(u8,String)>>,
     mixed_inputs: Option<bool>,
+    desktop: State<'_, crate::virtual_pads::DesktopOutput>,
     bus: State<'_, crate::virtual_pads::OutputBus>,
     store: StoreState<'_>,
     launcher: LauncherState<'_>,
@@ -100,6 +101,7 @@ pub async fn launch_game(
         (game, emu.cloned())
     };
     let sender = bus.0.clone();
+    desktop.release()?;
     let route_game=id.clone();
     let (lifetime, slots) = tauri::async_runtime::spawn_blocking(move || crate::virtual_pads::OutputBus(sender).prepare(route_game,outputs.unwrap_or_default(),mixed_inputs.unwrap_or(false)))
         .await.map_err(|e| e.to_string())??;
@@ -207,6 +209,7 @@ pub async fn launch_game(
 pub async fn stop_game(app:tauri::AppHandle, launcher: LauncherState<'_>, id: String) -> Result<bool, String> {
     #[cfg(windows)] {
         if !launcher.running()?.contains(&id) {return Ok(false);}
+        if launcher.cancel_wait(&id)? { return Ok(true); }
         crate::recall::close_session_window(app,id).await?;
         Ok(true)
     }

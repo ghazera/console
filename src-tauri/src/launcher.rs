@@ -1,3 +1,6 @@
+#[cfg(any(windows, test))]
+#[path = "handoff.rs"]
+mod handoff;
 use crate::models::{EmulatorProfile, Game};
 use std::collections::HashMap;
 use std::path::Path;
@@ -26,7 +29,26 @@ impl PlayClock {
 
 enum Process { Local(Child), #[cfg(windows)] Steam(u32, Option<std::path::PathBuf>) }
 
-struct Session { #[cfg(windows)] fullscreen:bool, _outputs: std::sync::Arc<dyn Send + Sync>, #[cfg(windows)] dolphin:bool, #[cfg(windows)] closing:Option<Instant>, child: Process, started: PlayClock, accounted: u64, stopped: bool }
+struct Session {
+    #[cfg(windows)] tracker: Option<handoff::Tracker>,
+    #[cfg(windows)] fullscreen: bool,
+    _outputs: Arc<dyn Send + Sync>,
+    #[cfg(windows)] dolphin: bool,
+    #[cfg(windows)] closing: Option<Instant>,
+    child: Process,
+    started: PlayClock,
+    accounted: u64,
+    stopped: bool,
+}
+
+impl Session {
+    fn playing(&self) -> u64 {
+        let elapsed = self.started.seconds();
+        #[cfg(windows)]
+        if let Some(tracker) = &self.tracker { return tracker.playing(elapsed); }
+        elapsed
+    }
+}
 
 pub struct CompletedSession {
     pub id: String,
@@ -60,6 +82,11 @@ impl Launcher {
 
     pub fn launch_session(&self, _reservation: LaunchReservation, game: &Game, emulator: Option<&EmulatorProfile>, outputs: Arc<dyn Send + Sync>, _steam_waiting:impl FnOnce()) -> Result<(),String> {
         if !self.running()?.is_empty() { return Err("Un jeu est déjà actif. Fermez-le avant d’en lancer un autre.".into()); }
+        #[cfg(windows)]
+        let tracker = match game.kind {
+            crate::models::GameKind::Native if !game.path.starts_with("steam://") => handoff::Tracker::new(&game.path),
+            _ => None,
+        };
         let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
             let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
             #[cfg(not(windows))] { let _=id; return Err("Le lancement Steam nécessite Windows.".into()); }
@@ -68,7 +95,17 @@ impl Launcher {
             Process::Local(Self::spawn_local(game,emulator)?)
         };
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
-        children.insert(game.id.clone(), Session { #[cfg(windows)] fullscreen: game.emulation.as_ref().is_none_or(|options| options.fullscreen), _outputs:outputs, child, #[cfg(windows)] dolphin:emulator.is_some_and(|e|e.id=="dolphin"), #[cfg(windows)] closing:None, started: PlayClock::start(), accounted: 0, stopped: false });
+        children.insert(game.id.clone(), Session {
+            #[cfg(windows)] tracker,
+            #[cfg(windows)] fullscreen: game.emulation.as_ref().is_none_or(|options| options.fullscreen),
+            _outputs: outputs,
+            #[cfg(windows)] dolphin: emulator.is_some_and(|e| e.id == "dolphin"),
+            #[cfg(windows)] closing: None,
+            child,
+            started: PlayClock::start(),
+            accounted: 0,
+            stopped: false,
+        });
         Ok(())
     }
 
@@ -132,8 +169,9 @@ impl Launcher {
     #[cfg(windows)]
     pub fn window_target(&self, id: &str) -> Result<(Option<u32>, Option<std::path::PathBuf>), String> {
         let sessions = self.children.lock().map_err(|e| e.to_string())?;
-        match &sessions.get(id).ok_or("Le jeu est terminé.")?.child {
-            Process::Local(child) => Ok((Some(child.id()), None)),
+        let session = sessions.get(id).ok_or("Le jeu est terminé.")?;
+        match &session.child {
+            Process::Local(child) => Ok((session.tracker.as_ref().map_or(Some(child.id()), |t| t.pid(child.id())), None)),
             Process::Steam(_, root) => Ok((None, root.clone())),
         }
     }
@@ -168,11 +206,23 @@ impl Launcher {
     pub fn checkpoint(&self) -> Result<Vec<(String, u64)>, String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         Ok(children.iter_mut().map(|(id, session)| {
-            let elapsed = session.started.seconds();
+            let elapsed = session.playing();
             let delta = elapsed.saturating_sub(session.accounted);
             session.accounted = elapsed;
             (id.clone(), delta)
         }).collect())
+    }
+
+    #[cfg(windows)]
+    pub fn cancel_wait(&self, id: &str) -> Result<bool, String> {
+        let mut sessions = self.children.lock().map_err(|e| e.to_string())?;
+        if let Some(session) = sessions.get_mut(id)
+            && let Process::Local(child) = &session.child
+            && session.tracker.as_ref().is_some_and(|t| t.pid(child.id()).is_none()) {
+            session.stopped = true;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     pub fn stop_game(&self, game_id: &str) -> Result<bool, String> {
@@ -201,8 +251,14 @@ impl Launcher {
                 Process::Local(child)=>child.try_wait().map_err(|e|e.to_string())?.map(|s|s.success()),
                 #[cfg(windows)] Process::Steam(id, _) =>(!crate::steam_library::running(*id)?).then_some(true),
             };
+            #[cfg(windows)]
+            let finished = match (&mut session.tracker, &session.child) {
+                (Some(tracker), Process::Local(child)) if !session.stopped =>
+                    tracker.poll(child.id(), finished, session.started.seconds()),
+                _ => finished,
+            };
             if let Some(success) = finished {
-                let total_seconds = session.started.seconds();
+                let total_seconds = session.playing();
                 done.push(CompletedSession {
                     id: id.clone(),
                     seconds_since_checkpoint: total_seconds.saturating_sub(session.accounted),

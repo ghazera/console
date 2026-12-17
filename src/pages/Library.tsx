@@ -148,12 +148,12 @@ export function Library({
           navId="library-search"
           navUp={`filter-${filter}`}
           navDown={
-            showTube
-              ? "library-youtube"
-              : services[0]
-                ? `library-${services[0].id}`
-                : games[0]
-                  ? `library-${games[0].id}`
+            games[0]
+              ? `library-${games[0].id}`
+              : showTube
+                ? "library-youtube"
+                : services[0]
+                  ? `library-${services[0].id}`
                   : undefined
           }
           value={search}
@@ -173,16 +173,6 @@ export function Library({
       <div className="library-scroll" data-scroll>
         {count ? (
           <div className="library-grid">
-            {showTube && <YouTubeTV disabled={mediaBusy} />}
-            {services.map((service) => (
-              <StreamingTile
-                key={service.id}
-                service={service}
-                options={optionsFor === service.id}
-                setOptions={(open) => setOptionsFor(open ? service.id : null)}
-                disabled={mediaBusy}
-              />
-            ))}
             {games.map((g) => (
               <button
                 className="card-slot"
@@ -193,6 +183,16 @@ export function Library({
               >
                 <GameCard game={g} running={ctx.running.has(g.id)} />
               </button>
+            ))}
+            {showTube && <YouTubeTV disabled={mediaBusy} />}
+            {services.map((service) => (
+              <StreamingTile
+                key={service.id}
+                service={service}
+                options={optionsFor === service.id}
+                setOptions={(open) => setOptionsFor(open ? service.id : null)}
+                disabled={mediaBusy}
+              />
             ))}
           </div>
         ) : (

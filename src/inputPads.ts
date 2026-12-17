@@ -1,3 +1,4 @@
+import { controllerModel } from "./controllerIdentity";
 import type { GamepadEvent } from "./types";
 
 export type InputPad = Pick<
@@ -79,7 +80,30 @@ export function receivePadEvent(event: GamepadEvent) {
   }
 }
 
+// ViGEm also appears as a new Xbox input in WebView2/WGI. Keep already
+// connected Xbox pads and ignore just the echo of the desktop target.
+let echo: { existing: Set<number>; until: number; index?: number } | undefined;
+export function expectDesktopTarget() {
+  const existing = new Set(inputPads().map(p => p.index));
+  echo = { existing, until: performance.now() + 5000 };
+}
+export function clearDesktopTarget() {
+  echo = undefined;
+}
 export function inputPads(): InputPad[] {
+  const pads = readInputs();
+  const target = echo;
+  if (!target) return pads;
+  if (target.index === undefined && performance.now() < target.until) {
+    target.index = pads.find(p => !target.existing.has(p.index) && controllerModel(p.id) === "Xbox")?.index;
+  }
+  if (target.index === undefined) return pads;
+  const found = pads.find(p => p.index === target.index && controllerModel(p.id) === "Xbox");
+  if (!found) clearDesktopTarget();
+  return pads.filter(p => p !== found);
+}
+
+function readInputs(): InputPad[] {
   const web = Array.from(navigator.getGamepads?.() ?? []).filter(
     (pad): pad is Gamepad => !!pad?.connected,
   );

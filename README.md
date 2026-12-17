@@ -4,6 +4,8 @@
 
 Décompressez le ZIP puis lancez **HomeConsole.exe** avec WebView2 installé. En jeu ou en streaming, appuyez sur **PS**, **Guide Xbox** ou **Ctrl + Alt + Origine** pour rappeler la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
 
+Pour utiliser une manette PlayStation dans un jeu ouvert hors de HomeConsole, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. Le pilote ViGEmBus est nécessaire. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)
+
 # HomeConsole
 
 Une interface React 19 / TypeScript / Vite pour retrouver ses jeux PC et ses classiques dans une expérience de salon. Les appels au backend Tauri v2 sont conservés ; **les sources `src-tauri` sont présentes**. Le dossier Rust `target` est un cache de compilation régénérable et n’est pas nécessaire dans Git.

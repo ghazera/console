@@ -34,12 +34,16 @@ async function send(device: Controller, pulse: Pulse): Promise<Result> {
     try {
       if (route === "hid" && isTauri && path && device.ledRumble) {
         await api.rumbleController(path, pulse);
-        return current() ? { status: "complete", output: "HID DualShock 4" } : interrupted;
+        return current() ? { status: "complete", output: "HID Sony" } : interrupted;
       }
       if (route === "gamepad") {
         const motor = browserMotor(currentPad());
         if (!motor) continue;
         const status = await motor.playEffect("dual-rumble", pulse);
+        if (status !== "complete") {
+          errors.push("Vibration Gamepad interrompue.");
+          continue;
+        }
         return current() ? { status, output: "Gamepad" } : interrupted;
       }
       if (route === "native" && source !== undefined) {

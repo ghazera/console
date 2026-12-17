@@ -38,6 +38,18 @@ async function bootGamepad(page: Page) {
   });
 }
 async function button(page: Page, index: number, hold = 0) {
+  if (!hold) {
+    // Exactly one input sample, even when software rendering exceeds the
+    // direction repeat delay between animation frames.
+    return page.evaluate(async (i) => {
+      const buttons = (window as any).testPad.buttons;
+      await new Promise(requestAnimationFrame);
+      buttons[i] = { pressed: true, touched: true, value: 1 };
+      await new Promise(requestAnimationFrame);
+      buttons[i] = { pressed: false, touched: false, value: 0 };
+      await new Promise(requestAnimationFrame);
+    }, index);
+  }
   await page.evaluate(async (i) => {
     const p = (window as any).testPad;
     p.buttons[i] = { pressed: true, touched: true, value: 1 };
@@ -318,6 +330,9 @@ test("native IPC launch/stop contract and actionable failure without replacing d
     let running: string[] = [];
     w.ipcCalls = [];
     w.launchShouldFail = false;
+    localStorage.setItem("homeconsole.preferences.v1", JSON.stringify({
+      musicEnabled: true, musicFade: 0.5, musicGap: 0, rememberProfile: true,
+    }));
     w.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (command: string, args: any) => {
@@ -326,6 +341,7 @@ test("native IPC launch/stop contract and actionable failure without replacing d
         if (command === "get_running") return [...running];
         if (command === "launch_game") {
           if (w.launchShouldFail) throw new Error("invalid executable path");
+          await new Promise<void>(resolve => { w.finishStartup = resolve; });
           running = [args.id];
           return;
         }
@@ -347,7 +363,13 @@ test("native IPC launch/stop contract and actionable failure without replacing d
     .click();
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await page.getByRole("button",{name:"Clavier et souris"}).click();
+  const music = page.locator("audio[data-homeconsole-music]");
+  await expect(music).toHaveAttribute("data-state", "playing", {timeout: 10000});
   await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
+  // The store is still launching the title and get_running is empty.
+  await expect.poll(() => page.evaluate(() => typeof (window as any).finishStartup)).toBe("function");
+  await expect.poll(() => music.evaluate((a: HTMLAudioElement) => a.paused && !a.getAttribute("src"))).toBe(true);
+  await page.evaluate(() => (window as any).finishStartup());
   await expect(
     page.getByRole("button", { name: "Arrêter", exact: true }),
   ).toBeVisible();

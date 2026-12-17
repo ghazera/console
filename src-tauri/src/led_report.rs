@@ -76,7 +76,23 @@ fn ds4_report(product:u16, bluetooth:bool) -> Result<Vec<u8>,String> {
     if bluetooth {b[1]=0xc0;}
     Ok(b)
 }
-pub fn rumble_report(product:u16, bluetooth:bool, strong:u8, weak:u8) -> Result<Vec<u8>,String> {
+pub fn rumble_report(product:u16, bluetooth:bool, strong:u8, weak:u8, sequence:u8) -> Result<Vec<u8>,String> {
+    if matches!(product, 0x0ce6 | 0x0df2) {
+        let mut report = vec![0; if bluetooth { 78 } else { 48 }];
+        let offset = if bluetooth {
+            report[..3].copy_from_slice(&[0x31, (sequence & 15) << 4, 0x10]);
+            3
+        } else {
+            report[0] = 0x02;
+            1
+        };
+        // Compatible vibration + select the rumble motors instead of audio.
+        report[offset] = 0x03;
+        report[offset + 2] = weak;
+        report[offset + 3] = strong;
+        if bluetooth { seal_bluetooth(&mut report); }
+        return Ok(report);
+    }
     let mut b=ds4_report(product,bluetooth)?;
     let offset=if bluetooth {3} else {1};
     b[offset]=0x01; b[offset+3]=weak; b[offset+4]=strong;

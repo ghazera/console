@@ -1,3 +1,4 @@
+import { clearDesktopTarget, expectDesktopTarget } from "./inputPads";
 import { controllers } from "./controllers";
 import {controllerModel} from "./controllerIdentity";
 import presets from "./emulatorPresets.json";
@@ -82,6 +83,19 @@ export const api = {
   identifyNative: (source:number,gain:number)=>invoke<void>("identify_native",{source,gain}),
   openEmulatorSetup: (id:string)=>invoke<void>("open_emulator_setup",{id}),
   installEmulator: (id:string)=>invoke<string>("install_emulator",{id}),
+  desktopXboxActive: () => invoke<boolean>("desktop_xbox_active"),
+  setDesktopXbox: async (controller?: import("./controllers").Controller) => {
+    const route = controller
+      ? (await gameControllerRoutes(() => api.nativeGamepads(), {mode:"virtual"}, controller))[0]
+      : null;
+    if (route) expectDesktopTarget();
+    try {
+      await invoke<void>("set_desktop_xbox", {route});
+    } catch (e) {
+      if (route) clearDesktopTarget();
+      throw e;
+    }
+  },
   nativeGamepads: () => isTauri ? invoke<NativeGamepad[]>('get_native_gamepads') : Promise.resolve([]),
   getLibrary: () =>
     isTauri
@@ -216,7 +230,7 @@ export function onGamepad(cb: (e: GamepadEvent) => void): Promise<UnlistenFn> {
 }
 
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const blocking = !["desktop_options", "emulator_paths", "get_running", "get_library", "get_native_gamepads", "rumble_controller", "rumble_native", "controller_devices", "set_controller_led"].includes(command);
+  const blocking = !["desktop_xbox_active", "desktop_options", "emulator_paths", "get_running", "get_library", "get_native_gamepads", "rumble_controller", "rumble_native", "controller_devices", "set_controller_led"].includes(command);
   if (blocking) idle.pending++;
   try { return await tauriInvoke<T>(command, args); }
   finally { if (blocking) { idle.pending--; idle.last = Date.now(); } }

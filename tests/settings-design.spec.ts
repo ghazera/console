@@ -233,3 +233,20 @@ test('lecture TV persistante et réglages navigables à distance',async({page},i
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-display','tv');
 });
+
+test("la palette sélectionnée s’applique après confirmation et persiste", async ({page}) => {
+  await enter(page);
+  await page.getByRole("button",{name:"Interface & son",exact:true}).click();
+  const root = page.locator("html");
+  const button = page.getByRole("button",{name:/^Palette de la console/});
+  await button.click();
+  await page.getByRole("button",{name:"Sakura",exact:true}).click();
+  await page.keyboard.press("Escape");
+  await expect(root).toHaveAttribute("data-theme","original");
+  await expect(button).toBeFocused();
+  await choose(page,/^Palette de la console/,"Iris");
+  await expect(root).toHaveAttribute("data-theme","iris");
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme","iris");
+  expect(await root.evaluate(el=>getComputedStyle(el).getPropertyValue("--accent").trim())).toBe("#d1aeff");
+});

@@ -1,3 +1,4 @@
+import { consoleTheme } from "../consoleThemes";
 import { useEffect, useRef } from "react";
 import { usePreferences } from "../preferences";
 import { drawLivingBackdrop } from "../livingBackdrop";
@@ -21,7 +22,8 @@ export function LivingBackdrop({ paused, page = 'home' }: { paused: boolean; pag
     let sleeping = ["entering", "sleeping", "leaving"].includes(document.documentElement.dataset.saver ?? "");
     const canMove = () => !paused && !sleeping && !document.hidden &&
       !prefs.reducedMotion && !reduced.matches && prefs.effects;
-    const draw = () => drawLivingBackdrop(context, canvas.width, canvas.height, elapsed.current, hue, pulse);
+    const { shift } = consoleTheme(prefs.theme);
+    const draw = () => drawLivingBackdrop(context, canvas.width, canvas.height, elapsed.current, hue + shift, pulse);
     const tick = (now: number) => {
       if (!canMove()) {
         canvas.dataset.motion = "paused";
@@ -73,7 +75,7 @@ export function LivingBackdrop({ paused, page = 'home' }: { paused: boolean; pag
       document.removeEventListener("visibilitychange", sync);
       reduced.removeEventListener("change", sync);
     };
-  }, [paused, prefs.effects, prefs.reducedMotion]);
+  }, [paused, prefs.effects, prefs.reducedMotion, prefs.theme]);
 
   return <div className="living-backdrop" data-page={page} aria-hidden="true"><canvas ref={ref} /><div className="living-vignette" /></div>;
 }

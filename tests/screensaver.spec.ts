@@ -18,9 +18,9 @@ test('preview consumes wake, restores focus and persists settings', async ({page
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
   await page.keyboard.down('Enter');
-  await expect.poll(() => page.getByRole('progressbar').getAttribute('aria-valuenow')).not.toBe('0');
+  await expect.poll(() => page.getByRole('progressbar',{name:'Maintenir pour revenir'}).getAttribute('aria-valuenow')).not.toBe('0');
   await page.keyboard.up('Enter');
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.getByRole('progressbar',{name:'Maintenir pour revenir'})).toHaveAttribute('aria-valuenow', '0');
   await page.keyboard.down('Enter');
   await expect(page.getByRole('region', {name:'Écran de veille'})).toHaveAttribute('data-phase', 'leaving');
   await page.keyboard.up('Enter');
@@ -87,9 +87,9 @@ test('controller hold wakes once, a short press and stick drift do not', async (
   const region = page.getByRole('region',{name:'Écran de veille'});
   await expect(region).toHaveAttribute('data-phase','sleeping');
   await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=true; });
-  await expect.poll(() => page.getByRole('progressbar').getAttribute('aria-valuenow')).not.toBe('0');
+  await expect.poll(() => page.getByRole('progressbar',{name:'Maintenir pour revenir'}).getAttribute('aria-valuenow')).not.toBe('0');
   await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=false; });
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0');
+  await expect(page.getByRole('progressbar',{name:'Maintenir pour revenir'})).toHaveAttribute('aria-valuenow','0');
   await expect(region).toHaveAttribute('data-phase','sleeping');
   await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=true; });
   await expect(region).toHaveAttribute('data-phase','leaving');

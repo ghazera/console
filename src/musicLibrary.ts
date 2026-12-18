@@ -5,7 +5,10 @@ import { toast } from "./toast";
 // Blob handles without decoding the entire library into memory.
 export type Song = { id: string; title: string; file: File };
 let songs: Song[] = [];
-type TrackInfo = Pick<Song, "id" | "title">;
+type TrackInfo = Pick<Song, "id" | "title"> & {
+  audio: HTMLAudioElement;
+  source: "home" | "personal" | "night";
+};
 let playing: TrackInfo | null = null;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
@@ -21,9 +24,6 @@ export function nowPlaying(track: TrackInfo | null) {
   playing = track;
   notify();
 }
-export const selectSong = (id?: string) =>
-  window.dispatchEvent(new CustomEvent("xeeron:track", { detail: id }));
-
 let database: Promise<IDBDatabase> | undefined;
 function openLibrary() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {

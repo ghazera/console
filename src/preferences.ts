@@ -1,8 +1,10 @@
+import { consoleTheme, type ConsoleTheme } from "./consoleThemes";
 import type { NavAction } from "./navBus";
 import { useSyncExternalStore } from "react";
 import { saverThemes } from "./saverThemes";
 
 export interface Preferences {
+  theme: ConsoleTheme;
   tvDisplay: boolean;
   saverEnabled: boolean;
   saverDelay: number;
@@ -15,7 +17,10 @@ export interface Preferences {
   saverSong: boolean;
   saverRotate: boolean;
   wakeOnPress: boolean;
-  musicSource: "console" | "personal" | "mixed";
+  saverClockStyle: "digital" | "dial" | "pixel";
+  saverMusicTimer: number;
+  saverFirstTrack: string;
+  saverMusicSource: "console" | "personal" | "mixed";
   musicEnabled: boolean;
   homeMusicVolume: number;
   saverMusicVolume: number;
@@ -38,6 +43,7 @@ export interface Preferences {
   rememberProfile: boolean;
 }
 const defaults: Preferences = {
+  theme: "original",
   tvDisplay: false,
   saverEnabled: true,
   saverDelay: 5,
@@ -50,7 +56,10 @@ const defaults: Preferences = {
   saverSong: true,
   saverRotate: false,
   wakeOnPress: false,
-  musicSource: "console",
+  saverClockStyle: "digital",
+  saverMusicTimer: 0,
+  saverFirstTrack: "",
+  saverMusicSource: "console",
   musicEnabled: true,
   homeMusicVolume: 25,
   saverMusicVolume: 30,
@@ -88,7 +97,7 @@ const storageKey = "homeconsole.preferences.v1";
 function read(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    const result = { ...defaults };
+    const result = { ...defaults, theme:consoleTheme(saved.theme).value };
     for (const key of [
       "tvDisplay", "saverEnabled", "saverClock", "saverAnimation",
       "musicEnabled", "saverDate", "saverSong", "saverRotate", "wakeOnPress",
@@ -119,8 +128,13 @@ function read(): Preferences {
       if (Number.isFinite(saved[key]))
         result[key] = Math.max(min, Math.min(max, saved[key]));
     }
-    if (saved.musicSource === "personal" || saved.musicSource === "mixed")
-      result.musicSource = saved.musicSource;
+    // Previous versions shared this choice between the home and night players.
+    const source = saved.saverMusicSource ?? saved.musicSource;
+    if (source === "personal" || source === "mixed") result.saverMusicSource = source;
+    if (typeof saved.saverFirstTrack === "string") result.saverFirstTrack = saved.saverFirstTrack;
+    if ([15, 30, 60, 90].includes(saved.saverMusicTimer)) result.saverMusicTimer = saved.saverMusicTimer;
+    if (saved.saverClockStyle === "dial" || saved.saverClockStyle === "pixel")
+      result.saverClockStyle = saved.saverClockStyle;
     if (typeof saved.primaryPad === "string")
       result.primaryPad = saved.primaryPad;
     result.saverTheme = Math.floor(result.saverTheme);

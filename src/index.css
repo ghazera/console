@@ -10,8 +10,8 @@
   --text-dim: #abb6b6;
   --text-faint: #849295;
   --accent: #b5ed61;
-  --accent-soft: #b5ed611c;
-  --accent-glow: #b5ed6133;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 20%, transparent);
   --danger: #ffaaa3;
   --line: #ffffff14;
   --font: "Inter Variable", "Segoe UI", sans-serif;
@@ -336,7 +336,7 @@ small,
 }
 .btn-play:hover {
   background: #c3f481;
-  box-shadow: 0 0.5rem 2rem #b5ed6121;
+  box-shadow: 0 0.5rem 2rem var(--accent-soft);
 }
 .secondary {
   background: #ffffff0e;
@@ -389,7 +389,7 @@ small,
   background: var(--accent);
   border-radius: 100%;
   flex-shrink: 0;
-  box-shadow: 0 0 0.6rem #b5ed6126;
+  box-shadow: 0 0 0.6rem var(--accent-soft);
 }
 /* The hero is a separate spatial layer; cover art keeps its portrait proportions. */
 .home {
@@ -821,7 +821,7 @@ small,
 }
 .rating {
   display: inline-block;
-  background: #b5ed611a;
+  background: var(--accent-soft);
   color: var(--accent);
   padding: 0.25rem 0.45rem;
   font-weight: 650;
@@ -1237,7 +1237,7 @@ small,
   outline-offset: 6px;
   box-shadow:
     0 2rem 4rem #0008,
-    0 0 4rem #b5ed6110;
+    0 0 4rem var(--accent-soft);
   transform: translateY(-0.35rem);
 }
 .profile-avatar-big.add {
@@ -1443,7 +1443,7 @@ small,
   font-size: 7rem;
   line-height: 1;
   animation: power-on 0.6s var(--ease);
-  text-shadow: 0 0 5rem #b5ed6126;
+  text-shadow: 0 0 5rem var(--accent-soft);
 }
 .boot-title {
   font-size: 1.4rem;
@@ -1468,8 +1468,8 @@ small,
   width: 150%;
   height: 55%;
   background:
-    repeating-linear-gradient(90deg, #b5ed6110 0 1px, transparent 1px 5rem),
-    repeating-linear-gradient(0deg, #b5ed6110 0 1px, transparent 1px 5rem);
+    repeating-linear-gradient(90deg, var(--accent-soft) 0 1px, transparent 1px 5rem),
+    repeating-linear-gradient(0deg, var(--accent-soft) 0 1px, transparent 1px 5rem);
   transform: perspective(35rem) rotateX(65deg);
   mask-image: linear-gradient(transparent, #0008);
 }
@@ -2250,7 +2250,7 @@ input.osk-text::placeholder {
   pointer-events: none;
   box-shadow:
     0 1rem 2rem #0008,
-    0 0 1.2rem #b5ed6120;
+    0 0 1.2rem var(--accent-soft);
   border: 1px solid #e3ffc770;
   opacity: 0;
   transition: opacity 260ms ease;
@@ -2371,7 +2371,7 @@ input.osk-text::placeholder {
   left: 15%;
   width: 70%;
   height: 25%;
-  background: radial-gradient(ellipse, #b5ed611c, transparent 65%);
+  background: radial-gradient(ellipse, var(--accent-soft), transparent 65%);
   transform: perspective(35rem) rotateX(60deg);
 }
 .boot-halo {
@@ -2555,7 +2555,7 @@ html[data-motion="reduced"] .atmosphere-depth {
   border: 1px solid #cbff9f80;
   box-shadow:
     inset 0 0 1.5rem #a3f16f12,
-    0 0 1rem #b9ff6c18;
+    0 0 1rem var(--accent-soft);
 }
 .orbit-one {
   animation: ignition-orbit-one 2.1s cubic-bezier(0.16, 0.7, 0.25, 1) both;
@@ -2571,7 +2571,7 @@ html[data-motion="reduced"] .atmosphere-depth {
   height: 18rem;
   border-radius: 50%;
   border: 1px solid #daffb6;
-  box-shadow: 0 0 1rem #b7f77c40;
+  box-shadow: 0 0 1rem var(--accent-glow);
   animation: ignition-wave 1.35s 0.95s var(--ease) both;
 }
 .boot-sparks {
@@ -3119,7 +3119,7 @@ html[data-effects="off"] .home .hero-number b { animation: none !important; }
 .setting-choice-modal .modal-panel { width: min(85vw, 65rem); max-width: 65rem; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: .8rem; margin: 1.4rem 0; }
 .choice-card { position: relative; min-height: 6rem; padding: 1.2rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .5rem; text-align: left; border: 1px solid #ffffff20; border-radius: .8rem; background: #0b171dc9; }
-.choice-card[aria-pressed="true"] { border-color: var(--accent); background: #b5ed6110; box-shadow: inset 0 0 20px #b5ed6107; }
+.choice-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 20px #b5ed6107; }
 .choice-card strong { font-size: .95rem; padding-right: 1rem; }
 .choice-card > span:not(.color-choice-swatch, .profile-choice-avatar, .saver-preview) { font-size: .75rem; color: var(--text-dim); }
 .choice-check { position: absolute; top: .6rem; right: .6rem; color: var(--accent) !important; }
@@ -3138,7 +3138,7 @@ html[data-effects="off"] .home .hero-number b { animation: none !important; }
 .current-saver .saver-preview { height: 10rem; }
 .device-cards { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.2rem 0; }
 .device-card { display: flex; align-items: center; gap: .8rem; border: 1px solid #ffffff1c; border-radius: .75rem; padding: 1rem; background: #07141999; text-align: left; }
-.device-card[aria-pressed="true"] { border-color: var(--accent); background: #b5ed6110; }
+.device-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .device-card small { display: block; margin-top: .3rem; color: var(--text-dim); }
 .player-dot { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex-shrink: 0; border-radius: 50%; color: #08121a; font-weight: 700; }
 .pairing-strip { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }

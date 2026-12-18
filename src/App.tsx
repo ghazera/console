@@ -1,3 +1,4 @@
+import { consoleTheme } from "./consoleThemes";
 import { Xeeron } from "./components/Xeeron";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
@@ -225,6 +226,9 @@ export default function App() {
   useEffect(() => {
     sfx.setEnabled(lib.settings.sound_enabled);
     sfx.setVolume(prefs.volume / 100);
+    const palette = consoleTheme(prefs.theme);
+    document.documentElement.style.setProperty("--accent", palette.accent);
+    document.documentElement.dataset.theme = palette.value;
     document.documentElement.dataset.display = prefs.tvDisplay ? "tv" : "desktop";
     document.documentElement.dataset.motion = prefs.reducedMotion
       ? "reduced"

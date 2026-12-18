@@ -1,3 +1,4 @@
+import { SaverClock } from "./SaverClock";
 import { SaverArt } from "./SaverArt";
 import type { CSSProperties } from "react";
 import { usePreferences } from "../preferences";
@@ -15,7 +16,7 @@ export function SaverPreview({ theme }: { theme: number }) {
       }
     >
       <SaverArt theme={theme}/>
-      {p.saverClock && <span className="preview-clock">21:08</span>}
+      {p.saverClock && <span className="preview-clock"><SaverClock style={p.saverClockStyle}/></span>}
     </span>
   );
 }

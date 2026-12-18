@@ -143,3 +143,9 @@ Captures de l’interface en 1920 × 1080 et en 1280 × 650. La vidéo montre le
 Captures de Xeeron dans Chromium en 1280 × 720 avec une manette, une bibliothèque Steam et les commandes Windows simulées. Les illustrations de remplacement apparaissent lorsque la bannière locale manque.
 
 [Manettes](xeeron-pad.jpg) · [Interface](xeeron-display.jpg) · [Musique](xeeron-music.jpg) · [Ajouter des jeux](xeeron-add.jpg) · [Jeux Steam installés](xeeron-steam.jpg)
+
+## Couleurs et musique de veille
+
+[Palettes](palettes.jpg) · [Sélection musicale](morceaux-veille.jpg) · [Cadran sur Anneaux](veille-cadran.jpg) · [Pixels sur Néon](veille-pixels.jpg)
+
+Captures de Xeeron en 1280 × 720 dans Chromium. Les morceaux d’exemple utilisent les pistes intégrées renommées pour vérifier l’import de fichiers locaux.

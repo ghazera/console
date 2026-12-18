@@ -29,11 +29,10 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     const failed = new Set<string>();
     let disposed = false, unlocked = true, pendingPlay = false;
     let previousSleep = false, visitedSleep = false;
-    let mode = preferences.get().musicSource;
-    let personal = mode !== "console";
+    let sleepStarted = 0, personal = false;
     let personalId = "", nightIndex = 0;
     let current: Track | undefined, blob = "";
-    let phase = "steady", phaseStart = performance.now(), from = 0, target = 0;
+    let phase = "steady", phaseStart = performance.now(), from = 0, target = 0, fadeOutMs = 0;
     let generation = 0;
     const play = () => {
       if (!unlocked || !current || !audio.paused || audio.ended || pendingPlay || phase === "out" || phase === "gap") return;
@@ -45,7 +44,9 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
       }).then(() => {
         if (disposed || token !== generation || !current || phase === "out") return;
         audio.dataset.state = "playing";
-        nowPlaying(current);
+        nowPlaying({ id: current.id, title: current.title, audio,
+          source: "file" in current ? "personal" : current.id === home[0].id ? "home" : "night",
+        });
         phase = "in"; phaseStart = performance.now(); from = 0;
       }).catch(() => {
         if (!disposed && token === generation) { audio.dataset.state = "awaiting-interaction"; unlocked = false; }
@@ -53,26 +54,17 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     };
     const unlock = () => { unlocked = true; play(); };
     const next = () => {
-      if (!current) return;
+      if (!current || !previousSleep || current.id === home[0].id) return;
+      const mode = preferences.get().saverMusicSource;
       if ("file" in current) {
         const tracks = valid;
         const i = tracks.findIndex(s => s.id === personalId);
         personalId = tracks[(i + 1) % tracks.length]?.id ?? "";
         personal = mode === "personal";
       } else {
-        if (previousSleep) nightIndex = (nightIndex + 1) % night.length;
+        nightIndex = (nightIndex + 1) % night.length;
         personal = mode === "mixed";
       }
-    };
-    const select = (e: Event) => {
-      const id: string | null = (e as CustomEvent).detail;
-      if (id) {
-        if (failed.delete(id)) library = null;
-        personalId = id;
-        personal = true;
-        if (current?.id === id) audio.currentTime = 0;
-      } else next();
-      unlock();
     };
     const error = () => {
       if (disposed || !current || failed.has(current.id)) return;
@@ -98,7 +90,6 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     };
     audio.addEventListener("ended", next);
     audio.addEventListener("error", error);
-    window.addEventListener("xeeron:track", select);
     window.addEventListener("keydown", unlock, true);
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("homeconsole:interaction", unlock);
@@ -107,15 +98,20 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     const tick = () => {
       const p = preferences.get(), now = performance.now();
       const sleep = ["entering", "sleeping"].includes(document.documentElement.dataset.saver ?? "");
+      // Never resolve the home playlist through a user-selected track.
+      const mode = sleep ? p.saverMusicSource : "console";
       if (sleep && !previousSleep) {
+        sleepStarted = now;
+        personal = mode !== "console";
+        personalId = p.saverFirstTrack;
+        // A removed or repaired file can be retried on the next visit.
+        failed.clear();
+        library = null;
         if (visitedSleep) nightIndex = (nightIndex + 1) % night.length;
         visitedSleep = true;
       }
       previousSleep = sleep;
-      if (p.musicSource !== mode) {
-        mode = p.musicSource;
-        personal = mode !== "console";
-      }
+      const timedOut = sleep && p.saverMusicTimer > 0 && now - sleepStarted >= p.saverMusicTimer * 60000;
       const inhibited = !availability.current.ready || availability.current.blocked || document.hidden ||
         !!document.querySelector(".boot:not(.departure)") ||
         Array.from(document.querySelectorAll("video")).some(v => !v.paused && !v.ended);
@@ -123,11 +119,11 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
         library = getSongs();
         valid = library.filter(s => !failed.has(s.id));
       }
-      const custom = valid.find(s => s.id === personalId) ?? valid[0];
+      const custom = mode === "console" ? undefined : valid.find(s => s.id === personalId) ?? valid[0];
       if (custom) personalId = custom.id;
       const builtIn = sleep ? night[nightIndex] : home[0];
       const standard = failed.has(builtIn.id) ? (sleep ? night : home).find(t => !failed.has(t.id)) : builtIn;
-      const desired = !p.musicEnabled || inhibited ? undefined :
+      const desired = !p.musicEnabled || inhibited || timedOut ? undefined :
         mode === "personal" ? custom : mode === "console" ? standard :
           personal ? custom ?? standard : standard ?? custom;
       const volume = (sleep ? p.saverMusicVolume : p.homeMusicVolume) / 100;
@@ -136,9 +132,15 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
           !sleep || night.some(t => failed.has(t.id));
       if (desired?.id !== current?.id && phase !== "out" && phase !== "gap") {
         phase = "out"; phaseStart = now; from = audio.volume;
+        fadeOutMs = p.musicFade * 1000;
       }
       if (phase === "out") {
-        audio.volume = Math.max(0, from * (1 - (now - phaseStart) / (p.musicFade * 1000)));
+        // End the night track within the wake transition, even with a long fade.
+        if (!sleep && current && current.id !== home[0].id) {
+          const short = p.reducedMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
+          fadeOutMs = Math.min(fadeOutMs, short ? 50 : 600);
+        }
+        audio.volume = Math.max(0, from * (1 - (now - phaseStart) / fadeOutMs));
         if (audio.volume <= 0.001 || audio.ended || audio.error) {
           release();
           audio.volume = 0;
@@ -175,7 +177,6 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
       release();
       audio.remove();
       output.detach();
-      window.removeEventListener("xeeron:track", select);
       window.removeEventListener("keydown", unlock, true);
       window.removeEventListener("pointerdown", unlock, true);
       window.removeEventListener("homeconsole:interaction", unlock);

@@ -20,7 +20,9 @@ Choisissez parmi 47 avatars et 16 couleurs dans **Réglages → Votre espace →
 
 Le portrait du joueur reste animé en haut à droite, même sans survol. Retrouvez le poulpe, le requin, la tortue, la manta, le crabe et le morse dans la [collection Océan](docs/media/avatars-ocean.jpg). Le réglage de réduction des mouvements s’applique aussi aux avatars.
 
-Dans **Réglages → Interface & son → Musique & audio**, ouvrez **Mes morceaux** pour importer des fichiers locaux. **Source musicale** propose les titres de Xeeron, vos morceaux seuls ou une alternance des deux.
+L’accueil garde son thème Xeeron. Dans **Réglages → Interface & son → Écran de veille → Mes morceaux**, [importez vos titres](docs/media/morceaux-veille.jpg) et choisissez celui qui ouvre la veille. **Source musicale** propose les deux pistes de veille de Xeeron, vos morceaux seuls ou une alternance des deux. **Minuterie musicale** permet de laisser le décor à l’écran en silence après 15, 30, 60 ou 90 minutes.
+
+Dans **Apparence**, choisissez une des [six palettes de la console](docs/media/palettes.jpg). Dans **Écran de veille**, personnalisez aussi l’horloge avec les styles Classique, [Cadran](docs/media/veille-cadran.jpg) et [Pixels](docs/media/veille-pixels.jpg).
 
 Dans **Menu rapide**, choisissez **Lancer la veille** pour afficher l’une des neuf ambiances. **Quitter Xeeron** vous ramène au bureau Windows en laissant le PC allumé.
 

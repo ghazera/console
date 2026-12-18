@@ -1,3 +1,4 @@
+import { ConsolePalette } from "./ConsolePalette";
 import { DesktopDisplay } from "./DesktopSettings";
 import { useState } from "react";
 import type { AppCtx } from "../ctx";
@@ -12,6 +13,7 @@ import { PersonalMusic } from "./PersonalMusic";
 import { StudioArt } from "./StudioArt";
 import { usePlaying } from "../musicLibrary";
 import { IconMoon } from "../icons";
+import { SaverClock } from "./SaverClock";
 import { SaverPreview } from "./SaverPreview";
 import { AudioOutputSettings } from "./AudioOutputSettings";
 import { saverThemes } from "../saverThemes";
@@ -80,6 +82,7 @@ export function InterfaceSettings({
               value="Lancer"
               onClick={onBoot}
             />
+            <ConsolePalette />
             {toggle(
               "Réduire les mouvements",
               "reducedMotion",
@@ -155,6 +158,8 @@ export function InterfaceSettings({
                 </button>
               </div>
             </div>
+            <PersonalMusic />
+            <h3>Déclenchement et réveil</h3>
             {toggle("Veille automatique", "saverEnabled")}
             <SettingChoice
               label="Délai de veille"
@@ -179,6 +184,13 @@ export function InterfaceSettings({
             {range("Vitesse de veille", "saverSpeed", 0.5, 2, 0.5, "×")}
             {range("Luminosité de veille", "saverBrightness", 20, 100, 5, " %")}
             {toggle("Horloge de veille", "saverClock", "Visible", "Masquée")}
+            {p.saverClock && <SettingChoice label="Style de l’horloge" value={p.saverClockStyle}
+              options={([
+                ["digital","Classique"], ["dial","Cadran"], ["pixel","Pixels"],
+              ] as const).map(([value,label]) => ({value, label,
+                visual:<span className="clock-sample"><SaverClock style={value}/></span>,
+              }))}
+              onChange={saverClockStyle => preferences.set({saverClockStyle})}/>}
             {toggle("Date en veille", "saverDate", "Visible", "Masquée")}
             {toggle("Titre en lecture", "saverSong", "Visible", "Masqué")}
           </>

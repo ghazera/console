@@ -12,9 +12,15 @@ Pour revenir au bureau en laissant le PC allumé, ouvrez le **Menu rapide** (tou
 
 ## Musique et veille
 
-Dans **Réglages → Interface & son → Musique & audio → Mes morceaux**, choisissez **Ajouter des morceaux** et sélectionnez vos fichiers. Xeeron en conserve une copie locale sur ce PC. Retirer un morceau de Xeeron laisse le fichier original intact. Les formats lisibles dépendent des codecs de WebView2.
+La musique personnalisée est réservée à la veille. Le thème d’accueil de Xeeron revient au réveil. Les anciens morceaux restent disponibles sur cet appareil.
 
-Ouvrez **Source musicale** pour choisir **Xeeron**, **Mes morceaux** ou **Mixte**. Ce dernier mode alterne un morceau personnel et une piste intégrée. Le choix vaut pour l’accueil et la veille, avec un volume distinct pour chacun. La suppression du dernier morceau rétablit les musiques intégrées.
+1. Dans **Réglages → Interface & son → Écran de veille → Mes morceaux**, choisissez **Ajouter des morceaux**. Sélectionnez un ou plusieurs fichiers. Xeeron enregistre une copie locale et laisse les originaux intacts. Les formats lisibles dépendent des codecs de WebView2.
+2. Choisissez le premier titre, puis **Terminer**. La suite est lue par ordre alphabétique et la liste tourne en boucle. Retirer le dernier morceau rétablit les pistes de veille intégrées.
+3. Dans **Source musicale**, choisissez **Xeeron** pour les deux pistes intégrées, **Mes morceaux** pour vos fichiers ou **Mixte** pour alterner les deux sources. Le premier import direct active **Mes morceaux**. Vous pouvez aussi choisir **Mixte** avant d’importer.
+4. Si vous le souhaitez, réglez **Minuterie musicale** sur 15, 30, 60 ou 90 minutes. À chaque entrée en veille, le décompte repart de zéro. À la fin du délai, la musique s’efface et le décor reste visible.
+5. Sélectionnez **Écouter en veille**. Si le bouton est grisé, vérifiez **Musique** et **Volume veille** dans **Musique & audio**. Le volume de l’accueil se règle séparément.
+
+Dans **Apparence → Palette de la console**, sélectionnez une couleur et validez avec **Appliquer**. Le fond animé et les sélections adoptent la nouvelle palette. Dans **Écran de veille**, activez l’horloge pour accéder au choix **Style de l’horloge**. Le réglage **Titre en lecture** affiche aussi la progression du morceau.
 
 **Menu rapide → Lancer la veille** affiche l’ambiance choisie sans suspendre Windows. Dans **Réglages → Interface & son → Écran de veille**, choisissez l’une des neuf ambiances, la rotation toutes les cinq minutes, l’affichage de la date, de l’heure et du titre en cours. Par défaut, maintenez une touche ou un bouton pendant 1,5 seconde pour revenir. **Sortir de veille** permet aussi un retour par simple pression.
 

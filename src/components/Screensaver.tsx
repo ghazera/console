@@ -1,12 +1,27 @@
+import { SaverClock } from "./SaverClock";
 import { Xeeron } from "./Xeeron";
 import { SaverArt } from "./SaverArt";
 import { saverThemes } from "../saverThemes";
 import { usePlaying } from "../musicLibrary";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { usePreferences } from "../preferences";
 import { sfx } from "../sfx";
 import { idle } from "../idle";
+function TrackProgress({ audio }: { audio: HTMLAudioElement }) {
+  const bar = useRef<HTMLProgressElement>(null);
+  useEffect(() => {
+    const update = () => {
+      if (bar.current) bar.current.value = Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.currentTime / audio.duration : 0;
+    };
+    update();
+    audio.addEventListener("timeupdate", update);
+    return () => audio.removeEventListener("timeupdate", update);
+  }, [audio]);
+  return <progress ref={bar} max={1} aria-label="Progression du morceau"/>;
+}
+
 export function Screensaver({ blocked }: { blocked: boolean }) {
   const p = usePreferences();
   const playing = usePlaying();
@@ -89,15 +104,23 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
       <div className="sleep-info">
         <Xeeron/>
         <div className="sleep-time">
-          {p.saverClock && <time dateTime={time.toISOString()}>{time.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})}</time>}
+          {p.saverClock && <SaverClock style={p.saverClockStyle} hours={time.getHours()} minutes={time.getMinutes()}/>}
           {p.saverDate && <div>{date}</div>}
         </div>
         <div className="sleep-footer">
           <div className="sleep-now">
-            {p.saverSong && playing && p.saverMusicVolume > 0 && <>
-              <span className="sleep-level" aria-hidden="true"><i/><i/><i/><i/></span>
-              <span>{playing.title}</span>
-            </>}
+            {p.saverSong && playing && playing.source !== "home" && p.saverMusicVolume > 0 &&
+              <div className="night-track" data-source={playing.source}>
+                <span className="night-disc" aria-hidden="true"><i/></span>
+                <div>
+                  <small>
+                    <span className="sleep-level" aria-hidden="true"><i/><i/><i/><i/></span>
+                    {playing.source === "personal" ? "Mes morceaux" : "Xeeron"}
+                  </small>
+                  <strong>{playing.title}</strong>
+                  <TrackProgress audio={playing.audio}/>
+                </div>
+              </div>}
           </div>
           <div className="wake-hint">
             {p.wakeOnPress ? "Appuyez sur une touche ou un bouton pour revenir" : <>

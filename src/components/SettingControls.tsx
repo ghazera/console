@@ -9,12 +9,14 @@ export function SettingRow({
   value,
   note,
   disabled,
+  indicator,
   onClick,
 }: {
   label: string;
   value: ReactNode;
   note?: string;
   disabled?: boolean;
+  indicator?: ReactNode;
   onClick: () => void;
 }) {
   return (
@@ -24,6 +26,7 @@ export function SettingRow({
         {note && <small>{note}</small>}
       </span>
       <b>
+        {indicator}
         {value}
         <IconArrow className="row-arrow" size={14} />
       </b>
@@ -45,12 +48,14 @@ export function SettingChoice<T extends Value>({
   onChange,
   note,
   preview,
+  switchValue,
 }: {
   label: string;
   value: T;
   options: Choice<T>[];
   onChange: Save<T>;
   note?: string;
+  switchValue?: boolean;
   preview?: (value: T) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -60,6 +65,7 @@ export function SettingChoice<T extends Value>({
     <>
       <SettingRow
         label={label}
+        indicator={switchValue !== undefined && <i aria-hidden="true" className="studio-switch" data-on={switchValue}/>}
         value={options.find((o) => o.value === value)?.label ?? String(value)}
         note={note}
         onClick={() => {
@@ -157,6 +163,7 @@ export function SettingRange({
     <>
       <SettingRow
         label={label}
+        indicator={<i aria-hidden="true" className="studio-level"><i style={{width: ((value-min)/(max-min)*100)+"%"}}/></i>}
         value={format(value)}
         note={note}
         onClick={() => {
@@ -259,10 +266,12 @@ export function SettingRange({
 }
 export function SettingsTabs({
   labels,
+  visuals,
   active,
   onChange,
 }: {
   labels: string[];
+  visuals?: ReactNode[];
   active: number;
   onChange: (n: number) => void;
 }) {
@@ -274,6 +283,7 @@ export function SettingsTabs({
           aria-pressed={i === active}
           onClick={() => flushSync(() => onChange(i))}
         >
+          {visuals?.[i]}
           {label}
         </button>
       ))}

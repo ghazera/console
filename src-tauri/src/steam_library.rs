@@ -166,3 +166,51 @@ pub fn start(id: u32, waiting:impl FnOnce()) -> Result<(), String> {
     }
     Err("Steam n’a pas confirmé le démarrage. Vérifiez son dialogue de lancement.".into())
 }
+
+/// Only read the horizontal artwork in Steam's own cache. Never accept a path
+/// from the webview or contact a remote service to identify installed titles.
+#[cfg(any(windows, test))]
+fn cached_header(root: &Path, id: u32) -> Option<Vec<u8>> {
+    use std::io::Read;
+    const LIMIT: u64 = 2 * 1024 * 1024;
+    let cache = root.join("appcache/librarycache").canonicalize().ok()?;
+    [format!("{id}/header.jpg"), format!("{id}_header.jpg")]
+        .into_iter()
+        .find_map(|name| {
+            let path = cache.join(name).canonicalize().ok()?;
+            if !path.starts_with(&cache) || !path.is_file() {
+                return None;
+            }
+            let mut data = Vec::new();
+            fs::File::open(path).ok()?.take(LIMIT + 1).read_to_end(&mut data).ok()?;
+            (data.len() <= LIMIT as usize && data.starts_with(&[0xff, 0xd8, 0xff])).then_some(data)
+        })
+}
+
+#[cfg(windows)]
+pub fn header(id: u32) -> Option<Vec<u8>> {
+    let path: String = steam_key().ok()?.get_value("SteamPath").ok()?;
+    cached_header(Path::new(&path), id)
+}
+
+#[cfg(not(windows))]
+pub fn header(_id: u32) -> Option<Vec<u8>> {
+    None
+}
+
+#[test]
+fn steam_artwork_is_optional_and_bounded() {
+    let root = tempfile::tempdir().unwrap();
+    let cache = root.path().join("appcache/librarycache");
+    fs::create_dir_all(cache.join("42")).unwrap();
+    let art = [0xff, 0xd8, 0xff, 0xdb];
+    fs::write(cache.join("42_header.jpg"), art).unwrap();
+    assert_eq!(cached_header(root.path(), 42), Some(art.to_vec()));
+    fs::rename(cache.join("42_header.jpg"), cache.join("42/header.jpg")).unwrap();
+    assert_eq!(cached_header(root.path(), 42), Some(art.to_vec()));
+    assert_eq!(cached_header(root.path(), 43), None);
+    fs::write(cache.join("42/header.jpg"), b"invalid").unwrap();
+    assert_eq!(cached_header(root.path(), 42), None);
+    fs::write(cache.join("42/header.jpg"), art.repeat(600_000)).unwrap();
+    assert_eq!(cached_header(root.path(), 42), None);
+}

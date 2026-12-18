@@ -92,6 +92,7 @@ pub fn run() {
             commands::save_game,
             commands::remove_game,
             commands::scan_steam,
+            commands::steam_header,
             commands::scan_folder,
             commands::launch_game,
             commands::dolphin_disc,

@@ -137,3 +137,9 @@ Captures de l’interface en 1920 × 1080 et en 1280 × 650. La vidéo montre le
 - [Création et personnalisation du profil](profils-en-action.mp4). Capture de l’interface sur une première installation navigateur.
 - [Programme DS exécuté dans melonDS](melonds-homebrew.png). Le lanceur Rust a ouvert puis fermé melonDS 1.1 avec une ROM de test originale.
 - [Programme GameCube exécuté dans Dolphin](dolphin-homebrew.png). Le lanceur Rust a ouvert Dolphin 2503 avec son argument de lancement direct et un programme DOL original.
+
+## Réglages et import des jeux
+
+Captures de Xeeron dans Chromium en 1280 × 720 avec une manette, une bibliothèque Steam et les commandes Windows simulées. Les illustrations de remplacement apparaissent lorsque la bannière locale manque.
+
+[Manettes](xeeron-pad.jpg) · [Interface](xeeron-display.jpg) · [Musique](xeeron-music.jpg) · [Ajouter des jeux](xeeron-add.jpg) · [Jeux Steam installés](xeeron-steam.jpg)

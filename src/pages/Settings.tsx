@@ -142,32 +142,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
             </>
           )}
           {section === 1 && <InterfaceSettings ctx={ctx} onBoot={()=>setPreviewBoot(true)}/>}
-          {section === 2 && (
-            <>
-              <ControllerManager ctx={ctx} />
-              <h3>Vos commandes</h3>
-              <div className="controls-table">
-                {[
-                  ["Croix directionnelle / stick gauche", "Déplacer le focus"],
-                  ["A / Croix", "Confirmer"],
-                  ["B / Rond", "Retour ou annuler"],
-                  ["LB / L1 · RB / R1", "Changer d’onglet"],
-                  ["Start / Options · H / F1", "Menu rapide"],
-                  ["Y / Triangle · F2", "Options du jeu ou menu rapide"],
-                  ["X / Carré", "Effacer dans le clavier virtuel"],
-                  ["Stick droit", "Faire défiler le panneau actif"],
-                  ["Flèches / Tab", "Naviguer au clavier"],
-                  ["Entrée / Échap", "Confirmer / retour"],
-                  ["Q / E", "Changer d’onglet"],
-                ].map(([a, b]) => (
-                  <div className="controls-row" key={a}>
-                    <span>{a}</span>
-                    <strong>{b}</strong>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          {section === 2 && <ControllerManager ctx={ctx} />}
           {section === 3 && (
             <div className="emulator-catalog" role="group" aria-label="Configurer les émulateurs">
               {ctx.emulators.map(e => {

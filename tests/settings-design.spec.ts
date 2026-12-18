@@ -69,7 +69,7 @@ test('screensaver gallery previews before committing and reduced motion freezes 
   await dialog.getByRole('button',{name:/Vagues lumineuses/}).click();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.preferences.v1')!).saverTheme)).toBeUndefined();
   await page.emulateMedia({reducedMotion:'reduce'});
-  expect(await dialog.locator('.choice-card[aria-pressed="true"] .saver-art svg').evaluate(svg=>svg.getAnimations({subtree:true}).length)).toBe(0);
+  await expect.poll(()=>dialog.locator('.choice-card[aria-pressed="true"] .saver-art svg').evaluate(svg=>svg.getAnimations({subtree:true}).length)).toBe(0);
   await dialog.getByRole('button',{name:'Appliquer',exact:true}).click();
   await page.getByRole('button',{name:'Aperçu de veille',exact:true}).click();
   await expect(page.getByRole('region',{name:'Écran de veille'})).toHaveClass(/saver-2/);

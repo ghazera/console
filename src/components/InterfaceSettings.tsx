@@ -9,6 +9,8 @@ import {
   SettingsTabs,
 } from "./SettingControls";
 import { PersonalMusic } from "./PersonalMusic";
+import { StudioArt } from "./StudioArt";
+import { usePlaying } from "../musicLibrary";
 import { IconMoon } from "../icons";
 import { SaverPreview } from "./SaverPreview";
 import { AudioOutputSettings } from "./AudioOutputSettings";
@@ -21,6 +23,7 @@ export function InterfaceSettings({
   onBoot: () => void;
 }) {
   const p = usePreferences();
+  const playing = usePlaying();
   const [section, setSection] = useState(0);
   const toggle = (
     label: string,
@@ -30,6 +33,7 @@ export function InterfaceSettings({
   ) => (
     <SettingChoice
       label={label}
+      switchValue={p[key] as boolean}
       value={p[key] as boolean}
       options={[
         { value: true, label: yes },
@@ -57,8 +61,13 @@ export function InterfaceSettings({
     />
   );
   return (
-    <>
+    <div className="interface-studio">
       <SettingsTabs
+        visuals={[
+          <span key="screen" data-art="pc"><StudioArt kind="pc"/></span>,
+          <span key="album" data-art="music"><StudioArt kind="music"/></span>,
+          <span key="saver" data-art="steam"><IconMoon/></span>,
+        ]}
         labels={["Apparence", "Musique & audio", "Écran de veille"]}
         active={section}
         onChange={setSection}
@@ -88,7 +97,12 @@ export function InterfaceSettings({
         )}
         {section === 1 && (
           <>
-            <h3>Musique de la console</h3>
+            <div className="now-playing" data-playing={!!playing && p.musicEnabled}>
+              <span className="sound-levels" aria-hidden="true">{Array.from({length:13},(_,i)=>
+                <i key={i} style={{height:(22 + (i*37)%77)+"%", animationDelay: -i*.19+"s"}}/>)}</span>
+              <span>{playing && p.musicEnabled ? "En écoute" : "Musique de la console"}</span>
+              <strong>{p.musicEnabled ? playing?.title : "Désactivée"}</strong>
+            </div>
             {toggle("Musique", "musicEnabled")}
             {range("Volume accueil", "homeMusicVolume", 0, 100, 5, " %")}
             {range("Volume veille", "saverMusicVolume", 0, 100, 5, " %")}
@@ -101,6 +115,7 @@ export function InterfaceSettings({
             <h3>Sons de navigation</h3>
             <SettingChoice
               label="Sons d’interface"
+              switchValue={ctx.settings.sound_enabled}
               value={ctx.settings.sound_enabled}
               options={[
                 { value: true, label: "Activés" },
@@ -169,6 +184,6 @@ export function InterfaceSettings({
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }

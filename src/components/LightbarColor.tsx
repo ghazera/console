@@ -23,7 +23,7 @@ export function LightbarColor({label,value,note,onChange}: {
     setDraft(color=>color.slice(0,offset)+Math.max(0,Math.min(255,channel)).toString(16).padStart(2,"0")+color.slice(offset+2));
   }
   return <>
-    <SettingRow label={label} note={note} value={palette.find(([color])=>color===value)?.[1] ?? value ?? "Choisir une couleur"} onClick={()=>{setDraft(value ?? "#ffffff");setOpen(true);}} />
+    <SettingRow label={label} note={note} indicator={value && <i className="color-sample" aria-hidden="true" style={{backgroundColor:value}}/>} value={palette.find(([color])=>color===value)?.[1] ?? value ?? "Choisir une couleur"} onClick={()=>{setDraft(value ?? "#ffffff");setOpen(true);}} />
     {open && <Modal title={label} className="lightbar-modal" onClose={()=>{if(!busy)setOpen(false);}} onAction={action=>{
       const node=document.activeElement;
       if(node instanceof HTMLInputElement && node.dataset.channel && (action==="left" || action==="right")){

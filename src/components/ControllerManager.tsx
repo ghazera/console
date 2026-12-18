@@ -1,3 +1,7 @@
+import { StudioArt } from "./StudioArt";
+import { Modal } from "./Modal";
+import { IconChip, IconGamepad, IconGrid, IconInfo, IconUsers } from "../icons";
+import type { CSSProperties } from "react";
 import { LightbarColor } from "./LightbarColor";
 import { identifyController } from "../identifyController";
 import { AvatarMark } from "./PlayerAvatar";
@@ -56,6 +60,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   const c =
     state.pads.find((p) => p.index === selected && p.connected) ??
     state.pads.find((p) => p.connected);
+  const [guide, setGuide] = useState(false);
+  const playerProfile = ctx.profiles.find(p => p.id === c?.config.profile);
   const [live, setLive] = useState<{
     axes: number[];
     buttons: number[];
@@ -102,6 +108,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   ) => (
     <SettingChoice
       label={label}
+      switchValue={c!.config[key]}
       value={c!.config[key]}
       options={[
         { value: true, label: yes },
@@ -154,11 +161,33 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="controller-manager">
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
-      {state.host === null && (
+      {state.host === null && state.pads.length > 0 && (
         <p role="status">
           Hôte déconnecté : choisissez une manette pour reprendre les menus.
         </p>
       )}
+      {!c && <div className="pair-welcome" data-art="pad">
+        <StudioArt kind="pad"/>
+        <strong>Connectez une manette</strong>
+        <p>Branchez-la en USB ou associez-la en Bluetooth, puis appuyez sur une touche.</p>
+        <small>Au clavier, utilisez les flèches et Entrée.</small>
+      </div>}
+      {guide && <Modal title="Guide des commandes" className="input-guide" onClose={() => setGuide(false)}>
+        <div className="input-legend">
+          {[
+            ["Se déplacer", "Croix ou stick gauche", "Flèches · Tab"],
+            ["Confirmer", "A / Croix", "Entrée"],
+            ["Retour", "B / Rond", "Échap"],
+            ["Changer d’onglet", "LB / L1 · RB / R1", "Q / E"],
+            ["Menu rapide", "Start / Options", "H / F1"],
+            ["Options du jeu", "Y / Triangle", "F2"],
+            ["Effacer une lettre", "X / Carré", "Retour arrière"],
+            ["Faire défiler", "Stick droit", "Molette"],
+          ].map(([label, pad, key]) => <div key={label}>
+            <strong>{label}</strong><span>{pad}</span><kbd>{key}</kbd>
+          </div>)}
+        </div>
+      </Modal>}
       <div className="controller-toolbar">
       <div className="device-cards">
         {state.pads.map((p) => (
@@ -188,17 +217,13 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </button>
         ))}
       </div>
-      {!c && (
-        <p>
-          Aucune manette navigateur. Appuyez sur un bouton pour la réveiller.
-        </p>
-      )}
       {c && <button className="btn" disabled={identifying} onClick={async()=>{
         setIdentifying(true);
         try {await identifyController(c);toast.show(`Signal d’identification envoyé à J${c.player}.`);}
         catch(e){toast.error(String(e));}finally{setIdentifying(false);}
       }}>Identifier J{c.player}</button>}
       <button className="btn player-disclosure" aria-expanded={playersOpen} onClick={()=>setPlayersOpen(!playersOpen)}>Réattribuer les joueurs</button>
+      <button className="btn guide-trigger" onClick={()=>setGuide(true)} aria-label="Guide des commandes" title="Guide des commandes"><IconInfo/>{!c && "Guide des commandes"}</button>
       </div>
       {playersOpen && (<div className="pairing-strip">
 
@@ -224,12 +249,13 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
       )}
       {c && (
         <div className="controller-workspace" key={`${c.index}:${c.name}`}>
-          <aside className="controller-showcase">
-            <h3>
-              J{c.player} ·{" "}
-              {ctx.profiles.find((p) => p.id === c.config.profile)?.name ??
-                "Invité"}
-            </h3>
+          <aside className="controller-showcase" style={{"--player":c.config.color} as CSSProperties}>
+            <div className="player-caption">
+              {playerProfile && <span className="profile-avatar sm" style={{background:avatarGradient(playerProfile.avatar)}}>
+                <AvatarMark value={playerProfile.avatar} name={playerProfile.name}/>
+              </span>}
+              J{c.player} · {playerProfile?.name ?? "Invité"}
+            </div>
             {!testing && (
               <Suspense fallback={<p>Chargement du modèle…</p>}>
                 <ControllerScene
@@ -247,14 +273,14 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             )}
             {inspected !== undefined && <output>{buttonNames[inspected] ?? "Bouton"} · #{inspected}</output>}
             <div className="controller-list">
-              <button className="btn" onClick={() => rotate(angle - 15)}>
-                Tourner à gauche
+              <button className="btn" aria-label="Tourner à gauche" title="Tourner à gauche" onClick={() => rotate(angle - 15)}>
+                ↶
               </button>
-              <button className="btn" onClick={() => rotate(angle + 15)}>
-                Tourner à droite
+              <button className="btn" aria-label="Tourner à droite" title="Tourner à droite" onClick={() => rotate(angle + 15)}>
+                ↷
               </button>
-              <button className="btn" onClick={() => rotate(0)}>
-                Recentrer la vue
+              <button className="btn" aria-label="Recentrer la vue" title="Recentrer la vue" onClick={() => rotate(0)}>
+                ◎
               </button>
             </div>
             <button
@@ -264,12 +290,13 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                 setTesting(c);
               }}
             >
-              Tester la manette
+              <IconGamepad/> Tester la manette
             </button>
 
           </aside>
           <div className="controller-config">
             <SettingsTabs
+              visuals={[<IconUsers key="p"/>, <IconGamepad key="s"/>, <IconGrid key="t"/>, <IconChip key="h"/>]}
               labels={["Joueur", "Sticks", "Touches", "Matériel"]}
               active={section}
               onChange={setSection}
@@ -294,7 +321,6 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     onChange={(index) => {
                       if (index >= 0) controllers.host(index);
                     }}
-                    note="Choisissez explicitement la manette qui pilote Xeeron."
                   />
                   <SettingChoice
                     label="Profil du joueur"
@@ -314,7 +340,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     onChange={(profile) => controllers.assignProfile(c.index, profile)}
                   />
                   <LightbarColor label="Couleur du joueur" value={c.config.color}
-                    note={c.ledPath ? "La couleur s’applique aussi à la barre lumineuse." : "Associez une barre lumineuse pour lui appliquer cette couleur."}
+                    note={c.ledPath ? "Barre lumineuse synchronisée" : undefined}
                     onChange={(color)=>setControllerColor(c,color)} />
                   <ControllerLed controller={c} />
 
@@ -322,7 +348,15 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               )}
               {section === 1 && (
                 <>
-                  <p className="muted">Axes : {live.axes.map((v) => v.toFixed(2)).join(" · ")}</p>
+                  <div className="stick-live">
+                    {[0,2].map(axis => <svg key={axis} viewBox="-54 -54 108 108" aria-hidden="true">
+                      <circle r="48" stroke="#adc7da77" fill="#060f22"/>
+                      <path d="M-48 0H48M0 -48V48" stroke="#adc7da55"/>
+                      <circle r={c.config.deadzone * 44} fill="#b9ee6426" stroke="#b9ee6488"/>
+                      <circle r="7" fill="var(--accent)" cx={(live.axes[axis]??0)*44} cy={(live.axes[axis+1]??0)*44}/>
+                    </svg>)}
+                    <span>Axes : {live.axes.map(v => v.toFixed(2)).join(" · ")}</span>
+                  </div>
                   <SettingRange
                     label="Zone morte individuelle"
                     value={Math.round(c.config.deadzone * 100)}
@@ -513,7 +547,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </div>
         </div>
       )}
-      {!c && <><NativeControllerPower /><ControllerLed /></>}
+      {!c && <div className="pair-details"><NativeControllerPower /><ControllerLed /></div>}
     </div>
   );
 }

@@ -26,6 +26,10 @@ Une nouvelle manette ouvre le choix du joueur avec son numéro et la mention Hô
 
 ## Steam et jeux PC
 
+Dans **Ajouter**, choisissez un dossier pour rechercher plusieurs jeux ou ouvrez directement un exécutable ou une ROM. Dans la grille, sélectionnez **À ajouter** pour masquer les jeux déjà présents. Pour une ROM, vérifiez l’émulateur sous la vignette avant de confirmer l’ajout. **Retour** ramène au choix de la source.
+
+La grille Steam utilise les bannières JPEG disponibles dans le cache local du client. Sans bannière compatible, un paysage prend le relais. La lecture des bannières ne transmet pas la liste des jeux à un service externe.
+
 Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèques du client Steam de l’utilisateur Windows, y compris sur d’autres disques. Ajoutez un titre, ouvrez sa fiche puis choisissez **Jouer**. Xeeron lance son AppID avec Steam et suit l’état communiqué par le client. Si Steam demande de se connecter ou de confirmer un lancement, utilisez sa fenêtre. Quittez le jeu depuis son menu ou depuis Steam pour revenir à la console.
 
 Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. Choisissez l’exécutable dans le dossier du titre, y compris pour EA et Ubisoft. Si ce programme se ferme avant de montrer une fenêtre stable, Xeeron attend jusqu’à 90 secondes une nouvelle fenêtre de jeu dans cette installation. La musique reste coupée et les sorties Xbox restent réservées. Le temps passé à attendre est exclu du compteur. Si vous annulez la connexion au lanceur, utilisez **Arrêter** dans la console pour terminer l’attente.
@@ -92,6 +96,8 @@ Dans **Réglages → Manettes & navigation → Matériel**, sélectionnez la man
 Vérifiez la sortie dans `joy.cpl` sous Windows. Les sticks, les gâchettes, les boutons et les vibrations compatibles passent par la sortie Xbox. Si le jeu réagit deux fois, choisissez uniquement la sortie Xbox dans ses paramètres. Xeeron ne masque pas la manette physique au système et ne convertit ni le pavé tactile ni le gyroscope.
 
 ## Régler la DualShock 4 ou la DualSense
+
+Dans **Manettes & navigation**, le bouton ⓘ affiche les commandes par défaut. Choisissez **Sticks** pour voir les positions brutes et la limite de la zone morte. **Touches** permet de modifier les commandes. Dans **Joueur**, vous pouvez associer un profil et sa couleur.
 
 Dans **Joueur → Couleur du joueur**, choisissez une des 23 teintes ou ajustez les canaux rouge, vert et bleu, puis appliquez. La console convertit la couleur de l’écran en intensités lumineuses. Le diffuseur et les LED de chaque exemplaire influencent le rendu. La couleur du joueur est renvoyée en quittant le jeu. [Palette RVB](media/joueur-couleur-usb.png)
 

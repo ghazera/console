@@ -188,7 +188,7 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
   }
   await tabTo(page, "Émulateurs");
   await page.keyboard.press("Enter");
-  await tabTo(page, /Dolphin.*Configurer/);
+  await tabTo(page, /Dolphin À configurer/);
   await page.keyboard.press("Enter");
   await tabTo(page, /Chemin de l’exécutable/);
   await page.keyboard.press("Enter");

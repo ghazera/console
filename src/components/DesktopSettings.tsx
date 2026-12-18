@@ -66,6 +66,7 @@ export function DesktopDisplay() {
         <SettingChoice
           label="Plein écran à l’ouverture"
           value={options.startFullscreen}
+          switchValue={options.startFullscreen}
           options={yesNo}
           onChange={async (enabled) => {
             await api.setStartFullscreen(enabled);
@@ -80,6 +81,7 @@ export function DesktopDisplay() {
           <SettingChoice
             label="Ouvrir Xeeron à la connexion Windows"
             value={options.startup}
+            switchValue={options.startup}
             options={yesNo}
             onChange={async (enabled) => {
               await api.setWindowsStartup(enabled);

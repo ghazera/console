@@ -14,6 +14,10 @@ Le logo des menus et la géométrie de l’introduction utilisent les coordonné
 
 [Choisir un profil](xeeron-profiles.webp) · [Personnaliser un avatar](xeeron-edit.webp) · [Réglages](xeeron-settings.webp)
 
+[Collection Océan](avatars-ocean.jpg) · [Galerie des neuf ambiances](ambiances-xeeron.jpg)
+
+[Veille · Lac du soir](veille-lac.jpg) · [Anneaux](veille-anneaux.jpg) · [Néon](veille-neon.jpg)
+
 ## Interface de salon
 
 Les captures montrent le rendu de la console à 1920 × 1080 et celui du démarrage à 2520 × 1080. La capture de reconnexion utilise deux places de jeu simulées. [Réglages en mode Téléviseur](reglages-televiseur.webp) · [YouTube dans la bibliothèque](bibliotheque-youtube.webp) · [Reconnexion en jeu](reconnexion-en-jeu.webp) · [Démarrage ultra-large](intro-ultralarge.webp)

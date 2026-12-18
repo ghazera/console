@@ -64,3 +64,86 @@ test('autoplay rejection stays silent and retries only after interaction', async
   await expect(audio).toHaveAttribute('data-state','playing');
   expect(errors).toEqual([]);
 });
+
+test("local imports persist, alternate with Xeeron and can be removed", async ({page}) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("homeconsole.preferences.v1"))
+      localStorage.setItem("homeconsole.preferences.v1", JSON.stringify({intro:false, musicFade:0.5, musicGap:0}));
+  });
+  const button = (name: string | RegExp) => page.getByRole("button", {name, exact:typeof name === "string"});
+  const audio = page.locator("audio[data-homeconsole-music]");
+  const settings = async () => {
+    await button("Réglages").click();
+    await button("Interface & son").click();
+    await button("Musique & audio").click();
+  };
+  await page.goto("/");
+  await button("Slyker").click();
+  await settings();
+  await button(/^Source musicale/).click();
+  await button(/^Mixte/).click();
+  await button("Appliquer").click();
+  const picker = page.waitForEvent("filechooser");
+  await button("Ajouter des morceaux").click();
+  await (await picker).setFiles(["music/veille01.mp3", "music/veille02.mp3"]);
+  await expect(button("Lire veille01")).toBeVisible();
+  await expect(audio).toHaveAttribute("src", /^blob:/);
+  await expect(audio).toHaveAttribute("data-state", "playing");
+  await button("Terminer").click();
+  await expect(button(/^Source musicale/)).toContainText("Mixte");
+  await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = el.duration - 0.1; });
+  await expect(audio).toHaveAttribute("data-track", "consoleambient");
+  await expect(audio).toHaveAttribute("data-state", "playing");
+  await button(/^Morceau suivant/).click();
+  await expect(audio).toHaveAttribute("data-track", /^veille02\.mp3:/);
+  await choose(page, /^Source musicale/, /^Mes morceaux/);
+  await page.reload();
+  await settings();
+  await expect(audio).toHaveAttribute("src", /^blob:/);
+  await expect(audio).toHaveAttribute("data-state", "playing");
+  await button(/^Mes morceaux/).click();
+  await button("Lire veille02").click();
+  await expect(button("Lire veille02")).toHaveAttribute("aria-current", "true");
+  await expect(audio).toHaveAttribute("data-track", /^veille02\.mp3:/);
+  for (const title of ["veille01", "veille02"]) {
+    await button("Retirer " + title).click();
+    await expect(button("Annuler")).toBeFocused();
+    await button("Retirer").click();
+    await expect(button("Lire " + title)).toHaveCount(0);
+  }
+  await button("Terminer").click();
+  await expect(button(/^Source musicale/)).toContainText("Xeeron");
+  await expect(audio).toHaveAttribute("data-track", "consoleambient");
+});
+
+test("personal music skips broken files and continues into standby with its title", async ({page}) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => localStorage.setItem("homeconsole.preferences.v1",
+    JSON.stringify({musicFade:0.5, musicGap:0, saverMusicVolume:40})));
+  const button = (name: string | RegExp) => page.getByRole("button", {name, exact:typeof name === "string"});
+  await page.goto("/");
+  await button("Slyker").click();
+  await button("Réglages").click();
+  await button("Interface & son").click();
+  await button("Musique & audio").click();
+  await button(/^Mes morceaux/).click();
+  const picker = page.locator(".songs-modal input[type=file]");
+  await picker.setInputFiles({name:"illisible.mp3", mimeType:"audio/mpeg", buffer:Buffer.from("invalid")});
+  await expect(button("Lire illisible")).toBeVisible();
+  await picker.setInputFiles("music/veille01.mp3");
+  await expect(button("Lire veille01")).toBeVisible();
+  await button("Lire illisible").click();
+  await expect(button("Lire veille01")).toHaveAttribute("aria-current", "true");
+  await button("Terminer").click();
+  await expect(button(/^Source musicale/)).toContainText("Mes morceaux");
+  const audio = page.locator("audio[data-homeconsole-music]");
+  const src = await audio.getAttribute("src");
+  expect(src).toMatch(/^blob:/);
+  await button("Écran de veille").click();
+  await button(/Aperçu de veille/).click();
+  await expect(page.locator(".phase-sleeping .sleep-now")).toHaveText("veille01");
+  await expect(audio).toHaveAttribute("src", src!);
+  await expect(audio).toHaveJSProperty("loop", true);
+  await expect(audio).toHaveJSProperty("volume", 0.4);
+});

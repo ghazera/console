@@ -8,6 +8,8 @@ import {
   SettingRow,
   SettingsTabs,
 } from "./SettingControls";
+import { PersonalMusic } from "./PersonalMusic";
+import { IconMoon } from "../icons";
 import { SaverPreview } from "./SaverPreview";
 import { AudioOutputSettings } from "./AudioOutputSettings";
 import { saverThemes } from "../saverThemes";
@@ -92,6 +94,7 @@ export function InterfaceSettings({
             {range("Volume veille", "saverMusicVolume", 0, 100, 5, " %")}
             {range("Durée des fondus musicaux", "musicFade", 0.5, 5, 0.5, " s")}
             {range("Silence entre musiques", "musicGap", 0, 3, 0.1, " s")}
+            <PersonalMusic />
             <p className="muted">
               Les musiques s’effacent pendant les jeux et les vidéos.
             </p>
@@ -126,14 +129,14 @@ export function InterfaceSettings({
               <SaverPreview theme={p.saverTheme} />
               <div>
                 <h3>{saverThemes[p.saverTheme].name}</h3>
-                <p>Un aperçu de votre ambiance avec les réglages actuels.</p>
+                <p>{saverThemes[p.saverTheme].description}</p>
                 <button
                   className="btn"
                   onClick={() =>
                     window.dispatchEvent(new Event("homeconsole:saver-preview"))
                   }
                 >
-                  Aperçu de veille
+                  <IconMoon /> Aperçu de veille
                 </button>
               </div>
             </div>
@@ -147,11 +150,22 @@ export function InterfaceSettings({
               }))}
               onChange={(saverDelay) => preferences.set({ saverDelay })}
             />
-            {range("Maintien pour sortir", "saverHold", 1, 3, 0.5, " s")}
+            <SettingChoice label="Sortir de veille" value={p.wakeOnPress} options={[
+              { value: false, label: "Maintenir", description: "Éviter les réveils involontaires." },
+              { value: true, label: "Un appui", description: "Une touche, un clic ou un bouton de la manette suffit." },
+            ]} onChange={wakeOnPress => preferences.set({wakeOnPress})}/>
+            {!p.wakeOnPress && range("Maintien pour sortir", "saverHold", 1, 3, 0.5, " s")}
+            <h3>Décor et affichage</h3>
+            <SettingChoice label="Changer d’ambiance" value={p.saverRotate} options={[
+              { value: false, label: "Décor fixe", description: "Garder l’ambiance choisie." },
+              { value: true, label: "Toutes les 5 min", description: "Parcourir les décors à partir du vôtre." },
+            ]} onChange={saverRotate => preferences.set({saverRotate})}/>
             {toggle("Animation de veille", "saverAnimation")}
             {range("Vitesse de veille", "saverSpeed", 0.5, 2, 0.5, "×")}
             {range("Luminosité de veille", "saverBrightness", 20, 100, 5, " %")}
             {toggle("Horloge de veille", "saverClock", "Visible", "Masquée")}
+            {toggle("Date en veille", "saverDate", "Visible", "Masquée")}
+            {toggle("Titre en lecture", "saverSong", "Visible", "Masqué")}
           </>
         )}
       </div>

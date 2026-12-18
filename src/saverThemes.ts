@@ -15,4 +15,7 @@ export const saverThemes = [
     name: "Cellules de lumière",
     description: "Un jardin de formes flottantes, calmes et organiques",
   },
+  { name: "Lac du soir", description: "Un dernier rayon sur les sommets et les eaux calmes" },
+  { name: "Anneaux", description: "Une géante bleue et ses lunes dans un ciel étoilé" },
+  { name: "Néon", description: "Une ville rétro sous un soleil de synthèse" },
 ];

@@ -98,3 +98,22 @@ test('controller hold wakes once, a short press and stick drift do not', async (
   await page.evaluate(() => { (window as any).wakePad.buttons[0].pressed=false; });
   await expect(page.locator('.detail')).toHaveCount(0);
 });
+
+test("quick menu starts a rotating screensaver with single-press wake", async ({page}) => {
+  await page.clock.install();
+  await page.addInitScript(() => localStorage.setItem("homeconsole.preferences.v1",
+    JSON.stringify({saverEnabled:false, saverRotate:true, saverTheme:6, wakeOnPress:true})));
+  await page.goto("/");
+  await page.getByRole("button", {name: "Slyker", exact:true}).click();
+  await page.keyboard.press("h");
+  await page.getByRole("button", {name:"Lancer la veille"}).click();
+  await expect(page.locator(".saver-6.phase-sleeping")).toBeVisible();
+  for (const scene of [7, 8, 0]) {
+    await page.clock.fastForward(300001);
+    await expect(page.locator(`.screensaver.saver-${scene}`)).toBeVisible();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".screensaver")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".app")).toHaveJSProperty("inert", false);
+});

@@ -135,11 +135,18 @@
     & .profile-card:nth-child(2) { animation-delay: .06s; }
     & .profile-card:nth-child(n+3) { animation-delay: .12s; }
     & .avatar-portrait { animation: portrait-invite .32s var(--ease); }
-    & :is(button:focus,button:hover,.avatar-portrait,.quick-profile) {
+    & :is(.avatar-mark, .portrait-letter):not(.avatar-sample *),
+    & .avatar-tile:is(:focus,:hover) .avatar-mark {
       & .portrait-body { transform-origin: center; animation: portrait-nod 4.2s ease-in-out infinite; }
-      & .portrait-letter { animation: portrait-invite .4s var(--ease); }
+      &.portrait-letter { animation: portrait-letter 4s ease-in-out infinite; }
       & :is([data-form="Baleine"],[data-form="Fantôme"],[data-form="Mage"],[data-form="Méduse"],[data-form="Esprit"],[data-form="Astronaute"],[data-form="Satellite"]) { animation: avatar-drift 2.1s ease-in-out infinite alternate; }
       & :is([data-form="Fusée"],[data-form="Comète"]) { animation: portrait-flight 2s ease-in-out infinite alternate; }
+      & :is([data-form="Poulpe"],[data-form="Manta"],[data-form="Tortue"],[data-form="Requin"],[data-form="Papillon"]) { animation: portrait-swim 3.2s ease-in-out infinite alternate; }
+      & .portrait-wings { transform-origin: center; animation: flutter 2.4s ease-in-out infinite; }
+      & .portrait-fins { transform-origin: 50% 45%; animation: paddle 1.8s ease-in-out infinite alternate; }
+      & .portrait-claws { transform-origin: 50% 60%; animation: snap 3s ease-in-out infinite; }
+      & .portrait-stick { transform-origin: 28px 40px; animation: stick-tilt 3s ease-in-out infinite; }
+      & .portrait-shadow { animation: eclipse-pass 5s ease-in-out infinite alternate; }
       & .portrait-eyes { transform-box: fill-box; transform-origin: center; animation: portrait-blink 4.4s linear infinite; }
       & .portrait-light { animation: portrait-glow 1.7s ease-in-out infinite alternate; }
       & .portrait-spark { animation: portrait-flicker 1.9s var(--ease) infinite; }
@@ -147,7 +154,18 @@
     }
   }
 }
-@keyframes portrait-nod { 0%, 62%, 100% { transform: none; } 74% { transform: rotate(-5deg) translateY(-1.5px); } 86% { transform: rotate(2deg); } }
+@keyframes portrait-nod {
+  0%, 100% { transform: translateY(1.5px); }
+  38% { transform: translateY(-2.5px) rotate(-5deg); }
+  62% { transform: translateY(-1px) rotate(3deg); }
+}
+@keyframes portrait-letter { 40% { transform: translateY(-.1em) rotate(-7deg); } 68% { transform: rotate(4deg); } }
+@keyframes portrait-swim { from { transform: translate(-2px,2px) rotate(-5deg); } to { transform: translate(2px,-3px) rotate(6deg); } }
+@keyframes flutter { 20%, 46% { transform: scaleX(.53); } 32%, 60% { transform: scaleX(1); } }
+@keyframes paddle { to { transform: scale(.94,.8) rotate(6deg); } }
+@keyframes snap { 35%, 60% { transform: scaleX(.8) rotate(-5deg); } 48%, 72% { transform: none; } }
+@keyframes stick-tilt { 20% { transform: rotate(-13deg); } 45%, 65% { transform: rotate(30deg); } }
+@keyframes eclipse-pass { to { transform: translate(-10px,6px); } }
 @keyframes portrait-blink { 0%, 34%, 38%, 86%, 90%, 100% { transform: scaleY(1); } 36%, 88% { transform: scaleY(.1); } }
 @keyframes portrait-glow { to { opacity: .4; filter: brightness(1.7); } }
 @keyframes portrait-flicker { 40% { transform: translateY(-2px); opacity: .65; } }

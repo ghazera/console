@@ -30,8 +30,8 @@ Le transport USB ou Bluetooth et les capacités HID sont lus sous Windows. Les r
 
 ## Veille
 
-Réglages → Interface & son → Écran de veille : activation, 1/5/10/30 minutes, galerie de six ambiances, animation, vitesse, luminosité, horloge et aperçu. Les choix et curseurs restent accessibles par le système de navigation existant. Les réglages persistent dans les préférences existantes.
-La veille ne démarre pas pendant un jeu connu actif, une vidéo en lecture, un dialogue, une commande native bloquante ou lorsque la fenêtre est cachée. Le réveil consomme l’entrée et ses répétitions immédiates avant de restaurer le focus. Le stick droit passe aussi par cette protection. Les mouvements nuls de souris ne comptent pas comme activité. L’animation utilise 18 éléments CSS, aucun canvas ni boucle de rendu JS ; mouvements réduits et animation désactivée donnent une image fixe. L’horloge se rafraîchit une fois par seconde.
+Réglages → Interface & son → Écran de veille : activation, 1/5/10/30 minutes, galerie de neuf ambiances, animation, vitesse, luminosité, horloge et aperçu. Les choix et curseurs restent accessibles par le système de navigation existant. Les réglages persistent dans les préférences existantes.
+La veille ne démarre pas pendant un jeu connu actif, une vidéo en lecture, un dialogue, une commande native bloquante ou lorsque la fenêtre est cachée. Le réveil consomme l’entrée et ses répétitions immédiates avant de restaurer le focus. Le stick droit passe aussi par cette protection. Les mouvements nuls de souris ne comptent pas comme activité. Les décors combinent CSS et SVG. Le mode mouvements réduits ou la désactivation de l’animation fige le décor. L’horloge se rafraîchit une fois par seconde.
 
 ## Installation quotidienne et mises à jour
 
@@ -41,9 +41,11 @@ La mise à jour est manuelle via un nouvel installeur. Avant un updater automati
 
 ## Ambiance musicale et transitions
 
+**Mes morceaux** enregistre des copies locales dans IndexedDB, dans les données de l’application. Les profils de ce PC partagent cette bibliothèque. La lecture utilise une seule URL temporaire à la fois et la libère au changement de piste. **Source musicale** permet de choisir les pistes intégrées, les fichiers personnels ou une alternance entre les deux. Retirer le dernier morceau réactive la source Xeeron.
+
 Les trois fichiers du dossier `music/` sont intégrés par Vite dans les assets de production : `consoleambient.mp3` tourne en boucle dans l’interface, `veille01.mp3` et `veille02.mp3` alternent pendant la veille. Une seule piste joue à la fois. Chaque changement passe par un fondu de sortie, un silence, puis un fondu d’entrée. Interface & son permet d’activer la musique, de régler séparément accueil/veille, les fondus (0,5–5 secondes) et le silence (0–3 secondes). Les sons d’interface, dont les nouvelles signatures d’entrée/sortie de veille, gardent leur propre volume et activation. La musique s’efface pendant un jeu actif, une vidéo ou lorsque la fenêtre est cachée. Un refus d’autoplay reste silencieux jusqu’à une nouvelle interaction ; selon le navigateur, une première pression clavier/clic est nécessaire.
 
-L’entrée en veille dure 1,1 seconde et la sortie 0,8 seconde, avec fondu et léger mouvement de profondeur. Maintenir une touche, le clic ou un bouton de la manette hôte remplit une jauge ; relâcher annule. La durée du maintien est réglable (1–3 secondes, 1,5 par défaut). La souris et les sticks seuls ne quittent pas la veille. Les commandes restent consommées jusqu’à la fin de la transition et le focus est ensuite restauré. Les mouvements réduits retirent le déplacement et raccourcissent les transitions.
+L’entrée en veille dure 1,1 seconde et la sortie 0,8 seconde, avec fondu et léger mouvement de profondeur. Maintenir une touche, le clic ou un bouton de la manette hôte remplit une jauge ; relâcher annule. Le retour par simple pression est disponible dans **Sortir de veille**. La durée du maintien est réglable (1–3 secondes, 1,5 par défaut). La souris et les sticks seuls ne quittent pas la veille. Les commandes restent consommées jusqu’à la fin de la transition et le focus est ensuite restauré. Les mouvements réduits retirent le déplacement et raccourcissent les transitions.
 
 L’accueil conserve les artworks disponibles et ajoute un lent mouvement panoramique ainsi qu’une respiration lumineuse derrière les commandes. Ces animations ne déplacent pas les zones de navigation, s’arrêtent derrière la veille et respectent les mouvements réduits.
 
@@ -67,7 +69,7 @@ Le canvas d’ambiance est désormais unique et continu sur Accueil, Bibliothèq
 
 Le raccord Hero/Récents dissout uniquement le bas de l’artwork dans le fond commun, sans dégradé noir horizontal. Le haut du Hero reste opaque. Les reflets et le léger zoom d’une jaquette sont contenus dans une surface qui découpe les coins arrondis ; le contour de focus reste visible à l’extérieur.
 
-La galerie présente six ambiances avec aperçu : Aurores, Constellation, Vagues lumineuses, **Respiration**, **Brume vivante** et **Cellules de lumière**. Les identifiants des trois anciennes veilles sont conservés. Les nouvelles veilles utilisent respectivement 4, 5 et 7 formes visibles, avec des gradients statiques animés par transformation et opacité, sans filtre flou animé ni nouvelle boucle JS. Les vignettes non sélectionnées restent fixes ; vitesse, luminosité, horloge et mouvements réduits sont conservés. L’aperçu plein écran fonctionne immédiatement après la fermeture du sélecteur : une copie visuelle de sortie ne compte plus comme dialogue bloquant.
+La galerie présente neuf ambiances avec aperçu. Aurores, Constellation, Vagues lumineuses, Respiration, Brume vivante et Cellules de lumière conservent leurs identifiants. Lac du soir, Anneaux et Néon offrent trois nouveaux paysages. La rotation facultative change le décor toutes les cinq minutes à partir du thème choisi. L’horloge, la date et le titre en cours peuvent être masqués séparément.
 
 ## Batterie et sorties audio : périmètre réel
 

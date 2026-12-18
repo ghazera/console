@@ -8,15 +8,17 @@ export function SettingRow({
   label,
   value,
   note,
+  disabled,
   onClick,
 }: {
   label: string;
   value: ReactNode;
   note?: string;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button className="setting-row" onClick={onClick}>
+    <button className="setting-row" disabled={disabled} onClick={onClick}>
       <span>
         <strong>{label}</strong>
         {note && <small>{note}</small>}

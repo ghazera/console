@@ -18,6 +18,7 @@ test("le menu Windows applique les préférences, vérifie les chemins et confir
       startFullscreen: false,
     };
     w.shutdowns = 0;
+    w.quits = 0;
     w.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke: async (cmd: string, args: any) => {
@@ -26,6 +27,7 @@ test("le menu Windows applique les préférences, vérifie les chemins et confir
         if (cmd === "set_start_fullscreen")
           options.startFullscreen = args.enabled;
         if (cmd === "set_fullscreen_now") options.fullscreen = args.enabled;
+        if (cmd === "quit_console") w.quits++;
         if (cmd === "shutdown_pc") w.shutdowns++;
         if (cmd === "get_library") return lib;
         if (cmd === "select_profile") lib.last_profile_id = args.id;
@@ -58,6 +60,14 @@ test("le menu Windows applique les préférences, vérifie les chemins et confir
   await expect(button(/PCSX2/)).toContainText("Chemin introuvable");
   await expect(button(/PPSSPP/)).toContainText("À configurer");
   await button("Ouvrir le menu rapide").click();
+  await button("Quitter Xeeron").click();
+  await expect(button("Annuler")).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => (window as any).quits)).toBe(0);
+  await button("Quitter Xeeron").click();
+  await button("Quitter").click();
+  expect(await page.evaluate(() => (window as any).quits)).toBe(1);
+  expect(await page.evaluate(() => (window as any).shutdowns)).toBe(0);
   await button("Éteindre le PC").click();
   await expect(button("Annuler")).toBeFocused();
   await page.keyboard.press("Escape");

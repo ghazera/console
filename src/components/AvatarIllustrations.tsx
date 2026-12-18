@@ -45,32 +45,32 @@ export const illustrations: Record<string, ReactNode> = {
       <path fill="#d77b36" d="M22 20l5 8 1-10 4 9 4-9 1 10 5-8q-8-5-20 0"/>
       <path fill={rose} d="m12 14 8 7-7 3zm40 0-8 7 7 3z" />
       {eyes}
-      <path fill={ink} d="M28 39h8l-4 5zM4 34l15 2v2L3 37zm56 0-15 2v2l16-1z" />
+      <path fill={ink} d="M28 39h8l-4 5zM5 33l13 3v2L5 36zm54 0-13 3v2l13-2zM5 42l13-3v2L6 45zm54 0-13-3v2l12 4z" />
     </>
   ),
   Hibou: (
     <>
-      <path fill={ink} d="m9 8 18 10h10L55 8l-3 30-20 19-20-19z" />
-      <g fill={gold}>
-        <circle cx="23" cy="31" r="10" />
-        <circle cx="41" cy="31" r="10" />
+      <path fill={ink} d="M7 7l19 9h12l19-9-3 29q-2 11-22 21Q12 47 10 36z"/>
+      <path fill="#b57351" d="M13 16l19 10 19-10-6 24-13 13-13-13z"/>
+      <path fill={cream} d="M14 35l18-6 18 6-18 17z"/>
+      <g fill={gold} stroke={ink} strokeWidth="2">
+        <circle cx="22" cy="30" r="10.5"/><circle cx="42" cy="30" r="10.5"/>
       </g>
-      {eyes}
-      <path fill={rose} d="m28 41 4 7 4-7z" />
+      <g className="portrait-eyes" fill={ink}>
+        <circle cx="23" cy="30" r="6"/><circle cx="41" cy="30" r="6"/>
+        <path stroke="white" strokeWidth="3" strokeLinecap="round" d="M21 28h.2M39 28h.2"/>
+      </g>
+      <path fill="#ed6f34" d="m27 39 5 8 5-8-5-3z"/>
     </>
   ),
   Baleine: (
     <>
-      <path
-        fill={aqua}
-        d="M5 33q4-17 23-15 13 1 18 14 8 0 13-13 3 10-3 17 2 6 3 8-9 0-13-4Q29 57 12 45z"
-      />
-      <path fill={cream} d="M9 39q17 9 34 0-18 16-31 5z" />
-      <circle cx="20" cy="32" r="2.6" fill={ink} />
-      <path
-        className="portrait-spark" fill="#91e6ff"
-        d="M25 15q-10-1-9-9 8 0 9 9zm2 0q-1-10 7-12 2 8-7 12z"
-      />
+      <path fill="#274694" d="M34 37l12-5q0-12 14-13l-6 12 6 10-15-2z"/>
+      <path fill="#72cbff" d="M5 34q1-18 21-16t21 17q-2 16-24 16Q7 51 5 34"/>
+      <path fill={cream} d="M6 38q15 9 38 0-5 14-23 13Q9 50 6 38"/>
+      <path className="portrait-fins" fill="#3259a5" d="M27 37q11 1 13 16-15-3-13-16"/>
+      <circle className="portrait-eyes" cx="17" cy="32" r="3" fill={ink}/>
+      <path className="portrait-spark" fill="#dcffff" d="M25 15q-10-1-9-9 8 0 9 9zm2 0q-1-10 7-12 2 8-7 12z"/>
     </>
   ),
   Axolotl: (
@@ -156,7 +156,7 @@ export const illustrations: Record<string, ReactNode> = {
         <path d="m32 2 4 10h-8zm0 60-4-10h8zM2 32l10-4v8zm60 0-10 4v-8z" />
         <circle cx="32" cy="32" r="20" />
       </g>
-      <circle cx="37" cy="29" r="16" fill={ink} />
+      <circle className="portrait-shadow" cx="37" cy="29" r="16" fill={ink} />
       <circle cx="45" cy="20" r="2" fill={cream} />
     </>
   ),
@@ -175,7 +175,7 @@ export const illustrations: Record<string, ReactNode> = {
         d="M45 7Q30 11 28 29q-2 16 18 22Q24 64 10 46 0 30 13 15 24 4 45 7z"
       />
       <path
-        fill={gold}
+        className="portrait-light" fill={gold}
         d="m46 15 2 6 7 2-7 3-2 7-3-7-6-3 6-2zm8 19 2 4 4 1-4 2-2 4-1-4-4-2 4-1z"
       />
     </>
@@ -211,16 +211,17 @@ export const illustrations: Record<string, ReactNode> = {
     <>
       <path fill={ink} d="m5 42 19-9 34 8v10l-19 8-34-9z" />
       <path fill={cream} d="m5 42 19-9 34 8-19 9z" />
-      <path stroke={ink} strokeWidth="5" d="m28 40-3-21" />
+      <g className="portrait-stick"><path stroke={ink} strokeWidth="5" d="m28 40-3-21" />
       <circle cx="24" cy="16" r="9" fill={rose} />
-      <circle cx="42" cy="42" r="3" fill={gold} />
+      <circle cx="21" cy="13" r="3" fill={cream}/></g>
+      <circle className="portrait-light" cx="42" cy="42" r="3" fill={gold} />
     </>
   ),
   Borne: (
     <>
       <path fill={gold} d="M14 6h37l-3 9-1 19 5 5-2 19H12l2-19 4-5V15z" />
       <path fill={ink} d="M20 16h24l-2 17H21zM18 42h29l-1 12H17z" />
-      <path fill={aqua} d="m22 27 6-8h6l-6 8z" />
+      <path className="portrait-light" fill={aqua} d="m22 27 6-8h6l-6 8z" />
       <path stroke={rose} strokeWidth="3" d="m23 37 1-4m11 5h6" />
     </>
   ),
@@ -294,20 +295,20 @@ export const illustrations: Record<string, ReactNode> = {
         d="M25 47V15q1-12 12-7 4 2 3 8v13q7 1 7-9 3-6 8-1 3 19-15 20v8zM25 38Q8 37 8 22q3-9 8-3 1 12 10 10z"
       />
       <path fill={gold} d="M17 46h31l-5 12H22z" />
-      <path stroke={ink} strokeWidth="2" d="M31 14v27" />
+      <path fill="#238c71" d="M19 47h26l2-4H17z"/>
+      <g className="portrait-eyes" fill={ink}><circle cx="29" cy="27" r="2"/><circle cx="36" cy="27" r="2"/></g>
+      <path className="portrait-light" fill={rose} d="M30 12l-6-6 7 1 3-5 2 6 6-1-6 6z"/>
     </>
   ),
   Papillon: (
     <>
-      <path
-        fill={gold}
-        d="M30 32Q10 1 6 17q-2 19 17 21Q7 43 16 51q10 8 16-12 7 20 16 12 13-11-7-14 20-5 18-21-4-16-25 16z"
-      />
-      <path
-        fill={rose}
-        d="M11 19q9 2 16 15-12-2-16-15zm42 0q-9 2-16 15 12-2 16-15z"
-      />
-      <path stroke={ink} strokeWidth="3" d="m27 20 5 8 5-8m-5 8v16" />
+      <g className="portrait-wings">
+        <path fill={ink} d="M32 29Q3-6 5 21q1 14 13 17Q6 48 17 54q7 4 15-12 8 16 15 12 11-6-1-16 12-3 13-17Q61-6 32 29"/>
+        <path fill={gold} d="M29 34Q8 31 10 15q12 2 19 19m6 0q21-3 19-19-12 2-19 19"/>
+        <path fill={rose} d="M29 38Q11 41 19 50q6 2 10-12m6 0q18 3 10 12-6 2-10-12"/>
+        <path stroke={cream} strokeLinecap="round" strokeWidth="4" d="M14 21h.1M50 21h.1"/>
+      </g>
+      <path fill="none" stroke={ink} strokeLinecap="round" strokeWidth="3" d="M26 15l6 10 6-10m-6 10v19"/>
     </>
   ),
   Montagne: (
@@ -413,6 +414,66 @@ export const illustrations: Record<string, ReactNode> = {
       <path fill="#ffdaec" d="M13 29Q15 6 36 8q-13 4-15 15z"/>
       <g className="portrait-eyes" fill={ink}><circle cx="25" cy="25" r="2.5"/><circle cx="40" cy="25" r="2.5"/></g>
       <path d="M30 29q3 3 6 0" stroke={ink} fill="none" strokeWidth="2" strokeLinecap="round"/>
+    </>
+  ),
+  Poulpe: (
+    <>
+      <path className="portrait-tendrils" fill="none" stroke="#9857cb" strokeWidth="8" strokeLinecap="round"
+        d="M22 35Q14 53 7 41M27 37Q26 57 16 53M37 37Q38 57 48 53M42 35Q50 53 57 41"/>
+      <path fill="#d79aff" d="M12 32C10-1 54-1 52 32Q53 45 32 46T12 32"/>
+      <path fill="#fff0ff" d="M18 22q3-10 14-9-4 7-14 9"/>
+      {eyes}
+      <circle cx="32" cy="39" r="3" fill={ink} stroke="#fa6185" strokeWidth="2"/>
+    </>
+  ),
+  Requin: (
+    <>
+      <path fill="#263663" d="M19 24L33 4l5 15 11 8 11-9-2 17 2 12-13-6-12 6-5 8-11-9-12-5z"/>
+      <path fill="#6ba9f8" d="M4 36Q19 9 44 26l6 7-12 12Q18 53 4 36"/>
+      <path fill={cream} d="M5 37l27-1 11-4q-3 15-14 16Q11 49 5 37"/>
+      <path fill={ink} d="M13 39l15-1 8-3-7 9-9-1zM34 26l2 6 1-4 3 2-1-3z"/>
+      <path fill="white" d="m18 38 3 4 2-4 3 4 2-5z"/>
+      <circle className="portrait-eyes" cx="23" cy="30" r="3" fill={ink}/>
+    </>
+  ),
+  Tortue: (
+    <>
+      <path className="portrait-fins" fill="#337866" d="M18 20Q2 19 5 42l14-10 3 12-7 12q11 0 14-9h6q3 9 14 9l-7-12 3-12 14 10q3-23-13-22z"/>
+      <ellipse cx="32" cy="35" rx="18" ry="21" fill="#174758" stroke={cream} strokeWidth="3"/>
+      <path fill="#57d8ac" d="m32 26 10 7-4 11H26l-4-11zm0 26-6-5h12zm-12-7-2-8 5 7zm24 0 2-8-5 7z"/>
+      <ellipse cx="32" cy="16" rx="12" ry="11" fill="#aaf48f"/>
+      <g className="portrait-eyes" fill={ink}><circle cx="26" cy="16" r="2.4"/><circle cx="38" cy="16" r="2.4"/></g>
+    </>
+  ),
+  Manta: (
+    <>
+      <path stroke={ink} strokeWidth="3" fill="none" d="M31 38q3 15 14 20"/>
+      <path className="portrait-fins" fill={ink} d="M3 9q13 4 20 14l18 1Q49 12 61 9L55 33 32 49 9 33z"/>
+      <path fill="#507abd" d="M7 16Q32 37 57 16L45 36H19z"/>
+      <path fill={cream} d="M17 29l5-14 4 8h12l4-8 5 14-5 9-10 5-10-5z"/>
+      {eyes}
+      <path fill="#8bdafc" d="m11 26 5 3-2 3zm42 0-5 3 2 3z"/>
+    </>
+  ),
+  Crabe: (
+    <>
+      <path stroke="#982f44" strokeWidth="4" fill="none" strokeLinecap="round" d="M9 49l5-7h36l5 7m-39 6 4-9h24l4 9"/>
+      <path className="portrait-claws" fill="#ff753f" d="M20 39Q-3 32 7 10l5 10 7-8q6 8-2 15zM44 39q23-7 13-29l-5 10-7-8q-6 8 2 15z"/>
+      <rect x="14" y="27" width="36" height="22" rx="11" fill={rose}/>
+      <g fill={cream}><circle cx="25" cy="26" r="6"/><circle cx="39" cy="26" r="6"/></g>
+      <g className="portrait-eyes" fill={ink}><circle cx="25" cy="26" r="3"/><circle cx="39" cy="26" r="3"/></g>
+      <path stroke={ink} strokeWidth="3" fill="none" d="M26 37q6 7 12 0"/>
+    </>
+  ),
+  Morse: (
+    <>
+      <path fill="#593848" d="M6 48Q9 8 32 8t26 40q-25 16-52 0"/>
+      <path fill="#b46b52" d="M12 38Q14 10 32 10t20 28L32 51z"/>
+      <g className="portrait-eyes" fill={ink}><circle cx="22" cy="26" r="3"/><circle cx="42" cy="26" r="3"/></g>
+      <path fill={cream} d="M16 40h8v18q-8-4-8-18m32 0h-8v18q8-4 8-18"/>
+      <path fill={gold} d="M32 32Q11 29 11 44q13 6 21-4 8 10 21 4 0-15-21-12"/>
+      <path fill={ink} d="M25 31q7-4 14 0-7 12-14 0"/>
+      <path stroke={cream} strokeWidth="2" d="m19 37-13 3m39-3 13 3M20 41 7 46m37-5 13 5"/>
     </>
   ),
 };

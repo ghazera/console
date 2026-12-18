@@ -84,6 +84,7 @@ test("rename and change a portrait without changing the player identity", async 
     "Arcade",
     "Nature",
     "Légendes",
+    "Océan",
     "Cosmos",
   ]) {
     await page.getByRole("button", { name: collection, exact: true }).focus();
@@ -94,7 +95,7 @@ test("rename and change a portrait without changing the player identity", async 
       page.locator(".avatar-sample").filter({ has: page.locator("svg:empty") }),
     ).toHaveCount(0);
   }
-  expect(seen.size).toBe(41);
+  expect(seen.size).toBe(47);
   await page.getByRole("button", { name: "Astronaute", exact: true }).click();
   await page.getByRole("button", { name: "Couleur 15", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer" }).focus();
@@ -136,4 +137,25 @@ test("Légendes previews on focus, saves only on confirmation and honors reduced
   await page.getByRole("button", {name: "Enregistrer", exact: true}).click();
   await expect(page.locator('.topbar-profile [data-form="Dragon"]')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homeconsole.library.v1")!).profiles[0].avatar)).toBe(33 * 16);
+});
+
+test("Océan stays animated on the home screen and respects reduced motion", async ({page}) => {
+  const button = (name: string) => page.getByRole("button", {name, exact: true});
+  await page.goto("/");
+  await button("Slyker").click();
+  await button("Réglages").click();
+  await button("Personnaliser Slyker").click();
+  await button("Océan").click();
+  await button("Crabe").click();
+  await button("Enregistrer").click();
+  await button("Accueil").click();
+  await page.mouse.move(0,0);
+  const avatar = page.locator('.topbar-profile [data-form="Crabe"]');
+  await expect(avatar).toBeVisible();
+  await expect(page.locator(".topbar-profile")).not.toBeFocused();
+  await expect(avatar.locator(".portrait-claws")).toHaveCSS("animation-name", "snap");
+  await expect(avatar.locator(".portrait-eyes")).toHaveCSS("animation-name", "portrait-blink");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homeconsole.library.v1")!).profiles[0].avatar)).toBe(45 * 16);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(avatar.locator(".portrait-claws")).toHaveCSS("animation-name", "none");
 });

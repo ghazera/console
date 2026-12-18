@@ -1,3 +1,4 @@
+import { SaverArt } from "./SaverArt";
 import type { CSSProperties } from "react";
 import { usePreferences } from "../preferences";
 export function SaverPreview({ theme }: { theme: number }) {
@@ -5,7 +6,7 @@ export function SaverPreview({ theme }: { theme: number }) {
   return (
     <span
       aria-hidden="true"
-      className={`saver-preview saver-${theme} ${!p.saverAnimation || p.reducedMotion ? "still" : ""}`}
+      className={`saver-preview saver-${theme} ${!p.saverAnimation || p.reducedMotion || !p.effects ? "still" : ""}`}
       style={
         {
           "--saver-duration": `${24 / p.saverSpeed}s`,
@@ -13,11 +14,7 @@ export function SaverPreview({ theme }: { theme: number }) {
         } as CSSProperties
       }
     >
-      <span className="saver-art">
-        {Array.from({ length: 18 }, (_, i) => (
-          <i key={i} style={{ "--i": i } as CSSProperties} />
-        ))}
-      </span>
+      <SaverArt theme={theme}/>
       {p.saverClock && <span className="preview-clock">21:08</span>}
     </span>
   );

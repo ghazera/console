@@ -11,6 +11,11 @@ export interface Preferences {
   saverBrightness: number;
   saverClock: boolean;
   saverAnimation: boolean;
+  saverDate: boolean;
+  saverSong: boolean;
+  saverRotate: boolean;
+  wakeOnPress: boolean;
+  musicSource: "console" | "personal" | "mixed";
   musicEnabled: boolean;
   homeMusicVolume: number;
   saverMusicVolume: number;
@@ -41,6 +46,11 @@ const defaults: Preferences = {
   saverBrightness: 70,
   saverClock: true,
   saverAnimation: true,
+  saverDate: true,
+  saverSong: true,
+  saverRotate: false,
+  wakeOnPress: false,
+  musicSource: "console",
   musicEnabled: true,
   homeMusicVolume: 25,
   saverMusicVolume: 30,
@@ -81,7 +91,7 @@ function read(): Preferences {
     const result = { ...defaults };
     for (const key of [
       "tvDisplay", "saverEnabled", "saverClock", "saverAnimation",
-      "musicEnabled",
+      "musicEnabled", "saverDate", "saverSong", "saverRotate", "wakeOnPress",
       "intro",
       "reducedMotion",
       "effects",
@@ -109,6 +119,8 @@ function read(): Preferences {
       if (Number.isFinite(saved[key]))
         result[key] = Math.max(min, Math.min(max, saved[key]));
     }
+    if (saved.musicSource === "personal" || saved.musicSource === "mixed")
+      result.musicSource = saved.musicSource;
     if (typeof saved.primaryPad === "string")
       result.primaryPad = saved.primaryPad;
     result.saverTheme = Math.floor(result.saverTheme);

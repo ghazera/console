@@ -285,3 +285,10 @@ export const IconCheck = (p: IconProps) => (
     <path d="m8 12 2.5 2.5 5.5-6" pathLength="1" />
   </I>
 );
+
+export const IconMoon = (p: IconProps) => (
+  <I {...p} className="icon-sparkle">
+    <path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z"/>
+    <path d="M17 3v6m-3-3h6"/>
+  </I>
+);

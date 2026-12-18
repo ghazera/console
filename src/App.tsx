@@ -1,7 +1,7 @@
 import { Xeeron } from "./components/Xeeron";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
-import { ShutdownControl } from "./components/DesktopSettings";
+import { ShutdownControl, QuitConsole } from "./components/DesktopSettings";
 import { type Closing,dolphinClosing,reconcileAfterSleep,gameExited,sessionMenu,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
 import { rediscoverAfterSleep, restorePlayerLights, startDiscovery } from "./nativeControllers";
@@ -21,6 +21,7 @@ import { useConsoleInput, type PadKind } from "./useConsoleInput";
 import {
   Glyph,
   IconArrow,
+  IconMoon,
   IconGamepad,
   IconHome,
   IconUsers,
@@ -459,7 +460,7 @@ export default function App() {
         />
       )}
       <Music ready={booted && ready && !loadError} blocked={launchPending || externalMedia || running.size > 0} />
-      <Screensaver blocked={externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
+      <Screensaver blocked={launchPending || externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
@@ -682,6 +683,14 @@ export default function App() {
             {completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
               <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>
             </button>}
+            <button className="setting-row" disabled={launchPending || running.size > 0 || externalMedia}
+              onClick={() => {
+                setQuick(false);
+                requestAnimationFrame(() => window.dispatchEvent(new Event("homeconsole:saver-preview")));
+              }}>
+              <span><IconMoon /> Lancer la veille</span><IconArrow size={18} />
+            </button>
+            {isTauri && <QuitConsole playing={launchPending || running.size > 0} />}
             {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>

@@ -65,7 +65,7 @@ test('screensaver gallery previews before committing and reduced motion freezes 
   await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
   await page.getByRole('button',{name:/Ambiance Aurores/}).click();
   const dialog=page.getByRole('dialog',{name:'Ambiance',exact:true});
-  await expect(dialog.locator('.saver-preview')).toHaveCount(6);
+  await expect(dialog.locator('.saver-preview')).toHaveCount(9);
   await dialog.getByRole('button',{name:/Vagues lumineuses/}).click();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.preferences.v1')!).saverTheme)).toBeUndefined();
   await page.emulateMedia({reducedMotion:'reduce'});

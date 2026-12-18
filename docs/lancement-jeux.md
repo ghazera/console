@@ -8,9 +8,19 @@ Dans **Réglages → Interface & son → Apparence**, « Ouvrir Xeeron à la con
 
 Dans le **Menu rapide**, choisissez **Éteindre le PC**, puis confirmez. Quittez d’abord le jeu et enregistrez vos documents. Un mouvement de souris fait revenir le pointeur après la navigation à la manette. [Parcours vidéo dans l’interface avec commandes Windows simulées](media/commandes-pc.mp4)
 
+Pour revenir au bureau en laissant le PC allumé, ouvrez le **Menu rapide** (touche H), choisissez **Quitter Xeeron** et confirmez. Fermer Xeeron arrête le suivi des parties et ses manettes virtuelles.
+
+## Musique et veille
+
+Dans **Réglages → Interface & son → Musique & audio → Mes morceaux**, choisissez **Ajouter des morceaux** et sélectionnez vos fichiers. Xeeron en conserve une copie locale sur ce PC. Retirer un morceau de Xeeron laisse le fichier original intact. Les formats lisibles dépendent des codecs de WebView2.
+
+Ouvrez **Source musicale** pour choisir **Xeeron**, **Mes morceaux** ou **Mixte**. Ce dernier mode alterne un morceau personnel et une piste intégrée. Le choix vaut pour l’accueil et la veille, avec un volume distinct pour chacun. La suppression du dernier morceau rétablit les musiques intégrées.
+
+**Menu rapide → Lancer la veille** affiche l’ambiance choisie sans suspendre Windows. Dans **Réglages → Interface & son → Écran de veille**, choisissez l’une des neuf ambiances, la rotation toutes les cinq minutes, l’affichage de la date, de l’heure et du titre en cours. Par défaut, maintenez une touche ou un bouton pendant 1,5 seconde pour revenir. **Sortir de veille** permet aussi un retour par simple pression.
+
 ## Choisir son profil
 
-À la première ouverture, choisissez parmi 33 avatars répartis en cinq collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
+À la première ouverture, choisissez parmi 47 avatars répartis en sept collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
 
 Une nouvelle manette ouvre le choix du joueur avec son numéro et la mention Hôte si elle pilote les menus. [Choix du joueur](media/joueur-hote.png) Si deux manettes arrivent ensemble, la console pose la question pour chacune. La première prend la navigation hôte. Le panneau **Manettes & navigation** permet de changer d’hôte ou de réattribuer un joueur. À la reconnexion, choisissez le profil pour retrouver ses réglages. [Aperçu des profils](media/profils-en-action.mp4)
 

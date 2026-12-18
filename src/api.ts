@@ -77,6 +77,7 @@ export const api = {
   youtubePath: ()=>invoke<string|null>("youtube_tv_path"),
   selectYoutube: (path:string)=>invoke<void>("select_youtube_tv",{path}),
   openYoutube: (downloads=false)=>invoke<void>("open_youtube_tv",{downloads}),
+  quitConsole: () => invoke<void>("quit_console"),
   shutdownPC: () => invoke<void>("shutdown_pc"),
   emulatorPaths: () => invoke<Record<string, "unset" | "found" | "missing" | "unavailable">>("emulator_paths"),
   rumbleNative: (source:number,strong:number,weak:number,duration:number)=>invoke<void>("rumble_native",{source,strong,weak,duration}),

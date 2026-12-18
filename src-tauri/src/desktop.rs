@@ -106,6 +106,11 @@ pub fn set_start_fullscreen(store: State<Mutex<Store>>, enabled: bool) -> Result
 }
 
 #[tauri::command]
+pub fn quit_console(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn shutdown_pc(launcher: State<Arc<Launcher>>) -> Result<(), String> {
     let _reservation = launcher.reserve()?;
     if !launcher.running()?.is_empty() {

@@ -78,6 +78,7 @@ pub fn run() {
             desktop::set_windows_startup,
             desktop::set_start_fullscreen,
             desktop::set_fullscreen_now,
+            desktop::quit_console,
             desktop::shutdown_pc,
             desktop::emulator_paths,
             gamepad::get_native_gamepads,

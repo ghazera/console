@@ -66,6 +66,7 @@ export const AVATAR_COLLECTIONS = {
     "Dragon", "Phénix", "Mage", "Samouraï",
     "Esprit", "Golem", "Griffon", "Méduse",
   ],
+  Océan: ["Poulpe", "Requin", "Tortue", "Manta", "Crabe", "Morse"],
 };
 export const AVATAR_FORMS = Object.values(AVATAR_COLLECTIONS).flat();
 export const COLOR_NAMES = [

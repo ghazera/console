@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, isTauri, type DesktopOptions } from "../api";
 import { toast } from "../toast";
+import { IconClose, IconStop } from "../icons";
 import { Modal } from "./Modal";
 import { SettingChoice, SettingRow } from "./SettingControls";
 
@@ -105,7 +106,7 @@ export function ShutdownControl({ playing }: { playing: boolean }) {
         disabled={playing}
         onClick={() => setConfirm(true)}
       >
-        Éteindre le PC {playing && <small>Quittez d’abord le jeu</small>}
+        <span><IconStop /> Éteindre le PC</span> {playing && <small>Quittez d’abord le jeu</small>}
       </button>
       {confirm && (
         <Modal title="Éteindre le PC ?" onClose={close} priority={35}>
@@ -146,4 +147,29 @@ export function ShutdownControl({ playing }: { playing: boolean }) {
       )}
     </>
   );
+}
+
+export function QuitConsole({ playing }: { playing: boolean }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const cancel = () => { if (!busy) setConfirm(false); };
+  return <>
+    <button className="setting-row" onClick={() => setConfirm(true)}>
+      <span><IconClose /> Quitter Xeeron</span>
+    </button>
+    {confirm && <Modal title="Quitter Xeeron ?" priority={35} onClose={cancel}>
+      <p>Fermer l’application et revenir au bureau. Le PC restera allumé.</p>
+      {playing && <p className="quit-warning">Un jeu est en cours. Le suivi de la session et les manettes virtuelles de Xeeron s’arrêteront.</p>}
+      <div className="panel-actions">
+        <button className="btn" disabled={busy} data-nav-initial onClick={cancel}>Annuler</button>
+        <button className="btn accent" disabled={busy} onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+          try { await api.quitConsole(); setConfirm(false); }
+          catch { toast.error("Impossible de fermer Xeeron."); }
+          finally { setBusy(false); }
+        }}>Quitter</button>
+      </div>
+    </Modal>}
+  </>;
 }

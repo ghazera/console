@@ -12,7 +12,15 @@ Pour utiliser une manette PlayStation dans un jeu ouvert en dehors de Xeeron, ac
 
 L’accueil affiche les huit derniers jeux lancés dans les 14 derniers jours, puis les favoris et la collection. Les rangées vides sont masquées. L’expiration ne supprime ni les jeux ni le temps de jeu.
 
-Choisissez parmi 41 avatars et 16 couleurs dans **Réglages → Votre espace → Personnaliser**. [Profils](docs/media/xeeron-profiles.webp) · [Avatars](docs/media/xeeron-edit.webp) · [Réglages](docs/media/xeeron-settings.webp)
+Choisissez parmi 47 avatars et 16 couleurs dans **Réglages → Votre espace → Personnaliser**. [Profils](docs/media/xeeron-profiles.webp) · [Avatars](docs/media/xeeron-edit.webp) · [Réglages](docs/media/xeeron-settings.webp)
+
+Le portrait du joueur reste animé en haut à droite, même sans survol. Retrouvez le poulpe, le requin, la tortue, la manta, le crabe et le morse dans la [collection Océan](docs/media/avatars-ocean.jpg). Le réglage de réduction des mouvements s’applique aussi aux avatars.
+
+Dans **Réglages → Interface & son → Musique & audio**, ouvrez **Mes morceaux** pour importer des fichiers locaux. **Source musicale** propose les titres de Xeeron, vos morceaux seuls ou une alternance des deux.
+
+Dans **Menu rapide**, choisissez **Lancer la veille** pour afficher l’une des neuf ambiances. **Quitter Xeeron** vous ramène au bureau Windows en laissant le PC allumé.
+
+[Galerie des neuf ambiances](docs/media/ambiances-xeeron.jpg) · [Lac du soir](docs/media/veille-lac.jpg) · [Anneaux](docs/media/veille-anneaux.jpg) · [Néon](docs/media/veille-neon.jpg)
 
 Les profils et réglages de HomeConsole restent disponibles. Si vous utilisiez le lancement à la connexion Windows, réactivez-le depuis Xeeron après avoir remplacé l’ancien exécutable.
 

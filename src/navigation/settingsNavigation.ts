@@ -53,6 +53,18 @@ export function navigateSettings(action: NavAction): boolean {
           ),
       );
   }
+  const catalog = active.closest<HTMLElement>(".emulator-catalog");
+  if (catalog) {
+    const machines = targets(catalog);
+    const index = machines.indexOf(active);
+    // Read the rendered row so wrapping follows the available width and TV zoom.
+    const columns = machines.filter(m => m.offsetTop === machines[0].offsetTop).length;
+    if (action === "left") return focus(index % columns ? machines[index-1] : selected);
+    if (action === "right") return focus((index+1) % columns ? machines[index+1] : active);
+    if (action === "up") return focus(machines[index-columns] ?? active);
+    const nextRow = index - index % columns + columns;
+    return focus(nextRow < machines.length ? machines[index+columns] ?? machines.at(-1) : active);
+  }
   const content = active.closest<HTMLElement>(".settings-content");
   if (content) {
     const list = targets(content),

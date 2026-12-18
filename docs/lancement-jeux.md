@@ -52,7 +52,7 @@ Sous Windows, le rappel cible les fenêtres du processus lancé ou, pour Steam, 
 
 ## Émulation
 
-Le catalogue contient neuf profils sur PC et dans le navigateur. Les mises à jour ajoutent les entrées manquantes et conservent vos chemins, arguments et extensions. [Catalogue des émulateurs](media/catalogue-emulateurs.png)
+La galerie présente les neuf émulateurs avec leur machine et l’état du programme. Placez la sélection sur une machine pour lire le chemin enregistré. Ouvrez sa fiche pour voir le nombre de jeux associés et modifier les options de lancement. Les mises à jour ajoutent les entrées manquantes et conservent vos chemins, arguments et extensions. [Catalogue des émulateurs](media/emulateurs-xeeron.jpg)
 
 Sur Windows x64, ouvrez **Réglages → Émulateurs**, sélectionnez le système, puis **Installer et configurer**. Xeeron affiche la version et le site de téléchargement, vérifie le SHA-256 de l’archive, l’extrait dans son dossier local et enregistre le chemin de l’exécutable. Les arguments et les extensions du profil restent personnalisables. Un exécutable valide déjà configuré est réutilisé. Pour Nintendo Switch, la version proposée est le fork Ryubing de Ryujinx. [Installation depuis les réglages](media/installation-emulateur.png)
 

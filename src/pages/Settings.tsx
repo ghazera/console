@@ -1,6 +1,7 @@
 import { Xeeron } from "../components/Xeeron";
 import { EmulatorInstaller } from "../components/EmulatorInstaller";
-import emulatorPresets from "../emulatorPresets.json";
+import { EmulatorArt } from "../components/EmulatorArt";
+import { machineStyle, machineSystem, machineName } from "../machines";
 import { AvatarMark, AvatarPicker } from "../components/PlayerAvatar";
 import type { Profile } from "../types";
 import { flushSync } from "react-dom";
@@ -22,6 +23,8 @@ import { avatarGradient } from "../avatars";
 import {
   IconArrow,
   IconTrash,
+  IconCheck,
+  IconFolder,
   IconSparkle,
   IconUsers,
   IconGamepad,
@@ -93,6 +96,9 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
           <div className="settings-section-heading">
             <SectionIcon size={42}/>
             <h2>{SECTIONS[section].label}</h2>
+            {section === 3 && <div className="machine-total">
+              Chemins renseignés · {ctx.emulators.filter(emu => emu.exe_path).length} / {ctx.emulators.length}
+            </div>}
           </div>
           {section === 0 && (
             <>
@@ -163,22 +169,28 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
             </>
           )}
           {section === 3 && (
-            <>
-              <p className="muted">Sélectionnez un émulateur pour renseigner son exécutable et ses options de lancement.</p>
-              <div className="emulator-catalog">
-                {ctx.emulators.map(e => (
-                  <button key={e.id} className="emulator-card" onClick={() => setEditing(e)}>
-                    <small>{emulatorPresets.find(p => p.id === e.id)?.system ?? "Émulateur personnalisé"}</small>
-                    <strong>{e.name}</strong>
-                    <span className="emu-path-state" data-state={paths[e.id]}>{!e.exe_path ? "À configurer" :
-                      ({found:"Exécutable trouvé", missing:"Chemin introuvable", unavailable:"Chemin inaccessible",unset:"À configurer"}[paths[e.id]]
-                        ?? (isTauri ? "État indisponible" : "Chemin enregistré"))}</span>
-                    {e.exe_path && <span title={e.exe_path}>{e.exe_path}</span>}
-                    <b>Configurer <IconArrow size={13}/></b>
-                  </button>
-                ))}
-              </div>
-            </>
+            <div className="emulator-catalog" role="group" aria-label="Configurer les émulateurs">
+              {ctx.emulators.map(e => {
+                const state = !e.exe_path ? "unset" : paths[e.id] ?? (isTauri ? "unknown" : "saved");
+                const label = {
+                  found:"Exécutable trouvé", missing:"Chemin introuvable", unavailable:"Chemin inaccessible",
+                  unset:"À configurer", unknown:"État indisponible", saved:"Chemin enregistré",
+                }[state];
+                return <button key={e.id} className="emulator-card" style={machineStyle(e.id)}
+                  title={e.exe_path || "Configurer " + e.name} onClick={() => setEditing(e)}>
+                  <EmulatorArt model={e.id}/>
+                  <span className="machine-copy">
+                    <small>{machineSystem(e.id)}</small>
+                    <strong>{machineName(e.id, e.name)}</strong>
+                    <span className="emu-path-state" data-state={state}>
+                      {state === "found" ? <IconCheck size={15}/> : <i aria-hidden="true"/>}
+                      {label}
+                    </span>
+                  </span>
+                  {e.exe_path && <span className="machine-path">{e.exe_path}</span>}
+                </button>;
+              })}
+            </div>
           )}
           {section === 4 && (
             <>
@@ -314,46 +326,57 @@ export function EmulatorEditor({
 }) {
   const [draft, setDraft] = useState({ ...emu }),
     [busy, setBusy] = useState(false);
+  const games = ctx.games.filter(g => g.emulator === emu.id).length;
   return (
-    <Modal title={emu.name} onClose={onClose}>
-      {isTauri && <EmulatorInstaller id={emu.id} onBusy={setBusy} onInstalled={async exe_path=>{
-        setDraft(d=>({...d,exe_path}));await ctx.refresh();
-      }}/>}
-      {isTauri && emu.exe_path && <button className="btn" disabled={busy} onClick={async()=>{
-        try{await api.openEmulatorSetup(emu.id);}catch(e){toast.error(String(e));}
-      }}>Ouvrir l’émulateur pour le configurer</button>}
-      <fieldset className="profile-editor-fields" disabled={busy}>
-      <OskField
-        label="Chemin de l’exécutable"
-        value={draft.exe_path}
-        maxLength={500}
-        onSubmit={(exe_path) => setDraft((d) => ({ ...d, exe_path }))}
-      />
-      {isTauri && <button className="btn" onClick={async()=>{
-        try { const path=await api.pickFile("exe"); if(path) setDraft(d=>({...d,exe_path:path})); }
-        catch(e){ toast.error(String(e)); }
-      }}>Parcourir les exécutables</button>}
-      <OskField
-        label="Arguments · {rom} = chemin du jeu"
-        value={draft.args}
-        maxLength={500}
-        onSubmit={(args) => setDraft((d) => ({ ...d, args }))}
-      />
-      <OskField
-        label="Extensions séparées par des virgules"
-        value={draft.extensions.join(", ")}
-        maxLength={200}
-        onSubmit={(v) =>
-          setDraft((d) => ({
-            ...d,
-            extensions: v
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean),
-          }))
-        }
-      />
-      </fieldset>
+    <Modal className="machine-modal" title={machineName(emu.id, emu.name)} onClose={onClose}>
+      <div className="machine-setup" style={machineStyle(emu.id)}>
+        <div className="machine-display">
+          <EmulatorArt model={emu.id}/>
+          <strong>{machineSystem(emu.id)}</strong>
+          <span>{games === 0 ? "Aucun jeu associé" : games === 1 ? "1 jeu associé" : games + " jeux associés"}</span>
+        </div>
+        <div className="machine-options">
+          {isTauri && <EmulatorInstaller id={emu.id} onBusy={setBusy} onInstalled={async exe_path=>{
+            setDraft(d=>({...d,exe_path}));await ctx.refresh();
+          }}/>}
+          {isTauri && emu.exe_path && <button className="btn" disabled={busy} onClick={async()=>{
+            try{await api.openEmulatorSetup(emu.id);}catch(e){toast.error(String(e));}
+          }}>Ouvrir l’émulateur pour le configurer</button>}
+          <fieldset className="profile-editor-fields" disabled={busy}>
+            <OskField
+              label="Chemin de l’exécutable"
+              placeholder="Choisir le programme"
+              value={draft.exe_path}
+              maxLength={500}
+              onSubmit={(exe_path) => setDraft((d) => ({ ...d, exe_path }))}
+            />
+            {isTauri && <button className="btn" onClick={async()=>{
+              try { const path=await api.pickFile("exe"); if(path) setDraft(d=>({...d,exe_path:path})); }
+              catch(e){ toast.error(String(e)); }
+            }}><IconFolder size={18}/> Parcourir les exécutables</button>}
+            <OskField
+              label="Arguments · {rom} = chemin du jeu"
+              value={draft.args}
+              maxLength={500}
+              onSubmit={(args) => setDraft((d) => ({ ...d, args }))}
+            />
+            <OskField
+              label="Extensions séparées par des virgules"
+              value={draft.extensions.join(", ")}
+              maxLength={200}
+              onSubmit={(v) =>
+                setDraft((d) => ({
+                  ...d,
+                  extensions: v
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                }))
+              }
+            />
+          </fieldset>
+        </div>
+      </div>
       <div className="panel-actions">
         <button className="btn" onClick={onClose}>
           Annuler

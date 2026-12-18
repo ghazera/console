@@ -1,0 +1,143 @@
+.settings-panel:has(.emulator-catalog) {
+  display:flex;
+  flex-direction:column;
+  padding-bottom:.65rem;
+}
+.settings-panel:has(.emulator-catalog) .settings-section-heading { padding-bottom:.75rem; }
+.machine-total { margin-left:auto; color:#c6d6e0; font-size:.9rem; }
+.emulator-catalog {
+  display:grid;
+  flex:1;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:minmax(8rem,1fr);
+  gap:clamp(.65rem,1vw,1.3rem);
+  padding:.35rem;
+  container-type:inline-size;
+}
+.emulator-card, .machine-display {
+  --halo: color-mix(in srgb, var(--machine-color), #152439 45%);
+  isolation:isolate;
+  position:relative;
+  overflow:hidden;
+  color:#fff;
+  text-align:left;
+  background:
+    radial-gradient(ellipse at 92% 20%, var(--halo), transparent 60%),
+    linear-gradient(118deg, #132134 14%,color-mix(in srgb, var(--machine-color) 20%, #071627));
+  box-shadow:inset 0 1px 0 #ffffff21, inset 0 0 0 1px #e4faff0d;
+  border-radius:1.04rem;
+}
+.emulator-card {
+  display:flex;
+  align-items:center;
+  padding-inline:clamp(.88rem,1.7cqw,1.65rem);
+  min-width:0;
+  scroll-margin-block:.6rem;
+}
+.emulator-card::before, .machine-display::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:67%;
+  aspect-ratio:1;
+  border-radius:50%;
+  border:1px solid #ffffff1c;
+  box-shadow:0 0 0 1.4rem #ffffff06,0 0 0 2.8rem #ffffff04;
+  right:-15%;
+  top:50%;
+  translate:0 -50%;
+}
+.machine-art {
+  color:var(--machine-color);
+  filter:drop-shadow(.15rem .65rem .6rem #020c2180);
+  pointer-events:none;
+}
+.emulator-card .machine-art {
+  position:absolute;
+  width:45%;
+  height:auto;
+  max-height:83%;
+  right:1%;
+  top:48%;
+  translate:0 -50%;
+  rotate:-7deg;
+}
+.machine-copy { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; max-width:60%; }
+.machine-copy strong, .machine-copy small, .machine-path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.machine-copy strong { font-size:clamp(1.13rem,2.4cqw,2rem); line-height:1.12; font-weight:570; letter-spacing:-.04em; }
+.machine-copy small { color:#d5e6f4; font-size:clamp(.76rem,1.32cqw,1.1rem); }
+.emu-path-state { display:flex; align-items:center; gap:.42rem; color:#d4dfeb; font-size:clamp(.73rem,1.26cqw,1rem); margin-top:.56rem; }
+.emu-path-state i { width:.52rem; height:.52rem; border-radius:50%; border:1.5px solid currentColor; flex-shrink:0; }
+.emu-path-state[data-state=found] { color:#acffbd; }
+.emu-path-state[data-state=missing], .emu-path-state[data-state=unavailable] { color:#ffc3ab; }
+.emu-path-state:is([data-state=missing],[data-state=unavailable],[data-state=saved]) i { background:currentColor; }
+.machine-path {
+  position:absolute;
+  inset:auto 0 0;
+  font-size:.76rem;
+  line-height:1.5rem;
+  background:#061120de;
+  color:#ccdded;
+  padding-inline:1rem;
+  opacity:0;
+}
+.emulator-card:is(:hover,:focus) { outline:solid .18rem white; outline-offset:.1rem; }
+.emulator-card:is(:hover,:focus) .machine-path { opacity:1; }
+.emulator-card:is(:hover,:focus):has(.machine-path) .machine-copy { translate:0 -.64rem; }
+.emulator-card:focus { box-shadow:0 0 0 .31rem #ffffff27, inset 0 0 2rem #ffffff10; }
+.machine-modal .modal-panel {
+  width:min(92vw,68rem);
+  max-width:none;
+  background:linear-gradient(130deg,#1b3140,#0c1723 80%);
+}
+.machine-setup { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:1.8rem; }
+.machine-display {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; gap:.55rem; padding:1.6rem 1rem;
+}
+.machine-display::before { width:95%; top:37%; right:2%; }
+.machine-display .machine-art { width:90%; max-height:14rem; rotate:-6deg; margin-bottom:1.35rem; }
+.machine-display strong { font-size:1.36rem; letter-spacing:-.035em; font-weight:540; }
+.machine-display span { color:#c4d5e5; font-size:.91rem; }
+.machine-options { display:grid; align-content:center; gap:.85rem; min-width:0; }
+.machine-options .profile-editor-fields { gap:.7rem; }
+.machine-options .osk-field {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem 1rem; text-align:left;
+  padding:.92rem 1.1rem; border-radius:.7rem;
+}
+.machine-options .osk-field-label { color:#bcd1de; font-size:.82rem; max-width:none; }
+.machine-options .osk-field-value { font-size:.97rem; }
+.machine-options .osk-field-edit { grid-area:1 / 2 / span 2; }
+.machine-options .btn { padding:.76rem 1rem; justify-content:center; white-space:normal; }
+.machine-options .emulator-installer { margin:0; padding:1rem; background:#b8e4ff0c; border-radius:.75rem; }
+.machine-options .emulator-installer small { margin-top:.22rem; }
+.machine-options .emulator-installer p { overflow-wrap:anywhere; }
+@media (max-height:700px) {
+  .machine-modal .modal-panel { padding:1rem 1.6rem; }
+  .machine-modal .panel-heading { margin-bottom:.75rem; padding-bottom:.6rem; }
+  .machine-modal .panel-actions { margin-top:.74rem; padding-top:.7rem; }
+  .machine-options .osk-field { padding-block:.6rem; }
+  .machine-options .profile-editor-fields, .machine-options { gap:.5rem; }
+}
+@media (max-width:1080px) {
+  .emulator-catalog { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .machine-total { display:none; }
+  .machine-setup { grid-template-columns:1fr; gap:1rem; }
+  .machine-display { flex-direction:row; padding:.45rem; gap:.85rem; }
+  .machine-display .machine-art { width:5.5rem; margin:0; }
+}
+@media (max-width:550px) {
+  .emulator-catalog { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-effects=on][data-motion=system] {
+    & .emulator-card :is(.machine-art,.machine-copy,.machine-path) { transition:rotate .4s var(--ease), scale .4s var(--ease), translate .3s var(--ease), opacity .24s; }
+    & .emulator-card:is(:hover,:focus) .machine-art { rotate:0deg; scale:1.09; }
+    & :is(.emulator-card:is(:hover,:focus), .machine-display) .machine-shine { animation:screen-shine 1.1s var(--ease); }
+    & .machine-display .machine-art { animation:machine-hover 3s ease-in-out infinite alternate; }
+  }
+}
+@keyframes screen-shine { from { opacity:0; transform:translateX(20px); } to { opacity:.25; transform:translateX(0); } }
+@keyframes machine-hover { from { translate:0 .28rem; } to { translate:0 -.5rem; rotate:0deg; } }

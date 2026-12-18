@@ -69,7 +69,7 @@ test('screensaver gallery previews before committing and reduced motion freezes 
   await dialog.getByRole('button',{name:/Vagues lumineuses/}).click();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.preferences.v1')!).saverTheme)).toBeUndefined();
   await page.emulateMedia({reducedMotion:'reduce'});
-  await expect(dialog.locator('.choice-card[aria-pressed="true"] .saver-art i').first()).toHaveCSS('animation-name','none');
+  expect(await dialog.locator('.choice-card[aria-pressed="true"] .saver-art svg').evaluate(svg=>svg.getAnimations({subtree:true}).length)).toBe(0);
   await dialog.getByRole('button',{name:'Appliquer',exact:true}).click();
   await page.getByRole('button',{name:'Aperçu de veille',exact:true}).click();
   await expect(page.getByRole('region',{name:'Écran de veille'})).toHaveClass(/saver-2/);
@@ -148,28 +148,31 @@ test('audio output uses exposed devices, decodes the stereo test and handles a r
   expect(await page.evaluate(()=>(window as any).routes.at(-1))).toBe('');
 });
 
-test('all three new organic screensavers animate, preserve their IDs and respect reduced motion',async({page})=>{
-  test.setTimeout(45000);
+test('six landscape screensavers animate, preserve their IDs and respect reduced motion',async({page})=>{
+  test.setTimeout(105000);
   await enter(page);
   await page.getByRole('button',{name:'Interface & son',exact:true}).click();
   await page.getByRole('button',{name:'Écran de veille',exact:true}).click();
-  for(const [id,name] of [[3,'Respiration'],[4,'Brume vivante'],[5,'Cellules de lumière']] as const) {
+  for(const [id,name] of [[0,'Aurores'],[1,'Constellation'],[2,'Vagues lumineuses'],[3,'Dunes d’or'],[4,'Sanctuaire'],[5,'Abysses']] as const) {
     await choose(page,/^Ambiance /,new RegExp(`^${name}`));
     await page.getByRole('button',{name:'Aperçu de veille',exact:true}).click();
     const saver=page.getByRole('region',{name:'Écran de veille'});
     await expect(saver).toHaveClass(new RegExp(`saver-${id}`));
     await expect(saver).toHaveAttribute('data-phase','sleeping');
-    const before=await page.screenshot({clip:{x:500,y:150,width:300,height:250}});
-    await page.waitForTimeout(1400);
-    expect((await page.screenshot({clip:{x:500,y:150,width:300,height:250}})).equals(before)).toBe(false);
+    const art = saver.locator('.saver-art svg');
+    const movement = () => art.evaluate(svg => svg.getAnimations({subtree:true})
+      .filter(a => a.playState === 'running').map(a => a.currentTime));
+    const before = await movement();
+    expect(before.length).toBeGreaterThan(0);
+    await expect.poll(movement).not.toEqual(before);
     await page.emulateMedia({reducedMotion:'reduce'});
-    await expect(saver.locator('.saver-art i').first()).toHaveCSS('animation-name','none');
+    await expect.poll(movement).toEqual([]);
     await page.keyboard.down('Escape');await expect(saver).toHaveCount(0);await page.keyboard.up('Escape');
     await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(600);
   }
   await choose(page,/Animation de veille/,'Désactivée');
   await page.getByRole('button',{name:'Aperçu de veille',exact:true}).click();
-  await expect(page.getByRole('region',{name:'Écran de veille'}).locator('.saver-art i').first()).toHaveCSS('animation-name','none');
+  await expect(page.getByRole('region',{name:'Écran de veille'}).locator('.saver-art .scene-stars').first()).toHaveCSS('animation-name','none');
   await page.keyboard.down('Escape');await expect(page.getByRole('region',{name:'Écran de veille'})).toHaveCount(0);await page.keyboard.up('Escape');
   await page.reload();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('homeconsole.preferences.v1')!).saverTheme)).toBe(5);

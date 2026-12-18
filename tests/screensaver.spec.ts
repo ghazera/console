@@ -58,7 +58,7 @@ test('playing video inhibits idle and reduced motion freezes the artwork', async
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.clock.fastForward(65000);
   await expect(page.getByRole('region', {name:'Écran de veille'})).toBeVisible();
-  expect(await page.locator('.saver-art i').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  expect(await page.locator('.saver-art .scene-stars').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
 });
 test('favorites belong to the selected player without rewriting the shared favorite', async ({page}) => {
   await enter(page);

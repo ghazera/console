@@ -1,7 +1,10 @@
 /* Shared full-screen and gallery art. */
-.saver-0 .saver-art { background: radial-gradient(ellipse at 68% 40%,#21476a,transparent 58%),linear-gradient(130deg,#08182b,#10323c); }
-.saver-1 .saver-art { background: radial-gradient(ellipse at 75% 15%,#373764,transparent 60%),linear-gradient(125deg,#0e1229,#08162a); }
-.saver-2 .saver-art { background: linear-gradient(160deg,#041020,#10244a 53%,#225465); }
+.saver-0 .saver-art { background: linear-gradient(#080e37,#175667 36%,#84ccc3 60%,#262357); }
+.saver-1 .saver-art { background: radial-gradient(ellipse at 70% 41%,#6165ad73,transparent 42%),linear-gradient(148deg,transparent 32%,#8c63d55e 46%,transparent 55%),linear-gradient(#060d2a,#30295b 48%,#dd729d 75%); }
+.saver-2 .saver-art { background: radial-gradient(circle at 52% 28%,#fffcae99,transparent 25%),linear-gradient(#0a193e,#37749c 33%,#fba585 64%); }
+.saver-3 .saver-art { background: radial-gradient(ellipse at 60% 48%,#ffe8a6,transparent 42%),linear-gradient(#522350,#e15e40 32%,#ffb154 57%); }
+.saver-4 .saver-art { background: linear-gradient(#84bdbb,#ffd8b1 39%,#f3997b 58%); }
+.saver-5 .saver-art { background: radial-gradient(ellipse at 70% -14%,#54eeee,#125982 32%,#132953 56%,#060b20 90%); }
 .saver-6 .saver-art { background: radial-gradient(ellipse at 69% 46%,#ffc586,transparent 38%),linear-gradient(#121535,#633c79 29%,#ed9084 60%,#262344); }
 .saver-7 .saver-art { background: radial-gradient(ellipse at 70% 41%,#215775,transparent 43%),radial-gradient(ellipse at 48% 95%,#2b1f56,transparent 60%),#030b1a; }
 .saver-8 .saver-art { background: radial-gradient(ellipse at 70% 52%,#f55c90,transparent 45%),linear-gradient(#170f3b,#65328e 45%,#ef649b 70%); }
@@ -82,6 +85,18 @@
       & .scene-drift { animation: scene-rise var(--saver-duration) ease-in-out infinite alternate; }
       & .scene-moon { animation: scene-moon var(--saver-duration) ease-in-out infinite alternate; }
       & .scene-glimmer, & .city-lights, & .scene-stars { animation: scene-flicker calc(var(--saver-duration) / 5) ease-in-out infinite alternate; }
+      & .polar-sky { transform-origin: 60% 20%; animation: veil var(--saver-duration) ease-in-out infinite alternate; }
+      & .night-trail { animation: meteor calc(var(--saver-duration) * .58) linear infinite; }
+      & .light-sweep { transform-origin: 1200px 331px; animation: sweep calc(var(--saver-duration) * .38) ease-in-out infinite alternate; }
+      & .surf-front, & .surf-back { animation: tide calc(var(--saver-duration) * .36) ease-in-out infinite alternate; }
+      & .surf-back { animation-direction: alternate-reverse; animation-duration: calc(var(--saver-duration) * .28); }
+      & .balloon-glide, & .valley-fog { animation: wander var(--saver-duration) ease-in-out infinite alternate; }
+      & .balloon-glide.distant { animation-direction: alternate-reverse; }
+      & .valley-fog { animation-duration: calc(var(--saver-duration) * .7); }
+      & .petal-fall { animation: petal calc(var(--saver-duration) * .54) linear infinite; }
+      & .jelly-drift { animation: ascend calc(var(--saver-duration) * .52) ease-in-out infinite alternate; }
+      & .jelly-bell { animation: pulse-bell calc(var(--saver-duration) * .21) ease-in-out infinite; }
+      & .jelly-arms { animation: float-arms calc(var(--saver-duration) * .19) ease-in-out infinite alternate; }
       & .sleep-info { animation: sleep-drift 65s ease-in-out infinite alternate; }
       & .sleep-level i { animation: sleep-meter .92s ease-in-out infinite alternate; }
       & .sleep-level i:nth-child(2) { animation-delay: -.6s; }
@@ -97,3 +112,21 @@
 @keyframes scene-flicker { to { opacity: .32; } }
 @keyframes sleep-drift { to { transform: translate(1.6vw,-2vh); } }
 @keyframes sleep-meter { to { transform: scaleY(.26); } }
+
+@keyframes veil { from { transform: skewY(-4deg) translateX(-58px); opacity:.77; } to { transform: skewY(4deg) translateX(100px) scaleY(1.13); } }
+@keyframes meteor {
+  0%, 74% { opacity:0; transform:translate(1520px,-50px); }
+  80% { opacity:1; }
+  96%, 100% { opacity:0; transform:translate(365px,433px); }
+}
+@keyframes sweep { from { transform: rotate(12deg); opacity:.33; } to { transform: rotate(-10deg); } }
+@keyframes tide { from { transform: translate(-87px,6px); } to { transform: translate(92px,-8px); } }
+@keyframes wander { from { transform: translate(-55px,23px); } to { transform: translate(95px,-34px); } }
+@keyframes petal {
+  0% { opacity:0; transform:translate(170px,-136px) rotate(25deg); }
+  22%, 78% { opacity:1; }
+  100% { opacity:0; transform:translate(-170px,150px) rotate(335deg); }
+}
+@keyframes ascend { from { transform: translate(-17px,54px); } to { transform:translate(15px,-65px); } }
+@keyframes pulse-bell { 35% { transform:scale(.88,1.08); } 78% { transform:scale(1.04,.89); } }
+@keyframes float-arms { from { transform:skewX(-6deg) scaleY(.95); } to { transform:skewX(8deg) scaleY(1.06); } }

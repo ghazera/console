@@ -14,9 +14,17 @@ Le logo des menus et la géométrie de l’introduction utilisent les coordonné
 
 [Choisir un profil](xeeron-profiles.webp) · [Personnaliser un avatar](xeeron-edit.webp) · [Réglages](xeeron-settings.webp)
 
-[Collection Océan](avatars-ocean.jpg) · [Galerie des neuf ambiances](ambiances-xeeron.jpg)
+[Collection Océan](avatars-ocean.jpg) · [Galerie des émulateurs](emulateurs-xeeron.jpg)
 
-[Veille · Lac du soir](veille-lac.jpg) · [Anneaux](veille-anneaux.jpg) · [Néon](veille-neon.jpg)
+## Les neuf ambiances
+
+[Galerie de sélection](ambiances-xeeron.jpg)
+
+[Aurores](veille-aurores.jpg) · [Constellation](veille-constellation.jpg) · [Vagues lumineuses](veille-vagues.jpg)
+
+[Dunes d’or](veille-dunes.jpg) · [Sanctuaire](veille-sanctuaire.jpg) · [Abysses](veille-abysses.jpg)
+
+[Lac du soir](veille-lac.jpg) · [Anneaux](veille-anneaux.jpg) · [Néon](veille-neon.jpg)
 
 ## Interface de salon
 

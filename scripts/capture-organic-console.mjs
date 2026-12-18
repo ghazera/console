@@ -34,7 +34,7 @@ await page.getByRole('button',{name:'Interface & son',exact:true}).click();await
 await page.getByRole('button',{name:/^Ambiance /}).click();await page.waitForTimeout(1000);
 await page.screenshot({path:'docs/media/galerie-veilles.png'});
 await page.keyboard.press('Escape');
-for(const [name,file] of [['Respiration','respiration'],['Brume vivante','brume'],['Cellules de lumière','cellules']]) {
+for(const [name,file] of [['Aurores','aurores'],['Constellation','constellation'],['Vagues lumineuses','vagues'],['Dunes d’or','dunes'],['Sanctuaire','sanctuaire'],['Abysses','abysses']]) {
   await page.getByRole('button',{name:/^Ambiance /}).click();
   await page.getByRole('dialog').getByRole('button',{name:new RegExp(`^${name}`)}).click();await page.waitForTimeout(600);
   await page.getByRole('dialog').getByRole('button',{name:'Appliquer',exact:true}).click();

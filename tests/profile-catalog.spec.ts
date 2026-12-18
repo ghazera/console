@@ -159,3 +159,35 @@ test("Océan stays animated on the home screen and respects reduced motion", asy
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect(avatar.locator(".portrait-claws")).toHaveCSS("animation-name", "none");
 });
+
+test("emulator gallery follows the rendered grid and restores the edited machine", async ({page}) => {
+  await page.setViewportSize({width:1280, height:720});
+  await page.goto("/");
+  await page.getByRole("button", {name: "Slyker", exact:true}).click();
+  await page.getByRole("button", {name: "Réglages", exact:true}).click();
+  const tab = page.getByRole("button", {name:"Émulateurs", exact:true});
+  await tab.click();
+  const tiles = page.locator(".emulator-card");
+  await expect(tiles).toHaveCount(9);
+  await expect(tiles.last()).toBeInViewport({ratio:0.99});
+  expect(await tiles.locator(".machine-art").evaluateAll(art =>
+    art.every(icon => icon.getBoundingClientRect().height > 48))).toBe(true);
+  await tab.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tiles.first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(tiles.nth(4)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".machine-display .machine-art")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tiles.nth(4)).toBeFocused();
+  await page.setViewportSize({width:900, height:600});
+  await page.keyboard.press("ArrowDown");
+  await expect(tiles.nth(6)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(tiles.last()).toBeFocused();
+  await expect(tiles.last()).toBeInViewport({ratio:0.95});
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab).toBeFocused();
+});

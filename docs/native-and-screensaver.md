@@ -69,7 +69,7 @@ Le canvas d’ambiance est désormais unique et continu sur Accueil, Bibliothèq
 
 Le raccord Hero/Récents dissout uniquement le bas de l’artwork dans le fond commun, sans dégradé noir horizontal. Le haut du Hero reste opaque. Les reflets et le léger zoom d’une jaquette sont contenus dans une surface qui découpe les coins arrondis ; le contour de focus reste visible à l’extérieur.
 
-La galerie présente neuf ambiances avec aperçu. Aurores, Constellation, Vagues lumineuses, Respiration, Brume vivante et Cellules de lumière conservent leurs identifiants. Lac du soir, Anneaux et Néon offrent trois nouveaux paysages. La rotation facultative change le décor toutes les cinq minutes à partir du thème choisi. L’horloge, la date et le titre en cours peuvent être masqués séparément.
+La galerie présente neuf ambiances avec aperçu. Aurores, Constellation et Vagues lumineuses montrent un chalet sous les aurores polaires, un observatoire et un phare. Dunes d’or, Sanctuaire et Abysses remplacent Respiration, Brume vivante et Cellules de lumière aux mêmes emplacements. Lac du soir, Anneaux et Néon restent inchangés. La rotation facultative change le décor toutes les cinq minutes à partir du thème choisi. L’horloge, la date et le titre en cours peuvent être masqués séparément.
 
 ## Batterie et sorties audio : périmètre réel
 

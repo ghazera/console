@@ -1,4 +1,5 @@
-import { memo, useId, type CSSProperties } from "react";
+import { memo, useId } from "react";
+import { Snowfield, Observatory, Beacon, Dunes, Sanctuary, DeepSea } from "./SaverLandscapes";
 
 // The gallery and full-screen view share the same vector scenes and timing.
 const stars = Array.from({length: 170}, (_,i) => ({
@@ -98,15 +99,17 @@ function Skyline({id}: {id:string}) {
     <path className="scene-glimmer" stroke="#ff78ca" strokeWidth="4" d="M0 595h1600"/>
   </>;
 }
+const scenes = [Snowfield, Observatory, Beacon, Dunes, Sanctuary, DeepSea, Landscape, Orbit, Skyline];
+
 export const SaverArt = memo(function SaverArt({theme}: {theme:number}) {
   const id = useId();
+  const Scene = scenes[theme] ?? Snowfield;
   return <span className="saver-art" aria-hidden="true">
-    {theme < 6 ? Array.from({length:18},(_,i)=><i key={i} style={{"--i":i} as CSSProperties}/>) :
-      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-        <g fill="white" opacity=".75" className="scene-stars">
-          {stars.map(({x,y,r},i)=><circle cx={x} cy={y} r={r} key={i}/>)}
-        </g>
-        {theme === 6 ? <Landscape id={id}/> : theme === 7 ? <Orbit id={id}/> : <Skyline id={id}/>}
-      </svg>}
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      {[0, 1, 5, 6, 7, 8].includes(theme) && <g fill="white" opacity=".75" className="scene-stars">
+        {stars.map(({x,y,r},i)=><circle cx={x} cy={y} r={r} key={i}/>)}
+      </g>}
+      <Scene id={id}/>
+    </svg>
   </span>;
 });

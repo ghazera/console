@@ -6,6 +6,7 @@ import './icons.css'
 import './profiles.css'
 import './consoleMenus.css'
 import './lounge.css'
+import './machines.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

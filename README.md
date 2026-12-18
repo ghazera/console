@@ -20,7 +20,9 @@ Dans **Réglages → Interface & son → Musique & audio**, ouvrez **Mes morceau
 
 Dans **Menu rapide**, choisissez **Lancer la veille** pour afficher l’une des neuf ambiances. **Quitter Xeeron** vous ramène au bureau Windows en laissant le PC allumé.
 
-[Galerie des neuf ambiances](docs/media/ambiances-xeeron.jpg) · [Lac du soir](docs/media/veille-lac.jpg) · [Anneaux](docs/media/veille-anneaux.jpg) · [Néon](docs/media/veille-neon.jpg)
+[Galerie des neuf ambiances](docs/media/ambiances-xeeron.jpg) · [Voir chaque décor en plein écran](docs/media/README.md#les-neuf-ambiances)
+
+Dans **Réglages → Émulateurs**, sélectionnez une machine pour vérifier le chemin de son programme. Ouvrez sa fiche pour retrouver les options de lancement et le nombre de jeux associés. [Voir les neuf machines](docs/media/emulateurs-xeeron.jpg)
 
 Les profils et réglages de HomeConsole restent disponibles. Si vous utilisiez le lancement à la connexion Windows, réactivez-le depuis Xeeron après avoir remplacé l’ancien exécutable.
 

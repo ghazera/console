@@ -32,9 +32,9 @@ export function ControllerLed({ controller }: { controller?: Controller }) {
           options={[
             { value: "auto", label: "Détection automatique" },
             { value: "off", label: "Aucune association" },
-            ...available.map((d, i) => ({
+            ...available.map((d) => ({
               value: d.path,
-              label: `${d.name} · ${d.transport} ${i + 1}`,
+              label: `${d.name} · ${d.transport} ${devices.indexOf(d) + 1}`,
             })),
           ]}
           onChange={(path) => {

@@ -65,7 +65,7 @@ fn next_sequence() -> u8 {
 }
 
 #[cfg(windows)]
-struct RumbleOutput {
+struct SonyOutput {
     device: hidapi::HidDevice,
     product: u16,
     bluetooth: bool,
@@ -73,7 +73,7 @@ struct RumbleOutput {
 }
 
 #[cfg(windows)]
-impl RumbleOutput {
+impl SonyOutput {
     fn open(path: &str) -> Result<Self, String> {
         let (device, product, bluetooth) = open(path)?;
         let ds4_bt = bluetooth && matches!(product, 0x05c4 | 0x09cc);
@@ -114,7 +114,7 @@ pub struct GameRumble {
 #[cfg(windows)]
 impl GameRumble {
     pub fn open(path: &str, hardware: Option<(u16, u16)>) -> Result<Self, String> {
-        let mut output = RumbleOutput::open(path)?;
+        let mut output = SonyOutput::open(path)?;
         if hardware.is_some_and(|ids| ids != (0x054c, output.product)) {
             return Err("La sortie HID ne correspond pas à la manette Sony sélectionnée.".into());
         }
@@ -271,20 +271,23 @@ pub async fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String
     #[cfg(windows)]
     {
         return tauri::async_runtime::spawn_blocking(move || {
-            let (device, product, bt) = open(&path)?;
+            let output = SonyOutput::open(&path)?;
+            let product = output.product;
+            let bt = output.bluetooth;
+            let device = &output.device;
             let rgb = crate::led_report::lightbar_rgb(rgb);
             if bt && matches!(product, 0x0ce6 | 0x0df2) {
                 for color in [None, Some(rgb)] {
                     let report = crate::led_report::dualsense_bt_light(next_sequence(), color);
-                    write(&device, &report, bt)?;
+                    write(device, &report, bt)?;
                 }
                 return Ok(());
             }
-            write(
-                &device,
-                &crate::led_report::light_report(product, bt, rgb)?,
-                bt,
-            )
+            let result = write(device, &crate::led_report::light_report(product, bt, rgb)?, bt);
+            if result.is_err() && output.long_report {
+                return write(device, &crate::led_report::ds4_long_light(rgb), true);
+            }
+            result
         })
         .await
         .map_err(|e| e.to_string())?;
@@ -316,7 +319,7 @@ pub async fn rumble_controller(
                 return Err("Une vibration est déjà en cours.".into());
             }
             let result = (|| {
-                let mut output = RumbleOutput::open(&path)?;
+                let mut output = SonyOutput::open(&path)?;
                 // Short, low-amplitude menu pulses may not overcome motor inertia.
                 // Spin up briefly, then honour the requested level. Never energise
                 // a disabled channel. Game feedback bypasses this menu envelope.

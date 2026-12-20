@@ -213,8 +213,13 @@ export const controllers = {
     return true;
   },
   host(index: number) {
-    state.host = index;
-    publish();
+    if (!state.pads.some(p => p.connected && p.index === index)) return false;
+    if (state.host !== index) {
+      state.host = index;
+      state.pairing = null;
+      publish();
+    }
+    return true;
   },
   pair(player: number | null) {
     state.pairing = player;

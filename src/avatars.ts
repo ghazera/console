@@ -67,6 +67,7 @@ export const AVATAR_COLLECTIONS = {
     "Esprit", "Golem", "Griffon", "Méduse",
   ],
   Océan: ["Poulpe", "Requin", "Tortue", "Manta", "Crabe", "Morse"],
+  Doudous: ["Shiba", "Capybara", "Koala", "Poussin", "Hamster", "Chaton lunaire", "Bébé phoque", "Bourdon"],
 };
 export const AVATAR_FORMS = Object.values(AVATAR_COLLECTIONS).flat();
 export const COLOR_NAMES = [

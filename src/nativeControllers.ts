@@ -2,7 +2,7 @@ import { inputPads } from "./inputPads";
 import { useSyncExternalStore } from "react";
 import { api, isTauri } from "./api";
 import { controllers, type Controller } from "./controllers";
-import { hardwareIds } from "./controllerIdentity";
+import { hardwareIds, is8BitDo } from "./controllerIdentity";
 import { hasAppliedColor, sendControllerColor } from "./controllerColor";
 
 export interface NativeDevice {
@@ -55,7 +55,10 @@ function uniqueBrowserInput(p: Controller, pads: Controller[]) {
   return pads.every((other) => {
     if (other === p) return true;
     const peer = hardwareIds(other.name);
-    return peer && (peer.vendor !== ids.vendor || peer.product !== ids.product);
+    if (peer) return peer.vendor !== ids.vendor || peer.product !== ids.product;
+    // A named 8BitDo without VID/PID must not evict an identified Sony pad.
+    // Unknown or identical devices still need a manual association.
+    return ids.vendor === 0x054c && is8BitDo(other.name);
   });
 }
 

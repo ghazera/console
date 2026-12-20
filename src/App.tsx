@@ -688,6 +688,12 @@ export default function App() {
           <div className="quick-links">
             <div className="toolbar-x">{(["explore","search","random","me"] as const).map((p,i)=><button key={p} className="btn" onClick={()=>{setQuick(false);setPage(p)}}>{["Explorer","Recherche globale","Surprends-moi","Mon profil"][i]}</button>)}</div>
             {gamepads.length>0&&<PadStatus full/>}
+            {seatState.pads.some(p=>p.connected&&p.index!==seatState.host)&&
+              <div className="toolbar-x host-actions">{seatState.pads.filter(p=>p.connected).map(p=>
+                <button key={p.index} className="btn" aria-pressed={p.index===seatState.host}
+                  onClick={()=>{if(controllers.host(p.index)){toast.show("J"+p.player+" contrôle les menus.");setQuick(false)}}}>
+                  <IconGamepad size={19}/>{p.index===seatState.host?"J"+p.player+" · Hôte":"Définir J"+p.player+" comme hôte"}
+                </button>)}</div>}
             {SECTIONS.map((s) => (
               <button
                 className="setting-row"

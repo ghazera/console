@@ -521,3 +521,12 @@ fn game_storage_snapshot_roundtrip_is_non_destructive() {
     assert_eq!(std::fs::read(source.join("slot/été.sav")).unwrap(), b"later");
     assert_eq!(size(&restore), Some(6));
 }
+
+#[test]
+fn ds4_long_bluetooth_light_preserves_motors() {
+    let color = led_report::ds4_long_light([21, 97, 255]);
+    assert_eq!(color.len(), 334);
+    assert_eq!(&color[..11], &[0x15, 0xc0, 0xa0, 2, 0, 0, 0, 0, 21, 97, 255]);
+    assert!(color[11..330].iter().all(|b| *b == 0));
+    assert_ne!(&color[330..], &led_report::ds4_long_light([0; 3])[330..]);
+}

@@ -1,3 +1,4 @@
+import { controllerLabel } from "../controllerIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../api";
@@ -125,9 +126,12 @@ function readSource(...args: Parameters<typeof sourceFor>) {
 }
 export function PadStatus({ full = false }: { full?: boolean }) {
   const list = useSyncExternalStore(watch, () => devices);
-  const players = useControllers()
-    .pads.filter((v) => v.connected)
-    .sort((a, b) => a.player - b.player);
+  const { pads, host } = useControllers();
+  const players = pads.filter(v => v.connected).sort((a, b) => a.player - b.player);
+  // Keep the host in the compact two-player display even when J3 or J4 takes over.
+  const visible = full ? players : players.slice(0, 2);
+  const primary = players.find(p => p.index === host);
+  if (primary && !visible.includes(primary)) visible[1] = primary;
   if (!players.length)
     return full ? (
       <span>Aucune manette connectée</span>
@@ -136,7 +140,7 @@ export function PadStatus({ full = false }: { full?: boolean }) {
     );
   return (
     <span className={"pad-status " + (full ? "full" : "")}>
-      {players.slice(0, full ? undefined : 2).map((p) => {
+      {visible.map((p) => {
         const source = readSource(p, list, players);
         const power = list.find((v) => v.id === source)?.power;
         const pct =
@@ -144,8 +148,9 @@ export function PadStatus({ full = false }: { full?: boolean }) {
             ? power.percent
             : null;
         return (
-          <span key={p.index} title={p.name}>
-            <IconGamepad size={17} /> J{p.player} {full && p.name}{" "}
+          <span key={p.index} data-host={p.index === host && players.length > 1 || undefined}
+            title={p.name + (p.index === host ? " · Hôte des menus" : "")}>
+            <IconGamepad size={17} /> J{p.player} {full && controllerLabel(p.name)}{" "}
             <b>
               {power?.state === "wired"
                 ? "USB"

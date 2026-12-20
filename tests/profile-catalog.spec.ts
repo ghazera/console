@@ -85,6 +85,7 @@ test("rename and change a portrait without changing the player identity", async 
     "Nature",
     "Légendes",
     "Océan",
+    "Doudous",
     "Cosmos",
   ]) {
     await page.getByRole("button", { name: collection, exact: true }).focus();
@@ -95,7 +96,7 @@ test("rename and change a portrait without changing the player identity", async 
       page.locator(".avatar-sample").filter({ has: page.locator("svg:empty") }),
     ).toHaveCount(0);
   }
-  expect(seen.size).toBe(47);
+  expect(seen.size).toBe(55);
   await page.getByRole("button", { name: "Astronaute", exact: true }).click();
   await page.getByRole("button", { name: "Couleur 15", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer" }).focus();
@@ -190,4 +191,28 @@ test("emulator gallery follows the rendered grid and restores the edited machine
   await expect(tiles.last()).toBeInViewport({ratio:0.95});
   await page.keyboard.press("ArrowLeft");
   await expect(tab).toBeFocused();
+});
+
+test("Doudous anime les huit portraits et le chaton reste animé sur l’accueil", async ({page}) => {
+  const button = (name:string)=>page.getByRole("button",{name,exact:true});
+  await page.goto("/");
+  for (const name of ["Slyker","Réglages","Personnaliser Slyker","Doudous"])
+    await button(name).click();
+  const tiles = page.locator(".avatar-tile");
+  await expect(tiles).toHaveCount(8);
+  for (const tile of await tiles.all()) {
+    await tile.focus();
+    await expect(tile.locator(".portrait-eyes")).toHaveCSS("animation-name","portrait-blink");
+    await expect(tile.locator(".doudou-bob,.doudou-ears,.doudou-wave").first())
+      .toHaveCSS("animation-name",/ear-twitch|accessory-bob|paw-wave/);
+  }
+  await button("Chaton lunaire").click();
+  await button("Enregistrer").click();
+  await button("Accueil").click();
+  await page.mouse.move(0,0);
+  const star = page.locator('.topbar-profile [data-form="Chaton lunaire"] .doudou-bob');
+  await expect(star).toBeVisible();
+  await expect(star).toHaveCSS("animation-name","accessory-bob");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(star).toHaveCSS("animation-name","none");
 });

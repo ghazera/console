@@ -2,6 +2,8 @@ import { StudioArt } from "./StudioArt";
 import { Modal } from "./Modal";
 import { IconChip, IconGamepad, IconGrid, IconInfo, IconUsers } from "../icons";
 import type { CSSProperties } from "react";
+import { ControllerEditor } from "../controllerEditor";
+import { controllerLabel, is8BitDo } from "../controllerIdentity";
 import { LightbarColor } from "./LightbarColor";
 import { identifyController } from "../identifyController";
 import { AvatarMark } from "./PlayerAvatar";
@@ -59,7 +61,18 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   useEffect(() => () => controllers.pair(null), []);
   const c =
     state.pads.find((p) => p.index === selected && p.connected) ??
+    state.pads.find((p) => p.connected && p.index===state.host) ??
     state.pads.find((p) => p.connected);
+  const transfer=(index:number)=>{
+    const target = state.pads.find(p => p.connected && p.index === index);
+    if (!target || !controllers.host(index)) {
+      toast.error("Manette déconnectée");
+      return false;
+    }
+    select(index);
+    toast.show("J"+target.player+" est maintenant l’hôte des menus.");
+    return true;
+  };
   const [guide, setGuide] = useState(false);
   const playerProfile = ctx.profiles.find(p => p.id === c?.config.profile);
   const [live, setLive] = useState<{
@@ -159,11 +172,12 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           "Xbox",
         ];
   return (
-    <div className="controller-manager">
+    <ControllerEditor value={c?.index}>
+    <div className="controller-manager" data-controller-editor={c?.index}>
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
       {state.host === null && state.pads.length > 0 && (
         <p role="status">
-          Hôte déconnecté : choisissez une manette pour reprendre les menus.
+          Hôte déconnecté : appuyez sur Start ou Options pour reprendre les menus.
         </p>
       )}
       {!c && <div className="pair-welcome" data-art="pad">
@@ -196,6 +210,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             key={`${p.index}:${p.name}`}
             disabled={!p.connected}
             aria-pressed={c === p}
+            data-nav-id={p.connected ? "controller-" + p.index : undefined}
             onClick={() => select(p.index)}
           >
             <span className="player-dot" style={{ background: p.config.color }}>
@@ -203,7 +218,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             </span>
             <span>
               <strong>
-                J{p.player} · {p.name}
+                J{p.player} · {controllerLabel(p.name)}
               </strong>
               <small>
                 {p.connected
@@ -217,6 +232,14 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </button>
         ))}
       </div>
+      {c && state.host!==c.index && <button className="btn host-transfer" data-nav-id="transfer-host" onClick={event => {
+        if (transfer(c.index)) {
+          event.currentTarget.closest(".controller-toolbar")
+            ?.querySelector<HTMLElement>(".device-card[aria-pressed=true]")?.focus();
+        }
+      }}>
+        <IconUsers size={20}/>Définir J{c.player} comme hôte
+      </button>}
       {c && <button className="btn" disabled={identifying} onClick={async()=>{
         setIdentifying(true);
         try {await identifyController(c);toast.show(`Signal d’identification envoyé à J${c.player}.`);}
@@ -271,6 +294,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                 />
               </Suspense>
             )}
+            {state.host!==c.index && <small className="shared-pad">J{c.player} peut régler sa manette ici avec l’hôte.</small>}
             {inspected !== undefined && <output>{buttonNames[inspected] ?? "Bouton"} · #{inspected}</output>}
             <div className="controller-list">
               <button className="btn" aria-label="Tourner à gauche" title="Tourner à gauche" onClick={() => rotate(angle - 15)}>
@@ -315,11 +339,11 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                         .filter((p) => p.connected)
                         .map((p) => ({
                           value: p.index,
-                          label: `J${p.player} · ${p.name}`,
+                          label: `J${p.player} · ${controllerLabel(p.name)}`,
                         })),
                     ]}
                     onChange={(index) => {
-                      if (index >= 0) controllers.host(index);
+                      if (index >= 0) return transfer(index);
                     }}
                   />
                   <SettingChoice
@@ -340,9 +364,15 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     onChange={(profile) => controllers.assignProfile(c.index, profile)}
                   />
                   <LightbarColor label="Couleur du joueur" value={c.config.color}
-                    note={c.ledPath ? "Barre lumineuse synchronisée" : undefined}
+                    note={c.ledPath ? "J"+c.player+" · Couleur de la barre lumineuse et du profil" :
+                      is8BitDo(c.name) ? "Couleur Xeeron uniquement. La LED 8BitDo dépend du modèle et du mode de connexion." :
+                      c.nativePath ? "Couleur Xeeron uniquement. Éclairage matériel indisponible." :
+                      "Pour une barre lumineuse Sony, vérifiez la connexion matérielle ci-dessous."}
                     onChange={(color)=>setControllerColor(c,color)} />
                   <ControllerLed controller={c} />
+                  {c.ledPath && <button className="btn" onClick={()=>void setControllerColor(c,c.config.color)}>
+                    Renvoyer la couleur à J{c.player}
+                  </button>}
 
                 </>
               )}
@@ -549,5 +579,6 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
       )}
       {!c && <div className="pair-details"><NativeControllerPower /><ControllerLed /></div>}
     </div>
+    </ControllerEditor>
   );
 }

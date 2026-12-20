@@ -133,6 +133,18 @@ html[data-contrast="true"] .backdrop {
 .pad-status > span {
   gap: 0.22rem;
 }
+.pad-status > [data-host] {
+  position: relative;
+  color: var(--accent);
+}
+.pad-status > [data-host]::before {
+  content: "★";
+  position: absolute;
+  font-size: .75rem;
+  left: -.23rem;
+  top: calc(50% - 1.15rem);
+  text-shadow: 0 1px 3px #000b;
+}
 .pad-status b,
 .atlas small,
 .atlas p {
@@ -146,9 +158,14 @@ html[data-contrast="true"] .backdrop {
   overflow-wrap: anywhere;
 }
 .pad-status.full > span {
+  & > svg { flex: none; }
   gap: 1rem;
 }
 .pad-status.full b {
+  text-align: right;
+  overflow-wrap: normal;
+  flex: none;
+  max-width: 48%;
   margin-left: auto;
   color: var(--accent);
 }

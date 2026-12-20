@@ -31,10 +31,12 @@ async function setup(page: Page, names: string[], count: number) {
       w.__TAURI_INTERNALS__ = {
         transformCallback: () => 1,
         invoke: async (cmd: string, args: any) => {
+          if (cmd === "select_profile") w.active = args.id;
           if (cmd === "get_library")
             return {
               games: [],
               emulators: [],
+              last_profile_id: w.active,
               profiles: [{ id: "p", name: "Joueur", avatar: 0 }],
               settings: {},
             };
@@ -150,8 +152,12 @@ test("une réponse HID ancienne ne rattache pas la manette débranchée", async 
     w.finishScan();
   });
   // Give both the IPC continuation and a browser input frame a chance to run.
-  await page.evaluate(() => new Promise<void>(resolve =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   expect(await page.evaluate(() => (window as any).writes)).toEqual([]);
 });
 
@@ -166,8 +172,9 @@ test("la découverte périodique laisse le délai de veille intact", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const lastActivity = () =>
     page.evaluate(async () => {
-      const path = performance.getEntriesByType("resource").find(entry =>
-        new URL(entry.name).pathname === "/src/idle.ts")?.name;
+      const path = performance
+        .getEntriesByType("resource")
+        .find((entry) => new URL(entry.name).pathname === "/src/idle.ts")?.name;
       if (!path) throw Error("Module de veille absent");
       return (await import(path)).idle.last;
     });
@@ -177,4 +184,161 @@ test("la découverte périodique laisse le délai de veille intact", async ({
     .poll(() => page.evaluate(() => (window as any).scans), { timeout: 8000 })
     .toBeGreaterThan(scans);
   expect(await lastActivity()).toBe(baseline);
+});
+
+async function press(page: Page, index: number, button: number) {
+  await page.evaluate(
+    async ({ index, button }) => {
+      const b = (window as any).pads[index].buttons[button];
+      const frame = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await frame();
+      b.pressed = true;
+      b.value = 1;
+      await frame();
+      b.pressed = false;
+      b.value = 0;
+      await frame();
+    },
+    { index, button },
+  );
+}
+
+async function startPair(page: Page, names: string[], devices: number) {
+  await setup(page, names, devices);
+  await page
+    .getByRole("dialog", { name: "Choisir un profil" })
+    .getByRole("button", { name: /Joueur/ })
+    .click();
+  await page
+    .getByRole("dialog", { name: /Joueur 2/ })
+    .getByRole("button", { name: "Fermer", exact: true })
+    .click();
+}
+
+test("8BitDo et DualShock échangent le rôle d’hôte et J2 pilote sa propre LED", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await startPair(page, ["8BitDo Ultimate 2C", id], 1);
+  const settings = page.getByRole("button", { name: "Réglages", exact: true });
+  await settings.focus();
+  await press(page, 1, 0);
+  await expect(settings).toBeFocused();
+  await press(page, 0, 0);
+  await page.getByRole("button", { name: "Manettes & navigation" }).click();
+  const first = page.locator('[data-nav-id="controller-0"]');
+  const second = page.locator('[data-nav-id="controller-1"]');
+  await expect(first).toContainText("Hôte");
+  await expect(second).toContainText("J2 · DualShock 4");
+  await expect(page.getByText(/La LED 8BitDo/)).toBeVisible();
+  await second.click();
+  const color = page.getByRole("button", { name: /Couleur du joueur/ });
+  await color.focus();
+  await press(page, 1, 0);
+  const palette = page.locator(".lightbar-palette");
+  await palette.getByRole("button", { name: "Rouge", exact: true }).focus();
+  await press(page, 1, 15);
+  await expect(palette.getByRole("button", { name: "Corail" })).toBeFocused();
+  await press(page, 1, 0);
+  await page.getByRole("button", { name: "Appliquer", exact: true }).focus();
+  await press(page, 1, 0);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).writes.at(-1)))
+    .toEqual({ path: "hid0", rgb: [255, 98, 64] });
+  await expect(first).toContainText("Hôte");
+  await page.locator(".host-transfer").focus();
+  await press(page, 1, 0);
+  await expect(second).toContainText("Hôte");
+  await expect(second).toBeFocused();
+  await expect(page.locator(".topbar .pad-status [data-host]")).toContainText(
+    "J2",
+  );
+  await page.getByRole("button", { name: "Accueil", exact: true }).click();
+  await settings.focus();
+  await press(page, 0, 0);
+  await expect(settings).toBeFocused();
+  await press(page, 1, 9);
+  await page.getByRole("button", { name: "Définir J1 comme hôte" }).focus();
+  await press(page, 1, 0);
+  await expect(page.locator(".host-actions")).toHaveCount(0);
+  await expect(page.locator(".topbar .pad-status [data-host]")).toContainText(
+    "J1",
+  );
+  await settings.focus();
+  await press(page, 0, 0);
+  await expect(
+    page.getByRole("button", { name: "Manettes & navigation" }),
+  ).toBeVisible();
+});
+
+test("deux manettes identiques gardent chacune leur LED et une déconnexion annule la couleur en cours", async ({
+  page,
+}) => {
+  await startPair(page, [id, id], 2);
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  await button("Réglages").click();
+  await button("Manettes & navigation").click();
+  for (const n of [1, 2]) {
+    await page.locator('[data-nav-id="controller-' + (n - 1) + '"]').click();
+    await button(/Connexion matérielle/).click();
+    await button("DualShock 4 · Bluetooth " + n).click();
+    await button("Appliquer").click();
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).writes.map((w: any) => w.path)),
+    )
+    .toEqual(["hid0", "hid1"]);
+  await button(/Couleur du joueur/).click();
+  await button("Bleu glacier").click();
+  await button("Appliquer").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).writes.at(-1)))
+    .toEqual({ path: "hid1", rgb: [121, 191, 255] });
+  await button(/Couleur du joueur/).click();
+  await button("Ambre").click();
+  await page.evaluate(() => {
+    (window as any).pads[1].connected = false;
+  });
+  await expect(page.locator(".lightbar-modal")).toHaveCount(0);
+  await expect(page.locator('[data-nav-id="controller-0"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(button(/Couleur du joueur/)).toContainText("Vert aurore");
+  expect(await page.evaluate(() => (window as any).writes.length)).toBe(3);
+});
+
+test("une 8BitDo en J2 navigue dans sa fiche et reprend les menus après déconnexion", async ({
+  page,
+}) => {
+  await startPair(
+    page,
+    [id, "8BitDo Pro 2 (STANDARD GAMEPAD Vendor: 2dc8 Product: 6006)"],
+    1,
+  );
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  await page.getByRole("button", { name: "Manettes & navigation" }).click();
+  const first = page.locator('[data-nav-id="controller-0"]');
+  const second = page.locator('[data-nav-id="controller-1"]');
+  await first.focus();
+  await press(page, 0, 15);
+  await expect(second).toBeFocused();
+  await press(page, 0, 0);
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await press(page, 1, 9);
+  await expect(page.locator(".host-actions")).toHaveCount(0);
+  await press(page, 1, 15);
+  await expect(page.locator(".host-transfer")).toBeFocused();
+  await page.evaluate(() => {
+    (window as any).pads[0].connected = false;
+  });
+  await expect(page.getByText("Hôte déconnecté :")).toBeVisible();
+  await press(page, 1, 9);
+  await expect(second).toContainText("Hôte");
+  await expect(page.getByText("Hôte déconnecté :")).toHaveCount(0);
+  await press(page, 1, 9);
+  await expect(page.locator(".quick-links")).toBeVisible();
 });

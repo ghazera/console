@@ -8,6 +8,10 @@ export function hardwareIds(name: string) {
     : undefined;
 }
 
+export function is8BitDo(name: string) {
+  return /8[ -]?bit[ -]?do/i.test(name) || hardwareIds(name)?.vendor === 0x2dc8;
+}
+
 export function controllerModel(name: string) {
   const ids = hardwareIds(name);
   if (ids?.vendor === 0x054c) {
@@ -18,4 +22,14 @@ export function controllerModel(name: string) {
   if (/dualsense|ps5/i.test(name)) return "DualSense";
   if (/xbox|xinput/i.test(name) || ids?.vendor === 0x045e) return "Xbox";
   return "Manette";
+}
+
+// Keep the unmodified identifier for routing and hardware association.
+export function controllerLabel(name: string) {
+  const clean = name.replace(/\s*\((?:standard gamepad )?vendor:\s*[\da-f]{4}\s+product:\s*[\da-f]{4}\)$/i, "").trim();
+  if (!clean || /^wireless controller$/i.test(clean)) {
+    const model = controllerModel(name);
+    if (model !== "Manette") return model;
+  }
+  return clean || "Manette";
 }

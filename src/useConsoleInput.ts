@@ -1,3 +1,5 @@
+import { menuInput } from "./controllerEditor";
+import { is8BitDo } from "./controllerIdentity";
 import {system} from "./journal";
 import { gameOwnsController } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
@@ -38,7 +40,7 @@ export function detectPadKind(name: string): PadKind {
     n.includes("pro controller")
   )
     return "switch";
-  return "generic";
+  return is8BitDo(name) ? "xbox" : "generic";
 }
 
 export interface ConnectedPad {
@@ -65,11 +67,14 @@ export function useConsoleInput() {
       eraseFired = 0;
     const activeSticks = new Set<number>();
     const previousButtons = new Map<number, Set<number>>();
+    // Fix the input source for the whole sample, including vibration after
+    // a button transfers the host role to a different controller.
+    let inputIndex: number | null = null;
     const inputPreferences = () => ({
       ...preferences.get(),
       ...controllers
         .get()
-        .pads.find((c) => c.connected && c.index === (controllers.get().profilePrompt ?? controllers.get().host))
+        .pads.find((c) => c.connected && c.index === inputIndex)
         ?.config,
     });
     const emit = (action: NavAction, name: string) => {
@@ -78,7 +83,7 @@ export function useConsoleInput() {
       setSource(kind);
       setPadKind(kind);
       if (navBus.dispatch(action)) {
-        const device = controllers.get().pads.find(c => c.connected && c.index === (controllers.get().profilePrompt ?? controllers.get().host));
+        const device = controllers.get().pads.find(c => c.connected && c.index === inputIndex);
         const pad = inputPads().find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
@@ -152,8 +157,9 @@ export function useConsoleInput() {
         return;
       }
       const pads = inputPads();
+      inputIndex = controllers.get().profilePrompt ?? controllers.get().host;
       if (waitForRelease) {
-        const active = controllers.get().host;
+        const active = inputIndex;
         const controlling = active===null ? pads : pads.filter(p=>p.index===active);
         const config = inputPreferences();
         if (controlling.some(pad => pad.buttons.some(b => b.pressed) || [config.axisX, config.axisY, config.scrollAxis].some(i => Math.abs(pad.axes[i] ?? 0) > config.deadzone))) {
@@ -191,10 +197,13 @@ export function useConsoleInput() {
           pairingConsumed = controllers.claim(candidate.index);
           if (pairingConsumed) break;
         }
-        if (state.host === null && state.profilePrompt === null && candidate.buttons[9]?.pressed && !before.has(9)) {
-          controllers.host(candidate.index);
-          pairingConsumed = true;
-          break;
+        if (state.host === null && state.profilePrompt === null) {
+          const device = state.pads.find(c => c.connected && c.index === candidate.index);
+          const start = [9, device?.config.buttonMap.home ?? 9];
+          if (start.some(i => candidate.buttons[i]?.pressed && !before.has(i))) {
+            pairingConsumed = controllers.host(candidate.index);
+            break;
+          }
         }
       }
       const list = pads.map((p) => ({
@@ -213,14 +222,20 @@ export function useConsoleInput() {
         frame = requestAnimationFrame(poll);
         return;
       }
+      const state = controllers.get();
+      inputIndex = menuInput(pads);
+      const sharing = state.profilePrompt === null && inputIndex !== state.host;
       const p = inputPreferences();
-      const pad = pads.find((g) => g.index === (controllers.get().profilePrompt ?? controllers.get().host));
+      const pad = pads.find((g) => g.index === inputIndex);
       idle.holding("gamepad", !!pad?.buttons.some(b => b.pressed));
       for (const id of previousButtons.keys())
         if (!pads.some((g) => g.index === id)) previousButtons.delete(id);
       if (pad && !pairingConsumed) {
         if (lastPad !== pad.index) {
           held = null;
+          confirmAt = 0;
+          eraseSince = 0;
+          jumpAt = now;
           lastPad = pad.index;
         }
         const down = new Set(
@@ -233,6 +248,8 @@ export function useConsoleInput() {
         if(system().single){map[6]="confirm";map[4]="back"}
         if(!Array.from(down).some(i=>map[i]==="confirm"))confirmAt=0
         for(const i of down){
+          // Global shortcuts belong to the host, even during shared editing.
+          if (sharing && !directions.includes(map[i]) && map[i] !== "confirm" && map[i] !== "back") continue;
           if(!map[i]&&(i===6||i===7)&&(!previous.has(i)||now-jumpAt>250)){
             jumpAt=now;window.dispatchEvent(new CustomEvent("xeeron:jump",{detail:i===6?-1:1}))
           }
@@ -265,7 +282,7 @@ export function useConsoleInput() {
                     ),
                   );
         repeat(dir,now,pad.id,Array.from(down).some(i=>directions.includes(map[i]))?1:Math.min(1,Math.max(Math.abs(pad.axes[p.axisX]??0),Math.abs(pad.axes[p.axisY]??0))));
-        repeatErase(down.has(p.buttonMap.erase), now, pad.id);
+        repeatErase(!sharing && down.has(p.buttonMap.erase), now, pad.id);
         if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
           const active = document.activeElement as HTMLElement;
           const scroller = active?.closest("[data-scroll]");

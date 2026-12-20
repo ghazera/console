@@ -65,7 +65,7 @@ Pour créer une playlist, importez vos morceaux puis saisissez le nom de la list
 
 ## Choisir son profil
 
-À la première ouverture, choisissez parmi 47 avatars répartis en sept collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
+À la première ouverture, choisissez parmi 55 avatars répartis en huit collections, puis une des 16 couleurs et votre nom. Dans **Réglages → Votre espace → Personnaliser**, vous pouvez renommer le joueur ou changer son portrait. Enregistrer conserve le même profil, ses jeux et ses associations de manettes. [Galerie des avatars](media/galerie-avatars.png) · [Voir le changement de profil et le catalogue en vidéo](media/profil-et-emulateurs.mp4)
 
 Une nouvelle manette ouvre le choix du joueur avec son numéro et la mention Hôte si elle pilote les menus. [Choix du joueur](media/joueur-hote.png) Si deux manettes arrivent ensemble, la console pose la question pour chacune. La première prend la navigation hôte. Le panneau **Manettes & navigation** permet de changer d’hôte ou de réattribuer un joueur. À la reconnexion, choisissez le profil pour retrouver ses réglages. [Aperçu des profils](media/profils-en-action.mp4)
 
@@ -142,9 +142,17 @@ Dans **Réglages → Manettes & navigation → Matériel**, sélectionnez la man
 
 Vérifiez la sortie dans `joy.cpl` sous Windows. Les sticks, les gâchettes, les boutons et les vibrations compatibles passent par la sortie Xbox. Si le jeu réagit deux fois, choisissez uniquement la sortie Xbox dans ses paramètres. Xeeron ne masque pas la manette physique au système et ne convertit ni le pavé tactile ni le gyroscope.
 
+## Changer de manette hôte
+
+Ouvrez le **menu rapide** avec Start, Options ou H et sélectionnez **Définir J2 comme hôte** pour passer la main à J2. Pour la rendre à J1, répétez la même opération en choisissant J1. Lorsque plusieurs manettes sont connectées, une étoile près de la batterie indique l’hôte des menus de Xeeron. Les profils et les numéros de joueur restent en place. Si l’hôte se déconnecte, appuyez sur Start ou Options sur la manette qui doit prendre le relais.
+
+Dans **Réglages → Manettes & navigation**, sélectionnez la carte de la manette à régler. Son joueur peut alors participer directement aux réglages avec les flèches, les sticks, la validation et le retour. En cas d’actions simultanées, l’hôte a la priorité. La carte donne aussi accès au changement d’hôte.
+
 ## Régler la DualShock 4 ou la DualSense
 
 Dans **Manettes & navigation**, le bouton ⓘ affiche les commandes par défaut. Choisissez **Sticks** pour voir les positions brutes et la limite de la zone morte. **Touches** permet de modifier les commandes. Dans **Joueur**, vous pouvez associer un profil et sa couleur.
+
+Si deux modèles identiques sont branchés, utilisez **Joueur → Connexion matérielle** pour associer chaque carte à sa sortie USB ou Bluetooth. Utilisez **Identifier** ou **Renvoyer la couleur** pour vérifier l’association. Xeeron pilote les barres lumineuses des DualShock 4, DualSense et DualSense Edge compatibles. Sur une 8BitDo, la couleur choisie sert au repérage du joueur dans Xeeron. Les possibilités d’éclairage physique dépendent du modèle et du mode de connexion.
 
 Dans **Joueur → Couleur du joueur**, choisissez une des 23 teintes ou ajustez les canaux rouge, vert et bleu, puis appliquez. La console convertit la couleur de l’écran en intensités lumineuses. Le diffuseur et les LED de chaque exemplaire influencent le rendu. La couleur du joueur est renvoyée en quittant le jeu. [Palette RVB](media/joueur-couleur-usb.png)
 

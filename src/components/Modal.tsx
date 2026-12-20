@@ -1,6 +1,7 @@
 import { IconClose } from "../icons";
 import { createPortal } from "react-dom";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { ControllerEditor } from "../controllerEditor";
 import { FocusScope } from "../navigation/FocusScope";
 import type { NavAction } from "../navBus";
 export function Modal({
@@ -20,8 +21,10 @@ export function Modal({
   onAction?: (a: NavAction) => boolean | void;
   restoreFocus?: boolean;
 }) {
+  const editor = useContext(ControllerEditor);
   return createPortal(
     <div
+      data-controller-editor={editor}
       className={`modal-shade ${className}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();

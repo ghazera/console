@@ -143,3 +143,11 @@ pub fn ds4_long_rumble(strong: u8, weak: u8) -> Vec<u8> {
     seal_bluetooth(&mut report);
     report
 }
+
+pub fn ds4_long_light(rgb: [u8; 3]) -> Vec<u8> {
+    let mut report = vec![0; 334];
+    report[..5].copy_from_slice(&[0x15, 0xc0, 0xa0, 0x02, 0]);
+    report[8..11].copy_from_slice(&rgb);
+    seal_bluetooth(&mut report);
+    report
+}

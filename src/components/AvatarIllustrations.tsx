@@ -1,3 +1,4 @@
+import { doudous } from "./Doudous";
 import type { ReactNode } from "react";
 
 const ink = "#19243b",
@@ -15,6 +16,7 @@ const eyes = (
 
 // Each illustration uses the same 64-unit frame as the original profile marks.
 export const illustrations: Record<string, ReactNode> = {
+  ...doudous,
   Panda: (
     <>
       <g fill={ink}>

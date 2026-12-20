@@ -20,17 +20,21 @@ export async function sendControllerColor(
     .catch(() => {})
     .then(async () => {
       const present = inputPads().some(
-        pad => pad?.connected && pad.index === controller.index && pad.id === controller.name,
+        (pad) =>
+          pad?.connected &&
+          pad.index === controller.index &&
+          pad.id === controller.name,
       );
-      if (present && controller.connected && controller.ledPath === path) {
-        await api.setControllerLed(
-          path,
-          [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)),
-        );
-        if (controller.connected && controller.ledPath === path) {
-          controller.outputError = undefined;
-          applied.set(controller, { path, color });
-        }
+      if (!present || !controller.connected || controller.ledPath !== path)
+        throw new Error("Manette déconnectée ou association modifiée.");
+
+      await api.setControllerLed(
+        path,
+        [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)),
+      );
+      if (controller.connected && controller.ledPath === path) {
+        controller.outputError = undefined;
+        applied.set(controller, { path, color });
       }
     });
   pending.set(path, write);
@@ -49,7 +53,16 @@ export async function setControllerColor(
   try {
     await sendControllerColor(controller, color);
     if (!controller.connected || controller.ledPath !== path) return false;
-    return controllers.update(controller.index, { color });
+    const saved = controllers.update(controller.index, { color });
+    if (saved)
+      toast.show(
+        path
+          ? "Couleur envoyée à la barre lumineuse de J" +
+              controller.player +
+              "."
+          : "Couleur du joueur enregistrée dans Xeeron uniquement.",
+      );
+    return saved;
   } catch (e) {
     toast.error(`Couleur non appliquée : ${String(e)}`);
     return false;

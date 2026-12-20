@@ -1,3 +1,4 @@
+import {PerformancePanel} from "./Pulse";
 import { SessionSeats } from "./SessionSeats";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -91,22 +92,26 @@ export function SessionControls({ ctx }: { ctx: AppCtx }) {
   const recalled = useRecalledGame();
   const closing = useClosing();
   if (choice) return <LaunchSelection key={choice.game.id} choice={choice} />;
-  if (!recalled) return null;
+  return recalled?<Recalled key={recalled} recalled={recalled} closing={closing} ctx={ctx}/>:null
+}
+function Recalled({recalled,closing,ctx}:{recalled:string,closing:Closing|null,ctx:AppCtx}){
+  const [home,setHome]=useState(false)
+  if(home)return <div data-global-nav><button className="resume-x btn accent" onClick={()=>setHome(false)}>Menu du jeu</button></div>
   return (
     <SessionMenu
-      key={recalled}
+      key={recalled} home={()=>{void invoke("session_home").then(()=>{ctx.goHome();setHome(true)}).catch(e=>toast.error(String(e)))}}
       id={recalled}
       title={ctx.games.find((g) => g.id === recalled)?.title}
       closing={closing?.id === recalled ? closing : null}
     />
   );
 }
-function SessionMenu({
+function SessionMenu({home,
   id,
   title,
   closing,
 }: {
-  id: string;
+  home:()=>void; id: string;
   title?: string;
   closing: Closing | null;
 }) {
@@ -136,6 +141,7 @@ function SessionMenu({
   return (
     <Modal title="Jeu en cours" className="session-modal" priority={50}>
       <p className="session-title">{title}</p>
+      {!closing&&<PerformancePanel id={id} home={home}/>}
       {!closing && <SessionSeats id={id}/>}
       {closing && (
         <p role="status">

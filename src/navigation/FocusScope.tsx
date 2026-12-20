@@ -3,6 +3,7 @@ import { useDeparture } from "../useDeparture";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { navBus, useNavHandler, type NavAction } from "../navBus";
 
+const focusKey=(el:HTMLElement)=>el.dataset.navId||el.getAttribute("aria-label")||el.querySelector("strong")?.textContent||el.textContent?.trim().slice(0,100)
 const memory = new Map<string, string>();
 const scopes: { el: HTMLElement; priority: number }[] = [];
 function initialTarget(nodes: HTMLElement[]) {
@@ -99,6 +100,13 @@ export function FocusScope({
     (a) => {
       const root = ref.current;
       if (!root) return;
+      if(["left","right","up","down"].includes(a)){
+        const before=document.activeElement
+        queueMicrotask(()=>{if(before&&before===document.activeElement&&document.documentElement.dataset.motion!=="reduced"&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+          const sign=a==="up"||a==="left"?-1:1
+          before.animate([{translate:"0"},{translate:a==="left"||a==="right"?sign*5+"px":"0 "+sign*5+"px"},{translate:"0"}],{duration:180})
+        }})
+      }
       if (onAction?.(a)) return;
       if (["left", "right", "up", "down"].includes(a))
         moveFocus(root, a, !modal);
@@ -132,7 +140,7 @@ export function FocusScope({
       const items = targets(root).filter(n => priority >= 0 || !n.closest("[data-global-nav]"));
       (
         items.find(
-          (n) => !!memory.get(id) && n.dataset.navId === memory.get(id),
+          (n) => !!memory.get(id) && focusKey(n) === memory.get(id),
         ) ?? initialTarget(items)
       )?.focus({ preventScroll: true });
     };
@@ -167,7 +175,7 @@ export function FocusScope({
     };
     const focus = (e: FocusEvent) => {
       const el = e.target as HTMLElement;
-      if (el.dataset.navId) memory.set(id, el.dataset.navId);
+      const key=focusKey(el);if(key&&(!modal||el.dataset.navId))memory.set(id,key);
       reveal(el);
     };
     // Fullscreen changes can hide a selected cover without moving focus.

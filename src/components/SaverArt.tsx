@@ -1,3 +1,4 @@
+import {Dreams} from "./Dreams";
 import { memo, useId } from "react";
 import { Snowfield, Observatory, Beacon, Dunes, Sanctuary, DeepSea } from "./SaverLandscapes";
 
@@ -109,7 +110,7 @@ export const SaverArt = memo(function SaverArt({theme}: {theme:number}) {
       {[0, 1, 5, 6, 7, 8].includes(theme) && <g fill="white" opacity=".75" className="scene-stars">
         {stars.map(({x,y,r},i)=><circle cx={x} cy={y} r={r} key={i}/>)}
       </g>}
-      <Scene id={id}/>
+      {theme>=9?<Dreams theme={theme} id={id}/>:<Scene id={id}/>}
     </svg>
   </span>;
 });

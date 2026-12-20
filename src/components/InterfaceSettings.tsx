@@ -1,3 +1,4 @@
+import {DreamOptions} from "./DreamOptions";
 import { ConsolePalette } from "./ConsolePalette";
 import { DesktopDisplay } from "./DesktopSettings";
 import { useState } from "react";
@@ -26,7 +27,7 @@ export function InterfaceSettings({
 }) {
   const p = usePreferences();
   const playing = usePlaying();
-  const [section, setSection] = useState(0);
+  const [section, setSection] = useState(()=>Number(sessionStorage.getItem("xeeron.interface")||0));
   const toggle = (
     label: string,
     key: keyof Preferences,
@@ -72,7 +73,7 @@ export function InterfaceSettings({
         ]}
         labels={["Apparence", "Musique & audio", "Écran de veille"]}
         active={section}
-        onChange={setSection}
+        onChange={n=>{sessionStorage.setItem("xeeron.interface",String(n));setSection(n)}}
       />
       <div key={section} className="settings-content">
         {section === 0 && (
@@ -192,7 +193,7 @@ export function InterfaceSettings({
               }))}
               onChange={saverClockStyle => preferences.set({saverClockStyle})}/>}
             {toggle("Date en veille", "saverDate", "Visible", "Masquée")}
-            {toggle("Titre en lecture", "saverSong", "Visible", "Masqué")}
+            {toggle("Titre en lecture", "saverSong", "Visible", "Masqué")}<DreamOptions/>
           </>
         )}
       </div>

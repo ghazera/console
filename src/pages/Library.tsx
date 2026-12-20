@@ -16,18 +16,19 @@ const FILTERS = [
   { label: "Récents", icon: IconClock },
   { label: "PC", icon: IconMonitor },
   { label: "Émulés", icon: IconCartridge },
+  {label:"Multijoueur",icon:IconGrid},
 ];
 const APPS_FILTER = { label: "Applications", icon: IconApps };
 
 export function Library({
   ctx,
-  mediaBusy,
+  restricted,mediaBusy,
 }: {
   ctx: AppCtx;
-  mediaBusy: boolean;
+  restricted:boolean; mediaBusy: boolean;
 }) {
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
-  const [mediaSupported, setMediaSupported] = useState(false);
+  const [supported, setMediaSupported] = useState(false);
   useEffect(() => {
     if (!isTauri) return;
     let live = true;
@@ -41,6 +42,7 @@ export function Library({
       live = false;
     };
   }, []);
+  const mediaSupported=supported&&!restricted;
   const { focusGame, clearFocusGame, games: gameList } = ctx;
   useEffect(() => {
     if (!focusGame) return;
@@ -56,9 +58,24 @@ export function Library({
     return () => cancelAnimationFrame(frame);
   }, [focusGame, clearFocusGame, gameList]);
   const prefs = usePreferences();
-  const [filter, setFilter] = useState(0),
-    [search, setSearch] = useState(""),
-    [sort, setSort] = useState(prefs.sort);
+  const store="library."+ctx.currentProfile?.id
+  const [filter, setFilter] = useState(()=>Number(sessionStorage.getItem(store+".filter")||0)),
+    [search, setSearch] = useState(()=>sessionStorage.getItem(store+".search")||""),
+    [sort, setSort] = useState(()=>(sessionStorage.getItem(store+".sort") as typeof prefs.sort)||prefs.sort);
+  useEffect(()=>{
+    sessionStorage.setItem(store+".filter",String(filter));sessionStorage.setItem(store+".search",search);sessionStorage.setItem(store+".sort",sort)
+  },[filter,search,sort,store])
+  useEffect(()=>{
+    function jump(e:Event){
+      const grid=document.querySelector<HTMLElement>(".library-grid")
+      if(!grid||grid.closest("[inert]")||document.querySelector('[role="dialog"]'))return
+      const items=Array.from(grid.querySelectorAll<HTMLElement>(".card-slot"))
+      const step=Math.max(1,getComputedStyle(grid).gridTemplateColumns.split(" ").length)*2
+      const i=items.indexOf(document.activeElement as HTMLElement)
+      items[Math.min(items.length-1,Math.max(0,i<0?0:i+(e as CustomEvent<number>).detail*step))]?.focus()
+    }
+    window.addEventListener("xeeron:jump",jump);return()=>window.removeEventListener("xeeron:jump",jump)
+  },[]);
   const games = useMemo(
     () =>
       ctx.games
@@ -68,7 +85,7 @@ export function Library({
               (filter === 1 && g.favorite) ||
               (filter === 2 && !!g.last_played) ||
               (filter === 3 && g.kind === "native") ||
-              (filter === 4 && g.kind === "emulated")) &&
+              (filter === 4 && g.kind === "emulated") || (filter===5 && g.players>=Math.max(ctx.gamepads.length,2))) &&
             g.title
               .toLocaleLowerCase("fr")
               .includes(search.toLocaleLowerCase("fr")),
@@ -78,7 +95,7 @@ export function Library({
             ? (a, b) => a.title.localeCompare(b.title, "fr")
             : (a, b) => (b.last_played ?? 0) - (a.last_played ?? 0),
         ),
-    [ctx.games, filter, search, sort],
+    [ctx.games,ctx.gamepads.length, filter, search, sort],
   );
   const appsFilter = FILTERS.length;
   const includeApps = mediaSupported && (filter === 0 || filter === appsFilter);
@@ -120,7 +137,7 @@ export function Library({
             </span>
           </h1>
         </div>
-        <button className="btn secondary" onClick={() => ctx.setPage("add")}>
+        <button className="btn secondary" disabled={restricted} onClick={() => ctx.setPage("add")}>
           <IconPlus size={20} /> Ajouter un jeu
         </button>
       </div>
@@ -177,7 +194,7 @@ export function Library({
           </button>
         )}
         <span className="muted">
-          {count} résultat{count > 1 ? "s" : ""}
+          {filter===5&&("Pour "+Math.max(2,ctx.gamepads.length)+" joueurs · ")}{count} résultat{count > 1 ? "s" : ""}
         </span>
       </div>
       <div className="library-scroll" data-scroll>

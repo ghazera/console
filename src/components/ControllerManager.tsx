@@ -49,7 +49,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   const {devices} = useNativeDevices();
   const [testing, setTesting] = useState<Controller | null>(null),
     [selected, select] = useState<number | null>(null),
-    [section, setSection] = useState(0),
+    [section, setSection] = useState(()=>Number(sessionStorage.getItem("xeeron.padtab")||0)),
     [angle, rotate] = useState(0);
   const [identifying,setIdentifying]=useState(false);
   const [playersOpen, setPlayersOpen] = useState(false);
@@ -299,7 +299,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               visuals={[<IconUsers key="p"/>, <IconGamepad key="s"/>, <IconGrid key="t"/>, <IconChip key="h"/>]}
               labels={["Joueur", "Sticks", "Touches", "Matériel"]}
               active={section}
-              onChange={setSection}
+              onChange={v=>{sessionStorage.setItem("xeeron.padtab",String(v));setSection(v)}}
             />
             <div className="settings-content" key={section}>
               {section === 0 && (

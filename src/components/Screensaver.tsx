@@ -1,3 +1,5 @@
+import {DreamVideo,Spectrum} from "./DreamOptions";
+import {useSystem} from "../journal";
 import { SaverClock } from "./SaverClock";
 import { Xeeron } from "./Xeeron";
 import { SaverArt } from "./SaverArt";
@@ -26,7 +28,9 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
   const p = usePreferences();
   const playing = usePlaying();
   const [offset, setOffset] = useState(0);
-  const theme = (p.saverTheme + offset) % saverThemes.length;
+  const s=useSystem()
+  const rotation=s.rotation.length?s.rotation:saverThemes.map((_,i)=>i)
+  const theme=p.saverRotate?rotation[(Math.max(0,rotation.indexOf(p.saverTheme))+offset)%rotation.length]:p.saverTheme;
   const [phase, setPhase] = useState<"off" | "entering" | "sleeping" | "leaving">("off");
   const active = phase !== "off";
   const [progress, setProgress] = useState(0);
@@ -55,7 +59,7 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
   useEffect(() => {
     const inhibited = () => blocked || idle.pending > 0 || document.hidden ||
       Array.from(document.querySelectorAll('[role="dialog"], [aria-busy="true"]')).some(el=>!el.closest('.departure')) ||
-      Array.from(document.querySelectorAll("video")).some(v => !v.paused && !v.ended);
+      Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video)")).some(v => !v.paused && !v.ended);
     const resume=()=>{idle.last=Date.now();idle.cancelHold();setPhase("off");setProgress(0);};
     window.addEventListener("homeconsole:resume",resume);
     const start = () => {
@@ -94,14 +98,17 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
     return () => { idle.setWake(null); idle.last = Date.now(); if (app) app.inert = wasInert ?? false; if (focus?.isConnected) focus.focus({preventScroll: true}); };
   }, [active, p.wakeOnPress]);
   if (!active) return null;
-  const still = !p.saverAnimation || p.reducedMotion || !p.effects;
+  const still = !p.saverAnimation || p.reducedMotion || !p.effects || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const date = time.toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long" });
   return createPortal(
     <div role="region" aria-label="Écran de veille" data-phase={phase}
       className={`screensaver phase-${phase} saver-${theme} ${still ? "still" : ""}`}
       style={{"--saver-duration": `${24 / p.saverSpeed}s`, "--saver-brightness": p.saverBrightness / 100} as CSSProperties}>
       <SaverArt key={theme} theme={theme}/>
-      <div className="sleep-info">
+      {s.video&&!still&&<DreamVideo/>}
+      {s.weather&&<div className={"weather weather-"+Math.floor(time.getHours()/6)}/>}
+      {s.spectrum&&playing&&!still&&<Spectrum key={playing.title} audio={playing.audio}/>}
+      <div className="sleep-info" data-position={s.clock}>
         <Xeeron/>
         <div className="sleep-time">
           {p.saverClock && <SaverClock style={p.saverClockStyle} hours={time.getHours()} minutes={time.getMinutes()}/>}

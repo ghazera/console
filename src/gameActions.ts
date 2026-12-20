@@ -5,6 +5,7 @@ import type { DirectSeat, EmulatorLayout, Game } from "./types";
 import { toast } from "./toast";
 import { sfx } from "./sfx";
 import type { LaunchInput } from "./gameControllerRoutes";
+import {finish,rememberTotal} from "./journal";
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 const publish = () => listeners.forEach((notify) => notify());
@@ -19,11 +20,11 @@ type Scene = {
   serial: number;
   phase: "prepare" | "launch" | "steam" | "return";
   success?: boolean;
-  seconds?: number;
+  seconds?: number; progress?:number;
 };
 let scene: Scene | null = null,
   serial = 0;
-let session: { game: Game; direct: DirectSeat[]; restore: () => void } | null = null;
+let session: { profile:string;game: Game; direct: DirectSeat[]; restore: () => void } | null = null;
 export function sessionDirectSeats(id: string) { return session?.game.id === id ? session.direct : []; }
 let choosing: {game: Game; ctx: AppCtx} | null = null;
 let recalled: string | null = null;
@@ -100,7 +101,7 @@ export function gameExited(id: string, success: boolean, seconds?: number) {
   waitingForSession=false;
   session = null;
   show(
-    { game: ended.game, serial: ++serial, phase: "return", success, seconds },
+    { game: ended.game, serial: ++serial, phase: "return", success, seconds,progress:finish(ended.profile,ended.game,seconds??0) },
     2200,
   );
   ended.restore();
@@ -130,8 +131,9 @@ export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, 
   try {
     if (stop) await api.stopGame(game.id);
     else {
+      const original=ctx.games.find(g=>g.id===game.id);if(original&&ctx.currentProfile?.id!=="guest")rememberTotal([original]);
       waitingForSession=true;
-      session = { game, direct: [], restore: () => ctx.returnToGame(game.id) };
+      session = { profile:ctx.currentProfile?.id??"guest",game, direct: [], restore: () => ctx.returnToGame(game.id) };
       show({ game, serial: ticket, phase: "prepare" });
       sfx.launch();
       await api.launchGame(game.id, game.controller, (direct) => {

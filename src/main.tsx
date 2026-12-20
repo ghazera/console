@@ -8,6 +8,7 @@ import './consoleMenus.css'
 import './lounge.css'
 import './machines.css'
 import './hub.css'
+import './atlas.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

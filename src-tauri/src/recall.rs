@@ -17,6 +17,18 @@ pub fn show_console(window: &WebviewWindow) -> Result<(), String> {
     window.set_focus().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn session_home(window: WebviewWindow) -> Result<(), String> {
+    show_console(&window)
+}
+
+#[cfg(windows)]
+pub fn game_foreground(app: &AppHandle, id: &str) -> bool {
+    use tauri::Manager;
+    let launcher = app.state::<std::sync::Arc<crate::launcher::Launcher>>();
+    desktop::foreground(&launcher, id)
+}
+
 pub fn start(app: AppHandle) {
     #[cfg(windows)]
     desktop::start(app);
@@ -315,6 +327,10 @@ pub mod desktop {
         true
     }
 
+    pub(super) fn foreground(launcher: &Launcher, id: &str) -> bool {
+        target(launcher, id).is_ok_and(|w| w == unsafe { GetForegroundWindow() })
+    }
+
     fn apply(
         app: &AppHandle,
         launcher: &Launcher,
@@ -380,7 +396,16 @@ pub mod desktop {
             }
             *menu = None;
         } else {
-            super::show_console(&console)?;
+            console
+                .show()
+                .and_then(|_| console.unminimize())
+                .and_then(|_| console.set_fullscreen(false))
+                .and_then(|_| console.unmaximize())
+                .and_then(|_| console.set_size(tauri::LogicalSize::new(740., 580.)))
+                .and_then(|_| console.center())
+                .map_err(|e| e.to_string())?;
+            activate(console.hwnd().map_err(|e| e.to_string())?.0)?;
+            console.as_ref().set_focus().map_err(|e| e.to_string())?;
             *menu = Some(active.into());
         }
         MENU_OPEN.store(menu.is_some(), Ordering::Relaxed);
@@ -488,6 +513,9 @@ pub mod desktop {
                         .map(|_| (Instant::now() + Duration::from_secs(2), 12));
                     MENU_OPEN.store(false, Ordering::Relaxed);
                     if menu.take().is_some() {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.set_fullscreen(true);
+                        }
                         let _ = app.emit("session-menu", Option::<String>::None);
                     }
                     tracked = active.clone();

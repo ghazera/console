@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "../toast";
 import { preferences } from "../preferences";
 import { audioOutput } from "../audioOutput";
+import {system,type TrackList} from "../journal";
 import { getSongs, loadSongs, nowPlaying, type Song } from "../musicLibrary";
 import ambient from "../../music/consoleambient.mp3?url";
 import sleepOne from "../../music/veille01.mp3?url";
@@ -94,6 +95,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("homeconsole:interaction", unlock);
     let timer: ReturnType<typeof setTimeout>;
+    let activeList:TrackList|undefined;
     let library: Song[] | null = getSongs(), valid = library;
     const tick = () => {
       const p = preferences.get(), now = performance.now();
@@ -114,10 +116,11 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
       const timedOut = sleep && p.saverMusicTimer > 0 && now - sleepStarted >= p.saverMusicTimer * 60000;
       const inhibited = !availability.current.ready || availability.current.blocked || document.hidden ||
         !!document.querySelector(".boot:not(.departure)") ||
-        Array.from(document.querySelectorAll("video")).some(v => !v.paused && !v.ended);
-      if (library !== getSongs()) {
+        Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video)")).some(v => !v.paused && !v.ended);
+      const selected=system().lists.find(l=>l.id===system().playlist);
+      if (library !== getSongs()||activeList!==selected) {
         library = getSongs();
-        valid = library.filter(s => !failed.has(s.id));
+        activeList=selected;valid = library.filter(s => !failed.has(s.id)&&(!selected||selected.ids.includes(s.id)));
       }
       const custom = mode === "console" ? undefined : valid.find(s => s.id === personalId) ?? valid[0];
       if (custom) personalId = custom.id;

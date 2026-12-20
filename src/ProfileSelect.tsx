@@ -100,6 +100,7 @@ export function ProfileSelect({
               <span className="profile-name">{p.name}</span>
             </button>
           ))}
+          {!seat&&<button className="profile-card" disabled={busy} onClick={()=>run(()=>onSelect("guest"))}><span className="profile-avatar-big" style={{background:avatarGradient(4)}}><AvatarMark value={4} name="Invité"/></span><span className="profile-name">Invité</span></button>}
           <button className="profile-card add" disabled={busy} onFocus={() => setSpotlight(8)} onClick={() => setMode("color")}>
             <span className="profile-avatar-big add">
               <IconPlus size={32} />

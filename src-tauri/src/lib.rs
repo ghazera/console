@@ -1,3 +1,5 @@
+mod console_tools;
+mod storage_files;
 #[cfg(windows)]
 mod xinput;
 mod emulator_input;
@@ -92,6 +94,14 @@ pub fn run() {
             commands::save_game,
             commands::remove_game,
             commands::scan_steam,
+            recall::session_home,
+            console_tools::storage_report,
+            console_tools::personal_app,
+            console_tools::save_copies,
+            console_tools::detect_titles,
+            console_tools::system_metrics,
+            console_tools::system_key,
+            console_tools::update_center,
             commands::steam_header,
             commands::scan_folder,
             commands::launch_game,

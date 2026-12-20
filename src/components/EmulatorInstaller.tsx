@@ -1,3 +1,4 @@
+import {notify} from "../journal"
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../api";
@@ -54,6 +55,7 @@ export function EmulatorInstaller({
         },
       );
       const path = await api.installEmulator(id);
+      notify("Téléchargement terminé · "+id,"download");
       await onInstalled(path);
       setStatus("Exécutable configuré.");
     } catch (e) {

@@ -2,6 +2,41 @@
 
 L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l’archive portable, décompressez son contenu dans un même dossier et ouvrez **Xeeron.exe**. [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
 
+## Explorer
+
+Depuis le bandeau supérieur, ouvrez **Explorer**. Le menu rapide (**H**, Options ou Start) donne aussi accès au profil, à la recherche globale (**F3**) et au tirage **Surprends-moi**. Le tirage montre une fiche avant de lancer un jeu.
+
+- **Mon profil** permet de choisir une bannière et de retrouver vos favoris. Pour changer d’avatar, allez dans **Réglages → Votre espace → Personnaliser**.
+- **Activité** regroupe les sessions terminées depuis cette version. Sélectionnez une date pour consulter le détail de la journée. Les anciens compteurs restent visibles et servent de point de départ commun. Les nouvelles parties sont attribuées au profil qui lance le jeu.
+- **Succès** permet de régler deux objectifs hebdomadaires. Les six trophées locaux de Xeeron se débloquent en fin de partie. Ils sont indépendants des trophées des éditeurs.
+- **Collections** permet de créer un dossier, de choisir les jeux et de désigner une couverture. Retirer un dossier conserve ses jeux.
+- **Applications** propose les raccourcis vidéo, Spotify, Kodi et les programmes Windows que vous ajoutez. L’accès aux services peut nécessiter un compte ou une installation.
+- **Centre de notifications** conserve les 100 derniers événements de la console. L’indicateur de manettes affiche les niveaux fournis par les pilotes. Le tiret indique une valeur indisponible. En cas d’ambiguïté, associez les périphériques dans les réglages des manettes.
+- **Personnalisation** regroupe thèmes, palette, fond personnel, sons, vitesse des animations et disposition. Pour déplacer un jeu dans **Mes jeux**, sélectionnez-le puis validez sa nouvelle position. La même méthode déplace une rangée.
+- **Centre de stockage** mesure les volumes et les dossiers accessibles. Pour les jeux PC sans chemin d’installation connu, la taille du dossier de l’exécutable peut inclure des fichiers partagés ou manquer une partie du jeu.
+
+## Navigation et accessibilité
+
+En bibliothèque, **L2/R2** ou **LT/RT** sautent deux rangées si les gâchettes sont libres. Le filtre **Multijoueur** utilise le nombre de manettes connectées avec un minimum de deux joueurs. Renseignez la capacité de chaque titre dans ses options.
+
+**Réglages → Accessibilité** regroupe le contraste, les filtres de couleur, la taille du texte, le cadre de sélection, les marges TV, la lecture vocale, les effets et le volume par action. Le mode à une main donne la validation à la gâchette gauche et le retour au bouton supérieur gauche. La confirmation prolongée demande 600 ms. La lecture vocale utilise les voix installées sur le système.
+
+## Profil protégé et invité
+
+Dans **Mon profil**, créez un PIN à quatre chiffres avant d’activer le mode famille et de bloquer des jeux. Terminez la modification pour refermer les commandes parentales. Le code est requis pour changer de profil depuis le mode famille. Le profil invité conserve son journal et ses favoris en mémoire jusqu’à la fermeture de Xeeron.
+
+Cette protection locale limite les menus de Xeeron. Une personne ayant accès à Windows peut toujours lancer un programme en dehors de la console ou réinitialiser ses données. Utilisez aussi les contrôles de compte Windows si nécessaire.
+
+## Outils système
+
+**Explorer → Système** propose le mode salon, la recherche de mises à jour, les copies de sauvegardes et la détection des installations. Le mode salon active le lancement à la connexion et le démarrage en plein écran. Pour revenir au mode fenêtré, utilisez les réglages d’apparence.
+
+Les fichiers locaux de Steam et Epic et les entrées Windows d’EA et Ubisoft servent à détecter les jeux. Quand seul le dossier est connu, choisissez vous-même le bon exécutable. Vérifiez le chemin avant l’ajout. La recherche automatique se répète toutes les quatre minutes hors jeu.
+
+Fermez le jeu avant de choisir son dossier de sauvegardes. Les copies sont conservées dans le dossier **Copies** des données locales de Xeeron. **Restaurer une copie** exporte les fichiers dans un nouveau sous-dossier. Vérifiez-les avant de les replacer dans le dossier utilisé par le jeu. Les liens symboliques sont ignorés.
+
+Le centre de mises à jour lit la version de la branche **homeconsole-refonte** sur GitHub. Si une version plus récente est accessible, choisissez un nouveau nom pour le ZIP. Xeeron vérifie son empreinte SHA-256. Quittez la console, décompressez l’archive dans un nouveau dossier et ouvrez **Xeeron.exe**.
+
 ## Démarrage et arrêt du PC
 
 Dans **Réglages → Interface & son → Apparence**, « Ouvrir Xeeron à la connexion Windows » lance la console quand votre utilisateur ouvre sa session. Activez « Plein écran à l’ouverture » pour chaque lancement, automatique ou manuel. « Affichage » change immédiatement la fenêtre actuelle. [Réglages Windows](media/demarrage-pc.png)
@@ -22,7 +57,11 @@ La musique personnalisée est réservée à la veille. Le thème d’accueil de 
 
 Dans **Apparence → Palette de la console**, sélectionnez une couleur et validez avec **Appliquer**. Le fond animé et les sélections adoptent la nouvelle palette. Dans **Écran de veille**, activez l’horloge pour accéder au choix **Style de l’horloge**. Le réglage **Titre en lecture** affiche aussi la progression du morceau.
 
-**Menu rapide → Lancer la veille** affiche l’ambiance choisie sans suspendre Windows. Dans **Réglages → Interface & son → Écran de veille**, choisissez l’une des neuf ambiances, la rotation toutes les cinq minutes, l’affichage de la date, de l’heure et du titre en cours. Par défaut, maintenez une touche ou un bouton pendant 1,5 seconde pour revenir. **Sortir de veille** permet aussi un retour par simple pression.
+**Menu rapide → Lancer la veille** affiche l’ambiance choisie sans suspendre Windows. Dans **Réglages → Interface & son → Écran de veille**, choisissez l’une des quatorze ambiances, la rotation toutes les cinq minutes, l’affichage de la date, de l’heure et du titre en cours. Par défaut, maintenez une touche ou un bouton pendant 1,5 seconde pour revenir. **Sortir de veille** permet aussi un retour par simple pression.
+
+Dans le même onglet, choisissez les décors inclus dans la rotation, la position de l’horloge et la météo simulée selon l’heure locale. Le visualiseur réagit au son de veille via Web Audio si WebView2 permet la capture du morceau. Vous pouvez aussi importer une vidéo MP4 ou WebM muette en boucle. La réduction des animations conserve une image fixe du décor.
+
+Pour créer une playlist, importez vos morceaux puis saisissez le nom de la liste et sélectionnez les titres à inclure. Choisissez la source **Mes morceaux** ou **Mixte**. **Tous mes morceaux** désactive le filtrage par playlist.
 
 ## Choisir son profil
 
@@ -49,6 +88,8 @@ Le suivi dépend de la visibilité de la fenêtre et des droits de lecture du pr
 Après avoir choisi une manette ou le clavier, **Commandes du jeu** affiche la disposition qui sera envoyée. Pour Wii, GameCube et Nintendo DS, sélectionnez une commande, puis son entrée physique. **Enregistrer** conserve le réglage pour ce jeu et cette famille de périphériques. **Lancer le jeu** applique aussi les changements. Le clavier et la manette peuvent avoir des dispositions différentes. En sortie Xbox virtuelle, les boutons tiennent compte de la permutation du joueur. Les axes marqués Xbox désignent les axes virtuels après calibration. [Manette PlayStation en 1080p](media/commandes-playstation-wii.png) · [Clavier en faible hauteur](media/commandes-wii-clavier.png) · [Vidéo de la modification avec une manette simulée](media/modifier-commandes-wii.mp4)
 
 Pour Dolphin, Xeeron lit l’en-tête du disque ISO, GCM, RVZ, WIA ou WBFS. La configuration de la session utilise le profil de cette révision du jeu. Les anciens réglages sont rétablis après la sortie. Pour melonDS, Xeeron applique les entrées du joueur dans la configuration de l’émulateur, puis rétablit les entrées précédentes. Les autres jeux peuvent utiliser le remappage de la sortie Xbox virtuelle. Leurs actions internes se règlent dans le jeu ou dans l’émulateur, accessible depuis cet écran.
+
+Le menu en jeu apparaît dans une fenêtre au-dessus du jeu quand Windows le permet. Le plein écran exclusif peut basculer le jeu en arrière-plan. Le menu affiche la charge du processeur et de la mémoire du PC et permet de régler le volume Windows. **Capture et reprise** rend la main au jeu puis utilise Windows + Impr. écran si le jeu est au premier plan. La capture Windows peut inclure tous vos écrans. **Accueil** laisse la partie ouverte. Utilisez **Menu du jeu** pour la reprendre.
 
 Pendant le jeu, appuyez une fois sur **PS** (DualShock 4 ou DualSense), **Guide Xbox** si le pilote le transmet, ou **Ctrl + Alt + Origine** (touche Home). Si Steam Input, la Game Bar ou un autre logiciel intercepte le bouton central, maintenez **L1 + R1 + Options** sur PlayStation ou **LB + RB + Menu** sur Xbox pendant environ une seconde. Xeeron revient en plein écran. Répétez le raccourci ou choisissez **Reprendre le jeu** pour retrouver sa fenêtre. **Fermer le jeu** lui transmet la demande de fermeture Windows. S’il demande une confirmation ou propose de sauvegarder, son dialogue revient au premier plan. À la fin du processus suivi, Xeeron revient automatiquement en plein écran sur la jaquette. [Menu de rappel](media/rappel-session.png) · [Vidéo du parcours avec événements de session simulés](media/choix-et-rappel.mp4)
 

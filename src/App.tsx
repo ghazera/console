@@ -41,6 +41,12 @@ import { usePreferences } from "./preferences";
 import { toast } from "./toast";
 import { sfx, installInteractionAudio } from "./sfx";
 
+import {PinDialog} from "./components/Pin";
+import {guest,verify} from "./profileAccess";
+import {Pulse,PadStatus} from "./components/Pulse";
+import {book,useSystem,localTimes,rememberTotal} from "./journal";
+import {Display} from "./pages/Customize";
+const Atlas=lazy(()=>import("./pages/Atlas"));
 const SessionOptions=lazy(()=>import("./pages/Detail").then(m=>({default:m.GameOptions})));
 
 const SECTIONS = [
@@ -70,6 +76,8 @@ function ActionGlyph({
 }) {
   const p = usePreferences();
   const pads = useControllers();
+  const access=useSystem()
+  if(access.single&&action!=="menu")return <kbd>{kind==="playstation"?(action==="confirm"?"L2":"L1"):(action==="confirm"?"LT":"LB")}</kbd>
   const buttonMap =
     pads.pads.find((c) => c.connected && c.index === pads.host)?.config
       .buttonMap ?? p.buttonMap;
@@ -235,10 +243,16 @@ export default function App() {
       : "system";
     document.documentElement.dataset.effects = prefs.effects ? "on" : "off";
   }, [lib.settings.sound_enabled, prefs]);
+  const [visitor,visit]=useState(false)
+  const extra=useSystem()
+  const profile=visitor?guest:lib.profiles.find(p=>p.id===lib.last_profile_id)
+  const policy=book(profile?.id)
+  const restricted=policy.restricted||visitor
   const setPage = useCallback((p: Page) => {
+    if(restricted&&["add","settings","storage","system","apps","inbox"].includes(p)){toast.show(visitor?"Invité · Accès limité":"Mode famille · Accès limité");return}
     setPageState(p);
     if (p !== "detail") setDetailId(null);
-  }, []);
+  }, [restricted,visitor]);
   const openGame = useCallback(
     (id: string) => {
       setDetailId(id);
@@ -261,7 +275,7 @@ export default function App() {
     void refresh().catch(()=>toast.error("Actualisation de la bibliothèque indisponible."));
   },[page,returnPage,setPage,refresh]);
   const currentProfile =
-    lib.profiles.find((p) => p.id === lib.last_profile_id) ?? null;
+    profile ?? null;
   const requestedInitialProfile = useRef(false);
   // Profile selection is a lifecycle overlay opened after data initialization.
   /* oxlint-disable react/set-state-in-effect */
@@ -269,7 +283,7 @@ export default function App() {
     if (!booted || loadError) return;
     if (!requestedInitialProfile.current) {
       requestedInitialProfile.current = true;
-      if (!prefs.rememberProfile || !currentProfile) setProfileOverlay("boot");
+      if (!prefs.rememberProfile || !currentProfile || book(currentProfile.id).pin) setProfileOverlay("boot");
       else initialProfileComplete.current = true;
     } else if (!currentProfile) setProfileOverlay((o) => o ?? "boot");
   }, [booted, loadError, prefs.rememberProfile, currentProfile]);
@@ -322,23 +336,27 @@ export default function App() {
   }, []);
   const handleSelectProfile = useCallback(
     async (id: string) => {
+      if(typeof profileOverlay!=="number"&&currentProfile&&restricted&&id!==currentProfile.id&&!await verify(currentProfile.id))return
+      if(!await verify(id))return
       if (typeof profileOverlay === "number")
         associateProfile(profileOverlay, id);
+      else if(id===guest.id){rememberTotal(lib.games);visit(true);goHome()}
       else {
-        await api.selectProfile(id);
+        await api.selectProfile(id); visit(false); if(currentProfile?.id!==id)goHome();
         await refresh();
       }
       if (profileOverlay === "boot") {
         const first=controllers.get().pads.find(p=>p.connected);
-        if(first) {associateProfile(first.index,id);pendingProfiles.current=pendingProfiles.current.filter(i=>i!==first.index);}
+        if(first) {if(id!==guest.id)associateProfile(first.index,id);pendingProfiles.current=pendingProfiles.current.filter(i=>i!==first.index);}
         initialProfileComplete.current=true;
       }
       setProfileOverlay(null);
     },
-    [profileOverlay, refresh, associateProfile],
+    [profileOverlay, refresh, associateProfile,currentProfile,restricted,goHome,lib.games],
   );
   const handleCreateProfile = useCallback(
     async (name: string, avatar: number) => {
+      if(restricted&&currentProfile&&!await verify(currentProfile.id))return;
       const profile: Profile = {
         id: `p-${crypto.randomUUID()}`,
         name,
@@ -348,7 +366,7 @@ export default function App() {
       await api.saveProfile(profile);
       if (typeof profileOverlay === "number")
         associateProfile(profileOverlay, profile.id);
-      else await api.selectProfile(profile.id);
+      else {await api.selectProfile(profile.id);visit(false);goHome()}
       await refresh();
       if(profileOverlay === "boot") {
         const first=controllers.get().pads.find(p=>p.connected);
@@ -357,7 +375,7 @@ export default function App() {
       }
       setProfileOverlay(null);
     },
-    [refresh, profileOverlay, associateProfile],
+    [refresh, profileOverlay, associateProfile,restricted,currentProfile,goHome],
   );
   const openProfileSelect = useCallback(() => setProfileOverlay("change"), []);
   useEffect(() => {
@@ -376,7 +394,11 @@ export default function App() {
     });
     return () => navBus.setFallback(() => {});
   }, [page, backFromDetail, goHome, setPage]);
-  const playerGames = useMemo(() => playerLibrary.apply(currentProfile?.id ?? null, lib.games), [currentProfile, lib]);
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{if(e.key==="F3"&&booted&&profileOverlay===null&&!running.size&&!document.querySelector('[role="dialog"]')){e.preventDefault();setPage("search")}}
+    window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key)
+  },[booted,profileOverlay,running,setPage])
+  const playerGames = useMemo(() => localTimes(playerLibrary.apply(currentProfile?.id ?? null, lib.games),currentProfile?.id??"").filter(g=>!policy.restricted||!policy.blocked.includes(g.id)), [currentProfile, lib,policy]);
   const ctx: AppCtx = useMemo(
     () => ({
       games: playerGames,
@@ -400,11 +422,12 @@ export default function App() {
         if (currentProfile) {
           playerLibrary.favorite(currentProfile.id, g.id, g.favorite);
           setLib(old => ({...old}));
-          await api.saveGame({...g, favorite: original?.favorite ?? false});
+          if(!visitor&&!restricted)await api.saveGame({...g, favorite: original?.favorite ?? false,playtime_secs:original?.playtime_secs??g.playtime_secs,last_played:original?.last_played??g.last_played});
         } else await api.saveGame(g);
         await refresh();
       },
       removeGame: async (id) => {
+        if(visitor||restricted)throw Error("Action réservée au profil principal");
         await api.removeGame(id);
         await refresh();
       },
@@ -413,14 +436,15 @@ export default function App() {
         await refresh();
       },
       saveProfile: async (p) => {
-        await api.saveProfile(p);
+        if(!await verify(p.id))return; await api.saveProfile(p);
         await refresh();
       },
       removeProfile: async (id) => {
-        await api.removeProfile(id);
+        if(!await verify(id))return; await api.removeProfile(id);
         await refresh();
       },
       selectProfile: async (id) => {
+        if(!await verify(id))return;visit(false);
         await api.selectProfile(id);
         await refresh();
       },
@@ -428,7 +452,7 @@ export default function App() {
     }),
     [
       lib,
-      playerGames,
+      playerGames,visitor,restricted,
       currentProfile,
       running,
       gamepads,
@@ -465,6 +489,7 @@ export default function App() {
       )}
       <Music ready={booted && ready && !loadError} blocked={launchPending || externalMedia || running.size > 0} />
       <Screensaver blocked={launchPending || externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
+      <PinDialog/><Pulse games={lib.games} active={booted&&!restricted&&!running.size}/><Display/>
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
@@ -494,14 +519,14 @@ export default function App() {
           ))}
         </TabNavigation>
         <div className="topbar-right">
+          <button className="explore-link" data-nav-id="explore" onClick={()=>setPage("explore")}><IconGrid size={18}/>Explorer</button>
           <MusicIndicator />
           <button
             className={`pads-indicator ${gamepads.length ? "on" : ""}`}
             aria-label="État des manettes"
             onClick={() => setQuick(true)}
           >
-            <IconGamepad size={22} />
-            {gamepads.length > 0 && <span className="dot-live" />}
+            <PadStatus/>
           </button>
           <Clock />
           <button
@@ -542,10 +567,11 @@ export default function App() {
           (booted || shellPrepared) && ready && (
             <>
               {page === "home" && <Home ctx={ctx} />}
-              {page === "library" && <Library ctx={ctx} mediaBusy={externalMedia || launchPending || running.size>0}/>}
+              {page === "library" && <Library ctx={ctx} restricted={restricted} mediaBusy={externalMedia || launchPending || running.size>0}/>}
               {page === "add" && <Add ctx={ctx} />}
               {page === "settings" && <Settings ctx={ctx} />}
               {page === "detail" && <Detail ctx={ctx} />}
+              {currentProfile&&!["home","settings","library","detail","add"].includes(page)&&<Atlas key={currentProfile.id} ctx={ctx} all={lib.games} restricted={restricted}/>}
             </>
           )
         )}</Suspense>
@@ -560,7 +586,7 @@ export default function App() {
             ) : (
               <kbd>Entrée</kbd>
             )}{" "}
-            Sélectionner
+            {extra.hold?"Maintenir pour valider":"Sélectionner"}
           </span>
           <span className="hint-item">
             {padInput ? (
@@ -572,7 +598,7 @@ export default function App() {
           </span>
           <span className="hint-item">
             <kbd>
-              {padInput
+              {padInput&&!extra.single
                 ? padKind === "playstation"
                   ? "L1 / R1"
                   : "LB / RB"
@@ -580,6 +606,7 @@ export default function App() {
             </kbd>{" "}
             Onglets
           </span>
+          {page==="library"&&padInput&&!extra.single&&<span className="hint-item"><kbd>{padKind==="playstation"?"L2 / R2":"LT / RT"}</kbd> Défilement rapide</span>}
           {page === "detail" && (
             <span className="hint-item">
               {padInput ? (
@@ -659,6 +686,8 @@ export default function App() {
             <Clock />
           </div>
           <div className="quick-links">
+            <div className="toolbar-x">{(["explore","search","random","me"] as const).map((p,i)=><button key={p} className="btn" onClick={()=>{setQuick(false);setPage(p)}}>{["Explorer","Recherche globale","Surprends-moi","Mon profil"][i]}</button>)}</div>
+            {gamepads.length>0&&<PadStatus full/>}
             {SECTIONS.map((s) => (
               <button
                 className="setting-row"
@@ -684,7 +713,7 @@ export default function App() {
             >
               <span><IconUsers /> Changer de profil</span><IconArrow size={18} />
             </button>
-            {completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
+            {!visitor&&!restricted&&completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
               <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>
             </button>}
             <button className="setting-row" disabled={launchPending || running.size > 0 || externalMedia}
@@ -695,7 +724,7 @@ export default function App() {
               <span><IconMoon /> Lancer la veille</span><IconArrow size={18} />
             </button>
             {isTauri && <QuitConsole playing={launchPending || running.size > 0} />}
-            {isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
+            {!restricted&&isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
           </div>
           <button className="btn accent" onClick={() => setQuick(false)}>
             Revenir à Xeeron

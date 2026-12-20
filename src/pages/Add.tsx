@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
-import type { Game, ScannedItem } from "../types";
+import type { ScannedItem } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
 import { toast } from "../toast";
 import { IconArrow, IconBack, IconCheck, IconPlus, IconRefresh } from "../icons";
@@ -18,24 +18,7 @@ const sources = [
 ] as const;
 const gameKey = (path: string) => path.replaceAll("\\", "/").toLowerCase();
 
-function newGame(fields: Pick<Game, "title" | "path" | "kind" | "emulator">): Game {
-  return {
-    id: Date.now().toString(16) + Math.floor(Math.random() * 1e6).toString(16),
-    ...fields,
-    cover: null,
-    hero: null,
-    trailer: null,
-    description: null,
-    genres: [],
-    rating: null,
-    players: 1,
-    favorite: false,
-    playtime_secs: 0,
-    last_played: null,
-    added_at: Math.floor(Date.now() / 1000),
-  };
-}
-
+import {newGame} from "../newGame";
 export function Add({ ctx }: { ctx: AppCtx }) {
   const [source, setSource] = useState<"steam" | "folder" | null>(null);
   const [folder, setFolder] = useState("");

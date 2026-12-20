@@ -33,6 +33,7 @@ import {
   IconSettings,
   IconInfo,
 } from "../icons";
+import {Accessibility} from "./Customize";
 const SECTIONS = [
   { label: "Votre espace", icon: IconUsers },
   { label: "Interface & son", icon: IconSettings },
@@ -40,9 +41,10 @@ const SECTIONS = [
   { label: "Émulateurs", icon: IconChip },
   { label: "Métadonnées", icon: IconKey },
   { label: "À propos", icon: IconInfo },
+  {label:"Accessibilité",icon:IconSparkle},
 ];
 export function Settings({ ctx }: { ctx: AppCtx }) {
-  const [section, setSection] = useState(0),
+  const [section, setSection] = useState(()=>Number(sessionStorage.getItem("xeeron.settings")||0)),
     [editing, setEditing] = useState<EmulatorProfile | null>(null),
     [deleting, setDeleting] = useState<string | null>(null);
   const [portrait,setPortrait]=useState<Profile|null>(null);
@@ -62,6 +64,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
     return () => { generation++; window.removeEventListener("focus", check); };
   }, [section, ctx.emulators]);
   const [previewBoot, setPreviewBoot] = useState(false);
+  useEffect(()=>sessionStorage.setItem("xeeron.settings",String(section)),[section]);
   const SectionIcon=SECTIONS[section].icon;
   return (
     <FocusScope
@@ -100,6 +103,7 @@ export function Settings({ ctx }: { ctx: AppCtx }) {
               Chemins renseignés · {ctx.emulators.filter(emu => emu.exe_path).length} / {ctx.emulators.length}
             </div>}
           </div>
+          {section===6&&<Accessibility/>}
           {section === 0 && (
             <>
               <button className="account-switch" onClick={ctx.openProfileSelect}>

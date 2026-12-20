@@ -152,3 +152,23 @@ test('console settings groups, visual choices and numeric controls all have dire
   await page.getByRole('button',{name:/Luminosité de veille/}).click();
   await audit(page,'.setting-range-modal .modal-panel',false);
 });
+
+test("Explorer, personnalisation et accessibilité se parcourent à la croix directionnelle", async ({page})=>{
+  test.setTimeout(180000);
+  await page.addInitScript(()=>localStorage.setItem("homeconsole.preferences.v1",JSON.stringify({
+    volume:0, musicEnabled:false, reducedMotion:true
+  })));
+  await page.goto("/");
+  await page.getByRole("button",{name:"Slyker",exact:true}).click();
+  await page.locator(".explore-link").click();
+  await page.locator(".atlas-grid").waitFor();
+  await audit(page,'[data-focus-scope="hub-explore"]');
+  for(const key of ["me","activity","style","awards","collections","search"]){
+    await page.locator('[data-nav-id="portal-'+key+'"]').click();
+    await audit(page,'[data-focus-scope="hub-'+key+'"]');
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button",{name:"Réglages",exact:true}).click();
+  await page.getByRole("button",{name:"Accessibilité",exact:true}).click();
+  await audit(page,'[data-focus-scope="settings"]');
+});

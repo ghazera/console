@@ -1,3 +1,4 @@
+import {system} from "./journal";
 import { gameOwnsController } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { browserMotor, motorSource, playRumble } from "./rumble";
@@ -85,9 +86,9 @@ export function useConsoleInput() {
           lastHaptic = now;
           try {
             void playRumble(device,pad,{
-              duration: action === "confirm" ? 90 : 60,
-              strongMagnitude: intensity / 200,
-              weakMagnitude: intensity / 100,
+              duration: action==="confirm"?100:action==="back"?125:directions.includes(action)?60:72,
+              strongMagnitude: intensity / (action==="back"?120:action==="confirm"?150:200),
+              weakMagnitude: intensity / (action==="back"?300:directions.includes(action)?100:120),
             }).catch(() => {});
           } catch { /* Unsupported actuators leave navigation available. */ }
         }
@@ -95,7 +96,8 @@ export function useConsoleInput() {
     };
     let lastHaptic = -Infinity;
     let waitForRelease = false;
-    const repeat = (dir: NavAction | null, now: number, name: string) => {
+    let confirmAt=0,keyTimer=0,jumpAt=0;
+    const repeat = (dir: NavAction | null, now: number, name: string, strength:number) => {
       if (!dir) {
         held = null;
         return;
@@ -105,7 +107,7 @@ export function useConsoleInput() {
         held = dir;
         emit(dir, name);
         since = fired = performance.now();
-      } else if (now - since >= p.repeatDelay && now - fired >= p.repeatRate) {
+      } else if (now - since >= p.repeatDelay && now - fired >= Math.max(42,p.repeatRate*(1.9-strength*.9)/(1+Math.min(1.3,(now-since)/1800)))) {
         emit(dir, name);
         fired = performance.now();
       }
@@ -228,9 +230,17 @@ export function useConsoleInput() {
         const map = Object.fromEntries(
           Object.entries(p.buttonMap).map(([action, index]) => [index, action]),
         ) as Record<number, NavAction>;
-        for (const i of down)
-          if (!previous.has(i) && map[i] && !directions.includes(map[i]))
-            emit(map[i], pad.id);
+        if(system().single){map[6]="confirm";map[4]="back"}
+        if(!Array.from(down).some(i=>map[i]==="confirm"))confirmAt=0
+        for(const i of down){
+          if(!map[i]&&(i===6||i===7)&&(!previous.has(i)||now-jumpAt>250)){
+            jumpAt=now;window.dispatchEvent(new CustomEvent("xeeron:jump",{detail:i===6?-1:1}))
+          }
+          if(map[i]==="confirm"&&system().hold){
+            if(!previous.has(i))confirmAt=now+600
+            if(confirmAt&&now>=confirmAt){confirmAt=0;emit("confirm",pad.id)}
+          }else if(!previous.has(i)&&map[i]&&!directions.includes(map[i]))emit(map[i],pad.id)
+        }
         previousButtons.set(pad.index, down);
         const dir = down.has(p.buttonMap.up)
           ? "up"
@@ -254,7 +264,7 @@ export function useConsoleInput() {
                       p.invertY ?? false,
                     ),
                   );
-        repeat(dir, now, pad.id);
+        repeat(dir,now,pad.id,Array.from(down).some(i=>directions.includes(map[i]))?1:Math.min(1,Math.max(Math.abs(pad.axes[p.axisX]??0),Math.abs(pad.axes[p.axisY]??0))));
         repeatErase(down.has(p.buttonMap.erase), now, pad.id);
         if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
           const active = document.activeElement as HTMLElement;
@@ -319,7 +329,9 @@ export function useConsoleInput() {
       )[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (action) {
         e.preventDefault();
-        if (!e.repeat || directions.includes(action)) navBus.dispatch(action);
+        if(action==="confirm"&&system().hold){
+          if(!e.repeat){clearTimeout(keyTimer);keyTimer=window.setTimeout(()=>{if(target===document.activeElement)navBus.dispatch("confirm")},600)}
+        }else if (!e.repeat || directions.includes(action)) navBus.dispatch(action);
       }
     };
     const mouse = (event: PointerEvent) => {
@@ -327,7 +339,10 @@ export function useConsoleInput() {
       delete document.documentElement.dataset.padCursor;
       setSource("mouse");
     };
+    const releaseKey=()=>{clearTimeout(keyTimer)};
+    window.addEventListener("keyup",releaseKey);
     const blur = () => {
+      releaseKey();confirmAt=0;
       held = null;
 
     };
@@ -355,7 +370,7 @@ export function useConsoleInput() {
       clearTimeout(sleepTimer);
       unlisten.then((fn) => fn());
       window.removeEventListener("gamepaddisconnected", disconnect);
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key);releaseKey();window.removeEventListener("keyup",releaseKey);
       window.removeEventListener("pointerdown", mouse);
       window.removeEventListener("pointermove", mouse);
       window.removeEventListener("blur", blur);

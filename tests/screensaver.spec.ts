@@ -108,7 +108,7 @@ test("quick menu starts a rotating screensaver with single-press wake", async ({
   await page.keyboard.press("h");
   await page.getByRole("button", {name:"Lancer la veille"}).click();
   await expect(page.locator(".saver-6.phase-sleeping")).toBeVisible();
-  for (const scene of [7, 8, 0]) {
+  for (const scene of [7, 8, 9, 10, 11, 12, 13, 0]) {
     await page.clock.fastForward(300001);
     await expect(page.locator(`.screensaver.saver-${scene}`)).toBeVisible();
   }

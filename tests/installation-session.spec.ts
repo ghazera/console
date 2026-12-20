@@ -88,6 +88,7 @@ async function openConsole(page: Page, emulator: boolean | "melonds" | "wii" = f
               product: 0x0ce6,
               is_connected: true,
               name: "DualSense",
+              power: {state: "discharging", percent: 12},
             },
           ];
         if (cmd === "controller_devices") return w.hidDevices ?? [];
@@ -368,6 +369,12 @@ test("choix clavier, rappel, reprise et fermeture de la session émulée", async
   await expect(menu).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-gaming","false");
   await expect(page.locator('[data-nav-id="library-demo-0"]')).toBeFocused();
+  const saved = await page.evaluate(()=>JSON.parse(localStorage.getItem("xeeron.system.v2")!));
+  const book = saved.books["p-slyker"];
+  expect(book.history).toMatchObject([{id:"demo-0",seconds:12}]);
+  expect(book.unlocked["Premier pas"]).toBeGreaterThan(0);
+  expect(saved.news.some((item:{type:string})=>item.type==="battery")).toBe(true);
+  await expect(page.locator(".pads-indicator")).toContainText("12%");
 });
 
 test("la manette de J2 choisie seule occupe le premier port sans envoyer J1 au jeu",async({page})=>{
@@ -581,3 +588,43 @@ test("F2 ouvre les commandes de Netflix même si le client est installé",async(
   await expect(modal.getByRole("button",{name:/fenêtre Edge dédiée/})).toBeVisible();
   await page.keyboard.press("Escape");await expect(tile).toBeFocused();
 });
+
+test('Outils Windows du menu en jeu et du centre système',async({page})=>{
+ await openConsole(page)
+ await page.evaluate(()=>{
+  const w=window as any,ipc=w.__TAURI_INTERNALS__,call=ipc.invoke
+  w.operations=[]
+  ipc.invoke=async(cmd:string,args:any)=>{
+   if(cmd==='system_metrics')return {idle:40,total:100,memory:52}
+   if(cmd==='system_key'||cmd==='session_home'||cmd==='set_windows_startup'||cmd==='set_start_fullscreen'){w.operations.push([cmd,args]);return}
+   if(cmd==='desktop_options')return {startup:false,windows:true}
+   if(cmd==='save_copies')return [{name:'Avant une partie',path:'D:/Saves'}]
+   if(cmd==='update_center')return {version:2,current:2}
+   if(cmd==='detect_titles')return [{name:'Galaxie',path:'D:/Galaxie.exe',source:'Epic'}]
+   if(cmd==='storage_report')return {disks:[{name:'D',free:2147483648,size:8589934592}],games:[{id:'demo-0',bytes:536870912,path:'D:/Exemple',scope:'Dossier du programme'}]}
+   return call(cmd,args)
+  }
+  w.emit("session-menu","demo-0")
+ })
+ const modal=page.getByRole("dialog",{name:"Jeu en cours"})
+ await expect(modal).toContainText('RAM 52 %')
+ await modal.getByRole('button',{name:'Volume +',exact:true}).click()
+ await modal.getByRole('button',{name:'Accueil',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Menu du jeu'})).toBeVisible()
+ await page.evaluate(()=>(window as any).emit("session-menu",null))
+ await page.locator('.explore-link').click()
+ await page.locator('[data-nav-id="portal-system"]').click()
+ await page.getByRole('button',{name:/Mode salon/}).click()
+ await expect(page.getByRole('button',{name:/Mode salon/})).toContainText('Activé')
+ await page.getByRole('button',{name:/Centre de mises à jour/}).click()
+ await expect(page.locator('.atlas')).toContainText('À jour')
+ await expect(page.locator('.atlas')).toContainText('D:/Saves')
+ await expect(page.locator('.atlas')).toContainText('Galaxie')
+ await page.keyboard.press("Escape")
+ await page.locator('[data-nav-id="portal-storage"]').click()
+ await expect(page.locator('.atlas')).toContainText('2.0 Go libres')
+ await expect(page.locator('.atlas')).toContainText('512.0 Mo')
+ const operations=await page.evaluate(()=>(window as any).operations)
+ expect(operations[0]).toEqual(['system_key',{key:'up',id:'demo-0'}])
+ expect(operations.map((v:any)=>v[0])).toEqual(['system_key','session_home','set_start_fullscreen','set_windows_startup'])
+})

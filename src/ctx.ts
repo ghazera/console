@@ -1,7 +1,8 @@
 import type { EmulatorProfile, Game, Profile, Settings } from "./types";
 import type { PadKind } from "./useConsoleInput";
 
-export type Page = "home" | "library" | "add" | "settings" | "detail";
+export type ExtraPage="explore"|"me"|"activity"|"apps"|"collections"|"awards"|"inbox"|"style"|"storage"|"system"|"search"|"random";
+export type Page = ExtraPage | "home" | "library" | "add" | "settings" | "detail";
 
 export interface AppCtx {
   games: Game[];

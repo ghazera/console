@@ -1,3 +1,4 @@
+import {system} from "./journal";
 // Short synthesized cues, shared by pointer, keyboard and controller interactions.
 type Cue =
   | "saverEnter"
@@ -92,7 +93,7 @@ function play(cue: Cue) {
         start + duration,
       );
       envelope.gain.setValueAtTime(0, start);
-      envelope.gain.linearRampToValueAtTime(gain, start + 0.008);
+      envelope.gain.linearRampToValueAtTime(gain*((system().levels[cue]??100)/100), start + 0.008);
       envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
       oscillator.connect(envelope).connect(master!);
       oscillator.onended = () => {

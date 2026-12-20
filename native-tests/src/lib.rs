@@ -496,3 +496,28 @@ mod kodi_twitch;
 #[cfg(test)]
 #[path = "../../src-tauri/src/media_navigation.rs"]
 mod media_navigation;
+
+#[path = "../../src-tauri/src/storage_files.rs"]
+pub mod storage_files;
+
+#[test]
+fn game_storage_snapshot_roundtrip_is_non_destructive() {
+    use storage_files::{copy_tree, size};
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("Jeu");
+    let backup = temp.path().join("Copie");
+    let restore = temp.path().join("Restauration");
+    std::fs::create_dir_all(source.join("slot")).unwrap();
+    std::fs::write(source.join("slot/été.sav"), b"start").unwrap();
+    std::fs::write(source.join("settings"), b"1").unwrap();
+    assert_eq!(size(&source), Some(6));
+    assert!(copy_tree(&source, &source.join("child")).is_err());
+    copy_tree(&source, &backup).unwrap();
+    std::fs::write(source.join("slot/été.sav"), b"later").unwrap();
+    assert!(copy_tree(&source, &backup).is_err());
+    assert!(copy_tree(&backup, &source).is_err());
+    copy_tree(&backup, &restore).unwrap();
+    assert_eq!(std::fs::read(restore.join("slot/été.sav")).unwrap(), b"start");
+    assert_eq!(std::fs::read(source.join("slot/été.sav")).unwrap(), b"later");
+    assert_eq!(size(&restore), Some(6));
+}

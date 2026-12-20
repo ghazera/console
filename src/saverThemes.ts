@@ -9,4 +9,9 @@ export const saverThemes = [
   { name: "Lac du soir", description: "Un dernier rayon sur les sommets et les eaux calmes" },
   { name: "Anneaux", description: "Une géante bleue et ses lunes dans un ciel étoilé" },
   { name: "Néon", description: "Une ville rétro sous un soleil de synthèse" },
+  {name:"Pluie sur la vitre",description:"Reflets de la ville à travers les gouttes"},
+  {name:"Aquarium",description:"Un banc corail dans la lumière turquoise"},
+  {name:"Voyage spatial",description:"Au-delà du halo d’une planète"},
+  {name:"Forêt nocturne",description:"Les lucioles du sous-bois"},
+  {name:"Cheminée",description:"Braises et étincelles dans l’âtre"},
 ];

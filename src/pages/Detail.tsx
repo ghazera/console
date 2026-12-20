@@ -1,3 +1,4 @@
+import {book} from "../journal";
 import { GameInputSettings } from "../components/GameInputSettings";
 import { Trailer } from "../components/Trailer";
 import { lazy, Suspense, useState } from "react";
@@ -30,6 +31,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
   const [busy, setBusy] = useState(false);
   const [checking,setChecking]=useState(false),[editEmulator,setEditEmulator]=useState(false);
   const emulator=ctx.emulators.find(e=>e.id===game?.emulator);
+  const limited=book(ctx.currentProfile?.id).restricted||ctx.currentProfile?.id==="guest";
   const favorite = async () => {
     if (!game || busy) return;
     setBusy(true);
@@ -51,7 +53,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
           ctx.backFromDetail();
           return true;
         }
-        if (a === "menu") {
+        if (!limited&&a === "menu") {
           setOptions(true);
           return true;
         }
@@ -126,7 +128,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 </button>
                 <button
                   className="icon-btn"
-                  data-nav-id="game-options"
+                  disabled={limited} data-nav-id="game-options"
                   title="Options du jeu"
                   aria-label="Options du jeu"
                   onClick={() => setOptions(true)}

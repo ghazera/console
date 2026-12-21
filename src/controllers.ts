@@ -19,7 +19,7 @@ export interface ControllerConfig {
   axisY: number;
   scrollAxis: number;
   vibration: boolean;
-  rumbleDriver: "auto" | "gamepad";
+  rumbleDriver: "auto" | "gamepad" | "bluetooth";
   rumbleStrength: number;
   rumbleDuration: number;
   navigationHaptics: number;
@@ -85,7 +85,7 @@ function restored(player: number | string): ControllerConfig {
   if (!saved || typeof saved !== "object") return base;
   for (const k of ["profile", "color"] as const)
     if (typeof saved[k] === "string") base[k] = saved[k];
-  if (saved.rumbleDriver === "gamepad") base.rumbleDriver = "gamepad";
+  if (saved.rumbleDriver === "gamepad" || saved.rumbleDriver === "bluetooth") base.rumbleDriver = saved.rumbleDriver;
   if (!/^#[0-9a-f]{6}$/i.test(base.color)) base.color = "#b9ee64";
   for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation", "virtualXbox"] as const)
     if (typeof saved[k] === "boolean") base[k] = saved[k];

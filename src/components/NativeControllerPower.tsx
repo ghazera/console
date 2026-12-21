@@ -1,3 +1,4 @@
+import { useNativeDevices } from "../nativeControllers";
 import { useEffect, useState } from "react";
 import { toast } from "../toast";
 import { api, isTauri } from "../api";
@@ -9,6 +10,7 @@ export function NativeControllerPower({
 }: {
   controller?: Controller;
 }) {
+  const {devices} = useNativeDevices();
   const [desktop, setDesktop] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [pads, setPads] = useState<NativeGamepad[]>([]),
@@ -43,6 +45,19 @@ export function NativeControllerPower({
       clearInterval(timer);
     };
   }, []);
+  // Only fold a HID sample into a Windows card when both identities
+  // are unique. Otherwise keep the manually associated player's reading.
+  const powers = new Map<number, NativeGamepad["power"]>();
+  let selectedPower = devices.find(d => d.path === controller?.nativePath)?.power;
+  for (const device of devices) {
+    if (!device.power) continue;
+    const matches = (p: {vendor?: number|null; product?: number|null}) =>
+      p.vendor === device.vendor && p.product === device.product;
+    const sources = pads.filter(matches);
+    if (sources.length !== 1 || devices.filter(matches).length !== 1) continue;
+    powers.set(sources[0].id, device.power);
+    if (device.path === controller?.nativePath) selectedPower = undefined;
+  }
   return (
     <div className="native-power">
       {isTauri && controller && (
@@ -112,6 +127,7 @@ export function NativeControllerPower({
         </section>
       )}
       <h3>Batterie des manettes</h3>
+      {selectedPower && <p>Batterie de J{controller?.player} · Bluetooth · {selectedPower.state === "charged" ? 100 : selectedPower.percent} %</p>}
       {!isTauri ? (
         <p>
           Le navigateur ne fournit pas la batterie des manettes. Ouvrez
@@ -124,11 +140,11 @@ export function NativeControllerPower({
         </p>
       ) : (
         <>
-          {!pads.length && <p>Aucune manette détectée par l’application PC.</p>}
+          {!pads.length && !selectedPower && <p>Aucune manette détectée par l’application PC.</p>}
           <div className="power-cards">
             {pads.map((p) => {
-              const state = p.power?.state ?? "unknown",
-                raw = p.power?.percent;
+              const power = powers.get(p.id) ?? p.power;
+              const state = power?.state ?? "unknown", raw = power?.percent;
               const percent =
                 (state === "charging" || state === "discharging") &&
                 typeof raw === "number" &&
@@ -164,10 +180,8 @@ export function NativeControllerPower({
             })}
           </div>
           <p className="muted">
-            Liste fournie par le système, actualisée toutes les 5 secondes. Les
-            niveaux dépendent du pilote. Si des noms sont identiques, débranchez
-            une manette pour l’identifier ; aucune association automatique avec
-            les joueurs n’est supposée.
+            Mesures Windows et Bluetooth actualisées toutes les 5 secondes.
+            Si deux modèles sont identiques, vérifiez la connexion matérielle de chaque joueur.
           </p>
         </>
       )}

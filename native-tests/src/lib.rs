@@ -151,12 +151,17 @@ fn ds4_uses_long_bluetooth_rumble_only_for_the_declared_output() {
 
 #[test]
 fn dualshock_bluetooth_has_transport_header_crc_and_isolated_motor_flags() {
+    let request = led_report::ds4_stream_request();
+    assert_eq!(request.len(), 78);
+    assert_eq!(&request[..2], &[0x11, 0xc4]);
+    assert!(request[2..74].iter().all(|v| *v == 0));
+    assert_eq!(u32::from_le_bytes(request[74..].try_into().unwrap()), 0x53c757df);
     for pid in [0x05c4,0x09cc] {
         let b=led_report::light_report(pid,true,[12,34,56]).unwrap();
-        assert_eq!(b.len(),78);assert_eq!(&b[..4],&[0x11,0xc0,0,2]);
+        assert_eq!(b.len(),78);assert_eq!(&b[..4],&[0x11,0xc4,0,2]);
         assert_eq!(&b[8..11],&[12,34,56]);assert_eq!(&b[6..8],&[0,0]);
         // Golden CRC independently generated with Python zlib (HIDP 0xa2 prefix).
-        assert_eq!(u32::from_le_bytes(b[74..78].try_into().unwrap()),0x4dc4866d);
+        assert_eq!(u32::from_le_bytes(b[74..78].try_into().unwrap()),0x2417fad7);
         let motor=led_report::rumble_report(pid,true,128,64,0).unwrap();
         assert_eq!(motor[3],1);assert_eq!(&motor[6..8],&[64,128]);
         assert_eq!(&motor[8..11],&[0,0,0]);

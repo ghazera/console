@@ -15,7 +15,7 @@ export interface AppCtx {
   padKind: PadKind;
   page: Page;
   detailId: string | null;
-  setPage: (p: Page) => void;
+  setPage: (p: Page, source?: "steam") => void;
   returnToGame: (id:string)=>void;
   focusGame: string | null;
   clearFocusGame: ()=>void;

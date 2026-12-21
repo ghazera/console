@@ -63,6 +63,10 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
     state.pads.find((p) => p.index === selected && p.connected) ??
     state.pads.find((p) => p.connected && p.index===state.host) ??
     state.pads.find((p) => p.connected);
+  const wirelessDS4 = devices.some(d => d.path === c?.ledPath && d.transport === "Bluetooth"
+    && d.vendor === 0x054c && [0x05c4, 0x09cc].includes(d.product));
+  const usbOnly = devices.filter(d => d.transport === "USB" && (d.vendor === 0x2dc8 || is8BitDo(d.name)))
+    .filter(d => !state.pads.some(p => p.connected && (p.nativePath === d.path || is8BitDo(p.name) || /xbox|xinput/i.test(p.name))));
   const transfer=(index:number)=>{
     const target = state.pads.find(p => p.connected && p.index === index);
     if (!target || !controllers.host(index)) {
@@ -180,6 +184,8 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           Hôte déconnecté : appuyez sur Start ou Options pour reprendre les menus.
         </p>
       )}
+      {usbOnly.length > 0 && <p role="status">8BitDo détectée en USB · Appuyez sur une touche.
+        Si aucune entrée ne répond, essayez le mode XInput de votre modèle puis rebranchez la manette.</p>}
       {!c && <div className="pair-welcome" data-art="pad">
         <StudioArt kind="pad"/>
         <strong>Connectez une manette</strong>
@@ -193,7 +199,9 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             ["Confirmer", "A / Croix", "Entrée"],
             ["Retour", "B / Rond", "Échap"],
             ["Changer d’onglet", "LB / L1 · RB / R1", "Q / E"],
-            ["Menu rapide", "Start / Options", "H / F1"],
+            ["Explorer / Mon profil", "LT / L2 · RT / R2", "H → Menu rapide"],
+            ["Saut dans la bibliothèque", "LT / L2 · RT / R2", "—"],
+            ["Menu rapide", "PS / Guide · Start / Options", "H / F1"],
             ["Options du jeu", "Y / Triangle", "F2"],
             ["Effacer une lettre", "X / Carré", "Retour arrière"],
             ["Faire défiler", "Stick droit", "Molette"],
@@ -503,10 +511,12 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                   <h3>Vibrations</h3>
                   {(live.rumble || c.ledRumble || motorSource(c) !== undefined) ? (
                     <>
-                      {live.rumble && c.ledRumble && (
+                      {(live.rumble || wirelessDS4) && c.ledRumble && (
                         <SettingChoice label="Sortie de vibration des menus" value={c.config.rumbleDriver}
-                          options={[{ value: "auto", label: "HID en priorité" }, { value: "gamepad", label: "Gamepad en priorité" }]}
-                          note="Si le test se termine sans vibration, essayez l’autre sortie."
+                          options={[{ value: "auto", label: "HID en priorité" },
+                            ...(wirelessDS4 ? [{value: "bluetooth" as const, label: "Bluetooth · compatibilité"}] : []),
+                            ...(live.rumble ? [{ value: "gamepad" as const, label: "Gamepad en priorité" }] : [])]}
+                          note={wirelessDS4 ? "Si la DualShock reste silencieuse, essayez Bluetooth · compatibilité puis relancez le test." : "Si le test se termine sans vibration, essayez l’autre sortie."}
                           onChange={rumbleDriver => update({ rumbleDriver })} />
                       )}
                       {range("Retour haptique des menus", "navigationHaptics", 0, 50, 5, " %")}

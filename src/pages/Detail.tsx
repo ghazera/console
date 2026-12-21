@@ -82,12 +82,12 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
           <CinematicArt src={panorama(game)} title={game.title} />
           <button
             className="back-button text-button"
-            data-nav-id="detail-back"
+            data-nav-id="detail-back" data-down="detail-play"
             onClick={ctx.backFromDetail}
           >
             <IconBack /> Retour à vos jeux
           </button>
-          <div className="detail-inner" data-scroll>
+          <div className="detail-inner">
             <div className="detail-poster" data-game-cover={game.id}>
               <Artwork
                 src={
@@ -127,7 +127,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
               <div className="detail-actions">
                 <button
                   className="btn-play"
-                  data-nav-id="detail-play"
+                  data-nav-id="detail-play" data-up="detail-back"
                   data-nav-initial
                   onClick={() => launchGame(game, ctx)}
                 >
@@ -141,7 +141,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
 
                 <button
                   className={`btn secondary ${game.favorite ? "favorite-on" : ""}`}
-                  aria-pressed={game.favorite}
+                  data-up="detail-back" aria-pressed={game.favorite}
                   onClick={favorite}
                 >
                   {game.favorite ? (
@@ -154,7 +154,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="icon-btn"
                   disabled={limited}
-                  data-nav-id="game-options"
+                  data-nav-id="game-options" data-up="detail-back"
                   title="Options du jeu"
                   aria-label="Options du jeu"
                   onClick={() => setOptions(true)}

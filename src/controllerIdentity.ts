@@ -1,6 +1,6 @@
 export function hardwareIds(name: string) {
   const ids =
-    name.match(/vendor:\s*([\da-f]{4})\s+product:\s*([\da-f]{4})\b/i) ??
+    name.match(/vendor:\s*([\da-f]{4})[,\s]+product:\s*([\da-f]{4})\b/i) ??
     name.match(/\bvid_([\da-f]{4})&pid_([\da-f]{4})\b/i) ??
     name.match(/^(?:0x)?([\da-f]{4})-(?:0x)?([\da-f]{4})-/i);
   return ids

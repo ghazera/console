@@ -375,6 +375,8 @@ test("choix clavier, rappel, reprise et fermeture de la session émulée", async
   expect(await page.evaluate(()=>(window as any).sessionCommand)).toBe("resume_session");
   await recall();
   await page.keyboard.press("ArrowDown");
+  await expect(menu.locator(".toolbar-x :focus")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("button",{name:"Fermer le jeu"})).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(menu).toHaveCount(0);
@@ -653,3 +655,44 @@ test('Outils Windows du menu en jeu et du centre système',async({page})=>{
  expect(operations[0]).toEqual(['system_key',{key:'up',id:'demo-0'}])
  expect(operations.map((v:any)=>v[0])).toEqual(['system_key','session_home','set_start_fullscreen','set_windows_startup'])
 })
+
+test("Guide, accueil, reprise à la manette et accès Steam unique", async ({page}) => {
+  await openConsole(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+  await page.evaluate(() => {
+    const w=window as any, ipc=w.__TAURI_INTERNALS__, call=ipc.invoke;
+    ipc.invoke=async(cmd:string,args:any) => {
+      if(cmd==="detect_titles") return [{name:"Exemple Steam",source:"Steam",path:"steam://rungameid/748"}];
+      if(cmd==="scan_steam") return [{name:"Exemple Steam",path:"steam://rungameid/748"}];
+      if(cmd==="save_copies") return [];
+      return call(cmd,args);
+    };
+    w.emit("console-guide");
+    w.emit("console-guide");
+  });
+  const quick=page.getByRole("dialog",{name:"Menu rapide"});
+  await expect(quick).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(quick).toHaveCount(0);
+  await page.locator('.explore-link').click();
+  await page.locator('[data-nav-id="portal-system"]').click();
+  await expect(page.locator('.atlas')).not.toContainText('Exemple Steam');
+  await page.getByRole('button',{name:/Jeux Steam installés/}).click();
+  await expect(page.getByRole('heading',{name:'Jeux Steam installés'})).toBeVisible();
+  await expect(page.getByText('Exemple Steam').first()).toBeVisible();
+  await page.evaluate(() => {
+    const w=window as any;
+    w.running=['demo-0'];
+    w.emit("session-menu","demo-0");
+  });
+  const menu=page.getByRole("dialog",{name:"Jeu en cours"});
+  await expect(menu.getByRole("button",{name:"Reprendre le jeu"})).toBeFocused();
+  await menu.getByRole('button',{name:'Accueil',exact:true}).click();
+  await expect(page.locator('.resume-x').getByText("Retourner au jeu")).toBeVisible();
+  await page.keyboard.press("F1");
+  await expect(quick.getByRole("button",{name:"Retourner au jeu"})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as any).sessionCommand)).toBe("resume_session");
+  await expect(quick).toHaveCount(0);
+});

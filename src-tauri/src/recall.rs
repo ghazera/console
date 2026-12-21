@@ -455,7 +455,7 @@ pub mod desktop {
             let mut rescan = Instant::now();
             let mut registered = false;
             let mut tracked_media = 0;
-            let mut sony = None;
+            let sony = crate::sony_guide::listen();
             let mut guide_edge = crate::guide::ButtonEdge::default();
             let mut key_edge = crate::guide::ButtonEdge::default();
             let mut gate = crate::guide::ShortcutGate::default();
@@ -463,7 +463,7 @@ pub mod desktop {
             let mut release_after_wake = false;
             loop {
                 let request =
-                    rx.recv_timeout(Duration::from_millis(if sony.is_some() { 24 } else { 80 }));
+                    rx.recv_timeout(Duration::from_millis(24));
                 let active = launcher
                     .running()
                     .ok()
@@ -497,7 +497,6 @@ pub mod desktop {
                                 u32::from(VK_HOME),
                             ) != 0
                         };
-                    sony = listening.then(crate::sony_guide::listen);
                     guide_edge = Default::default();
                     key_edge = Default::default();
                     gate = Default::default();
@@ -531,15 +530,11 @@ pub mod desktop {
                     };
                 }
                 let now = Instant::now();
-                if listening && now >= rescan {
+                if now >= rescan {
                     xbox_slots = crate::xinput::slots();
                     rescan = now + Duration::from_secs(2);
                 }
-                let (shoulders, guide) = if listening {
-                    crate::xinput::recall_buttons(&xbox_slots)
-                } else {
-                    (false, false)
-                };
+                let (shoulders, guide) = crate::xinput::recall_buttons(&xbox_slots);
                 let held = listening && (PAD_HELD.load(Ordering::Relaxed) || shoulders);
                 release_after_wake &= held;
                 let chord_pressed = chord.update(held && !release_after_wake, now);
@@ -556,19 +551,16 @@ pub mod desktop {
                 let key_pressed = key_edge.pressed(keyboard);
                 let xinput_pressed = guide_edge.pressed(guide);
                 let gilrs_pressed = GUIDE_PRESSED.swap(false, Ordering::AcqRel);
-                let sony_pressed = sony
-                    .as_ref()
-                    .is_some_and(|s| s.swap(false, Ordering::AcqRel));
-                let toggle = listening
-                    && gate.accept(
-                        key_pressed
-                            || (registered && hotkey)
-                            || xinput_pressed
-                            || gilrs_pressed
-                            || sony_pressed
-                            || chord_pressed,
-                        now,
-                    );
+                let sony_pressed = sony.swap(false, Ordering::AcqRel);
+                let toggle = gate.accept(
+                    key_pressed
+                        || (registered && hotkey)
+                        || xinput_pressed
+                        || gilrs_pressed
+                        || sony_pressed
+                        || chord_pressed,
+                    now,
+                );
                 let mut dispatch = |Request(action, reply): Request| {
                     let result = active
                         .as_deref()
@@ -588,8 +580,11 @@ pub mod desktop {
                 if toggle {
                     if media != 0 {
                         crate::streaming::request_return(media);
-                    } else {
+                    } else if active.is_some() {
                         dispatch(Request(Action::Toggle, None));
+                    } else if app.get_webview_window("main").is_some_and(|w|
+                        w.hwnd().is_ok_and(|h| h.0 == unsafe { GetForegroundWindow() })) {
+                        let _ = app.emit("console-guide", ());
                     }
                 }
             }

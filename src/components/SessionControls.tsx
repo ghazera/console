@@ -100,7 +100,14 @@ export function SessionControls({ ctx }: { ctx: AppCtx }) {
 }
 function Recalled({recalled,closing,ctx}:{recalled:string,closing:Closing|null,ctx:AppCtx}){
   const [home,setHome]=useState(false)
-  if(home)return <div data-global-nav><button className="resume-x btn accent" onClick={()=>setHome(false)}>Menu du jeu</button></div>
+  if (home) return (
+    <div data-global-nav className="resume-x">
+      <button className="btn accent" onClick={() => void invoke("resume_session", {id: recalled}).catch(e => toast.error(String(e)))}>
+        <IconGamepad /> Retourner au jeu
+      </button>
+      <button className="btn secondary" onClick={() => setHome(false)}>Menu du jeu</button>
+    </div>
+  );
   return (
     <SessionMenu
       key={recalled} home={()=>{void invoke("session_home").then(()=>{ctx.goHome();setHome(true)}).catch(e=>toast.error(String(e)))}}
@@ -145,6 +152,10 @@ function SessionMenu({home,
   return (
     <Modal title="Jeu en cours" className="session-modal" priority={50}>
       <p className="session-title">{title}</p>
+      <button className="btn accent resume-primary" data-nav-initial disabled={busy}
+        onClick={() => void act("resume_session")}>
+        <IconGamepad /> Reprendre le jeu
+      </button>
       {!closing&&<PerformancePanel id={id} home={home}/>}
       {!closing && <SessionSeats id={id}/>}
       {closing && (
@@ -157,13 +168,6 @@ function SessionMenu({home,
         </p>
       )}
       <div className="session-devices">
-        <button
-          data-nav-initial
-          disabled={busy}
-          onClick={() => void act("resume_session")}
-        >
-          Reprendre le jeu
-        </button>
         {!closing && (
           <button
             disabled={busy}

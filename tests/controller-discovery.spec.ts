@@ -40,7 +40,9 @@ async function setup(page: Page, names: string[], count: number) {
               profiles: [{ id: "p", name: "Joueur", avatar: 0 }],
               settings: {},
             };
-          if (cmd === "get_running" || cmd === "get_native_gamepads") return [];
+          if (cmd === "get_running") return [];
+          if (cmd === "get_native_gamepads") return w.usb ?? [];
+          if (cmd === "rumble_controller") w.pulse = args;
           if (cmd === "controller_devices") {
             w.scans++;
             return w.devices;
@@ -341,4 +343,35 @@ test("une 8BitDo en J2 navigue dans sa fiche et reprend les menus après déconn
   await expect(page.getByText("Hôte déconnecté :")).toHaveCount(0);
   await press(page, 1, 9);
   await expect(page.locator(".quick-links")).toBeVisible();
+});
+
+test("DualShock Bluetooth et 8BitDo USB native sans doublon", async ({page}) => {
+  await page.addInitScript(() => {
+    (window as any).usb = [
+      {id: 14, name: "8BitDo Pro 2", vendor: 0x2dc8, product: 0x6006, is_connected:true, power:{state:"wired"}},
+      {id: 15, name: "Wireless Controller", vendor: 0x054c, product: 0x09cc, is_connected:true, power:{state:"unknown"}},
+    ];
+  });
+  await startPair(page, [id], 1);
+  await page.evaluate(() => {
+    (window as any).devices[0].power = {state:"discharging",percent:65};
+    window.dispatchEvent(new Event('focus'));
+  });
+  const pads = page.locator('.pads-indicator');
+  await expect(pads).toContainText('65%');
+  await expect(pads).toContainText('USB');
+  await expect(pads).not.toContainText('+1');
+  await page.evaluate(() => {
+    const web=(window as any).pads;
+    web.push({...web[0], index:1, id:'8BitDo (Vendor: 2dc8 Product: 6006)'});
+  });
+  await page.getByRole('button',{name:'Réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Manettes & navigation',exact:true}).click();
+  await expect(page.locator('[data-nav-id="controller-1048590"]')).toContainText("8BitDo");
+  await page.getByRole('button',{name:'Matériel',exact:true}).click();
+  await page.getByRole('button',{name:/Sortie de vibration des menus/}).click();
+  await page.getByRole('button',{name:'Bluetooth · compatibilité',exact:true}).click();
+  await page.getByRole('button',{name:'Appliquer',exact:true}).click();
+  await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pulse)).toMatchObject({alternate:true,path:"hid0"});
 });

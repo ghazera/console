@@ -72,6 +72,7 @@ function show(next: Scene | null, duration?: number) {
   publish();
   if (duration) timer = setTimeout(() => show(null), duration);
 }
+export function sessionRecalled() { return recalled !== null; }
 export function gameOwnsController() {
   return document.documentElement.dataset.externalMedia==="true" || pending.size > 0 || (!recalled && (waitingForSession || document.documentElement.dataset.gaming === "true"));
 }

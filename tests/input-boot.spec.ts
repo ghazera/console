@@ -184,7 +184,7 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
   ]) {
     await tabTo(page, section);
     await page.keyboard.press("Enter");
-    await expect(page.locator(".settings-panel h2")).toHaveText(section);
+    await expect(page.locator(".settings-section-heading > h2")).toHaveText(section);
   }
   await tabTo(page, "Émulateurs");
   await page.keyboard.press("Enter");

@@ -12,6 +12,51 @@ pub(crate) fn sony_guide(product: u16, packet: &[u8]) -> Option<bool> {
     Some(packet[offset] & 1 != 0)
 }
 
+/// DualShock 4 enhanced Bluetooth report: two transport bytes, then
+/// the common state block. The short/padded 0x01 report has no charge data.
+pub fn ds4_power(product: u16, packet: &[u8]) -> Option<crate::models::GamepadPower> {
+    use crate::models::GamepadPower::*;
+    if !matches!(product, 0x05c4 | 0x09cc)
+        || packet.len() < 78
+        || !matches!(packet[0], 0x11..=0x19)
+        || packet[1] & 0x80 == 0
+    {
+        return None;
+    }
+    let status = packet[32];
+    let level = status & 15;
+    match (status & 16 != 0, level) {
+        (true, 11) => Some(Charged),
+        (true, 0..=10) => Some(Charging((level * 10 + 5).min(100))),
+        (false, 0..=10) => Some(Discharging((level * 10 + 5).min(100))),
+        _ => None,
+    }
+}
+
+#[test]
+fn ds4_power_requires_a_full_wireless_packet() {
+    use crate::models::GamepadPower::*;
+    let mut packet = [0; 78];
+    packet[0] = 0x11;
+    packet[1] = 0x80;
+    for (status, expected) in [
+        (0, Some(Discharging(5))),
+        (8, Some(Discharging(85))),
+        (10, Some(Discharging(100))),
+        (0x15, Some(Charging(55))),
+        (0x1b, Some(Charged)),
+        (0x1f, None),
+    ] {
+        packet[32] = status;
+        assert_eq!(ds4_power(0x09cc, &packet), expected);
+    }
+    assert!(ds4_power(0x05c4, &packet[..33]).is_none());
+    packet[32] = 7;
+    assert!(ds4_power(0x0ce6, &packet).is_none());
+    packet[0] = 1;
+    assert!(ds4_power(0x05c4, &packet).is_none());
+}
+
 /// A newly opened device may already have the button held.
 #[derive(Default)]
 pub struct ButtonEdge(Option<bool>);

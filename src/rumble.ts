@@ -33,8 +33,9 @@ async function send(device: Controller, pulse: Pulse): Promise<Result> {
     if (!current()) return interrupted;
     try {
       if (route === "hid" && isTauri && path && device.ledRumble) {
-        await api.rumbleController(path, pulse);
-        return current() ? { status: "complete", output: "HID Sony" } : interrupted;
+        const alternate = device.config.rumbleDriver === "bluetooth";
+        await api.rumbleController(path, pulse, alternate);
+        return current() ? { status: "complete", output: alternate ? "HID Bluetooth" : "HID Sony" } : interrupted;
       }
       if (route === "gamepad") {
         const motor = browserMotor(currentPad());

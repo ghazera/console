@@ -73,8 +73,16 @@ fn ds4_report(product:u16, bluetooth:bool) -> Result<Vec<u8>,String> {
     if !matches!(product,0x05c4|0x09cc) {return Err("Sortie DualShock 4 non disponible sur ce modèle.".into());}
     let mut b=vec![0; if bluetooth {78} else {32}];
     b[0]=if bluetooth {0x11} else {0x05};
-    if bluetooth {b[1]=0xc0;}
+    // HID + CRC + 4 ms report interval, matching SDL HIDAPI.
+    if bluetooth {b[1]=0xc4;}
     Ok(b)
+}
+// Ask for the full input stream without changing either motors or lightbar.
+pub fn ds4_stream_request() -> Vec<u8> {
+    let mut packet = vec![0; 78];
+    packet[..2].copy_from_slice(&[0x11, 0xc4]);
+    seal_bluetooth(&mut packet);
+    packet
 }
 pub fn rumble_report(product:u16, bluetooth:bool, strong:u8, weak:u8, sequence:u8) -> Result<Vec<u8>,String> {
     if matches!(product, 0x0ce6 | 0x0df2) {

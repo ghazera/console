@@ -8,16 +8,15 @@ pub struct LedDevice {
 }
 
 #[cfg(windows)]
-fn bluetooth(d: &hidapi::DeviceInfo) -> bool {
+pub(crate) fn bluetooth(d: &hidapi::DeviceInfo) -> bool {
     matches!(d.bus_type(), hidapi::BusType::Bluetooth)
+        || (matches!(d.bus_type(), hidapi::BusType::Unknown)
+            && d.path().to_string_lossy().to_ascii_lowercase().contains("00001124-0000-1000-8000-00805f9b34fb"))
 }
 #[cfg(windows)]
 pub(crate) fn supported(d: &hidapi::DeviceInfo) -> bool {
     d.vendor_id() == 0x054c
-        && matches!(
-            d.bus_type(),
-            hidapi::BusType::Usb | hidapi::BusType::Bluetooth
-        )
+        && (bluetooth(d) || matches!(d.bus_type(), hidapi::BusType::Usb))
         && d.usage_page() == 1
         && d.usage() == 5
         && crate::led_report::supports(d.product_id(), bluetooth(d))
@@ -35,13 +34,13 @@ fn open(path: &str) -> Result<(hidapi::HidDevice, u16, bool), String> {
     Ok((device, d.product_id(), bluetooth(d)))
 }
 #[cfg(windows)]
-fn write(device: &hidapi::HidDevice, report: &[u8], bluetooth: bool) -> Result<(), String> {
+fn write(device: &hidapi::HidDevice, report: &[u8], control_first: bool) -> Result<(), String> {
     let interrupt = || {
         let size = device.write(report).map_err(|e| e.to_string())?;
         crate::led_report::check_write_count(report.len(), size)
     };
     // Some Windows BT stacks require SET_REPORT on the control channel.
-    if bluetooth {
+    if control_first {
         if let Err(control) = device.send_output_report(report) {
             interrupt().map_err(|e| {
                 format!("Échec HID Bluetooth (contrôle : {control}, écriture : {e})")
@@ -51,7 +50,7 @@ fn write(device: &hidapi::HidDevice, report: &[u8], bluetooth: bool) -> Result<(
     } else {
         interrupt().or_else(|interrupt_error| {
             device.send_output_report(report).map_err(|control| {
-                format!("Échec HID USB (écriture : {interrupt_error}, contrôle : {control})")
+                format!("Échec HID (écriture : {interrupt_error}, contrôle : {control})")
             })
         })
     }
@@ -62,6 +61,20 @@ fn next_sequence() -> u8 {
     use std::sync::atomic::{AtomicU8, Ordering};
     static NEXT: AtomicU8 = AtomicU8::new(0);
     NEXT.fetch_add(1, Ordering::Relaxed) & 15
+}
+
+#[cfg(windows)]
+pub(crate) fn enhance_ds4(device: &hidapi::HidDevice) {
+    // Ask for calibration before reading enhanced wireless state. Some
+    // revisions only enter enhanced mode after the Bluetooth feature.
+    // SDL also switches to enhanced reports through a no-effect output.
+    let _ = device.write(&crate::led_report::ds4_stream_request());
+    for id in [0x02, 0x05] {
+        let mut calibration = [0; 41];
+        calibration[0] = id;
+        let size = if id == 2 { 37 } else { 41 };
+        let _ = device.get_feature_report(&mut calibration[..size]);
+    }
 }
 
 #[cfg(windows)]
@@ -77,11 +90,8 @@ impl SonyOutput {
     fn open(path: &str) -> Result<Self, String> {
         let (device, product, bluetooth) = open(path)?;
         let ds4_bt = bluetooth && matches!(product, 0x05c4 | 0x09cc);
-        if ds4_bt {
-            // Request calibration to switch out of basic Bluetooth mode.
-            let mut calibration = [0; 37];
-            calibration[0] = 0x02;
-            let _ = device.get_feature_report(&mut calibration);
+        if ds4_bt && crate::sony_guide::power(path).is_none() {
+            enhance_ds4(&device);
         }
         let mut descriptor = [0; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
         let long_report = ds4_bt && device.get_report_descriptor(&mut descriptor)
@@ -90,15 +100,21 @@ impl SonyOutput {
     }
 
     fn send(&mut self, strong: u8, weak: u8) -> Result<(), String> {
+        self.pulse(strong, weak, false)
+    }
+
+    fn pulse(&mut self, strong: u8, weak: u8, alternate: bool) -> Result<(), String> {
         let packet = crate::led_report::rumble_report(
             self.product, self.bluetooth, strong, weak, next_sequence(),
         )?;
-        // A declared 0x15 output can accept writes without driving the motors.
-        // Prefer Sony's standard 0x11 on the BT control channel.
-        let result = write(&self.device, &packet, self.bluetooth);
+        // A successful HidD_SetOutputReport does not prove that the motors
+        // moved. Compatibility mode sends the same standard 0x11 packet
+        // via interrupt (SDL HIDAPI), including the matching stop packet.
+        let interrupt = alternate && self.bluetooth && matches!(self.product, 0x05c4 | 0x09cc);
+        let result = write(&self.device, &packet, self.bluetooth && !interrupt);
         if result.is_err() && self.long_report {
             let long = crate::led_report::ds4_long_rumble(strong, weak);
-            return write(&self.device, &long, true);
+            return write(&self.device, &long, !interrupt);
         }
         result
     }
@@ -165,6 +181,7 @@ pub struct ControllerDevice {
     #[serde(skip)]
     release: u16,
     transport: &'static str,
+    power: Option<crate::models::GamepadPower>,
     led: bool,
     rumble: bool,
 }
@@ -195,8 +212,9 @@ fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
             vendor: d.vendor_id(),
             product: d.product_id(),
             release: d.release_number(),
+            power: crate::sony_guide::power(&d.path().to_string_lossy()),
             transport: match d.bus_type() {
-                hidapi::BusType::Bluetooth => "Bluetooth",
+                _ if bluetooth(d) => "Bluetooth",
                 hidapi::BusType::Usb => "USB",
                 _ => "Inconnu",
             },
@@ -304,6 +322,7 @@ pub async fn rumble_controller(
     strong: u8,
     weak: u8,
     duration: u64,
+    alternate: Option<bool>,
 ) -> Result<(), String> {
     if !(1..=1000).contains(&duration) {
         return Err("Durée de vibration hors limites (1–1000 ms).".into());
@@ -320,21 +339,22 @@ pub async fn rumble_controller(
             }
             let result = (|| {
                 let mut output = SonyOutput::open(&path)?;
+                let alternate = alternate.unwrap_or(false);
                 // Short, low-amplitude menu pulses may not overcome motor inertia.
                 // Spin up briefly, then honour the requested level. Never energise
                 // a disabled channel. Game feedback bypasses this menu envelope.
                 let boost = |v: u8| if v == 0 { 0 } else { v.max(105) };
                 let attack = duration.min(32);
                 let started = (|| -> Result<(), String> {
-                    output.send(boost(strong), boost(weak))?;
+                    output.pulse(boost(strong), boost(weak), alternate)?;
                     std::thread::sleep(std::time::Duration::from_millis(attack));
                     if duration > attack {
-                        output.send(strong, weak)?;
+                        output.pulse(strong, weak, alternate)?;
                         std::thread::sleep(std::time::Duration::from_millis(duration - attack));
                     }
                     Ok(())
                 })();
-                let stopped = output.send(0, 0);
+                let stopped = output.pulse(0, 0, alternate).or_else(|_| output.send(0, 0));
                 started.and(stopped)
             })();
             if let Ok(mut guard) = busy.lock() {
@@ -347,7 +367,7 @@ pub async fn rumble_controller(
     }
     #[cfg(not(windows))]
     {
-        let _ = (path, strong, weak);
+        let _ = (path, strong, weak, alternate);
         Err("Vibrations HID disponibles sous Windows.".into())
     }
 }

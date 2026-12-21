@@ -1,8 +1,9 @@
+import type { NativeGamepad } from "./types";
 import { inputPads } from "./inputPads";
 import { useSyncExternalStore } from "react";
 import { api, isTauri } from "./api";
 import { controllers, type Controller } from "./controllers";
-import { hardwareIds, is8BitDo } from "./controllerIdentity";
+import { controllerModel, hardwareIds, is8BitDo } from "./controllerIdentity";
 import { hasAppliedColor, sendControllerColor } from "./controllerColor";
 
 export interface NativeDevice {
@@ -13,6 +14,7 @@ export interface NativeDevice {
   transport: string;
   led: boolean;
   rumble: boolean;
+  power?: NativeGamepad["power"] | null;
 }
 let inventory: { devices: NativeDevice[]; error: string } = {
   devices: [],
@@ -58,7 +60,7 @@ function uniqueBrowserInput(p: Controller, pads: Controller[]) {
     if (peer) return peer.vendor !== ids.vendor || peer.product !== ids.product;
     // A named 8BitDo without VID/PID must not evict an identified Sony pad.
     // Unknown or identical devices still need a manual association.
-    return ids.vendor === 0x054c && is8BitDo(other.name);
+    return ids.vendor === 0x054c && (is8BitDo(other.name) || controllerModel(other.name) === "Xbox");
   });
 }
 
@@ -116,10 +118,13 @@ export async function discover() {
     const pads = controllers.get().pads.filter((p) => p.connected);
     for (const p of pads) {
       const ids = hardwareIds(p.name);
-      const candidates = devices.filter(
+      // Only infer a missing Sony identifier from a live enhanced DS4 report.
+      const wireless = !ids && /^(wireless controller|dualshock 4)$/i.test(p.name)
+        && pads.every(other => other === p || is8BitDo(other.name) || controllerModel(other.name) === "Xbox");
+      const candidates = wireless ? devices.filter(d => d.vendor === 0x054c && d.power) : devices.filter(
         (d) => d.vendor === ids?.vendor && d.product === ids?.product,
       );
-      const unique = uniqueBrowserInput(p, pads);
+      const unique = wireless || uniqueBrowserInput(p, pads);
       if (
         p.nativePath &&
         (!devices.some((d) => d.path === p.nativePath) ||

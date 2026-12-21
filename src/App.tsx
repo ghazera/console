@@ -223,8 +223,10 @@ export default function App() {
   const profile=visitor?guest:lib.profiles.find(p=>p.id===lib.last_profile_id)
   const policy=book(profile?.id)
   const restricted=policy.restricted||visitor
-  const setPage = useCallback((p: Page) => {
+  const [steamImport, setSteamImport] = useState(false);
+  const setPage = useCallback((p: Page, source?: "steam") => {
     if(restricted&&["add","settings","storage","system","apps","inbox"].includes(p)){toast.show(visitor?"Invité · Accès limité":"Mode famille · Accès limité");return}
+    setSteamImport(p === "add" && source === "steam");
     setPageState(p);
     if (p !== "detail") setDetailId(null);
   }, [restricted,visitor]);
@@ -364,15 +366,26 @@ export default function App() {
         if (page === "detail") backFromDetail();
         else if (page !== "home") goHome();
       } else if (a === "prev" || a === "next") {
-        const i = SECTIONS.findIndex((s) => s.id === page);
-        const destination = SECTIONS[(Math.max(i, 0) + (a === "next" ? 1 : 3)) % 4].id;
+        const order: Page[] = restricted ? ["home", "library", "explore", "me"]
+          : ["home", "library", "add", "explore", "me", "settings"];
+        const i = Math.max(order.indexOf(page), 0);
+        const destination = order[(i + (a === "next" ? 1 : -1) + order.length) % order.length];
         const inNavbar = !!document.activeElement?.closest("[data-global-nav]");
         setPage(destination);
-        if (inNavbar) document.querySelector<HTMLElement>(`[data-nav-id="tab-${destination}"]`)?.focus();
+        if (inNavbar) {
+          const id = destination === "explore" || destination === "me" ? destination : "tab-" + destination;
+          document.querySelector<HTMLElement>(`[data-nav-id="${id}"]`)?.focus();
+        }
       }
     });
     return () => navBus.setFallback(() => {});
-  }, [page, backFromDetail, goHome, setPage]);
+  }, [page, backFromDetail, goHome, setPage, restricted]);
+  useEffect(() => {
+    if (!booted || profileOverlay !== null || page === "library") return;
+    const trigger = (e: Event) => setPage((e as CustomEvent<number>).detail === 6 ? "explore" : "me");
+    window.addEventListener("xeeron:trigger", trigger);
+    return () => window.removeEventListener("xeeron:trigger", trigger);
+  }, [booted, profileOverlay, page, setPage]);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{if(e.key==="F3"&&booted&&profileOverlay===null&&!running.size&&!document.querySelector('[role="dialog"]')){e.preventDefault();setPage("search")}}
     window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key)
@@ -498,7 +511,7 @@ export default function App() {
           ))}
         </TabNavigation>
         <div className="topbar-right">
-          <button className="explore-link" data-nav-id="explore" onClick={()=>setPage("explore")}><IconGrid size={18}/>Explorer</button>
+          <button className="explore-link" data-nav-id="explore" aria-current={page === "explore" ? "page" : undefined} onClick={()=>setPage("explore")}><IconGrid size={18}/>Explorer</button>
           <MusicIndicator />
           <button
             className={`pads-indicator ${gamepads.length ? "on" : ""}`}
@@ -509,7 +522,7 @@ export default function App() {
           </button>
           <Clock />
           <button
-            className="topbar-profile"
+            className="topbar-profile" data-nav-id="me" aria-current={page === "me" ? "page" : undefined}
             onClick={openProfileSelect}
             title="Changer de profil"
             aria-label="Changer de profil"
@@ -547,7 +560,7 @@ export default function App() {
             <>
               {page === "home" && <Home ctx={ctx} />}
               {page === "library" && <Library ctx={ctx} restricted={restricted} mediaBusy={externalMedia || launchPending || running.size>0}/>}
-              {page === "add" && <Add ctx={ctx} />}
+              {page === "add" && <Add ctx={ctx} steamImport={steamImport} />}
               {page === "settings" && <Settings ctx={ctx} />}
               {page === "detail" && <Detail ctx={ctx} />}
               {currentProfile&&!["home","settings","library","detail","add"].includes(page)&&<Atlas key={currentProfile.id} ctx={ctx} all={lib.games} restricted={restricted}/>}

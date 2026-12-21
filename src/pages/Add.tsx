@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
 import type { ScannedItem } from "../types";
@@ -19,7 +19,7 @@ const sources = [
 const gameKey = (path: string) => path.replaceAll("\\", "/").toLowerCase();
 
 import {newGame} from "../newGame";
-export function Add({ ctx }: { ctx: AppCtx }) {
+export function Add({ ctx, steamImport }: { ctx: AppCtx; steamImport?: boolean }) {
   const [source, setSource] = useState<"steam" | "folder" | null>(null);
   const [folder, setFolder] = useState("");
   const [items, setItems] = useState<ScannedItem[]>([]);
@@ -29,7 +29,7 @@ export function Add({ ctx }: { ctx: AppCtx }) {
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(new Set<string>());
   const request = useRef(0);
-  const [lastSource, setLastSource] = useState<Source>("folder");
+  const [lastSource, setLastSource] = useState<Source>(steamImport ? "steam" : "folder");
   const existing = new Map(ctx.games.map(game => [gameKey(game.path), game.id]));
 
   const scan = async (type: "folder" | "steam", path: string) => {
@@ -48,6 +48,10 @@ export function Add({ ctx }: { ctx: AppCtx }) {
         : "Impossible de lire ce dossier. Vérifiez son accès.");
     }
   };
+
+  useEffect(() => {
+    if (steamImport && request.current === 0) void scan("steam", "");
+  }, [steamImport]);
 
   const back = () => {
     request.current++;

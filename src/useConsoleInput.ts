@@ -1,7 +1,8 @@
 import { menuInput } from "./controllerEditor";
 import { is8BitDo } from "./controllerIdentity";
 import {system} from "./journal";
-import { gameOwnsController } from "./gameActions";
+import { listen } from "@tauri-apps/api/event";
+import { gameOwnsController, sessionRecalled } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { browserMotor, motorSource, playRumble } from "./rumble";
 import { controllerTest } from "./controllerTest";
@@ -11,6 +12,23 @@ import { isTauri, onGamepad } from "./api";
 import { navBus, type NavAction } from "./navBus";
 import { controllers, correctedAxis } from "./controllers";
 import { preferences } from "./preferences";
+
+// A marker may describe a layout wrapper. Walk up to a real scrollport,
+// then try the content pane for a focused sidebar or dialog header.
+function scrollPane(delta: number) {
+  const active = document.activeElement;
+  const scope = active?.closest<HTMLElement>("[data-focus-scope]");
+  if (!scope || scope.closest("[inert]")) return;
+  const movable = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
+    && /auto|scroll/.test(getComputedStyle(el).overflowY)
+    && (delta < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 0.5);
+  for (let el = active as HTMLElement | null; el; el = el.parentElement) {
+    if (movable(el)) return el;
+    if (el === scope) break;
+  }
+  return [...scope.querySelectorAll<HTMLElement>("[data-scroll]")].find(el =>
+    !el.closest("[inert]") && el.clientHeight && movable(el));
+}
 
 export type PadKind = "xbox" | "playstation" | "switch" | "generic";
 
@@ -145,6 +163,16 @@ export function useConsoleInput() {
           : "down";
     };
     const unlisten = onGamepad(event=>{if (!disposed) receivePadEvent(event);}).catch(() => () => {});
+    let lastGuide = -Infinity;
+    function guide() {
+      const now = performance.now();
+      if (disposed || now - lastGuide < 400 || gameOwnsController() || sessionRecalled()
+          || (isTauri && !document.hasFocus()) || navBus.isTextCapture()
+          || document.querySelector('[role="dialog"]:not([inert], [inert] *, .quick-modal *)')) return;
+      lastGuide = now;
+      navBus.dispatch("home");
+    }
+    const stopGuide = isTauri ? listen("console-guide", guide).catch(() => () => {}) : null;
     const poll = () => {
       const now = performance.now();
       if (disposed) return;
@@ -250,7 +278,10 @@ export function useConsoleInput() {
         for(const i of down){
           // Global shortcuts belong to the host, even during shared editing.
           if (sharing && !directions.includes(map[i]) && map[i] !== "confirm" && map[i] !== "back") continue;
-          if(!map[i]&&(i===6||i===7)&&(!previous.has(i)||now-jumpAt>250)){
+          if (i === 16 && !map[i] && !previous.has(i)) guide();
+          if(!map[i]&&(i===6||i===7)&&(!previous.has(i)||now-jumpAt>250)
+             && !navBus.isLocked() && !document.querySelector('[role="dialog"]:not([inert], [inert] *)') && !idle.activity()){
+            if (!previous.has(i)) window.dispatchEvent(new CustomEvent("xeeron:trigger",{detail:i}));
             jumpAt=now;window.dispatchEvent(new CustomEvent("xeeron:jump",{detail:i===6?-1:1}))
           }
           if(map[i]==="confirm"&&system().hold){
@@ -284,10 +315,9 @@ export function useConsoleInput() {
         repeat(dir,now,pad.id,Array.from(down).some(i=>directions.includes(map[i]))?1:Math.min(1,Math.max(Math.abs(pad.axes[p.axisX]??0),Math.abs(pad.axes[p.axisY]??0))));
         repeatErase(!sharing && down.has(p.buttonMap.erase), now, pad.id);
         if (Math.abs(pad.axes[p.scrollAxis] ?? 0) > p.deadzone) {
-          const active = document.activeElement as HTMLElement;
-          const scroller = active?.closest("[data-scroll]");
-          if (!idle.activity()) scroller?.scrollBy({
-            top: (pad.axes[p.scrollAxis] ?? 0) * 16,
+          const delta = (pad.axes[p.scrollAxis] ?? 0) * 16;
+          if (!idle.activity()) scrollPane(delta)?.scrollBy({
+            top: delta,
             behavior: "instant",
           });
           document.documentElement.dataset.padCursor = "hidden";
@@ -385,6 +415,7 @@ export function useConsoleInput() {
       clearPadEvents();
       cancelAnimationFrame(frame);
       clearTimeout(sleepTimer);
+      stopGuide?.then(fn => fn());
       unlisten.then((fn) => fn());
       window.removeEventListener("gamepaddisconnected", disconnect);
       window.removeEventListener("keydown", key);releaseKey();window.removeEventListener("keyup",releaseKey);

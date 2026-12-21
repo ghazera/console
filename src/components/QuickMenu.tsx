@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useRecalledGame } from "../gameActions";
 import { isTauri } from "../api";
 import { avatarGradient } from "../avatars";
 import { controllers } from "../controllers";
@@ -88,6 +90,8 @@ export function QuickMenu({
   close,
 }: Props) {
   const user = ctx.currentProfile;
+  const recalled = useRecalledGame();
+  const activeGame = recalled ?? (ctx.running.size === 1 ? [...ctx.running][0] : null);
   function go(page: Page) {
     close();
     ctx.setPage(page);
@@ -107,6 +111,12 @@ export function QuickMenu({
       onClose={close}
     >
       <div className="quick-links">
+        {activeGame && isTauri && (
+          <button className="btn accent resume-primary" data-nav-initial data-nav-resume onClick={() =>
+            void invoke("resume_session", {id: activeGame}).then(close).catch(e => toast.error(String(e)))}>
+            <IconGamepad /> Retourner au jeu
+          </button>
+        )}
         <div className="quick-identity">
           <button
             className="quick-profile"
@@ -141,7 +151,7 @@ export function QuickMenu({
           {shortcuts.map(([key, label]) => (
             <button
               key={key}
-              data-nav-initial={key === "explore" || undefined}
+              data-nav-initial={!activeGame && key === "explore" || undefined}
               data-nav-id={"quick-" + key}
               aria-current={ctx.page === key ? "page" : undefined}
               onClick={() => go(key)}

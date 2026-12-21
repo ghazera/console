@@ -122,7 +122,7 @@ export const api = {
       : browserStore<ScannedItem[]>(() => [], false),
   controllerDevices: () => invoke<NativeDevice[]>("controller_devices"),
   ledDevices: () => isTauri ? invoke<{path:string;name:string;transport?:string;rumble?:boolean}[]>("led_devices") : Promise.resolve([]),
-  rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number}) => invoke<void>("rumble_controller",{path,duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
+  rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number},alternate=false) => invoke<void>("rumble_controller",{path,...(alternate ? {alternate:true} : {}),duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),

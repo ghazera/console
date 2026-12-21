@@ -1,3 +1,4 @@
+import { useNativeDevices } from "../nativeControllers";
 import { Medal } from "./Medal";
 import { controllerLabel } from "../controllerIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -21,6 +22,9 @@ function watch(fn: () => void) {
 }
 export function Pulse({ games, active }: { games: Game[]; active: boolean }) {
   const { pads } = useControllers();
+  const hid = useNativeDevices();
+  const latest = useRef(hid);
+  useEffect(() => { latest.current = hid; }, [hid]);
   const signature = JSON.stringify(
     pads.filter((v) => v.connected).map((v) => [v.index, v.player]),
   );
@@ -67,12 +71,14 @@ export function Pulse({ games, active }: { games: Game[]; active: boolean }) {
       const list = await invoke<NativeGamepad[]>("get_native_gamepads").catch(
         () => null,
       );
-      if (!live || !Array.isArray(list)) return;
-      devices = list;
-      watchers.forEach((f) => f());
+      if (!live) return;
+      if (Array.isArray(list)) {
+        devices = list;
+        watchers.forEach((f) => f());
+      }
       for (const p of players) {
-        const source = readSource(p, list, players);
-        const power = list.find((v) => v.id === source)?.power;
+        const source = readSource(p, devices, players);
+        const power = latest.current.devices.find(d => d.path === p.nativePath)?.power ?? devices.find((v) => v.id === source)?.power;
         if (
           power?.state === "discharging" &&
           power.percent != null &&
@@ -133,6 +139,7 @@ export function PadStatus({
   onHost?: (index: number, player: number) => void;
 }) {
   const list = useSyncExternalStore(watch, () => devices);
+  const hid = useNativeDevices();
   const { pads, host } = useControllers();
   const players = pads
     .filter((v) => v.connected)
@@ -156,7 +163,7 @@ export function PadStatus({
     >
       {visible.map((p) => {
         const source = readSource(p, list, players);
-        const power = list.find((v) => v.id === source)?.power;
+        const power = hid.devices.find(d => d.path === p.nativePath)?.power ?? list.find((v) => v.id === source)?.power;
         const pct =
           power?.percent != null && power.percent >= 0 && power.percent <= 100
             ? power.percent

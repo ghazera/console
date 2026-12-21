@@ -100,7 +100,9 @@ function SystemPanel({ ctx }: { ctx: AppCtx }) {
     [copies, list] = useState<Snapshot[]>([]),
     [busy, wait] = useState(false),
     [version, save] = useState<Update>();
-  const found = useFound();
+  const detected = useFound();
+  const found = detected.filter(f => !/^steam$/i.test(f.source) && !/^steam:/i.test(f.path));
+  const steam = detected.length - found.length;
   const [choices, choose] = useState<{ path: string; name: string }[]>([]);
   useEffect(() => {
     if (!isTauri) return;
@@ -250,9 +252,15 @@ function SystemPanel({ ctx }: { ctx: AppCtx }) {
         <section className="hub-panel">
           <h2>
             <IconGamepad />
-            Installations détectées · {found.length}
+            Jeux à ajouter
           </h2>
-          <small>Détection automatique toutes les quatre minutes</small>
+          <button className="steam-import-link" disabled={disabled} onClick={() => ctx.setPage("add", "steam")}>
+            <PortalArt destination="collections" />
+            <strong>Jeux Steam installés</strong>
+            <small>{steam ? steam + " à ajouter" : "Voir ma bibliothèque Steam"}</small>
+            <span aria-hidden="true">→</span>
+          </button>
+          <h3>Autres lanceurs · {found.length}</h3>
           {choices.length > 0 && (
             <>
               <h3>Choisir le programme du jeu</h3>
@@ -291,7 +299,7 @@ function SystemPanel({ ctx }: { ctx: AppCtx }) {
                 }
               />
             ))}
-          {!found.length && <p>Aucune nouvelle installation à afficher.</p>}
+          {!found.length && <p>Aucun autre jeu à ajouter pour le moment.</p>}
         </section>
       </div>
     </>

@@ -24,7 +24,8 @@ function syncScopes() {
   });
 }
 function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
-  const nodes = targets(root, global);
+  const scrolledDetail = root.classList.contains("detail") && root.scrollTop > 0;
+  const nodes = targets(root, global && !scrolledDetail);
   const active = document.activeElement as HTMLElement;
   if (!nodes.includes(active)) {
     initialTarget(targets(root))?.focus({ preventScroll: true });
@@ -36,7 +37,7 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
     // Keep horizontal input within its visible controls, in reading order.
     if (direction === "down") initialTarget(targets(root))?.focus({preventScroll:true});
     if (direction === "left" || direction === "right") {
-      const row = targets(bar);
+      const row = targets(root, true).filter(el => el.closest("[data-global-nav]"));
       row[row.indexOf(active) + (direction === "left" ? -1 : 1)]?.focus({preventScroll:true});
     }
     return;
@@ -72,6 +73,11 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
       score = candidate;
       best = node;
     }
+  }
+  if (!best && scrolledDetail && direction === "up") {
+    // The right stick can leave the very first button focused offscreen.
+    root.scrollTo({top: 0, behavior: "instant"});
+    return;
   }
   best?.focus({ preventScroll: true });
 }
@@ -148,6 +154,7 @@ export function FocusScope({
       // The incoming page owns initial focus; shell-only errors still get their action.
       const items = targets(root).filter(n => priority >= 0 || !n.closest("[data-global-nav]"));
       (
+        items.find(n => n.hasAttribute("data-nav-resume")) ??
         items.find(
           (n) => !!memory.get(id) && focusKey(n) === memory.get(id),
         ) ?? initialTarget(items)
@@ -166,6 +173,10 @@ export function FocusScope({
       attributeFilter: ["disabled", "hidden"],
     });
     const reveal = (el: HTMLElement) => {
+      const detail = el.closest<HTMLElement>(".detail");
+      if (detail && el.closest('.detail-actions, [data-nav-id="detail-back"]')) {
+        detail.scrollTo({top: 0, behavior: "instant"});
+      }
       const hero = el.closest<HTMLElement>(".hero-stage");
       if (hero) {
         hero.scrollIntoView({ block: "start", behavior: "instant" });

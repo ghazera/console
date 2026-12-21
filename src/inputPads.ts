@@ -1,4 +1,4 @@
-import { controllerModel } from "./controllerIdentity";
+import { controllerModel, hardwareIds, is8BitDo } from "./controllerIdentity";
 import type { GamepadEvent } from "./types";
 
 export type InputPad = Pick<
@@ -33,16 +33,14 @@ type DesktopPad = InputPad & {
   source: number;
 };
 const desktop = new Map<number, DesktopPad>();
-let bridge: "web" | "desktop" | undefined;
-let nativePress = false;
+const engaged = new Set<number>();
+const nativeSeats = new Set<number>();
 
 export function receivePadEvent(event: GamepadEvent) {
   if (event.event_type === "disconnected") {
     desktop.delete(event.gamepad_id);
-    if (!desktop.size) {
-      nativePress = false;
-      if (bridge === "desktop") bridge = undefined;
-    }
+    engaged.delete(event.gamepad_id);
+    nativeSeats.delete(event.gamepad_id);
     return;
   }
   if (event.event_type === "connected") {
@@ -66,6 +64,7 @@ export function receivePadEvent(event: GamepadEvent) {
   if (!pad) return;
   if (event.event_type === "axis") {
     const i = axisNames.indexOf(event.name);
+    if (i >= 0 && Math.abs(event.value) > 0.5) engaged.add(pad.source);
     if (i >= 0) pad.axes[i] = i % 2 ? -event.value : event.value;
   } else {
     const i = buttonNames.indexOf(event.name);
@@ -75,7 +74,7 @@ export function receivePadEvent(event: GamepadEvent) {
         pressed: event.pressed,
         touched: event.value > 0,
       };
-      nativePress ||= event.pressed;
+      if (event.pressed) engaged.add(pad.source);
     }
   }
 }
@@ -107,24 +106,61 @@ function readInputs(): InputPad[] {
   const web = Array.from(navigator.getGamepads?.() ?? []).filter(
     (pad): pad is Gamepad => !!pad?.connected,
   );
-  // The first usable backend owns the connection. A desktop event and a WebView
-  // report from the same press must never create two players.
-  if (bridge !== "desktop" && web.length) {
-    bridge = "web";
-    nativePress = false;
-    return web;
+  // Pair reports one-to-one. A Sony pad in WebView2 must not mask a
+  // second controller that Windows only exposes through the native API.
+  const available = [...desktop.values()];
+  if (!available.length) return web;
+  const unmatched = [...web];
+  const matched = new Map<DesktopPad,Gamepad>();
+  // Always reserve exact devices before comparing labels. 8BitDo XInput
+  // mode can surface as a generic Xbox alongside a real Xbox controller.
+  for (const exact of [true, false]) {
+    for (const native of available) {
+      if (!unmatched.length) break;
+      if (matched.has(native)) continue;
+      const ids = hardwareIds(native.id);
+      const model = controllerModel(native.id);
+      const match = unmatched.findIndex(p => {
+        const other = hardwareIds(p.id);
+        if (exact) return p.id === native.id || !!(ids && other &&
+          ids.vendor === other.vendor && ids.product === other.product);
+        if (ids && other) return false;
+        if (is8BitDo(native.id) && is8BitDo(p.id)) return true;
+        if ((model === "Xbox" && is8BitDo(p.id)) ||
+            (is8BitDo(native.id) && controllerModel(p.id) === "Xbox")) return true;
+        if (model !== "Manette" && controllerModel(p.id) === model) return true;
+        return (/wireless controller/i.test(p.id) && /^Dual/.test(model)) ||
+          (/wireless controller/i.test(native.id) && /^Dual/.test(controllerModel(p.id)));
+      });
+      if (match >= 0) matched.set(native, unmatched.splice(match, 1)[0]);
+    }
   }
-  if (bridge === "web" && !nativePress) return web;
-  if (nativePress) bridge = "desktop";
-  return bridge === "desktop" ? [...desktop.values()] : [];
+  const result: InputPad[] = [...web];
+  for (const native of available) {
+    const browser = matched.get(native);
+    if (!browser) {
+      if (is8BitDo(native.id) || engaged.has(native.source)) {
+        nativeSeats.add(native.source);
+        result.push(native);
+      }
+    } else if (nativeSeats.has(native.source)) {
+      // WebView can reveal a pad on its first press. Preserve the original
+      // host and player slot while taking advantage of the browser actuator.
+      result[web.indexOf(browser)] = {
+        ...native, buttons: browser.buttons, axes: browser.axes,
+        mapping: browser.mapping, vibrationActuator: browser.vibrationActuator,
+      };
+    }
+  }
+  return result;
 }
 
 export function nativeSource(index: number) {
-  if (bridge === "desktop") return desktop.get(index - 0x100000)?.source;
+  return desktop.get(index - 0x100000)?.source;
 }
 
 export function clearPadEvents() {
   desktop.clear();
-  bridge = undefined;
-  nativePress = false;
+  engaged.clear();
+  nativeSeats.clear();
 }

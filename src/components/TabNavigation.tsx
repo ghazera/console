@@ -1,7 +1,19 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 
 /** The indicator moves; tab buttons retain their layout and native focus behavior. */
-export function TabNavigation({ active, children }: { active: string; children: ReactNode }) {
+export function TabNavigation({
+  active,
+  children,
+}: {
+  active: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const nav = ref.current!;
@@ -10,7 +22,7 @@ export function TabNavigation({ active, children }: { active: string; children: 
     const measure = () => {
       indicator.style.opacity = selected ? "1" : "0";
       if (!selected) return;
-      const width = Math.max(18, selected.offsetWidth * .36);
+      const width = Math.max(18, selected.offsetWidth * 0.36);
       indicator.style.width = `${width}px`;
       indicator.style.transform = `translateX(${selected.offsetLeft + (selected.offsetWidth - width) / 2}px)`;
     };
@@ -20,7 +32,27 @@ export function TabNavigation({ active, children }: { active: string; children: 
     if (selected) observer.observe(selected);
     return () => observer.disconnect();
   }, [active]);
-  return <nav ref={ref} className="tabs animated-tabs" aria-label="Navigation principale">
-    {children}<span className="tab-indicator" aria-hidden="true" />
-  </nav>;
+  return (
+    <nav
+      ref={ref}
+      className="tabs animated-tabs"
+      aria-label="Navigation principale"
+    >
+      {children}
+      <span className="tab-indicator" aria-hidden="true" />
+    </nav>
+  );
+}
+
+export function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 10000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <time className="clock">
+      {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
 }

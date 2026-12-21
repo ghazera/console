@@ -2,6 +2,14 @@
 
 L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l’archive portable, décompressez son contenu dans un même dossier et ouvrez **Xeeron.exe**. [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
 
+## Menu rapide
+
+Ouvrez le [menu rapide](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-menu-rapide.jpg) avec **H**, **Options** ou **Start**. Sélectionnez votre avatar pour afficher **Mon profil**. Le bouton **Changer de profil** ouvre la liste des joueurs. Pour fermer le panneau et retrouver votre sélection, utilisez **Retour**, **Échap** ou **Revenir à Xeeron**.
+
+- Les boutons **−** et **+** ajustent le volume musical de l’accueil par pas de 5 points. Le volume de veille reste indépendant. Le bouton **Musique** active ou coupe la musique pour les deux modes.
+- La liste des manettes indique l’hôte et le niveau de batterie lorsqu’il est disponible. Sélectionnez **Passer hôte** sur la manette qui doit prendre le contrôle des menus.
+- **Lancer la veille** affiche l’écran de veille de Xeeron. **Quitter Xeeron** revient au bureau Windows. **Éteindre le PC** ferme la session Windows et arrête l’ordinateur après confirmation.
+
 ## Explorer
 
 Depuis le bandeau supérieur, ouvrez **Explorer**. Le menu rapide (**H**, Options ou Start) donne aussi accès au profil, à la recherche globale (**F3**) et au tirage **Surprends-moi**. Le tirage montre une fiche avant de lancer un jeu.

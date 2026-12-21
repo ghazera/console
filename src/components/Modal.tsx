@@ -6,6 +6,7 @@ import { FocusScope } from "../navigation/FocusScope";
 import type { NavAction } from "../navBus";
 export function Modal({
   title,
+  headerAside,
   children,
   onClose,
   className = "",
@@ -14,6 +15,7 @@ export function Modal({
   restoreFocus = true,
 }: {
   title: string;
+  headerAside?: ReactNode;
   children: ReactNode;
   onClose?: () => void;
   className?: string;
@@ -49,6 +51,7 @@ export function Modal({
           <div>
             <h2>{title}</h2>
           </div>
+          {headerAside}
           {onClose && (
             <button
               className="icon-btn"

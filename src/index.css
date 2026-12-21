@@ -1119,35 +1119,6 @@ small,
   color: var(--danger);
   background: #ffaaa312;
 }
-.quick-modal {
-  justify-content: flex-start;
-  padding: 1.5rem;
-}
-.quick-modal .modal-panel {
-  width: 29rem;
-  min-height: calc(100dvh - 3rem);
-  animation-name: guide-in;
-}
-.quick-profile {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 0 2rem;
-}
-.quick-profile p {
-  font-size: 0.7rem;
-}
-.quick-profile time {
-  margin-left: auto;
-}
-.quick-links {
-  margin-bottom: 1.5rem;
-}
-.quick-links .setting-row > span:first-child {
-  flex-direction: row;
-  align-items: center;
-  gap: 1rem;
-}
 /* Profiles */
 .profile-modal {
   z-index: 120;
@@ -2316,9 +2287,6 @@ input.osk-text::placeholder {
   box-shadow:
     0 2rem 5rem #0009,
     0 -1px 0 #ffffff10;
-}
-.quick-modal .modal-panel {
-  animation: guide-in 220ms var(--ease) both;
 }
 .profile-card .profile-avatar-big {
   transition:

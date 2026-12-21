@@ -321,8 +321,7 @@ html:not([data-theme=original]) {
   & .choice-card[aria-pressed=true] { background:var(--accent-soft); }
 }
 
-.controller-toolbar .btn.host-transfer,
-.host-actions .btn[aria-pressed=true] {
+.controller-toolbar .btn.host-transfer {
   background:var(--accent);
   color:#112326;
   font-weight:650;

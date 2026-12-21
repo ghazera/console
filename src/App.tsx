@@ -2,12 +2,13 @@ import { consoleTheme } from "./consoleThemes";
 import { Xeeron } from "./components/Xeeron";
 import { SessionControls } from "./components/SessionControls";
 import { LaunchTransition } from "./components/LaunchTransition";
-import { ShutdownControl, QuitConsole } from "./components/DesktopSettings";
+import { QuickMenu } from "./components/QuickMenu";
 import { type Closing,dolphinClosing,reconcileAfterSleep,gameExited,sessionMenu,steamWaiting,useLaunchPending,syncSessionInput } from "./gameActions";
 import { AvatarMark } from "./components/PlayerAvatar";
 import { rediscoverAfterSleep, restorePlayerLights, startDiscovery } from "./nativeControllers";
 import { controllerTest } from "./controllerTest";
-import { TabNavigation } from "./components/TabNavigation";
+import { SECTIONS } from "./navigation/sections";
+import { TabNavigation, Clock } from "./components/TabNavigation";
 import { MusicIndicator } from "./components/MusicIndicator";
 import { LivingBackdrop } from "./components/LivingBackdrop";
 import { Music } from "./components/Music";
@@ -19,21 +20,10 @@ import { listen } from "@tauri-apps/api/event";
 import type { AppCtx, Page } from "./ctx";
 import type { LibraryData, Profile } from "./types";
 import { useConsoleInput, type PadKind } from "./useConsoleInput";
-import {
-  Glyph,
-  IconArrow,
-  IconMoon,
-  IconGamepad,
-  IconHome,
-  IconUsers,
-  IconGrid,
-  IconSettings,
-  IconPlus,
-} from "./icons";
+import { Glyph, IconGrid } from "./icons";
 import { avatarGradient } from "./avatars";
 import { Boot } from "./Boot";
 import { Home, Library, Add, Settings, Detail, ProfileSelect } from "./bootPreparation";
-import { Modal } from "./components/Modal";
 import { FocusScope } from "./navigation/FocusScope";
 import { navBus } from "./navBus";
 import { controllers, useControllers } from "./controllers";
@@ -49,24 +39,6 @@ import {Display} from "./pages/Customize";
 const Atlas=lazy(()=>import("./pages/Atlas"));
 const SessionOptions=lazy(()=>import("./pages/Detail").then(m=>({default:m.GameOptions})));
 
-const SECTIONS = [
-  { id: "home", label: "Accueil", icon: IconHome },
-  { id: "library", label: "Bibliothèque", icon: IconGrid },
-  { id: "add", label: "Ajouter", icon: IconPlus },
-  { id: "settings", label: "Réglages", icon: IconSettings },
-] as const;
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <time className="clock">
-      {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
-    </time>
-  );
-}
 function ActionGlyph({
   action,
   kind,
@@ -658,84 +630,15 @@ export default function App() {
         /></Suspense>
       )}
       {quick && (
-        <Modal
-          title="Menu rapide"
-          className="quick-modal"
-          onClose={() => setQuick(false)}
-          priority={25}
-        >
-          <div className="quick-profile">
-            <span
-              className="topbar-avatar"
-              style={{
-                background: currentProfile
-                  ? avatarGradient(currentProfile.avatar)
-                  : undefined,
-              }}
-            >
-              <AvatarMark value={currentProfile?.avatar ?? 0} name={currentProfile?.name ?? "?"}/>
-            </span>
-            <div>
-              <strong>{currentProfile?.name ?? "Bienvenue"}</strong>
-              <p className="muted">
-                {gamepads.length
-                  ? `${gamepads.length} manette${gamepads.length > 1 ? "s connectées" : " connectée"}`
-                  : "Navigation au clavier et à la souris"}
-              </p>
-            </div>
-            <Clock />
-          </div>
-          <div className="quick-links">
-            <div className="toolbar-x">{(["explore","search","random","me"] as const).map((p,i)=><button key={p} className="btn" onClick={()=>{setQuick(false);setPage(p)}}>{["Explorer","Recherche globale","Surprends-moi","Mon profil"][i]}</button>)}</div>
-            {gamepads.length>0&&<PadStatus full/>}
-            {seatState.pads.some(p=>p.connected&&p.index!==seatState.host)&&
-              <div className="toolbar-x host-actions">{seatState.pads.filter(p=>p.connected).map(p=>
-                <button key={p.index} className="btn" aria-pressed={p.index===seatState.host}
-                  onClick={()=>{if(controllers.host(p.index)){toast.show("J"+p.player+" contrôle les menus.");setQuick(false)}}}>
-                  <IconGamepad size={19}/>{p.index===seatState.host?"J"+p.player+" · Hôte":"Définir J"+p.player+" comme hôte"}
-                </button>)}</div>}
-            {SECTIONS.map((s) => (
-              <button
-                className="setting-row"
-                key={s.id}
-                aria-current={page === s.id ? "page" : undefined}
-                onClick={() => {
-                  setQuick(false);
-                  setPage(s.id);
-                }}
-              >
-                <span>
-                  <s.icon size={22} /> {s.label}
-                </span>
-                <IconArrow size={18} />
-              </button>
-            ))}
-            <button
-              className="setting-row"
-              onClick={() => {
-                setQuick(false);
-                openProfileSelect();
-              }}
-            >
-              <span><IconUsers /> Changer de profil</span><IconArrow size={18} />
-            </button>
-            {!visitor&&!restricted&&completedGame && !running.size && <button className="setting-row" onClick={()=>{setQuick(false);setSessionOptions(true);}}>
-              <span>Ajuster les commandes · {completedGame.title}</span><IconGamepad size={21}/>
-            </button>}
-            <button className="setting-row" disabled={launchPending || running.size > 0 || externalMedia}
-              onClick={() => {
-                setQuick(false);
-                requestAnimationFrame(() => window.dispatchEvent(new Event("homeconsole:saver-preview")));
-              }}>
-              <span><IconMoon /> Lancer la veille</span><IconArrow size={18} />
-            </button>
-            {isTauri && <QuitConsole playing={launchPending || running.size > 0} />}
-            {!restricted&&isTauri && <ShutdownControl playing={launchPending || running.size > 0}/>}
-          </div>
-          <button className="btn accent" onClick={() => setQuick(false)}>
-            Revenir à Xeeron
-          </button>
-        </Modal>
+        <QuickMenu
+          ctx={ctx}
+          restricted={restricted}
+          playing={launchPending || running.size > 0}
+          externalMedia={externalMedia}
+          completedGame={completedGame}
+          adjustControls={() => setSessionOptions(true)}
+          close={() => setQuick(false)}
+        />
       )}
       {sessionOptions && completedGame && <Suspense fallback={null}><SessionOptions controlsFirst game={completedGame} ctx={ctx} onClose={()=>setSessionOptions(false)}/></Suspense>}
       <div className="toasts" role="status" aria-live="polite">

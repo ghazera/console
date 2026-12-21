@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, isTauri, type DesktopOptions } from "../api";
 import { toast } from "../toast";
-import { IconClose, IconStop } from "../icons";
 import { Modal } from "./Modal";
 import { SettingChoice, SettingRow } from "./SettingControls";
 
@@ -104,11 +103,21 @@ export function ShutdownControl({ playing }: { playing: boolean }) {
   return (
     <>
       <button
-        className="setting-row"
+        className="quick-shutdown"
         disabled={playing}
         onClick={() => setConfirm(true)}
       >
-        <span><IconStop /> Éteindre le PC</span> {playing && <small>Quittez d’abord le jeu</small>}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M12 2v10M6.4 5.3a9 9 0 1 0 11.2 0" />
+        </svg>{" "}
+        Éteindre le PC {playing && <small>Quittez d’abord le jeu</small>}
       </button>
       {confirm && (
         <Modal title="Éteindre le PC ?" onClose={close} priority={35}>
@@ -154,24 +163,66 @@ export function ShutdownControl({ playing }: { playing: boolean }) {
 export function QuitConsole({ playing }: { playing: boolean }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const cancel = () => { if (!busy) setConfirm(false); };
-  return <>
-    <button className="setting-row" onClick={() => setConfirm(true)}>
-      <span><IconClose /> Quitter Xeeron</span>
-    </button>
-    {confirm && <Modal title="Quitter Xeeron ?" priority={35} onClose={cancel}>
-      <p>Fermer l’application et revenir au bureau. Le PC restera allumé.</p>
-      {playing && <p className="quit-warning">Un jeu est en cours. Le suivi de la session et les manettes virtuelles de Xeeron s’arrêteront.</p>}
-      <div className="panel-actions">
-        <button className="btn" disabled={busy} data-nav-initial onClick={cancel}>Annuler</button>
-        <button className="btn accent" disabled={busy} onClick={async () => {
-          if (busy) return;
-          setBusy(true);
-          try { await api.quitConsole(); setConfirm(false); }
-          catch { toast.error("Impossible de fermer Xeeron."); }
-          finally { setBusy(false); }
-        }}>Quitter</button>
-      </div>
-    </Modal>}
-  </>;
+  const cancel = () => {
+    if (!busy) setConfirm(false);
+  };
+  return (
+    <>
+      <button className="quick-quit" onClick={() => setConfirm(true)}>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5" />
+        </svg>{" "}
+        Quitter Xeeron
+      </button>
+      {confirm && (
+        <Modal title="Quitter Xeeron ?" priority={35} onClose={cancel}>
+          <p>
+            Fermer l’application et revenir au bureau. Le PC restera allumé.
+          </p>
+          {playing && (
+            <p className="quit-warning">
+              Un jeu est en cours. Le suivi de la session et les manettes
+              virtuelles de Xeeron s’arrêteront.
+            </p>
+          )}
+          <div className="panel-actions">
+            <button
+              className="btn"
+              disabled={busy}
+              data-nav-initial
+              onClick={cancel}
+            >
+              Annuler
+            </button>
+            <button
+              className="btn accent"
+              disabled={busy}
+              onClick={async () => {
+                if (busy) return;
+                setBusy(true);
+                try {
+                  await api.quitConsole();
+                  setConfirm(false);
+                } catch {
+                  toast.error("Impossible de fermer Xeeron.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Quitter
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }

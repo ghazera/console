@@ -1,10 +1,11 @@
 import { useId, type CSSProperties } from "react";
 import type { ExtraPage } from "../ctx";
 
-type Destination = Exclude<ExtraPage, "explore" | "me">;
+type Destination = Exclude<ExtraPage, "me">;
 
 // Shadow, midtone, lit face and edge of the material.
 const colors = {
+  explore: ["#142750", "#2957d7", "#70beff", "#d4f7ff"],
   awards: ["#321827", "#bb5023", "#ffa62f", "#fff0a3"],
   collections: ["#101b43", "#3539b1", "#6298ff", "#a3faff"],
   apps: ["#2b103e", "#932f91", "#fc71af", "#ffd9ef"],
@@ -19,6 +20,8 @@ const colors = {
 
 function contours(destination: Destination, i: number) {
   switch (destination) {
+    case "explore":
+      return `M200 86m-${22 + i * 16} 0a${22 + i * 16} ${22 + i * 16} 0 1 1 0 1`;
     case "awards":
       return `M300 75L${-260 + i * 30} ${i * 35 - 200}`;
     case "collections":
@@ -52,6 +55,60 @@ export function PortalArt({ destination }: { destination: Destination }) {
   const sparkle = <path d="M0-10Q1-1 9 0 1 1 0 10-1 1-9 0-1-1 0-10Z" />;
   function object() {
     switch (destination) {
+      case "explore":
+        return (
+          <g transform="rotate(-12 100 100)">
+            <circle cx="100" cy="106" r="77" fill={side} />
+            <circle
+              cx="100"
+              cy="100"
+              r="74"
+              fill={face}
+              stroke={rim}
+              strokeWidth="7"
+            />
+            <circle
+              cx="100"
+              cy="100"
+              r="64"
+              fill={base}
+              fillOpacity=".52"
+              stroke={shade}
+              strokeWidth="3"
+            />
+            <circle
+              cx="100"
+              cy="100"
+              r="55"
+              fill="none"
+              stroke={light}
+              strokeWidth="8"
+              strokeDasharray="2 12.4"
+            />
+            <g className="compass-needle">
+              <path d="M56 144 81 81 144 56 119 119Z" fill={rim} />
+              <path d="M56 144 119 119 81 81Z" fill={shade} />
+              <path d="M56 144 100 100 119 119Z" fill={tone} />
+              <path d="M81 81 144 56 100 100Z" fill="white" />
+              <circle
+                cx="100"
+                cy="100"
+                r="10"
+                stroke={rim}
+                strokeWidth="4"
+                fill={base}
+              />
+            </g>
+            <path
+              d="M48 54Q89 12 141 44"
+              fill="none"
+              stroke="white"
+              opacity=".8"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          </g>
+        );
       case "awards":
         return (
           <g transform="rotate(10 100 100)">

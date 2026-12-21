@@ -64,11 +64,7 @@
 .song-play[aria-pressed=true] { color: var(--accent); background: #b5ed610a; }
 .song-play:is(:focus,:hover) { background: #b5ed6114; }
 .quit-warning { margin-top: 1rem; color: #ffce92; }
-.quick-links .setting-row { min-height: 3.8rem; }
 @media (max-height: 800px) {
-  .quick-links .setting-row { min-height: 3.2rem; padding-block: .72rem; }
-  .quick-modal .modal-panel { padding-block: 1.2rem; }
-  .quick-links { margin-bottom: 1rem; }
   .choice-card:has(.saver-preview) .choice-visual + strong + span:not(.choice-check) { display:none; }
   .setting-choice-modal:has(.saver-preview) .modal-panel { padding: 1rem 1.5rem; }
   .choice-grid:has(.saver-preview) { margin-block: .8rem; }

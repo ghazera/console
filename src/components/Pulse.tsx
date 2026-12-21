@@ -1,4 +1,4 @@
-import {Medal} from "./Medal";
+import { Medal } from "./Medal";
 import { controllerLabel } from "../controllerIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -104,7 +104,7 @@ export function Pulse({ games, active }: { games: Game[]; active: boolean }) {
         : IconInfo;
   return (
     <aside key={item.time} className={"pulse-toast " + item.type} role="status">
-      {item.trophy?<Medal name={item.trophy} won/>:<Icon size={28} />}
+      {item.trophy ? <Medal name={item.trophy} won /> : <Icon size={28} />}
       {item.message}
     </aside>
   );
@@ -125,14 +125,23 @@ function readSource(...args: Parameters<typeof sourceFor>) {
     return undefined;
   }
 }
-export function PadStatus({ full = false }: { full?: boolean }) {
+export function PadStatus({
+  full = false,
+  onHost,
+}: {
+  full?: boolean;
+  onHost?: (index: number, player: number) => void;
+}) {
   const list = useSyncExternalStore(watch, () => devices);
   const { pads, host } = useControllers();
-  const players = pads.filter(v => v.connected).sort((a, b) => a.player - b.player);
+  const players = pads
+    .filter((v) => v.connected)
+    .sort((a, b) => a.player - b.player);
   // Keep the host in the compact two-player display even when J3 or J4 takes over.
   const visible = full ? players : players.slice(0, 2);
-  const primary = players.find(p => p.index === host);
+  const primary = players.find((p) => p.index === host);
   if (primary && !visible.includes(primary)) visible[1] = primary;
+  if (!players.length && onHost) return null;
   if (!players.length)
     return full ? (
       <span>Aucune manette connectée</span>
@@ -140,7 +149,11 @@ export function PadStatus({ full = false }: { full?: boolean }) {
       <IconGamepad size={20} />
     );
   return (
-    <span className={"pad-status " + (full ? "full" : "")}>
+    <span
+      className={
+        "pad-status " + (full ? "full" : "") + (onHost ? " host-actions" : "")
+      }
+    >
       {visible.map((p) => {
         const source = readSource(p, list, players);
         const power = list.find((v) => v.id === source)?.power;
@@ -148,21 +161,61 @@ export function PadStatus({ full = false }: { full?: boolean }) {
           power?.percent != null && power.percent >= 0 && power.percent <= 100
             ? power.percent
             : null;
+        const battery =
+          power?.state === "wired"
+            ? "USB"
+            : power?.state === "charged"
+              ? "100%"
+              : pct !== null
+                ? (power?.state === "charging" ? "⚡" : "") + pct + "%"
+                : full
+                  ? "Batterie indisponible"
+                  : "—";
+        if (onHost) {
+          const current = p.index === host;
+          const status = (
+            <>
+              <IconGamepad />
+              <span>
+                J{p.player} · {controllerLabel(p.name)}
+              </span>
+              <b
+                data-low={
+                  pct !== null && pct <= 20 && power?.state !== "charging"
+                }
+              >
+                {battery}
+              </b>
+            </>
+          );
+          if (current)
+            return (
+              <span className="quick-pad" key={p.index}>
+                {status}
+                <small>Hôte</small>
+              </span>
+            );
+          return (
+            <button
+              key={p.index}
+              className="quick-pad"
+              aria-label={"Définir J" + p.player + " comme hôte"}
+              title={"Définir J" + p.player + " comme hôte"}
+              onClick={() => onHost(p.index, p.player)}
+            >
+              {status}
+              <small>Passer hôte</small>
+            </button>
+          );
+        }
         return (
-          <span key={p.index} data-host={p.index === host && players.length > 1 || undefined}
-            title={p.name + (p.index === host ? " · Hôte des menus" : "")}>
-            <IconGamepad size={17} /> J{p.player} {full && controllerLabel(p.name)}{" "}
-            <b>
-              {power?.state === "wired"
-                ? "USB"
-                : power?.state === "charged"
-                  ? "100%"
-                  : pct != null
-                    ? (power?.state === "charging" ? "⚡" : "") + pct + "%"
-                    : full
-                      ? "Batterie indisponible"
-                      : "—"}
-            </b>
+          <span
+            key={p.index}
+            data-host={(p.index === host && players.length > 1) || undefined}
+            title={p.name + (p.index === host ? " · Hôte des menus" : "")}
+          >
+            <IconGamepad size={17} /> J{p.player}{" "}
+            {full && controllerLabel(p.name)} <b>{battery}</b>
           </span>
         );
       })}

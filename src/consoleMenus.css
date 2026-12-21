@@ -36,7 +36,7 @@
 .settings-section-heading h2 { font-size: 2.45rem; line-height: 1.15; }
 .settings-section-heading > svg { width: 2.1rem; height: 2.1rem; }
 .settings-panel h3 { font-weight: 510; font-size: 1.12rem; margin: 1.65rem 0 .75rem; }
-.settings-panel .setting-row, .quick-links .setting-row {
+.settings-panel .setting-row {
   border: none;
   border-bottom: 1px solid #d5f8ff21;
   border-radius: 0;
@@ -50,8 +50,8 @@
 .settings-panel .setting-row b { color: #cbeca6; font-size: .9rem; }
 .settings-panel .setting-row small { font-size: .79rem; }
 .settings-panel .setting-row .row-arrow { margin: 0; color: currentColor; }
-.settings-panel .setting-row:hover, .quick-links .setting-row:hover { background: #d6f1ff0d; }
-.settings-panel .setting-row:focus, .quick-links .setting-row:focus {
+.settings-panel .setting-row:hover { background: #d6f1ff0d; }
+.settings-panel .setting-row:focus {
   color: white;
   background: linear-gradient(95deg, #365451, #233b45);
   box-shadow: inset .25rem 0 var(--accent), inset 0 0 0 1px #dcffbb59;
@@ -106,29 +106,7 @@
 .profile-setting .text-button:focus { background: #e6f4eb; color: #12282a; }
 .profile-setting .text-button.danger:focus { background: #ffc9bc; color: #421b18; }
 .profile-setting :nth-child(2) { overflow-wrap: anywhere; }
-.quick-modal { padding: 0; background: linear-gradient(90deg, #01070ee8, #01070e66); }
-.quick-modal .modal-panel {
-  width: min(32rem,100%);
-  max-width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  border: none;
-  border-radius: 0;
-  display: flex;
-  flex-direction: column;
-  padding: clamp(1.5rem,5vh,4rem) 2rem 2rem;
-  background: radial-gradient(ellipse at 20% 5%, #204244, transparent 56%), linear-gradient(140deg, #122332, #090f19);
-}
-.quick-modal .modal-panel > * { flex-shrink: 0; }
-.quick-modal .panel-heading h2, .setting-choice-modal .panel-heading h2 { font-size: 1.9rem; letter-spacing: -.04em; }
-.quick-profile { gap: 1rem; margin-bottom: 1.6rem; padding: 1.1rem 0; }
-.quick-profile .topbar-avatar { width: 4rem; height: 4rem; font-size: 1.9rem; border-radius: 32%; }
-.quick-profile strong { font-size: 1.28rem; font-weight: 530; overflow-wrap: anywhere; }
-.quick-profile p { font-size: .78rem; margin-top: .25rem; }
-.quick-profile time { color: #cddee4; font-size: 1.05rem; }
-.quick-links .setting-row { background: transparent; font-size: 1.03rem; }
-.quick-links .setting-row[aria-current] { color: var(--accent); }
-.quick-modal .modal-panel > .btn { margin-top: auto; width: 100%; }
+.setting-choice-modal .panel-heading h2 { font-size: 1.9rem; letter-spacing: -.04em; }
 :is(.setting-choice-modal,.setting-range-modal,.options-modal,.profile-editor-modal,.session-modal) .modal-panel {
   background: radial-gradient(ellipse at 20% 0, #233d49, transparent 82%), #0c1923;
   box-shadow: 0 2rem 8rem #0009;
@@ -145,10 +123,9 @@
   .settings-nav-item { min-height: 3.65rem; padding: .55rem .7rem; }
   .settings-section-heading h2 { font-size: 2rem; }
   .settings-panel .settings-section-heading { padding-bottom: .8rem; }
-  .settings-panel .setting-row, .quick-links .setting-row { min-height: 3.65rem; padding-block: .85rem; }
+  .settings-panel .setting-row { min-height: 3.65rem; padding-block: .85rem; }
   .account-switch { padding: .85rem 1rem; }
   .account-switch .profile-avatar { width: 4rem; height: 4rem; }
-  .quick-profile { margin-bottom: .75rem; padding: .6rem 0; }
   .profile-setting { padding-block: .5rem; }
 }
 @media (max-width:760px) {
@@ -165,11 +142,6 @@
 @media (prefers-reduced-motion:no-preference) {
   html[data-effects=on][data-motion=system] {
     & .account-switch:is(:focus,:hover)::before { animation: account-trace 1.4s var(--ease); }
-    & .quick-links .setting-row { animation: quick-reveal .28s var(--ease) backwards; }
-    & .quick-links .setting-row:nth-child(2) { animation-delay: 35ms; }
-    & .quick-links .setting-row:nth-child(3) { animation-delay: 70ms; }
-    & .quick-links .setting-row:nth-child(n+4) { animation-delay: 105ms; }
   }
 }
 @keyframes account-trace { from { translate: 5% 10%; opacity: .3; } }
-@keyframes quick-reveal { from { opacity: 0; translate: -.8rem 0; } }

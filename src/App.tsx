@@ -1,3 +1,4 @@
+import { captureCover, useGlass } from "./glass";
 import { consoleTheme } from "./consoleThemes";
 import { Xeeron } from "./components/Xeeron";
 import { SessionControls } from "./components/SessionControls";
@@ -37,7 +38,7 @@ import {Pulse,PadStatus} from "./components/Pulse";
 import {book,useSystem,localTimes,rememberTotal} from "./journal";
 import {Display} from "./pages/Customize";
 const Atlas=lazy(()=>import("./pages/Atlas"));
-const SessionOptions=lazy(()=>import("./pages/Detail").then(m=>({default:m.GameOptions})));
+const GameControls = lazy(() => import("./components/GameInputSettings").then(m => ({ default: m.GameControls })));
 
 function ActionGlyph({
   action,
@@ -209,6 +210,7 @@ export default function App() {
     const palette = consoleTheme(prefs.theme);
     document.documentElement.style.setProperty("--accent", palette.accent);
     document.documentElement.dataset.theme = palette.value;
+    document.documentElement.dataset.glass = prefs.glass;
     document.documentElement.dataset.display = prefs.tvDisplay ? "tv" : "desktop";
     document.documentElement.dataset.motion = prefs.reducedMotion
       ? "reduced"
@@ -216,6 +218,7 @@ export default function App() {
     document.documentElement.dataset.effects = prefs.effects ? "on" : "off";
   }, [lib.settings.sound_enabled, prefs]);
   const [visitor,visit]=useState(false)
+  useGlass();
   const extra=useSystem()
   const profile=visitor?guest:lib.profiles.find(p=>p.id===lib.last_profile_id)
   const policy=book(profile?.id)
@@ -227,6 +230,7 @@ export default function App() {
   }, [restricted,visitor]);
   const openGame = useCallback(
     (id: string) => {
+      captureCover(id, false);
       setDetailId(id);
       setReturnPage((rp) => (page === "detail" ? rp : page));
       setPageState("detail");
@@ -235,8 +239,11 @@ export default function App() {
   );
   const goHome = useCallback(() => setPage("home"), [setPage]);
   const backFromDetail = useCallback(
-    () => setPage(returnPage === "detail" ? "home" : returnPage),
-    [returnPage, setPage],
+    () => {
+      if (detailId) captureCover(detailId, true);
+      setPage(returnPage === "detail" ? "home" : returnPage);
+    },
+    [detailId, returnPage, setPage],
   );
   const [focusGame,setFocusGame]=useState<string|null>(null);
   const clearFocusGame=useCallback(()=>setFocusGame(null),[]);
@@ -640,7 +647,7 @@ export default function App() {
           close={() => setQuick(false)}
         />
       )}
-      {sessionOptions && completedGame && <Suspense fallback={null}><SessionOptions controlsFirst game={completedGame} ctx={ctx} onClose={()=>setSessionOptions(false)}/></Suspense>}
+      {sessionOptions && !restricted && completedGame && <Suspense fallback={null}><GameControls game={completedGame} ctx={ctx} onClose={()=>setSessionOptions(false)}/></Suspense>}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>

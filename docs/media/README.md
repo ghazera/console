@@ -12,6 +12,10 @@ Le logo des menus et la géométrie de l’introduction utilisent les coordonné
 
 ## Écrans de Xeeron
 
+[Aperçu Liquid Glass](xeeron-liquid-glass.jpg) · [Menu rapide](xeeron-menu-rapide.jpg) · [Commandes d’un jeu](xeeron-commandes.jpg)
+
+Ces captures de Xeeron 9 utilisent une bibliothèque de démonstration et des services Windows simulés dans Chromium à 1 920 × 1 080. Les jaquettes locales illustrent le rendu hors connexion.
+
 [Choisir un profil](xeeron-profiles.webp) · [Personnaliser un avatar](xeeron-edit.webp) · [Réglages](xeeron-settings.webp)
 
 [Collection Océan](avatars-ocean.jpg) · [Galerie des émulateurs](emulateurs-xeeron.jpg)

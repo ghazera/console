@@ -148,6 +148,17 @@ export function Display() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }}>
       <defs>
+        {/* A bevel derived from the sampled panel alpha bends only the rim. */}
+        <filter id="glass-rim" x="0%" y="0%" width="100%" height="100%"
+          colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="edge" />
+          <feSpecularLighting in="edge" surfaceScale="6" specularConstant=".85"
+            specularExponent="3" lightingColor="white" result="light">
+            <feDistantLight azimuth="225" elevation="45" />
+          </feSpecularLighting>
+          <feDisplacementMap in="SourceGraphic" in2="light" scale="6"
+            xChannelSelector="R" yChannelSelector="G" />
+        </filter>
         <filter id="vision" colorInterpolationFilters="sRGB">
           <feColorMatrix
             type="matrix"
@@ -516,6 +527,21 @@ export function Customize({
             onChange={(theme) => patch({ theme })}
           />
           <ConsolePalette />
+          <SettingChoice
+            label="Liquid Glass"
+            value={p.glass}
+            note={s.soft || s.contrast || !p.effects
+              ? "Effets limités par vos réglages d’affichage"
+              : "Les effets coûteux sont suspendus pendant les parties"}
+            options={([
+              { value: "performance", label: "Performance", description: "Verre teinté sans flou et transitions courtes." },
+              { value: "balanced", label: "Équilibré", description: "Verre dépoli, éclairage et sélection fluide." },
+              { value: "ultra", label: "Ultra", description: "Reflets mobiles, relief et réfraction des contours." },
+            ] as const).map(o => ({ ...o, visual: (
+              <span className="glass-sample" data-level={o.value}><i/><b/></span>
+            )}))}
+            onChange={(glass) => preferences.set({ glass })}
+          />
           <SettingChoice
             label="Indicateur d’accueil"
             value={b.widget ?? "index"}

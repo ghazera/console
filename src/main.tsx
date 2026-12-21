@@ -13,6 +13,7 @@ import './explore.css'
 import './hubPages.css'
 import './quickMenu.css'
 import './cinema.css'
+import './glass.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

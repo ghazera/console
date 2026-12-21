@@ -28,7 +28,7 @@
   scrollbar-color:#ffffff42 transparent;
 }
 @supports (backdrop-filter:blur(1px)) {
-  html[data-effects=on][data-soft=false]:not([data-contrast=true]) .quick-modal .modal-panel {
+  html[data-effects=on][data-soft=false]:not([data-contrast=true],[data-glass=performance],[data-gaming=true]) .quick-modal .modal-panel {
     backdrop-filter:blur(32px) saturate(155%);
     background:
      linear-gradient(117deg, #f8fdff18, transparent 22%, transparent 76%, #bbe9ff09),

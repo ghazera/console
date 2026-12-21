@@ -5,6 +5,7 @@ import { saverThemes } from "./saverThemes";
 
 export interface Preferences {
   theme: ConsoleTheme;
+  glass: "performance" | "balanced" | "ultra";
   tvDisplay: boolean;
   saverEnabled: boolean;
   saverDelay: number;
@@ -45,6 +46,7 @@ export interface Preferences {
 }
 const defaults: Preferences = {
   theme: "original",
+  glass: "balanced",
   tvDisplay: false,
   saverEnabled: true,
   saverDelay: 5,
@@ -100,6 +102,8 @@ function read(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     const result = { ...defaults, theme:consoleTheme(saved.theme).value };
+    if (["performance", "balanced", "ultra"].includes(saved.glass))
+      result.glass = saved.glass;
     for (const key of [
       "tvDisplay", "saverEnabled", "saverClock", "saverAnimation",
       "musicEnabled", "saverDate", "saverSong", "saverRotate", "wakeOnPress",

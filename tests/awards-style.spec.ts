@@ -11,6 +11,7 @@ async function enter(page: Page) {
     localStorage.setItem(
       "homeconsole.preferences.v1",
       JSON.stringify({
+        ...JSON.parse(localStorage.getItem("homeconsole.preferences.v1") ?? "{}"),
         musicEnabled: false,
         volume: 0,
         reducedMotion: true,
@@ -207,4 +208,35 @@ test("Médailles et aperçu restent lisibles à 125 % en contraste renforcé", a
       .locator(".settings-panel")
       .evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
+});
+
+test("Liquid Glass · modes partagés, persistants et compatibles avec la réduction des animations", async ({page}) => {
+  await page.setViewportSize({width:1280, height:720});
+  await enter(page);
+  const tabs = page.locator(".animated-tabs");
+  await expect(tabs).toHaveCSS("backdrop-filter", /blur/);
+  await button(page,"Réglages").click();
+  await button(page,"Interface & son").click();
+  const level = page.getByRole("button", {name:/Liquid Glass/});
+  await level.click();
+  await page.getByRole("button",{name:/Performance/}).click();
+  await button(page,"Appliquer").click();
+  await expect(level).toContainText("Performance");
+  await expect(tabs).toHaveCSS("backdrop-filter","none");
+  await button(page,"Ouvrir le menu rapide").click();
+  await expect(page.getByRole("dialog",{name:"Menu rapide"})).toHaveCSS("backdrop-filter","none");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-glass","performance");
+  await expect(nav(page,"recent-demo-0")).toBeFocused({timeout:18000});
+  await portal(page,"style");
+  await expect(level).toContainText("Performance");
+  await level.click();
+  await page.getByRole("button",{name:/Ultra/}).click();
+  await button(page,"Appliquer").click();
+  await expect(tabs).toHaveCSS("backdrop-filter",/blur/);
+  expect(await tabs.locator(".tab-indicator").evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(.001);
+  await button(page,"Ouvrir le menu rapide").click();
+  await expect(page.getByRole("dialog",{name:"Menu rapide"})).toHaveCSS("backdrop-filter",/blur/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".glass-focus,.glass-flight")).toHaveCount(0);
 });

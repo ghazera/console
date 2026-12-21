@@ -172,3 +172,33 @@ test("Explorer, personnalisation et accessibilité se parcourent à la croix dir
   await page.getByRole("button",{name:"Accessibilité",exact:true}).click();
   await audit(page,'[data-focus-scope="settings"]');
 });
+
+test("Commandes · tous les modes et boutons physiques restent accessibles à 720p et avec le texte agrandi", async ({page}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:1280, height:720});
+  await page.addInitScript(() => {
+    localStorage.setItem("homeconsole.preferences.v1", JSON.stringify({
+      intro:false, musicEnabled:false, volume:0, reducedMotion:true
+    }));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Slyker", exact:true }).click();
+  await page.locator('[data-nav-id="recent-demo-0"]').click();
+  const opener = page.getByRole("button", { name:"Commandes", exact:true });
+  const panel = ".mapping-modal:not(.departure) > .modal-panel:not([inert])";
+  for (const enlarged of [false,true]) {
+    if (enlarged) {
+      await page.setViewportSize({width:960,height:600});
+      await page.evaluate(() => document.documentElement.style.setProperty("--scale","1.5"));
+    }
+    await opener.click();
+    await audit(page, panel, false);
+    await page.getByRole("button",{name:"A Du joueur",exact:true}).click();
+    await audit(page, panel, false);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button",{name:"Entrée directe",exact:true}).click();
+    await audit(page, panel, false);
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+  }
+});

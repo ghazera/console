@@ -56,3 +56,54 @@ test('keyboard can leave and cancel a volume slider without a mouse',async({page
   await page.keyboard.press('Enter');await expect(slider).toHaveValue('25');
   await page.keyboard.press('Escape');await page.keyboard.press('ArrowLeft');await expect(page.getByRole('button',{name:'Interface & son',exact:true})).toBeFocused();
 });
+
+test("Commandes · modifier, annuler et enregistrer à la manette depuis la fiche", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await start(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const commands = button("Commandes");
+  await tap(page, 0);
+  await expect(button("Jouer")).toBeFocused();
+  await tap(page, 13);
+  await expect(commands).toBeFocused();
+  await tap(page, 0);
+  await expect(page.locator(".options-modal")).toHaveCount(0);
+  await expect(button("Réglages des joueurs")).toBeFocused();
+  await tap(page, 15);
+  await tap(page, 0);
+  await expect(button("Entrée directe")).toHaveAttribute("aria-pressed", "true");
+  await tap(page, 1);
+  await expect(commands).toBeFocused();
+
+  await tap(page, 0);
+  await expect(button("Réglages des joueurs")).toHaveAttribute("aria-pressed", "true");
+  await tap(page, 15);
+  await tap(page, 15);
+  await tap(page, 0);
+  await expect(button("Xbox virtuelle")).toHaveAttribute("aria-pressed", "true");
+  await tap(page, 13);
+  // Reach the first command regardless of how many columns fit on this display.
+  for (let i = 0; i < 5; i++) await tap(page, 14);
+  await expect(button("A Du joueur")).toBeFocused();
+  await tap(page, 0);
+  await expect(button("A")).toBeFocused();
+  await tap(page, 1);
+  await expect(button("A Du joueur")).toBeFocused();
+  await tap(page, 0);
+  await tap(page, 15);
+  await tap(page, 0);
+  await expect(button("A B")).toBeFocused();
+  for (let i = 0; i < 3; i++) await tap(page, 13);
+  await tap(page, 15);
+  await tap(page, 15);
+  await expect(button("Enregistrer")).toBeFocused();
+  await tap(page, 0);
+  await expect(commands).toBeFocused();
+  await tap(page, 0);
+  await expect(button("Xbox virtuelle")).toBeFocused();
+  await expect(button("A B")).toBeVisible();
+  await expect(button("B A")).toBeVisible();
+  await tap(page, 1);
+  await tap(page, 1);
+  await expect(page.locator('[data-nav-id="recent-demo-0"]')).toBeFocused();
+});

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { preferences, usePreferences } from "../preferences";
+import { Xeeron } from "./Xeeron";
+import { usePlaying } from "../musicLibrary";
 import { toast } from "../toast";
 
 export function MusicIndicator({ showLabel = false }: { showLabel?: boolean }) {
   const prefs = usePreferences();
+  const track = usePlaying();
   const [audible, setAudible] = useState(false);
   useEffect(() => {
     const sync = () => {
@@ -58,6 +61,7 @@ export function MusicIndicator({ showLabel = false }: { showLabel?: boolean }) {
         }
       }}
     >
+      {showLabel && <span className="track-art"><Xeeron symbolOnly /></span>}
       <span className="music-meter" aria-hidden="true">
         <i />
         <i />
@@ -66,7 +70,7 @@ export function MusicIndicator({ showLabel = false }: { showLabel?: boolean }) {
       </span>
       {showLabel && (
         <span>
-          Musique <small>{prefs.musicEnabled ? "Activée" : "Désactivée"}</small>
+          Musique <small className="track-label">{!prefs.musicEnabled ? "Désactivée" : audible && track ? track.title : "Activée"}</small>
         </span>
       )}
     </button>

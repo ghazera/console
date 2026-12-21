@@ -22,9 +22,10 @@ export function TabNavigation({
     const measure = () => {
       indicator.style.opacity = selected ? "1" : "0";
       if (!selected) return;
-      const width = Math.max(18, selected.offsetWidth * 0.36);
-      indicator.style.width = `${width}px`;
-      indicator.style.transform = `translateX(${selected.offsetLeft + (selected.offsetWidth - width) / 2}px)`;
+      // Preserve fractional pixels at non-integer TV and text scales.
+      const tab = selected.getBoundingClientRect();
+      indicator.style.width = `${tab.width}px`;
+      indicator.style.transform = `translateX(${tab.left - nav.getBoundingClientRect().left}px)`;
     };
     measure();
     const observer = new ResizeObserver(measure);

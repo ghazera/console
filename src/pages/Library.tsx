@@ -1,3 +1,4 @@
+import { useSceneTint } from "../useSceneTint";
 import { Modal } from "../components/Modal";
 import { CinematicArt } from "../components/Artwork";
 import { platform, stage, statuses, panorama } from "../catalog";
@@ -221,6 +222,7 @@ export function Library({
       )
     : [];
   const focus = games.find((g) => g.id === selection) ?? games[0];
+  useSceneTint(focus);
   const letters = Array.from(new Set(games.map((g) => letter(g.title)))).sort();
   const count = games.length + Number(showTube) + services.length;
   return (

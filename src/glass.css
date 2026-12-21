@@ -1,0 +1,324 @@
+/* Shared material. Only floating surfaces sample the scene. Scrolling grids
+   and controls inside panels use a painted highlight instead of a blur pass. */
+:root {
+  --ice:color-mix(in srgb,var(--scene,#73caff) 65%,var(--accent));
+  --wash:color-mix(in srgb,var(--ice) 14%,transparent);
+  --gleam:linear-gradient(118deg,#ffffff18,transparent 30%,transparent 73%,#b4d7ff0e);
+  --edge:inset 0 1px 0 #ffffff42,inset 1px 0 0 #ffffff1f,inset -1px -1px 0 #d9eaff20;
+  --depth:var(--edge),0 .6rem 1.8rem #02081a38;
+  --panel:var(--gleam),radial-gradient(ellipse at 91% -8%,var(--wash),transparent 60%),
+     linear-gradient(147deg,#142338d9,#091324ed);
+  --frost:blur(19px) saturate(145%);
+  --film:linear-gradient(156deg,#f6fcff13,#daebff06 55%,#c9ddff0b),#040e203d;
+  --selected:linear-gradient(125deg,#ffffff20,transparent),color-mix(in srgb,var(--accent) 15%,#0a1a2bab);
+  --radius:1.55rem;
+}
+html[data-glass=ultra] {
+  --frost:blur(28px) saturate(168%);
+  --edge:inset 0 1px 1px #fff8,inset 2px 0 3px #defbff28,inset -1px -2px 2px #c5ebff38;
+  --depth:var(--edge),0 .8rem 2rem #0005,0 0 1.6rem var(--wash);
+  --gleam:linear-gradient(118deg,#ffffff24,#ebfdff03 25%,transparent 65%,#badfff14);
+}
+html[data-skin=oled] {--panel:var(--gleam),#000e;--film:#090909cf}
+html[data-skin=retro] {--panel:var(--gleam),linear-gradient(142deg,#43235be6,#100d23ef)}
+html[data-skin=minimal] {--radius:.55rem;--panel:#151e27ed;--edge:inset 0 0 0 1px #ffffff22;--depth:var(--edge)}
+html:is([data-glass=performance],[data-soft=true],[data-effects=off],[data-gaming=true],[data-contrast=true],[data-saver=sleeping]) {
+  --frost:none;
+  --panel:linear-gradient(145deg,#17263bf7,#0b1425fc);
+  --depth:inset 0 1px 0 #ffffff2b,inset 0 0 0 1px #d1eaff1f;
+  --edge:var(--depth);
+  --gleam:linear-gradient(110deg,#ffffff0b,transparent);
+}
+html[data-contrast=true] {--panel:#050505;--film:#090909;--edge:inset 0 0 0 1px #ccc;--depth:var(--edge);--selected:#182b39}
+html[data-skin=oled]:not([data-contrast=true]) {--panel:var(--gleam),#000f}
+
+/* Fixed navigation floats inside the TV-safe area without taking space from the shelves. */
+.app .topbar {
+  position:relative;
+  gap:clamp(.65rem,2vw,2.4rem);
+  background:radial-gradient(ellipse at 58% 140%,var(--wash),transparent 73%);
+}
+.topbar .animated-tabs,.topbar .topbar-right {
+  background:var(--gleam),linear-gradient(108deg,var(--wash),transparent),#09152577;
+  box-shadow:var(--depth);
+  backdrop-filter:var(--frost);
+  height:auto;
+  padding:.29rem;
+  border-radius:4rem;
+  margin-block:.45rem;
+}
+.topbar .animated-tabs {gap:.2rem;margin-left:0;isolation:isolate}
+.topbar .tab {
+  padding:.78rem clamp(.58rem,1.05vw,1.25rem);
+  font-size:.91rem;
+  font-weight:550;
+  color:#d5e0ec;
+  border-radius:3rem;
+}
+.topbar .tab.active {color:var(--accent)}
+.topbar .tab-indicator {
+  z-index:-1;
+  top:.29rem;bottom:.29rem;height:auto;
+  background:var(--selected);
+  box-shadow:var(--edge),0 .25rem .55rem #0002;
+  border-radius:4rem;
+}
+.topbar .topbar-right {gap:clamp(.35rem,.8vw,1.1rem);padding-right:.55rem;min-width:0}
+.topbar .explore-link {font-size:.92em;box-shadow:var(--edge);background:var(--film)}
+.topbar :is(.brand,.topbar-profile,.pads-indicator,.music-indicator) {border-radius:3rem}
+.topbar-profile {min-width:0}
+.topbar-profile>span+span {max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .topbar-avatar,.quick-profile .topbar-avatar {box-shadow:var(--edge),0 0 0 2px #ffffff26,0 .3em .6em #02071858}
+.app .hints {
+  background:linear-gradient(0deg,#060e1eb0,transparent);
+  border:none;
+}
+.hints .hint-group {gap:.58rem}
+.hint-group .hint-item,.hints .footer-status {
+  min-height:2.16rem;
+  padding:.42rem .82rem;
+  border-radius:3rem;
+  background:var(--film);
+  color:#dae4ee;
+  box-shadow:var(--edge);
+}
+.hints kbd {border-radius:.46rem;color:white;background:#e8faff12}
+@media(min-width:1500px) {
+  .hints .hint-item,.hints .footer-status {font-size:.76rem}
+}
+@media(max-width:1250px) {
+  .app .topbar {gap:1vw}
+  .topbar .tab {font-size:.83rem;padding-inline:.62rem}
+  .topbar .topbar-right {gap:.4rem}
+}
+@media(max-width:1000px) {
+  .topbar .animated-tabs {gap:0}
+  .topbar .tab,.topbar .explore-link {font-size:.78rem;padding:.6rem .5rem}
+  .hints .hint-item {padding:.25rem .6rem}
+}
+@media(min-width:761px) {
+  .app .topbar {container-type:inline-size}
+  @container (max-width: 72rem) {
+    .topbar .tab svg,.topbar .clock,.topbar-profile>span+span {display:none}
+    .topbar .tab {padding-inline:.6rem}
+  }
+  @container (max-width: 55rem) {
+    .topbar :is(.tab,.explore-link) {font-size:min(.8rem,1.65cqw);padding-inline:.8cqw}
+    .topbar .brand {font-size:1.9cqw}
+    .topbar .topbar-right {gap:.2rem}
+    .topbar .explore-link svg {display:none}
+  }
+}
+@media(max-width:760px) {
+  .topbar .animated-tabs {margin:0 0 .4rem;gap:0}
+  .topbar .tab {flex:1;justify-content:center;padding-inline:.25rem;font-size:min(.82rem,3vw)}
+}
+
+/* The active dialog owns both input and the top visual plane. */
+.modal-shade:has(> .modal-panel[inert]) {pointer-events:none;z-index:98}
+.modal-shade:not(.profile-modal,.quick-modal),.osk-overlay {
+  background:linear-gradient(138deg,#02081475,#03081ab0);
+  animation:none;
+}
+.modal-shade:not(.profile-modal,.quick-modal)>.modal-panel,.osk-overlay .osk {
+  background:var(--panel);
+  border:1px solid #d5f1ff33;
+  box-shadow:var(--depth),0 2.2rem 6rem #0006;
+  backdrop-filter:var(--frost);
+  border-radius:var(--radius);
+  overscroll-behavior:contain;
+  scroll-padding:1rem;
+}
+.modal-shade .modal-panel[inert] {backdrop-filter:none}
+html:is([data-glass=performance],[data-effects=off],[data-soft=true],[data-gaming=true]):not([data-contrast=true]) .quick-modal .modal-panel {
+  background:var(--panel);backdrop-filter:none;box-shadow:var(--depth)
+}
+.modal-panel .panel-heading .icon-btn,.quick-modal .quick-volume button {box-shadow:var(--edge);border-radius:50%;background:var(--film)}
+.modal-panel>.panel-actions {flex-wrap:wrap}
+.modal-panel .panel-actions .btn {min-width:0;white-space:normal}
+.mapping-modal>.modal-panel {width:min(54rem,100%);max-height:92dvh;padding:clamp(1.05rem,3vh,2rem)}
+.mapping-modal .panel-heading {margin-bottom:.8rem}
+.mapping-modal h2 {margin-top:0;font-size:1.62rem}
+.mapping-title {font-size:.95rem;font-weight:600;color:var(--accent);overflow-wrap:anywhere;margin-bottom:1.1rem}
+.mapping-modes {display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem}
+.mapping-modal .game-bindings {margin:.3rem -.55rem 0;grid-template-columns:repeat(6,1fr);padding:.6rem;gap:.72rem;max-height:none;overflow:visible}
+.mapping-modal .game-bindings button,.mapping-modal .mapping-modes button {
+  justify-content:center;
+  text-align:center;
+  padding:.72rem .45rem;
+  white-space:normal;
+  font-size:.93rem;
+  min-height:3.25rem;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.mapping-modal p {font-size:.91rem;color:#c8d6e5;margin-block:.92rem;line-height:1.5}
+.mapping-modal .game-bindings small {font-size:.8rem}
+.mapping-modal .panel-actions {margin-top:.85rem;padding-top:1rem;gap:.72rem}
+.mapping-modal .panel-actions button:first-child {margin-right:auto}
+@media(max-width:940px) {
+  .mapping-modal .game-bindings {grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:560px) {
+  .mapping-modal .game-bindings {grid-template-columns:repeat(3,1fr)}
+  .mapping-modes {grid-template-columns:1fr}
+}
+
+/* Common controls and grouped surfaces. Keep primary / destructive treatments distinct. */
+:is(.app,.modal-panel,.osk) :is(.btn:not(.accent,.danger-btn,.favorite-on),.osk-field,.cinema-action,.setting-row,.text-button,.osk-key:not(:focus,.on),.choice-card:not([aria-pressed=true])) {
+  background:var(--film);
+  border-radius:1rem;
+  box-shadow:inset 0 1px 0 #ffffff20,inset 0 0 0 1px #deeeff14;
+  color:var(--text);
+}
+:is(.app,.modal-panel,.osk) :is(.btn,.btn-play,.cinema-action,.icon-btn,.text-button) {border-radius:1.75rem}
+:is(.app,.modal-panel,.osk) :is(.btn.accent,.btn-play) {
+  background:linear-gradient(160deg,#ffffff48,transparent 58%,#0713361c),var(--accent);
+  box-shadow:var(--edge),0 .32rem 1.25rem var(--accent-glow);
+  color:#0a1a1e;
+}
+html:not([data-contrast=true]) :is(.app,.modal-panel) :is(.btn,.text-button,.setting-row,.choice-card,.cinema-action,.osk-field):not(.accent,.danger-btn):is(:hover,:focus-visible) {
+  background:var(--gleam),var(--selected);
+  box-shadow:var(--edge);
+  color:white;
+}
+.app .settings-nav {
+  border:none;
+  padding:.62rem;
+  background:var(--panel);
+  border-radius:var(--radius);
+  box-shadow:var(--depth);
+  gap:.52rem;
+}
+.settings-nav .settings-nav-item {border-radius:1rem}
+.settings-nav .settings-nav-item:is(.active,:focus,:hover),
+.modal-panel .mapping-modes button[aria-pressed=true],.modal-panel .game-bindings .btn[aria-pressed=true],
+.library .filters .filter-chip.active,.app .settings-tabs button[aria-pressed=true]:not(:has(.studio-art)){
+  color:var(--accent);
+  background:var(--selected);
+  box-shadow:var(--edge);
+}
+.settings-nav .settings-nav-item:is(.active,:focus) .settings-category-icon {color:var(--accent)}
+.settings-panel .setting-row {margin-bottom:.55rem;border-bottom:none}
+.settings-panel .setting-row b {color:var(--accent)}
+.settings-panel .setting-row::before {display:none}
+.settings .settings-tabs,.settings-panel .settings-tabs button,.library .filters .filter-chip {border-radius:1rem}
+.app .settings-panel .studio-switch,.custom-layout .studio-switch {box-shadow:inset 0 1px 3px #01041357,inset 0 0 0 1px #ffffff42}
+.app :is(.hub-panel:not(.style-display),.dashboard-panel,.journal-block,.pair-details,.controller-toolbar,.sound-levels,.device-card,.scan-row,.import-tools,.member,.notice-item,.night-track,.choice-card,.sort-item) {
+  border-radius:1.18rem;
+  background:var(--film);
+  box-shadow:inset 0 1px 0 #f1faff26,inset 0 0 0 1px #ccedff14;
+}
+.app :is(.portal,.profile-banner,.source-tile,.account-switch,.machine-display,.emulator-card,.award-card,.hub-feature,.controller-showcase,.night-mast,.collection-card,.pair-welcome,.choice-card,.interface-studio .settings-tabs button,.period-panel,.draw-stage,.style-display) {
+  border-radius:var(--radius);
+  box-shadow:var(--depth);
+}
+.app :is(.portal,.source-tile,.collection-card,.award-card):focus-visible {
+  box-shadow:var(--edge),0 .8rem 2rem var(--wash);
+}
+.profile-modal .profile-grid .profile-card {border-radius:2rem}
+.profile-modal .profile-grid .profile-card:focus {background:linear-gradient(160deg,#ffffff10,transparent);box-shadow:var(--edge)}
+.profile-grid .profile-avatar-big,.pilot-avatar .avatar-mark {box-shadow:var(--edge),0 1rem 2rem #05132959}
+.profile-grid .profile-card:focus .profile-avatar-big {outline-color:var(--focus,var(--accent))}
+.profile-modal .profile-name {text-shadow:0 .2rem .55rem #0006}
+.app .library-toolbar,.app .hero-number,.app .detail-actions .secondary,.app .home-actions .secondary,.app .detail .cinema-action {
+  background:var(--gleam),linear-gradient(135deg,var(--wash),transparent),#08132682;
+  backdrop-filter:var(--frost);
+  box-shadow:var(--depth);
+  border-color:#eff7ff29;
+}
+.app :is(.home,.library,.detail) .card-slot:focus .cover,
+.app .detail-poster {
+  box-shadow:var(--edge),0 .8rem 1.35rem #02061769,0 0 2.45rem var(--wash);
+}
+.app .card-slot:focus .cover-surface {box-shadow:var(--edge)}
+.app .game-card .fav-badge {background:#0b1528aa;box-shadow:var(--edge);color:var(--accent)}
+.app .detail-stats>div {border-radius:1rem;background:var(--film);box-shadow:var(--edge);padding:.8rem}
+.osk-overlay .osk .osk-key {border-radius:.72rem;transition:scale .18s var(--ease),background .18s}
+.osk-overlay .osk-key:focus {box-shadow:var(--edge),0 .25rem .9rem var(--accent-glow)}
+.osk-overlay .osk-text {border-radius:1rem;background:#06122678;box-shadow:inset 0 1px .4rem #0003}
+.app :is(.pulse-toast,.toast) {
+  backdrop-filter:var(--frost);
+  border-radius:1.7rem;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--signal,var(--accent)) 16%,transparent),transparent 74%),var(--panel);
+  box-shadow:var(--depth);
+  border:1px solid #ffffff24;
+  border-inline-start:.26rem solid var(--signal,var(--accent));
+}
+.app :is(.toast.error,.pulse-toast.out) {--signal:#ff9797}
+.app :is(.pulse-toast.battery,.pulse-toast.award) {--signal:#ffcd75}
+.quick-audio .quick-level i {transition:width .23s var(--ease);box-shadow:var(--edge)}
+.quick-audio .music-indicator {position:relative}
+.track-art {
+  display:grid;place-items:center;flex:none;
+  width:2.85rem;height:2.85rem;border-radius:.9rem;
+  background:radial-gradient(ellipse at 68% 12%,#2685a4,transparent 58%),linear-gradient(145deg,#132647,#221852);
+  box-shadow:var(--edge);
+}
+.track-art .brand-mark {height:1.55rem;width:1.55rem}
+.quick-audio .music-indicator[aria-pressed] .music-meter {
+  position:absolute;bottom:-.06rem;left:2rem;width:1.18rem;height:1.18rem;
+  gap:1.5px;box-shadow:0 0 0 2px #121f33;
+}
+.quick-audio .music-indicator[aria-pressed=false] .music-meter {background:#354355}
+.quick-audio .music-indicator .music-meter i {width:.1rem}
+.quick-audio .music-indicator .track-label {font-size:.76rem;overflow-wrap:anywhere;line-height:1.2}
+.glass-sample {
+  display:block;position:relative;width:100%;height:4.8rem;border-radius:.9rem;overflow:hidden;
+  background:radial-gradient(circle at 80% 75%,#fead89,transparent 46%),linear-gradient(125deg,#13577c,#6053bc);
+}
+.glass-sample i,.glass-sample b {position:absolute;inset:23% 14%;border-radius:3rem}
+.glass-sample i {background:linear-gradient(115deg,#69ffe1,#ffd3dd);rotate:-33deg}
+.glass-sample b {background:#102a47ce;box-shadow:inset 0 1px 0 #fff6}
+.glass-sample[data-level=balanced] b {background:linear-gradient(165deg,#ffffff30,#07143199);backdrop-filter:var(--frost)}
+.glass-sample[data-level=ultra] b {background:linear-gradient(155deg,#fff8,transparent 50%,#bafff736);backdrop-filter:var(--frost);box-shadow:inset 0 2px 3px #fff9,inset 0 -2px 1px #fffa,0 3px .8rem #0003}
+
+/* Floating movement never participates in layout, hit testing or navigation. */
+body>.glass-flight,body>.glass-focus {
+  position:fixed;pointer-events:none;transform-origin:top left;margin:0;
+}
+body>.glass-flight {
+  z-index:12;overflow:hidden;inset:auto;border-radius:1rem;
+  box-shadow:var(--depth),0 1.6rem 3rem #0008;
+}
+body>.glass-focus {
+  z-index:165;
+  box-shadow:var(--edge),0 0 1rem var(--accent-glow);
+  background:linear-gradient(122deg,#fff2,transparent 52%),var(--accent-soft);
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-motion=system][data-effects=on][data-soft=false][data-contrast=false]:not([data-gaming=true],[data-glass=performance]) {
+    & .osk-key:focus {scale:1.065}
+    & .modal-shade:not(.quick-modal,.profile-modal)>.modal-panel,& .osk {animation:glass-rise .32s cubic-bezier(.15,.83,.3,1.12) both}
+    & .hint-item {animation:glass-hint .3s var(--ease) both}
+    & .hint-item:nth-child(2) {animation-delay:40ms}
+    & .hint-item:nth-child(3) {animation-delay:80ms}
+    & .hint-item:nth-child(4) {animation-delay:120ms}
+    & .tab-indicator {transition-duration:.29s;transition-timing-function:cubic-bezier(.2,.8,.24,1.07)}
+    &[data-glass=ultra] :is(.btn,.cinema-action,.setting-row,.quick-nav button,.osk-key,.settings-nav-item,.tab):is(:hover,:focus-visible) {
+      background-image:radial-gradient(ellipse 6rem 155% at var(--glint-x,50%) 0,#ffffff34,transparent),var(--gleam);
+      background-color:color-mix(in srgb,var(--ice) 22%,#091727);
+    }
+    &[data-glass=ultra] :is(.btn.accent,.osk-key:focus):is(:hover,:focus-visible) {background-color:var(--accent)}
+    &[data-glass=ultra] .quick-modal .modal-panel {backdrop-filter:var(--frost) url(#glass-rim)}
+    &[data-glass=ultra] .topbar :is(.animated-tabs,.topbar-right) {backdrop-filter:var(--frost) url(#glass-rim)}
+  }
+}
+@keyframes glass-rise {
+  from {opacity:0;transform:translateY(.84rem) scale(.964)}
+  to {opacity:1;transform:none}
+}
+@keyframes glass-hint {from {opacity:0;translate:0 .42rem} to {opacity:1;translate:0}}
+html[data-glass=performance] :is(.page,.modal-panel,.tab-indicator,.card-slot .game-card) {animation-duration:.14s;transition-duration:.12s}
+html[data-contrast=true] :is(.topbar .animated-tabs,.topbar .topbar-right,.app .hints,.app .game-tools .cinema-action,
+ .app .library-toolbar,.app .library-search .cinema-action,.app .setting-row,.app .dashboard-panel,.app .detail-stats>div,
+ .app .toast,.app .pulse-toast,.app .hub-panel,.osk-key:not(:focus),.modal-panel .btn:not(.accent)) {
+  background:#050505;
+  color:white;
+  border-color:#fff;
+}
+html[data-skin=minimal] :is(.app,.modal-panel,.osk) :is(button,.cover,.portal,.setting-row,.hint-item,.topbar-right,.animated-tabs) {border-radius:.42rem;box-shadow:none}
+@media (prefers-reduced-motion:reduce) {
+  html .topbar .tab-indicator,html .quick-level i,html .osk .osk-key {transition:none}
+}
+html[data-motion=reduced] :is(.tab-indicator,.quick-level i,.osk-key) {transition:none}

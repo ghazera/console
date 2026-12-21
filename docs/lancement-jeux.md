@@ -11,6 +11,18 @@ Aperçus avec des données de démonstration · [Accueil](https://raw.githubuser
 - **Mon carnet** conserve une note et la progression par profil. Le mode **Automatique** distingue les jeux commencés des jeux à découvrir. Choisissez **Terminé** ou **En pause** vous-même. **Masquer** retire la vignette de l’accueil et des vues ordinaires de la bibliothèque. Pour la retrouver, ouvrez **Bibliothèque → Filtres → Jeux masqués** puis réaffichez-la depuis son carnet. Ce réglage ne verrouille pas le jeu.
 - Quand une illustration manque, Xeeron crée un paysage local à partir du titre. Pour les jeux lancés par Steam, la console peut charger les visuels publics à partir de leur AppID. Le logo du cache Steam est utilisé en priorité lorsqu’il est disponible.
 
+## Liquid Glass
+
+Dans **Personnalisation** ou **Réglages → Interface & son → Apparence**, ouvrez **Liquid Glass** et validez avec **Appliquer**. Le choix reste enregistré sur cette console.
+
+- **Performance** garde les surfaces teintées et désactive le flou, les reflets mobiles et le déplacement des jaquettes entre les écrans.
+- **Équilibré**, le réglage initial, ajoute du verre dépoli et des transitions entre la jaquette et la fiche.
+- **Ultra** ajoute des reflets qui suivent le pointeur et un effet de réfraction sur la barre supérieure et le menu rapide. Le rendu peut varier selon la version de WebView2 et la carte graphique.
+
+Xeeron suspend le flou et les transitions de sélection pendant les parties. Les réglages de contraste, de réduction du flou et de réduction des animations restent prioritaires.
+
+[Aperçu des trois niveaux](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-liquid-glass.jpg)
+
 ## Menu rapide
 
 Ouvrez le [menu rapide](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-menu-rapide.jpg) avec **H**, **Options** ou **Start**. Sélectionnez votre avatar pour afficher **Mon profil**. Le bouton **Changer de profil** ouvre la liste des joueurs. Pour fermer le panneau et retrouver votre sélection, utilisez **Retour**, **Échap** ou **Revenir à Xeeron**.
@@ -104,6 +116,16 @@ Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèque
 Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. Choisissez l’exécutable dans le dossier du titre, y compris pour EA et Ubisoft. Si ce programme se ferme avant de montrer une fenêtre stable, Xeeron attend jusqu’à 90 secondes une nouvelle fenêtre de jeu dans cette installation. La musique reste coupée et les sorties Xbox restent réservées. Le temps passé à attendre est exclu du compteur. Si vous annulez la connexion au lanceur, utilisez **Arrêter** dans la console pour terminer l’attente.
 
 Le suivi dépend de la visibilité de la fenêtre et des droits de lecture du processus Windows. Un programme lancé hors du dossier du titre ou un jeu protégé qui masque son exécutable peut échapper à la détection. Évitez de sélectionner le client EA ou Ubisoft lui-même.
+
+### Commandes de la fiche du jeu
+
+Ouvrez **Commandes** sur la fiche, ou **Ajuster les commandes** dans le menu rapide après une partie. Les deux raccourcis ouvrent directement [l’éditeur de manette](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-commandes.jpg).
+
+1. Choisissez **Réglages des joueurs**, **Entrée directe** ou **Xbox virtuelle**. Les affectations personnalisées concernent les sorties Xbox virtuelles.
+2. Sélectionnez une commande puis le bouton physique voulu. Les deux boutons échangent leurs fonctions. **Retour** dans le sélecteur de bouton revient à la commande sans la modifier.
+3. **Enregistrer** applique la configuration au jeu. **Annuler** ou **Retour** dans l’éditeur abandonne les changements. Pour revenir au comportement commun, choisissez **Rétablir les réglages des joueurs** puis **Enregistrer**.
+
+Depuis **Options du jeu → Manette pour ce jeu**, utilisez **Revenir aux options** puis **Enregistrer** pour valider avec les autres changements du jeu.
 
 ### Steam Input par jeu
 

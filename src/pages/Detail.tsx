@@ -1,9 +1,10 @@
+import { useSceneTint } from "../useSceneTint";
 import { GameHeading } from "../components/Showcase";
 import { SteamInput } from "../components/SteamInput";
 import { GameJournal } from "../components/GameJournal";
 import { platform, steamId, steamArt, panorama } from "../catalog";
 import { book, useSystem, elapsed } from "../journal";
-import { GameInputSettings } from "../components/GameInputSettings";
+import { GameInputSettings, GameControls } from "../components/GameInputSettings";
 import { Trailer } from "../components/Trailer";
 import { lazy, Suspense, useState } from "react";
 import { api, isTauri } from "../api";
@@ -47,6 +48,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
   const limited =
     book(ctx.currentProfile?.id).restricted ||
     ctx.currentProfile?.id === "guest";
+  useSceneTint(game);
   const art = game && steamArt(game);
   const favorite = async () => {
     if (!game || busy) return;
@@ -86,7 +88,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
             <IconBack /> Retour à vos jeux
           </button>
           <div className="detail-inner" data-scroll>
-            <div className="detail-poster">
+            <div className="detail-poster" data-game-cover={game.id}>
               <Artwork
                 src={
                   game.cover ?? (art ? art + "library_600x900_2x.jpg" : null)
@@ -188,10 +190,8 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 {!limited && (
                   <button
                     className="cinema-action"
-                    onClick={() => {
-                      setControls(true);
-                      setOptions(true);
-                    }}
+                    data-nav-id="game-controls"
+                    onClick={() => setControls(true)}
                   >
                     <IconGamepad /> Commandes
                   </button>
@@ -247,16 +247,19 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
               />
             </Suspense>
           )}
+          {controls && !limited && (
+            <GameControls
+              game={game}
+              ctx={ctx}
+              onClose={() => setControls(false)}
+            />
+          )}
           {options && (
             <GameOptions
               key={game.id}
               game={game}
               ctx={ctx}
-              controlsFirst={controls}
-              onClose={() => {
-                setOptions(false);
-                setControls(false);
-              }}
+              onClose={() => setOptions(false)}
             />
           )}
         </>
@@ -275,10 +278,8 @@ export function GameOptions({
   game,
   ctx,
   onClose,
-  controlsFirst = false,
 }: {
   game: Game;
-  controlsFirst?: boolean;
   ctx: AppCtx;
   onClose: () => void;
 }) {
@@ -431,7 +432,6 @@ export function GameOptions({
           <b>{draft.players}</b>
         </button>
         <GameInputSettings
-          initialOpen={controlsFirst}
           value={draft.controller}
           onChange={(controller) => patch({ controller })}
         />

@@ -1,3 +1,4 @@
+import { landCover } from "../glass";
 import { selector, targets } from "./focusTargets";
 import { useDeparture } from "../useDeparture";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
@@ -26,7 +27,7 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
   const nodes = targets(root, global);
   const active = document.activeElement as HTMLElement;
   if (!nodes.includes(active)) {
-    nodes[0]?.focus();
+    initialTarget(targets(root))?.focus({ preventScroll: true });
     return;
   }
   const bar = global && active.closest<HTMLElement>("[data-global-nav]");
@@ -42,10 +43,11 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
   }
   const explicit = active.dataset[direction];
   if (explicit) {
-    nodes
-      .find((n) => n.dataset.navId === explicit)
-      ?.focus({ preventScroll: true });
-    return;
+    const next = nodes.find((n) => n.dataset.navId === explicit);
+    if (next) {
+      next.focus({ preventScroll: true });
+      return;
+    }
   }
   const a = active.getBoundingClientRect();
   const horizontal = direction === "left" || direction === "right";
@@ -120,7 +122,7 @@ export function FocusScope({
       else if (a === "confirm") {
         const el = document.activeElement as HTMLElement;
         if (targets(root, !modal).includes(el)) el.click();
-        else targets(root)[0]?.focus();
+        else initialTarget(targets(root))?.focus({ preventScroll: true });
       } else if (!modal) navBus.fallback(a);
     },
     [],
@@ -201,6 +203,7 @@ export function FocusScope({
     root.addEventListener("focusin", focus);
     document.addEventListener("keydown", tab);
     restore();
+    if (!modal && priority === 0) landCover(root);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(restoreFrame);
@@ -220,6 +223,7 @@ export function FocusScope({
             previous.focus({ preventScroll: true });
           else {
             const top = activeScope();
+            if (top?.el.contains(document.activeElement)) return;
             if (top) {
               const nodes = targets(top.el);
               initialTarget(nodes)?.focus({ preventScroll: true });

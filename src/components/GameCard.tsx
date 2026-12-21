@@ -16,7 +16,7 @@ export function GameCard({ game, focused, running }: Props) {
 
   return (
     <div className={`game-card ${focused ? "focused" : ""}`}>
-      <div className="cover">
+      <div className="cover" data-game-cover={game.id}>
         <div className="cover-surface">
           <Artwork src={src} title={game.title} />
           <span className="card-reflection" aria-hidden="true" />

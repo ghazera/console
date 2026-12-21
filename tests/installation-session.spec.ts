@@ -280,7 +280,14 @@ test("le jeu utilise son mapping puis rend le focus à sa jaquette avec sa duré
   await page.screenshot({ path: info.outputPath("retour.png") });
   await page.getByRole("button",{name:"Ouvrir le menu rapide"}).click();
   await page.getByRole("button",{name:/Ajuster les commandes/}).click();
-  await expect(page.getByRole("dialog",{name:"Manette pour ce jeu"})).toBeVisible();
+  const editor = page.getByRole("dialog",{name:"Manette pour ce jeu"});
+  await expect(editor).toBeVisible();
+  await expect(page.locator(".options-modal")).toHaveCount(0);
+  await expect(editor.getByRole("button",{name:"Xbox virtuelle",exact:true})).toBeFocused();
+  await editor.getByRole("button",{name:"Entrée directe",exact:true}).click();
+  await editor.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  await expect(editor).toBeHidden();
+  expect(await page.evaluate(()=>(window as any).gameData.games[0].controller.mode)).toBe("direct");
 });
 
 test("diagnostic du jeu, correction du cœur et comparaison isolée des entrées",async({page},info)=>{

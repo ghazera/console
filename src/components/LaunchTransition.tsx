@@ -54,7 +54,12 @@ export function LaunchTransition() {
         <div>
           <small>{heading}</small>
           <strong>{game.title}</strong>
-          {scene.progress!==undefined&&<span>Objectif hebdomadaire · {scene.progress} % <progress max={100} value={scene.progress}/></span>}
+          {scene.progress && (
+            <span>
+              {scene.progress.label} · {scene.progress.percent} %
+              <progress max={100} value={scene.progress.percent}/>
+            </span>
+          )}
           {duration && <span>{duration} de jeu</span>}
         </div>
       </div>

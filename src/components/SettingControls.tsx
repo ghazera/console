@@ -141,6 +141,7 @@ export function SettingRange({
   max,
   step,
   unit = "",
+  progress,
   onChange,
   note,
 }: {
@@ -150,6 +151,7 @@ export function SettingRange({
   max: number;
   step: number;
   unit?: string;
+  progress?:number;
   onChange: Save<number>;
   note?: string;
 }) {
@@ -163,7 +165,7 @@ export function SettingRange({
     <>
       <SettingRow
         label={label}
-        indicator={<i aria-hidden="true" className="studio-level"><i style={{width: ((value-min)/(max-min)*100)+"%"}}/></i>}
+        indicator={<i aria-hidden="true" className="studio-level"><i style={{width: ((progress ?? (value-min)/(max-min))*100)+"%"}}/></i>}
         value={format(value)}
         note={note}
         onClick={() => {

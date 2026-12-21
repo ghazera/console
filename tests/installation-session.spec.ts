@@ -336,6 +336,10 @@ test("YouTube sur TV démarre directement depuis sa tuile de bibliothèque",asyn
 test("choix clavier, rappel, reprise et fermeture de la session émulée", async ({page},info)=>{
   await page.setViewportSize({width:1280,height:720});
   await openConsole(page,"melonds");
+  await page.locator(".explore-link").click();
+  await page.locator('[data-nav-id="portal-awards"]').click();
+  await page.locator('[data-nav-id="award-Premier pas"]').click();
+  await page.getByRole("button",{name:"Suivre sur mon profil"}).click();
   await page.getByRole("button",{name:"Bibliothèque",exact:true}).click();
   await page.locator('[data-nav-id="library-demo-0"]').click();
   const play=page.getByRole("button",{name:"Jouer",exact:true});
@@ -372,7 +376,10 @@ test("choix clavier, rappel, reprise et fermeture de la session émulée", async
   const saved = await page.evaluate(()=>JSON.parse(localStorage.getItem("xeeron.system.v2")!));
   const book = saved.books["p-slyker"];
   expect(book.history).toMatchObject([{id:"demo-0",seconds:12}]);
-  expect(book.unlocked["Premier pas"]).toBeGreaterThan(0);
+  expect(book.unlocked["Premier pas"]).toBe(book.history[0].end);
+  expect(book.tracked).toBe("");
+  await expect(page.locator(".game-transition.return")).toContainText("Premier pas · 100 %");
+  await expect(page.locator(".pulse-toast.award .award-medal")).toBeVisible();
   expect(saved.news.some((item:{type:string})=>item.type==="battery")).toBe(true);
   await expect(page.locator(".pads-indicator")).toContainText("12%");
 });

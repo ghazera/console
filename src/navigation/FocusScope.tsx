@@ -29,8 +29,15 @@ function moveFocus(root: HTMLElement, direction: NavAction, global = false) {
     nodes[0]?.focus();
     return;
   }
-  if (global && active.closest("[data-global-nav]") && direction === "down") {
-    initialTarget(targets(root))?.focus({preventScroll:true});
+  const bar = global && active.closest<HTMLElement>("[data-global-nav]");
+  if (bar) {
+    // Scrolled panel controls can overlap the header geometrically.
+    // Keep horizontal input within its visible controls, in reading order.
+    if (direction === "down") initialTarget(targets(root))?.focus({preventScroll:true});
+    if (direction === "left" || direction === "right") {
+      const row = targets(bar);
+      row[row.indexOf(active) + (direction === "left" ? -1 : 1)]?.focus({preventScroll:true});
+    }
     return;
   }
   const explicit = active.dataset[direction];

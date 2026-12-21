@@ -20,7 +20,8 @@ type Scene = {
   serial: number;
   phase: "prepare" | "launch" | "steam" | "return";
   success?: boolean;
-  seconds?: number; progress?:number;
+  seconds?: number;
+  progress?: ReturnType<typeof finish>;
 };
 let scene: Scene | null = null,
   serial = 0;

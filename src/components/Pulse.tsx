@@ -1,3 +1,4 @@
+import {Medal} from "./Medal";
 import { controllerLabel } from "../controllerIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -103,7 +104,7 @@ export function Pulse({ games, active }: { games: Game[]; active: boolean }) {
         : IconInfo;
   return (
     <aside key={item.time} className={"pulse-toast " + item.type} role="status">
-      <Icon size={28} />
+      {item.trophy?<Medal name={item.trophy} won/>:<Icon size={28} />}
       {item.message}
     </aside>
   );

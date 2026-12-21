@@ -10,7 +10,12 @@ export type Folder = {
   cover?: string;
 };
 export type TrackList = { id: string; name: string; ids: string[] };
-export type Notice = { time: number; message: string; type: string };
+export type Notice = {
+  time: number;
+  message: string;
+  type: string;
+  trophy?: string;
+};
 const empty = {
   history: [] as Entry[],
   folders: [] as Folder[],
@@ -18,6 +23,7 @@ const empty = {
   goal: 120,
   challenge: 5,
   unlocked: {} as Record<string, number>,
+  tracked: "",
   rows: ["recent", "favorites", "collection"],
   order: [] as string[],
   pin: "",
@@ -89,8 +95,8 @@ export const book = (id?: string) => state.books[id ?? "guest"] ?? empty;
 export function record(id: string, data: Partial<Book>) {
   return patch({ books: { ...state.books, [id]: { ...book(id), ...data } } });
 }
-export function notify(message: string, type = "info") {
-  const item = { message, type, time: Date.now() };
+export function notify(message: string, type = "info", trophy?: string) {
+  const item = { message, type, trophy, time: Date.now() };
   patch({ news: [item, ...state.news].slice(0, 100) });
   window.dispatchEvent(new CustomEvent("xeeron:notice", { detail: item }));
 }
@@ -109,31 +115,78 @@ export function weekStart(now = new Date()) {
 export const sum = (entries: Entry[]) =>
   entries.reduce((a, b) => a + b.seconds, 0);
 export function trophies(b: Book) {
-  const h = b.history,
-    week = h.filter((e) => e.end >= weekStart());
-  return [
-    ["Premier pas", "Terminer une session", h.length, 1],
-    [
-      "Explorateur",
-      "Jouer à cinq jeux différents",
-      new Set(h.map((e) => e.id)).size,
-      5,
-    ],
-    ["Endurance", "Cumuler dix heures de jeu", Math.floor(sum(h) / 60), 600],
-    [
-      "Rendez-vous",
-      "Jouer sept jours différents",
-      new Set(h.map((e) => new Date(e.end).toDateString())).size,
-      7,
-    ],
-    [
-      "À ton rythme",
-      "Minutes cette semaine",
-      Math.floor(sum(week) / 60),
-      b.goal,
-    ],
-    ["En série", "Sessions cette semaine", week.length, b.challenge],
-  ] as const;
+  const start = weekStart(),
+    h = b.history,
+    week = h.filter((e) => e.end >= start);
+  const items = [
+    {
+      name: "Premier pas",
+      description: "Terminer une session",
+      value: h.length,
+      target: 1,
+      unit: "session",
+    },
+    {
+      name: "Explorateur",
+      description: "Jouer à cinq jeux différents",
+      value: new Set(h.map((e) => e.id)).size,
+      target: 5,
+      unit: "jeu",
+    },
+    {
+      name: "Endurance",
+      description: "Cumuler dix heures de jeu",
+      value: Math.floor(sum(h) / 60),
+      target: 600,
+      unit: "min",
+    },
+    {
+      name: "Rendez-vous",
+      description: "Jouer sept jours différents",
+      value: new Set(h.map((e) => new Date(e.end).toDateString())).size,
+      target: 7,
+      unit: "jour",
+    },
+    {
+      name: "À ton rythme",
+      description: "Atteindre ton objectif de temps de jeu",
+      value: Math.floor(sum(week) / 60),
+      target: b.goal,
+      unit: "min",
+      goal: "time",
+    },
+    {
+      name: "En série",
+      description: "Atteindre ton objectif de sessions",
+      value: week.length,
+      target: b.challenge,
+      unit: "session",
+      goal: "sessions",
+    },
+  ];
+  return items.map((item) => ({
+    ...item,
+    won: b.unlocked[item.name],
+    tracked: b.tracked === item.name && !b.unlocked[item.name],
+    ratio: Math.min(1, item.value / item.target),
+  }));
+}
+export type Trophy = ReturnType<typeof trophies>[number];
+export function nextTrophy(list: Trophy[]) {
+  return (
+    list.find((item) => item.tracked) ??
+    list.filter((item) => !item.won).sort((a, b) => b.ratio - a.ratio)[0]
+  );
+}
+export function trophyProgress({ value: actual, target, unit }: Trophy) {
+  const value = Math.min(actual, target);
+  return unit === "min"
+    ? elapsed(value * 60) + " / " + elapsed(target * 60)
+    : value +
+        " / " +
+        target +
+        " " +
+        (target === 1 ? unit : unit === "jeu" ? "jeux" : unit + "s");
 }
 // Native counters predate the profile journal. Freeze their shared starting point
 // before adding any new sessions, including temporary guest sessions.
@@ -185,16 +238,30 @@ export function finish(profile: string, game: Game, seconds: number) {
     ...b.history,
   ];
   const awards = trophies({ ...b, history }),
-    won = awards.filter(([name, , v, max]) => !unlocked[name] && v >= max);
-  for (const [name] of won) unlocked[name] = Date.now();
-  if (record(profile, { history, unlocked }) && profile !== "guest")
-    won.forEach(([name], i) =>
+    won = awards.filter((item) => !item.won && item.ratio === 1);
+  for (const { name } of won) unlocked[name] = history[0].end;
+  if (
+    record(profile, {
+      history,
+      unlocked,
+      tracked: unlocked[b.tracked] ? "" : b.tracked,
+    }) &&
+    profile !== "guest"
+  )
+    won.forEach(({ name }, i) =>
       setTimeout(
-        () => notify("Succès débloqué · " + name, "award"),
+        () => notify("Succès débloqué · " + name, "award", name),
         2300 + i * 3700,
       ),
     );
-  return Math.min(100, Math.floor((awards[4][2] * 100) / b.goal));
+  const focus =
+    awards.find((item) => item.tracked) ??
+    awards.find((item) => item.goal === "time");
+  if (focus)
+    return {
+      label: focus.tracked ? focus.name : "Objectif hebdomadaire",
+      percent: Math.floor(100 * focus.ratio),
+    };
 }
 export const RECENT_WINDOW = 14 * 86400;
 export function lastPlayedFirst(games: Game[]) {

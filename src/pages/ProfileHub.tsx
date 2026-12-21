@@ -2,9 +2,8 @@ import type { AppCtx } from "../ctx";
 import type { Game } from "../types";
 import { GameCard } from "../components/GameCard";
 import { PlayerDashboard } from "../components/PlayerDashboard";
-import { SettingRange } from "../components/SettingControls";
-import { IconStar } from "../icons";
-import { book, record, trophies, elapsed } from "../journal";
+import { Awards } from "./Awards";
+import { book, elapsed } from "../journal";
 import { Artwork } from "../components/Artwork";
 
 export function Cards({ ctx, games }: { ctx: AppCtx; games: Game[] }) {
@@ -28,54 +27,7 @@ export function ProfileHub({ ctx, all }: { ctx: AppCtx; all: Game[] }) {
     id = p.id,
     b = book(id);
   const fav = ctx.games.filter((g) => g.favorite);
-  const awards = trophies(b);
-  if (ctx.page === "awards")
-    return (
-      <>
-        <div className="award-grid">
-          {awards.map(([name, desc, value, max], i) => (
-            <article key={name} className={b.unlocked[name] ? "earned" : ""}>
-              <div className="medal">
-                <IconStar size={36} />
-              </div>
-              <small>
-                {b.unlocked[name]
-                  ? "Obtenu le " +
-                    new Date(b.unlocked[name]).toLocaleDateString("fr")
-                  : "Trophée 0" + (i + 1)}
-              </small>
-              <h2>{name}</h2>
-              {desc}
-              <progress value={value} max={max} />
-              {value} / {max}
-            </article>
-          ))}
-        </div>
-        <h2>Mes objectifs de la semaine</h2>
-        <SettingRange
-          label="Minutes de jeu"
-          value={b.goal}
-          min={15}
-          max={600}
-          step={15}
-          unit=" min"
-          onChange={(goal) => record(id, { goal })}
-        />
-        <SettingRange
-          label="Sessions"
-          value={b.challenge}
-          min={1}
-          max={30}
-          step={1}
-          unit=""
-          onChange={(challenge) => record(id, { challenge })}
-        />
-        <p>
-          Les trophées sont attribués à la fin de chaque partie et restent
-          acquis.
-        </p>
-      </>
-    );
+  if (ctx.page === "awards") return <Awards ctx={ctx} />;
   return (
     <>
       <PlayerDashboard key={id} ctx={ctx} all={all} />

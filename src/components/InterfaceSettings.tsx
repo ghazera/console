@@ -1,5 +1,5 @@
 import {DreamOptions} from "./DreamOptions";
-import { ConsolePalette } from "./ConsolePalette";
+import { Customize } from "../pages/Customize";
 import { DesktopDisplay } from "./DesktopSettings";
 import { useState } from "react";
 import type { AppCtx } from "../ctx";
@@ -83,14 +83,7 @@ export function InterfaceSettings({
               value="Lancer"
               onClick={onBoot}
             />
-            <ConsolePalette />
-            {toggle(
-              "Réduire les mouvements",
-              "reducedMotion",
-              "Oui",
-              "Selon le système",
-            )}
-            {toggle("Éclairage d’ambiance", "effects", "Activé", "Discret")}
+            <Customize ctx={ctx} inSettings />
             <SettingChoice label="Distance de lecture" value={p.tvDisplay}
               options={[
                 {value:false,label:"Bureau",description:"Densité standard pour un écran proche."},

@@ -662,48 +662,7 @@
   gap: 0.42rem;
   flex: 1;
 }
-.case-shelf > span {
-  display: grid;
-  width: 16%;
-  aspect-ratio: 0.86;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(
-    152deg,
-    #dfdff8,
-    #706c91 53%,
-    #444360 54%,
-    #b1b1ca
-  );
-  color: #a59fba;
-  clip-path: polygon(50% 0, 100% 23%, 100% 77%, 50% 100%, 0 77%, 0 23%);
-}
-.case-shelf > span::before {
-  position: absolute;
-  content: "";
-  inset: 0.19rem;
-  background: linear-gradient(146deg, #484561, #23243c);
-  clip-path: inherit;
-  z-index: -1;
-}
-.case-shelf > span[data-won="true"] {
-  background: linear-gradient(
-    150deg,
-    #fffad1,
-    #ffad41 52%,
-    #cf712c 53%,
-    #fffa8a
-  );
-  color: #ffea9b;
-}
-.case-shelf > span[data-won="true"]::before {
-  background: linear-gradient(142deg, #fdae39, #84412c);
-}
-.case-shelf svg {
-  width: 58%;
-  height: auto;
-}
+.case-shelf > span {width:16%;min-width:0;}
 .next-trophy strong {
   font-weight: 620;
   color: #ffdb91;

@@ -1,3 +1,4 @@
+import { Medal } from "./Medal";
 import { useState } from "react";
 import type { AppCtx } from "../ctx";
 import type { Game } from "../types";
@@ -6,10 +7,8 @@ import {
   IconCheck,
   IconClock,
   IconGamepad,
-  IconGrid,
   IconImage,
   IconKey,
-  IconPlay,
   IconSparkle,
   IconStar,
   IconUsers,
@@ -21,6 +20,8 @@ import {
   record,
   sum,
   trophies,
+  nextTrophy,
+  trophyProgress,
   weekStart,
 } from "../journal";
 import { setPin, verify } from "../profileAccess";
@@ -143,21 +144,11 @@ function Weekly({ ctx }: { ctx: AppCtx }) {
   );
 }
 
-const symbols = [
-  IconPlay,
-  IconGrid,
-  IconClock,
-  IconStar,
-  IconGamepad,
-  IconSparkle,
-];
 function TrophyCase({ ctx }: { ctx: AppCtx }) {
   const b = book(ctx.currentProfile!.id);
   const list = trophies(b);
-  const count = list.filter(([key]) => b.unlocked[key]).length;
-  const next = list
-    .filter(([key]) => !b.unlocked[key])
-    .sort((a, b) => b[2] / b[3] - a[2] / a[3])[0];
+  const count = list.filter((item) => item.won).length;
+  const next = nextTrophy(list);
   return (
     <button
       className="dashboard-panel trophy-case"
@@ -171,18 +162,19 @@ function TrophyCase({ ctx }: { ctx: AppCtx }) {
         {count} <small>sur {list.length} trophées</small>
       </span>
       <span className="case-shelf">
-        {list.map(([name], i) => {
-          const Icon = symbols[i];
-          return (
-            <span key={name} data-won={!!b.unlocked[name]} title={name}>
-              <Icon />
-            </span>
-          );
-        })}
+        {list.map((item) => (
+          <span key={item.name} data-won={!!item.won} title={item.name}>
+            <Medal name={item.name} won={!!item.won} />
+          </span>
+        ))}
       </span>
       {next ? (
         <span className="next-trophy">
-          <strong>{next[0]}</strong> · {next[1]}
+          <strong>
+            {next.tracked ? "Suivi · " : ""}
+            {next.name}
+          </strong>{" "}
+          · {trophyProgress(next)}
         </span>
       ) : (
         <span className="next-trophy">Tous les trophées sont à toi !</span>

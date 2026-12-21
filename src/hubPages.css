@@ -271,3 +271,117 @@
 html[data-contrast=true] :is(.hub-panel,.hub-feature,.hub-empty,.period-panel,.draw-stage,.collection-card,.member,.notice-item){background:#050505;color:#fff;border-color:#fff;}
 html[data-contrast=true] :is(.hub-pill,.hub-game,.member button){border:1px solid #fff;}
 html[data-soft=true] .draw-covers>div{filter:none;}
+
+/* The same controls live in the narrower settings panel. */
+.appearance-layout {
+ --panel:linear-gradient(125deg,#203648cb,#101d31e8);
+ --edge:#dcf4ff24;
+ margin:1rem 0;
+ grid-template-columns:minmax(0, .9fr) minmax(0, 1.25fr);
+}
+.appearance-layout .style-display {grid-column:auto;}
+.appearance-layout .mini-console {max-height:17rem;}
+.appearance-layout .sound-choices {grid-column:1/-1;}
+.appearance-layout h2 {display:flex;align-items:center;gap:.6rem;font-size:1.24rem;margin:0;}
+.appearance-layout h2 svg {color:var(--accent);}
+.appearance-layout .setting-row + .setting-row {margin-top:.45rem;}
+.appearance-layout .hub-panel {padding:1.1rem;}
+.layout-editor .modal-panel {width:min(72rem,92vw);max-width:92vw;}
+.layout-editor .layout-order {padding:.6rem;box-shadow:none;border:0;}
+.layout-editor .layout-order h2 {font-size:1.35rem;margin:0;}
+.layout-editor .sort-item[aria-pressed=true]{color:#102221;background:var(--accent);}
+@media(max-width:1150px){
+ .appearance-layout{grid-template-columns:1fr;}
+ .appearance-layout .style-display{display:grid;grid-template-columns:1fr 1.6fr;}
+ .appearance-layout .mini-console{max-height:11rem;}
+}
+
+/* Trophy gallery */
+.awards-top,.awards-gallery{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:1.15rem;}
+.awards-showcase{gap:.65rem;padding:1.55rem 2rem;}
+.awards-showcase .portal-object{width:44%;height:100%;top:0;}
+.awards-showcase>strong{font-size:3.85rem;letter-spacing:-.06em;line-height:1;font-weight:690;}
+.atlas .awards-showcase>strong small{font-size:.54em;letter-spacing:-.04em;color:#ffdfaa;}
+.award-track {width:100%;height:.42rem;background:#fff2;display:block;border-radius:1rem;overflow:hidden;}
+.award-track i {display:block;height:100%;background:linear-gradient(90deg,#61d5dc,#79ffdb);border-radius:1rem;transform-origin:left;}
+.awards-showcase .award-track {width:52%;margin:.2rem 0 .45rem;}
+.awards-showcase .award-track i{background:linear-gradient(90deg,#ffac3e,#fff4ae);}
+.awards-showcase .hub-pill{max-width:65%;text-align:left;}
+.awards-showcase .hub-pill svg,.awards-tools svg{flex:none;width:1.12rem;height:1.12rem;}
+.award-goals{display:grid;gap:.6rem;padding:1.22rem;}
+.award-goals .hub-line{margin-bottom:.28rem;}
+.atlas .award-goals .setting-row{margin:0;padding:.8rem 1rem;min-height:4rem;}
+.award-goals .studio-level{width:clamp(4rem,10vw,12rem);}
+.awards-tools{margin:1.35rem 0;}
+.awards-gallery{grid-template-columns:repeat(3,minmax(0,1fr));}
+.award-card{display:flex;align-items:center;gap:1.15rem;padding:1.32rem;min-height:clamp(9.7rem,17.4vh,14rem);background:radial-gradient(ellipse at 12% 50%,#5285c027,transparent 65%),var(--panel);}
+.award-card[data-earned=true]{background:radial-gradient(ellipse at 12% 50%,#d487394d,transparent 65%),linear-gradient(120deg,#392533,#211929);border-color:#ffdc9647;}
+.award-card:is(:hover,:focus-visible){border-color:#ffffff92;box-shadow:inset 0 0 0 30rem #ffffff09;}
+.award-medal{display:block;width:100%;height:auto;overflow:visible;}
+.award-medal[data-earned=false]{filter:saturate(.64) brightness(.92);}
+.award-card .award-medal{width:24%;max-width:7rem;flex:none;}
+.award-copy{flex:1;min-width:0;display:grid;gap:.35rem;overflow-wrap:anywhere;}
+.award-copy small {display:flex;align-items:center;gap:.38rem;font-size:.86rem;}
+.award-copy small svg{height:1.06rem;width:1.06rem;}
+.award-copy strong {font-size:1.36rem;letter-spacing:-.035em;font-weight:650;}
+.award-copy>span {font-size:.95rem;color:#d4dfeb;line-height:1.24;}
+.award-copy .award-progress {display:flex;align-items:center;gap:.7rem;margin-top:.32rem;}
+.award-progress b{white-space:nowrap;font-size:.87rem;font-weight:590;}
+.award-card[data-earned=true] small{color:#ffdc92;}
+.award-details .modal-panel{width:min(36rem,89vw);}
+.medal-stage{display:grid;justify-items:center;gap:.5rem;border-radius:1.2rem;padding:1.35rem;text-align:center;background:radial-gradient(ellipse at 50% 30%,#4774a680,transparent 80%),#121a2a;}
+.medal-stage:has([data-earned=true]){background:radial-gradient(ellipse at 50% 25%,#c47a28b3,transparent 80%),#2b1d2b;}
+.medal-stage .award-medal{width:min(11rem,23vh);margin-bottom:.5rem;}
+.medal-stage small{overflow-wrap:anywhere;}
+.award-details .hub-line{margin-top:.7rem;}
+.award-details .modal-panel>p{margin:1rem 0;}
+.atlas :is(.award-goals,.design-choices) .setting-row b{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;}
+.atlas :is(.award-goals,.design-choices) .row-arrow{margin-left:0;}
+.atlas .design-choices .studio-level{display:none;}
+.atlas .design-choices .studio-switch{flex:none;}
+.atlas:has(.awards-page){padding-bottom:1.15rem;}
+.pulse-toast .award-medal{width:3.4rem;flex:none;}
+@media (prefers-reduced-motion:no-preference){
+ html[data-effects=on][data-motion=system]{
+  & .award-track i{animation:pilot-grow .55s var(--ease) both;}
+  & .award-medal{transition:transform .42s var(--ease),filter .36s ease;}
+  & .award-card:is(:hover,:focus-visible) .award-medal{transform:translateY(-.3rem) rotate(-6deg) scale(1.09);filter:saturate(1.15);}
+  & .medal-stage .award-medal{animation:medal-reveal .72s var(--ease) both;}
+  & .medal-glint{transform-origin:89px 25px;animation:medal-light 4s ease-in-out infinite;}
+ }
+}
+@keyframes medal-reveal{from{transform:perspective(28rem) rotateY(-135deg) scale(.5);opacity:0;}65%{transform:perspective(28rem) rotateY(15deg) scale(1.08);}to{transform:none;opacity:1;}}
+@keyframes medal-light{0%,55%,100%{opacity:.3;transform:scale(.48);}75%{opacity:1;transform:scale(1.14) rotate(90deg);}}
+@media(max-width:1360px){
+ .award-card{gap:.9rem;padding:1rem;}
+ .awards-top,.awards-gallery{gap:.9rem;}
+ .awards-tools{margin:1.05rem 0;}
+ .award-goals .hub-line small{display:none;}
+ .awards-showcase{padding:1.2rem 1.6rem;}
+ .award-copy strong{font-size:1.24rem;}
+}
+@media(max-height:820px) and (min-width:1081px){
+ .atlas:has(.awards-page){padding-block:.65rem;}
+ .atlas:has(.awards-page) .atlas-title{margin-bottom:.82rem;}
+ .award-goals{padding:.86rem;gap:.45rem;}
+ .award-goals .hub-line{margin-bottom:.1rem;}
+ .award-goals .hub-line h2{font-size:1.23rem;}
+ .atlas .award-goals .setting-row{min-height:3.3rem;padding:.54rem .8rem;}
+ .award-goals .setting-row small{margin-top:.22rem;}
+ .awards-tools{margin:.86rem 0;}
+ .awards-showcase{gap:.42rem;padding:.75rem 1.4rem;}
+ .awards-showcase>strong{font-size:3.2rem;}
+ .award-card{min-height:8.45rem;padding:.75rem .95rem;}
+ .award-copy{gap:.22rem;}
+ .award-copy .award-progress{margin-top:.15rem;}
+ .award-card .award-medal{width:21%;}
+}
+@media(max-width:1080px){
+ .awards-gallery{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .award-goals .studio-level{display:none;}
+}
+@media(max-width:850px){
+ .awards-top,.awards-gallery{grid-template-columns:1fr;}
+}
+html[data-contrast=true] .award-card{background:#050505;color:white;}
+html[data-soft=true] .medal-glint{display:none;}

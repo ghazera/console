@@ -267,7 +267,6 @@ html[data-contrast="true"] .backdrop {
 .atlas-grid,
 .app-deck,
 .deck,
-.award-grid,
 .sort-list {
   display: grid;
   gap: 1.1rem;
@@ -299,37 +298,14 @@ html[data-contrast="true"] .backdrop {
   --saver-brightness: 1;
   --saver-duration: 22s;
 }
-.award-grid,
 .sort-list {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.award-grid article,
 .sort-item {
   background: linear-gradient(135deg, #fff1, transparent), #1321299c;
   border: 1px solid var(--line);
   border-radius: 1rem;
   padding: 1.35rem;
-}
-.award-grid article.earned {
-  background: linear-gradient(125deg, #70452d, #372332);
-}
-.award-grid h2 {
-  margin: 0.5rem 0;
-}
-.medal {
-  color: #88a2ad;
-  float: right;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(40deg, #32424c, #7e929b44);
-  border: 2px solid;
-  width: 4rem;
-  height: 4rem;
-  border-radius: 100%;
-}
-.earned .medal {
-  color: #ffe792;
-  background: #995122;
 }
 .atlas progress,
 .transition-content progress {
@@ -412,7 +388,6 @@ html[data-contrast="true"] .backdrop {
   }
   .atlas-grid,
   .app-deck,
-  .award-grid,
   .sort-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

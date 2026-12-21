@@ -1,3 +1,4 @@
+import { Modal } from "../components/Modal";
 import { consoleTheme } from "../consoleThemes";
 import { Artwork } from "../components/Artwork";
 import {
@@ -306,7 +307,14 @@ export function Accessibility() {
     </div>
   );
 }
-export function Customize({ ctx }: { ctx: AppCtx }) {
+export function Customize({
+  ctx,
+  inSettings = false,
+}: {
+  ctx: AppCtx;
+  inSettings?: boolean;
+}) {
+  const [organizing, organize] = useState(false);
   const s = useSystem(),
     p = usePreferences(),
     id = ctx.currentProfile!.id,
@@ -346,6 +354,9 @@ export function Customize({ ctx }: { ctx: AppCtx }) {
         <button
           key={v}
           data-nav-id={"order-" + v}
+          data-nav-initial={
+            (inSettings && key === "rows" && i === 0) || undefined
+          }
           className="sort-item"
           aria-pressed={picked === v}
           onClick={() => {
@@ -371,9 +382,56 @@ export function Customize({ ctx }: { ctx: AppCtx }) {
       );
     });
   }
+  const layout = (
+    <section className="hub-panel layout-order">
+      <div className="hub-line">
+        <h2>Rangées de l’accueil</h2>
+        <button
+          className="btn"
+          onClick={() => {
+            record(id, {
+              rows: ["recent", "favorites", "collection"],
+              order: [],
+            });
+            pick("");
+          }}
+        >
+          <IconRefresh />
+          Rétablir l’ordre par défaut
+        </button>
+      </div>
+      <p role="status">
+        {held
+          ? "Déplacer « " +
+            held +
+            " » · Choisis la nouvelle position ou valide à nouveau pour annuler."
+          : "Sélectionne une rangée ou un jeu, puis sa nouvelle position."}
+      </p>
+      <div className="sort-list">{order("rows", b.rows)}</div>
+      {!!games.length && (
+        <>
+          <h2>Mes jeux</h2>
+          <div className="sort-list">
+            {order(
+              "order",
+              games.map((g) => g.id),
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+  function closeEditor() {
+    pick("");
+    organize(false);
+  }
   return (
     <>
-      <section className="custom-layout">
+      <section
+        className={
+          inSettings ? "custom-layout appearance-layout" : "custom-layout"
+        }
+      >
         <div
           className="style-display hub-panel"
           style={
@@ -457,8 +515,18 @@ export function Customize({ ctx }: { ctx: AppCtx }) {
           />
           <ConsolePalette />
           <FileSetting kind="wallpaper" />
+          <SettingChoice
+            label="Éclairage d’ambiance"
+            value={p.effects}
+            switchValue={p.effects}
+            options={[
+              { value: true, label: "Activé" },
+              { value: false, label: "Discret" },
+            ]}
+            onChange={(effects) => preferences.set({ effects })}
+          />
         </div>
-        <div className="hub-panel design-choices">
+        <div className="hub-panel design-choices sound-choices">
           <h2>
             <IconSparkle />
             Sons et animations
@@ -472,51 +540,51 @@ export function Customize({ ctx }: { ctx: AppCtx }) {
             unit=" %"
             onChange={(volume) => preferences.set({ volume })}
           />
-          <SettingRow
-            label="Animations"
-            value={p.reducedMotion ? "Réduites" : "Complètes"}
-            onClick={() => preferences.set({ reducedMotion: !p.reducedMotion })}
+          <SettingChoice
+            label="Réduire les mouvements"
+            value={p.reducedMotion}
+            switchValue={p.reducedMotion}
+            options={[
+              { value: true, label: "Oui" },
+              { value: false, label: "Selon le système" },
+            ]}
+            onChange={(reducedMotion) => preferences.set({ reducedMotion })}
           />
           <Speed />
         </div>
       </section>
-      <section className="hub-panel layout-order">
-        <div className="hub-line">
-          <h2>Rangées de l’accueil</h2>
-          <button
-            className="btn"
-            onClick={() => {
-              record(id, {
-                rows: ["recent", "favorites", "collection"],
-                order: [],
-              });
-              pick("");
-            }}
-          >
-            <IconRefresh />
-            Rétablir l’ordre par défaut
-          </button>
-        </div>
-        <p role="status">
-          {held
-            ? "Déplacer « " +
-              held +
-              " » · Choisis la nouvelle position ou valide à nouveau pour annuler."
-            : "Sélectionne une rangée ou un jeu, puis sa nouvelle position."}
-        </p>
-        <div className="sort-list">{order("rows", b.rows)}</div>
-        {!!games.length && (
-          <>
-            <h2>Mes jeux</h2>
-            <div className="sort-list">
-              {order(
-                "order",
-                games.map((g) => g.id),
-              )}
-            </div>
-          </>
-        )}
-      </section>
+      {inSettings ? (
+        <>
+          <SettingRow
+            label="Disposition de l’accueil"
+            value="Organiser"
+            note="Ordre des rangées et des jeux"
+            onClick={() => organize(true)}
+          />
+          {organizing && (
+            <Modal
+              title="Disposition de l’accueil"
+              className="layout-editor"
+              onClose={closeEditor}
+              onAction={(a) => {
+                if (a === "back" && picked) {
+                  pick("");
+                  return true;
+                }
+              }}
+            >
+              {layout}
+              <div className="panel-actions">
+                <button className="btn accent" onClick={closeEditor}>
+                  Terminé
+                </button>
+              </div>
+            </Modal>
+          )}
+        </>
+      ) : (
+        layout
+      )}
     </>
   );
 }

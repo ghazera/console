@@ -87,8 +87,8 @@ impl Launcher {
             crate::models::GameKind::Native if !game.path.starts_with("steam://") => handoff::Tracker::new(&game.path),
             _ => None,
         };
-        let child = if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
-            let id = raw.parse::<u32>().map_err(|_| "AppID Steam invalide.")?;
+        let child = if game.path.starts_with("steam://") {
+            let id = crate::steam_library::app_id(&game.path).ok_or("AppID Steam invalide.")?;
             #[cfg(not(windows))] { let _=id; return Err("Le lancement Steam nécessite Windows.".into()); }
             #[cfg(windows)] { crate::steam_library::start(id,_steam_waiting)?; Process::Steam(id, crate::steam_library::install_directory(id)) }
         } else {

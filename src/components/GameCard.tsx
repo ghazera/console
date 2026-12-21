@@ -1,3 +1,4 @@
+import { platform, steamArt } from "../catalog";
 import type { Game } from "../types";
 import { coverUrl } from "../cover";
 import { IconStar } from "../icons";
@@ -10,7 +11,8 @@ interface Props {
 }
 
 export function GameCard({ game, focused, running }: Props) {
-  const src = coverUrl(game);
+  const root = steamArt(game);
+  const src = coverUrl(game) ?? (root ? root + "library_600x900_2x.jpg" : null);
 
   return (
     <div className={`game-card ${focused ? "focused" : ""}`}>
@@ -28,7 +30,7 @@ export function GameCard({ game, focused, running }: Props) {
       </div>
       <div className="game-title">{game.title}</div>
       <div className="game-meta">
-        {game.kind === "emulated" ? "Émulé" : "PC"}
+        {platform(game)}
         {game.players > 1 ? ` · ${game.players}P` : ""}
       </div>
     </div>

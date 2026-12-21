@@ -62,8 +62,8 @@ fn inspect(
     virtual_output: bool,
 ) -> Vec<Check> {
     let mut checks = Vec::new();
-    if let Some(raw) = game.path.strip_prefix("steam://rungameid/") {
-        let steam=raw.parse::<u32>().map_err(|_|"AppID Steam invalide.".to_string()).and_then(|id|{
+    if game.path.starts_with("steam://") {
+        let steam=crate::steam_library::app_id(&game.path).ok_or_else(||"AppID Steam invalide.".to_string()).and_then(|id|{
                 #[cfg(windows)]
                 crate::steam_library::executable()?;
                 let target=format!("steam://rungameid/{id}");

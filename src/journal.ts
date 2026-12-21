@@ -1,3 +1,4 @@
+import type {Notes} from "./catalog";
 import { useSyncExternalStore } from "react";
 import { toast } from "./toast";
 import type { Game } from "./types";
@@ -19,6 +20,9 @@ export type Notice = {
 const empty = {
   history: [] as Entry[],
   folders: [] as Folder[],
+  notes:{} as Record<string,Notes>,
+  widget:"index" as "index"|"week"|"award"|"off",
+  view:"grid" as "grid"|"list"|"shelf",
   banner: 7,
   goal: 120,
   challenge: 5,

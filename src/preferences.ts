@@ -27,6 +27,7 @@ export interface Preferences {
   musicFade: number;
   musicGap: number;
   saverHold: number;
+  previews: boolean;
   intro: boolean;
   reducedMotion: boolean;
   effects: boolean;
@@ -66,6 +67,7 @@ const defaults: Preferences = {
   musicFade: 2,
   musicGap: 0.7,
   saverHold: 1.5,
+  previews:true,
   intro: true,
   reducedMotion: false,
   effects: true,
@@ -101,7 +103,7 @@ function read(): Preferences {
     for (const key of [
       "tvDisplay", "saverEnabled", "saverClock", "saverAnimation",
       "musicEnabled", "saverDate", "saverSong", "saverRotate", "wakeOnPress",
-      "intro",
+      "previews","intro",
       "reducedMotion",
       "effects",
       "rememberProfile",

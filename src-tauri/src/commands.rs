@@ -43,8 +43,8 @@ pub fn remove_game(store: StoreState, launcher: LauncherState, id: String) -> Re
 }
 
 #[tauri::command]
-pub async fn steam_header(id: u32) -> Result<tauri::ipc::Response, String> {
-    let data = tauri::async_runtime::spawn_blocking(move || crate::steam_library::header(id))
+pub async fn steam_header(id: u32,logo:Option<bool>) -> Result<tauri::ipc::Response, String> {
+    let data = tauri::async_runtime::spawn_blocking(move || crate::steam_library::header(id,logo.unwrap_or(false)))
         .await.map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(data.unwrap_or_default()))
 }

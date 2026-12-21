@@ -1,3 +1,6 @@
+import {SteamInput} from "./SteamInput";
+import {steamId} from "../catalog";
+import {book} from "../journal";
 import {PerformancePanel} from "./Pulse";
 import { SessionSeats } from "./SessionSeats";
 import { useEffect, useState } from "react";
@@ -80,6 +83,7 @@ function LaunchSelection({
           </button>
         )}
       </div>
+      {steamId(choice.game)&&choice.ctx.currentProfile?.id!=="guest"&&!book(choice.ctx.currentProfile?.id).restricted&&<SteamInput game={choice.game} blocked={false}/>}
       <p className="session-shortcut">
         Appuyez sur PS, Guide Xbox ou Ctrl + Alt + Origine pour passer du jeu à la console et revenir.
         Si le bouton central est réservé, maintenez L1 + R1 + Options ou LB + RB + Menu.

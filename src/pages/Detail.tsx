@@ -1,4 +1,8 @@
-import {book} from "../journal";
+import { GameHeading } from "../components/Showcase";
+import { SteamInput } from "../components/SteamInput";
+import { GameJournal } from "../components/GameJournal";
+import { platform, steamId, steamArt, panorama } from "../catalog";
+import { book, useSystem, elapsed } from "../journal";
 import { GameInputSettings } from "../components/GameInputSettings";
 import { Trailer } from "../components/Trailer";
 import { lazy, Suspense, useState } from "react";
@@ -9,11 +13,15 @@ import { FocusScope } from "../navigation/FocusScope";
 import { Artwork, CinematicArt } from "../components/Artwork";
 import { Modal } from "../components/Modal";
 import { OskField } from "../OskField";
-import { formatPlaytime, formatLastPlayed } from "../cover";
+import { assetUrl, formatLastPlayed } from "../cover";
 import { launchGame } from "../gameActions";
 import { toast } from "../toast";
 import {
   IconPlay,
+  IconClock,
+  IconUsers,
+  IconBack,
+  IconGamepad,
   IconCheck,
   IconStop,
   IconSettings,
@@ -23,15 +31,23 @@ import {
 
 import { GameCheck } from "../components/GameCheck";
 import fullscreenFlags from "../emulatorFullscreen.json";
-const EmulatorEditor = lazy(()=>import("./Settings").then(m=>({default:m.EmulatorEditor})));
+const EmulatorEditor = lazy(() =>
+  import("./Settings").then((m) => ({ default: m.EmulatorEditor })),
+);
 
 export function Detail({ ctx }: { ctx: AppCtx }) {
+  useSystem();
+  const [controls, setControls] = useState(false);
   const game = ctx.games.find((g) => g.id === ctx.detailId);
   const [options, setOptions] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [checking,setChecking]=useState(false),[editEmulator,setEditEmulator]=useState(false);
-  const emulator=ctx.emulators.find(e=>e.id===game?.emulator);
-  const limited=book(ctx.currentProfile?.id).restricted||ctx.currentProfile?.id==="guest";
+  const [checking, setChecking] = useState(false),
+    [editEmulator, setEditEmulator] = useState(false);
+  const emulator = ctx.emulators.find((e) => e.id === game?.emulator);
+  const limited =
+    book(ctx.currentProfile?.id).restricted ||
+    ctx.currentProfile?.id === "guest";
+  const art = game && steamArt(game);
   const favorite = async () => {
     if (!game || busy) return;
     setBusy(true);
@@ -53,7 +69,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
           ctx.backFromDetail();
           return true;
         }
-        if (!limited&&a === "menu") {
+        if (!limited && a === "menu") {
           setOptions(true);
           return true;
         }
@@ -61,17 +77,23 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
     >
       {game ? (
         <>
-          <CinematicArt src={game.hero} />
+          <CinematicArt src={panorama(game)} title={game.title} />
           <button
             className="back-button text-button"
             data-nav-id="detail-back"
             onClick={ctx.backFromDetail}
           >
-            ← Retour à vos jeux
+            <IconBack /> Retour à vos jeux
           </button>
           <div className="detail-inner" data-scroll>
             <div className="detail-poster">
-              <Artwork src={game.cover} title={game.title} eager />
+              <Artwork
+                src={
+                  game.cover ?? (art ? art + "library_600x900_2x.jpg" : null)
+                }
+                title={game.title}
+                eager
+              />
               {ctx.running.has(game.id) && (
                 <div className="running-badge">EN COURS</div>
               )}
@@ -79,10 +101,10 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
             <div className="detail-body">
               <div className="eyebrow">
                 {game.kind === "native"
-                  ? "VOTRE COLLECTION PC"
+                  ? platform(game)
                   : `ÉMULATION · ${ctx.emulators.find((e) => e.id === game.emulator)?.name ?? "Émulateur à configurer"}`}
               </div>
-              <h1 className="detail-title">{game.title}</h1>
+              <GameHeading game={game} />
               <div className="meta-line">
                 {game.rating != null && (
                   <span className="rating">
@@ -92,7 +114,8 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 )}
                 <span>{game.genres.join(" · ")}</span>
                 <span>
-                  {game.players} joueur{game.players > 1 ? "s" : ""}
+                  <IconUsers /> {game.players} joueur
+                  {game.players > 1 ? "s" : ""}
                 </span>
               </div>
               <p className="detail-desc">
@@ -113,7 +136,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   )}
                   {ctx.running.has(game.id) ? "Arrêter" : "Jouer"}
                 </button>
-                {isTauri && <button className="btn secondary" onClick={()=>setChecking(true)}><IconCheck /> Vérifier ce jeu</button>}
+
                 <button
                   className={`btn secondary ${game.favorite ? "favorite-on" : ""}`}
                   aria-pressed={game.favorite}
@@ -128,7 +151,8 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                 </button>
                 <button
                   className="icon-btn"
-                  disabled={limited} data-nav-id="game-options"
+                  disabled={limited}
+                  data-nav-id="game-options"
                   title="Options du jeu"
                   aria-label="Options du jeu"
                   onClick={() => setOptions(true)}
@@ -138,39 +162,101 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
               </div>
               <div className="detail-stats">
                 <div>
-                  <span>TEMPS DE JEU</span>
+                  <IconClock />
+                  <span>Temps de jeu</span>
                   <b>
-                    {formatPlaytime(game.playtime_secs) || "Pas encore joué"}
+                    {game.playtime_secs
+                      ? elapsed(game.playtime_secs)
+                      : "Jamais joué"}
                   </b>
                 </div>
                 <div>
-                  <span>DERNIÈRE PARTIE</span>
+                  <IconGamepad />
+                  <span>Dernière partie</span>
                   <b>
-                    {formatLastPlayed(game.last_played)?.replace(
+                    {formatLastPlayed(game.last_played).replace(
                       "Dernière session ",
                       "",
-                    ) || "À vous de commencer"}
+                    ) || "À découvrir"}
                   </b>
                 </div>
               </div>
-              {game.trailer && (
-                <Trailer
-                  src={game.trailer}
-                  poster={game.hero ?? undefined}
-                  title={game.title}
-                />
-              )}
+              <div className="game-tools">
+                {isTauri && !limited && steamId(game) && (
+                  <SteamInput game={game} blocked={!!ctx.running.size} />
+                )}
+                {!limited && (
+                  <button
+                    className="cinema-action"
+                    onClick={() => {
+                      setControls(true);
+                      setOptions(true);
+                    }}
+                  >
+                    <IconGamepad /> Commandes
+                  </button>
+                )}
+                {isTauri && (
+                  <button
+                    className="cinema-action"
+                    onClick={() => setChecking(true)}
+                  >
+                    <IconCheck /> Vérifier ce jeu
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-          {checking && <GameCheck game={game} onClose={()=>setChecking(false)} onOptions={()=>{setChecking(false);setOptions(true);}}
-            onEmulator={game.kind==="emulated" && emulator?()=>{setChecking(false);setEditEmulator(true);}:undefined}/>}
-          {editEmulator && emulator && <Suspense fallback={null}><EmulatorEditor emu={emulator} ctx={ctx} onClose={()=>{setEditEmulator(false);setChecking(true);}}/></Suspense>}
+          <div className="detail-extra">
+            <GameJournal ctx={ctx} game={game} />
+            {game.trailer && (
+              <Trailer
+                src={assetUrl(game.trailer) ?? game.trailer}
+                poster={assetUrl(panorama(game)) ?? undefined}
+                title={game.title}
+              />
+            )}
+          </div>
+          {checking && (
+            <GameCheck
+              game={game}
+              onClose={() => setChecking(false)}
+              onOptions={() => {
+                setChecking(false);
+                setOptions(true);
+              }}
+              onEmulator={
+                game.kind === "emulated" && emulator
+                  ? () => {
+                      setChecking(false);
+                      setEditEmulator(true);
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {editEmulator && emulator && (
+            <Suspense fallback={null}>
+              <EmulatorEditor
+                emu={emulator}
+                ctx={ctx}
+                onClose={() => {
+                  setEditEmulator(false);
+                  setChecking(true);
+                }}
+              />
+            </Suspense>
+          )}
           {options && (
             <GameOptions
               key={game.id}
               game={game}
               ctx={ctx}
-              onClose={() => setOptions(false)}
+              controlsFirst={controls}
+              onClose={() => {
+                setOptions(false);
+                setControls(false);
+              }}
             />
           )}
         </>
@@ -189,7 +275,7 @@ export function GameOptions({
   game,
   ctx,
   onClose,
-  controlsFirst=false,
+  controlsFirst = false,
 }: {
   game: Game;
   controlsFirst?: boolean;
@@ -284,9 +370,23 @@ export function GameOptions({
           maxLength={500}
           onSubmit={(path) => patch({ path })}
         />
-        {isTauri && !draft.path.startsWith("steam://") && <button className="btn" onClick={async()=>{
-          try{const path=await api.pickFile(draft.kind==="native"?"exe":"any");if(path)patch({path});}catch(e){toast.error(String(e));}
-        }}>Retrouver le fichier du jeu</button>}
+        {isTauri && !draft.path.startsWith("steam://") && (
+          <button
+            className="btn"
+            onClick={async () => {
+              try {
+                const path = await api.pickFile(
+                  draft.kind === "native" ? "exe" : "any",
+                );
+                if (path) patch({ path });
+              } catch (e) {
+                toast.error(String(e));
+              }
+            }}
+          >
+            Retrouver le fichier du jeu
+          </button>
+        )}
         <OskField
           label="Jaquette · URL ou chemin local"
           value={draft.cover ?? ""}
@@ -310,6 +410,12 @@ export function GameOptions({
           </div>
         )}
         <OskField
+          label="Bande-annonce · URL ou chemin local"
+          value={draft.trailer ?? ""}
+          maxLength={1000}
+          onSubmit={(trailer) => patch({ trailer: trailer.trim() || null })}
+        />
+        <OskField
           label="Description"
           value={draft.description ?? ""}
           maxLength={3000}
@@ -324,7 +430,11 @@ export function GameOptions({
           <span>Nombre de joueurs</span>
           <b>{draft.players}</b>
         </button>
-        <GameInputSettings initialOpen={controlsFirst} value={draft.controller} onChange={controller=>patch({controller})}/>
+        <GameInputSettings
+          initialOpen={controlsFirst}
+          value={draft.controller}
+          onChange={(controller) => patch({ controller })}
+        />
         {draft.kind === "emulated" && (
           <button
             className="setting-row"
@@ -345,16 +455,69 @@ export function GameOptions({
             </b>
           </button>
         )}
-        {draft.kind==="emulated" && draft.emulator && Object.hasOwn(fullscreenFlags,draft.emulator) && <button className="setting-row" aria-pressed={(draft.emulation?.fullscreen ?? true)}
-          onClick={()=>patch({emulation:{...draft.emulation,fullscreen:!(draft.emulation?.fullscreen ?? true)}})}>
-          <span>Affichage au lancement</span><b>{(draft.emulation?.fullscreen ?? true)?"Plein écran":"Réglage de l’émulateur"}</b>
-        </button>}
-        {draft.kind==="emulated" && draft.emulator==="retroarch" && isTauri && <>
-          <button className="setting-row" onClick={async()=>{
-            try{const core=await api.pickFile("core");if(core)patch({emulation:{fullscreen:true,...draft.emulation,core}});}catch(e){toast.error(String(e));}
-          }}><span>Cœur RetroArch du jeu</span><b>{draft.emulation?.core?.split(/[\\/]/).pop() || "Réglage de l’émulateur"}</b></button>
-          {draft.emulation?.core && <button className="btn" onClick={()=>patch({emulation:{...draft.emulation!,core:null}})}>Utiliser le cœur du profil</button>}
-        </>}
+        {draft.kind === "emulated" &&
+          draft.emulator &&
+          Object.hasOwn(fullscreenFlags, draft.emulator) && (
+            <button
+              className="setting-row"
+              aria-pressed={draft.emulation?.fullscreen ?? true}
+              onClick={() =>
+                patch({
+                  emulation: {
+                    ...draft.emulation,
+                    fullscreen: !(draft.emulation?.fullscreen ?? true),
+                  },
+                })
+              }
+            >
+              <span>Affichage au lancement</span>
+              <b>
+                {(draft.emulation?.fullscreen ?? true)
+                  ? "Plein écran"
+                  : "Réglage de l’émulateur"}
+              </b>
+            </button>
+          )}
+        {draft.kind === "emulated" &&
+          draft.emulator === "retroarch" &&
+          isTauri && (
+            <>
+              <button
+                className="setting-row"
+                onClick={async () => {
+                  try {
+                    const core = await api.pickFile("core");
+                    if (core)
+                      patch({
+                        emulation: {
+                          fullscreen: true,
+                          ...draft.emulation,
+                          core,
+                        },
+                      });
+                  } catch (e) {
+                    toast.error(String(e));
+                  }
+                }}
+              >
+                <span>Cœur RetroArch du jeu</span>
+                <b>
+                  {draft.emulation?.core?.split(/[\\/]/).pop() ||
+                    "Réglage de l’émulateur"}
+                </b>
+              </button>
+              {draft.emulation?.core && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    patch({ emulation: { ...draft.emulation!, core: null } })
+                  }
+                >
+                  Utiliser le cœur du profil
+                </button>
+              )}
+            </>
+          )}
         <button
           className="setting-row"
           aria-pressed={draft.favorite}
@@ -368,8 +531,8 @@ export function GameOptions({
         </button>
         <div className="danger-zone">
           <p>
-            Retirer ce jeu de Xeeron ne désinstalle rien et ne supprime
-            aucun fichier du PC.
+            Retirer ce jeu de Xeeron ne désinstalle rien et ne supprime aucun
+            fichier du PC.
           </p>
           <button
             className="btn danger-btn"

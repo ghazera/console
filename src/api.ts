@@ -126,7 +126,7 @@ export const api = {
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
   scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
-  steamHeader: (id: number) => tauriInvoke<ArrayBuffer>("steam_header", { id }),
+  steamHeader: (id: number,logo=false) => tauriInvoke<ArrayBuffer>("steam_header", { id,logo }),
   launchGame: async (id: string, settings?:Game["controller"], prepared?:(direct:import("./types").DirectSeat[])=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
     const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings,choice);
     const mapsControllers = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "");

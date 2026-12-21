@@ -15,6 +15,7 @@ mod media_navigation;
 #[cfg(windows)]
 mod kodi_twitch;
 mod steam_library;
+mod steam_input;
 mod game_output;
 mod virtual_pads;
 mod commands;
@@ -94,6 +95,7 @@ pub fn run() {
             commands::save_game,
             commands::remove_game,
             commands::scan_steam,
+            steam_input::steam_input,
             recall::session_home,
             console_tools::storage_report,
             console_tools::personal_app,

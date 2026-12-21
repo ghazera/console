@@ -1,5 +1,6 @@
+import { scenery } from "./landscape";
 import { Atmosphere } from "./Atmosphere";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, type ReactNode } from "react";
 import { CoverFallback } from "./CoverFallback";
 import { assetUrl } from "../cover";
 import { preloadArtwork } from "../artworkCache";
@@ -37,7 +38,11 @@ export function Artwork({
 export function CinematicArt({
   src,
   fallback,
+  title,
+  children,
 }: {
+  title?: string;
+  children?: ReactNode;
   src: string | null;
   fallback?: { src: string | null; title: string };
 }) {
@@ -69,6 +74,11 @@ export function CinematicArt({
       clearTimeout(retire);
     };
   }, [src]);
+  const scene = title ?? fallback?.title;
+  const backgroundImage = useMemo(
+    () => (scene ? scenery(scene, true) : undefined),
+    [scene],
+  );
   const available = layers.request === src && !!layers.current;
   return (
     <div
@@ -77,7 +87,11 @@ export function CinematicArt({
       aria-hidden="true"
     >
       <div className="fallback-plane">
-        <Atmosphere />
+        {scene ? (
+          <div className="cinema-scenery" style={{ backgroundImage }} />
+        ) : (
+          <Atmosphere />
+        )}
       </div>
       {layers.previous && (
         <img
@@ -95,9 +109,10 @@ export function CinematicArt({
           alt=""
         />
       )}
+      {children}
       <div className="cinematic-shade" />
       {fallback && (
-        <div className="portrait-stage">
+        <div className="portrait-stage" data-cover={!!fallback.src}>
           <div className="portrait-ground" />
           <div className="hero-portrait" key={fallback.title}>
             <Artwork src={fallback.src} title={fallback.title} eager />

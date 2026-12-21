@@ -2,6 +2,15 @@
 
 L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l’archive portable, décompressez son contenu dans un même dossier et ouvrez **Xeeron.exe**. [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
 
+## Accueil, bibliothèque et fiches de jeux
+
+Aperçus avec des données de démonstration · [Accueil](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-accueil.jpg) · [Bibliothèque](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-bibliotheque.jpg) · [Fiche de jeu](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-fiche-jeu.jpg)
+
+- **Accueil** affiche le panorama du titre sélectionné. Une bande-annonce compatible démarre sans son après environ cinq secondes. Dans **Options du jeu**, indiquez une adresse directe de vidéo si nécessaire. Pour couper les aperçus ou afficher le temps de jeu de la semaine ou le prochain succès, ouvrez **Personnalisation** ou **Réglages → Interface & son → Apparence**.
+- **Bibliothèque** propose les vues **Grille**, **Étagère** et **Liste**. Sélectionnez **Vue** pour passer à la suivante. Le profil conserve votre choix. Le tri passe de la dernière session au titre puis à l’ordre personnalisé de la rangée **Mes jeux**. Le bouton **A–Z** trie et place le curseur sur la lettre choisie. **Filtres** combine plateforme et progression. Xeeron reconnaît Steam par son lien de lancement et certains autres lanceurs par le dossier d’installation.
+- **Mon carnet** conserve une note et la progression par profil. Le mode **Automatique** distingue les jeux commencés des jeux à découvrir. Choisissez **Terminé** ou **En pause** vous-même. **Masquer** retire la vignette de l’accueil et des vues ordinaires de la bibliothèque. Pour la retrouver, ouvrez **Bibliothèque → Filtres → Jeux masqués** puis réaffichez-la depuis son carnet. Ce réglage ne verrouille pas le jeu.
+- Quand une illustration manque, Xeeron crée un paysage local à partir du titre. Pour les jeux lancés par Steam, la console peut charger les visuels publics à partir de leur AppID. Le logo du cache Steam est utilisé en priorité lorsqu’il est disponible.
+
 ## Menu rapide
 
 Ouvrez le [menu rapide](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-menu-rapide.jpg) avec **H**, **Options** ou **Start**. Sélectionnez votre avatar pour afficher **Mon profil**. Le bouton **Changer de profil** ouvre la liste des joueurs. Pour fermer le panneau et retrouver votre sélection, utilisez **Retour**, **Échap** ou **Revenir à Xeeron**.
@@ -95,6 +104,16 @@ Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèque
 Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. Choisissez l’exécutable dans le dossier du titre, y compris pour EA et Ubisoft. Si ce programme se ferme avant de montrer une fenêtre stable, Xeeron attend jusqu’à 90 secondes une nouvelle fenêtre de jeu dans cette installation. La musique reste coupée et les sorties Xbox restent réservées. Le temps passé à attendre est exclu du compteur. Si vous annulez la connexion au lanceur, utilisez **Arrêter** dans la console pour terminer l’attente.
 
 Le suivi dépend de la visibilité de la fenêtre et des droits de lecture du processus Windows. Un programme lancé hors du dossier du titre ou un jeu protégé qui masque son exécutable peut échapper à la détection. Évitez de sélectionner le client EA ou Ubisoft lui-même.
+
+### Steam Input par jeu
+
+Sur un profil sans restriction, ouvrez **Steam Input** dans la fiche du jeu ou après **Jouer**, dans **Choisir le périphérique**. L’option apparaît pour les jeux PC lancés par Steam avec un AppID (liens `steam://rungameid/…` ou `steam://run/…`). Pour un jeu ajouté directement par son exécutable, utilisez **Ajouter → Jeux Steam installés** afin de passer par Steam.
+
+1. Choisissez **Activer**, **Désactiver** ou **Par défaut** pour revenir aux préférences générales de Steam. Le choix concerne ce jeu et le compte Steam indiqué. Tous les profils Xeeron qui utilisent ce compte partagent ce réglage.
+2. Si Steam est ouvert, enregistrez vos parties et fermez les jeux. **Redémarrer Steam et appliquer** demande une fermeture normale du client puis le rouvre. Les téléchargements peuvent être interrompus. Si Steam est fermé, choisissez **Appliquer**.
+3. En cas de conflit, choisissez **Actualiser** ou **Propriétés Steam** puis ouvrez **Contrôleur** dans Steam. Si une touche agit deux fois, vérifiez également **Commandes → Entrée directe** pour éviter de superposer Steam Input et une sortie Xbox virtuelle de Xeeron.
+
+Cette intégration utilise le réglage local `UseSteamControllerConfig` du client Windows. Steam peut faire évoluer le format. Xeeron vérifie le compte et le fichier, écrit lorsque Steam est fermé et garde la version précédente dans `userdata/<compte>/config/localconfig.vdf.xeeron.bak`. Si le format est inconnu, passez par **Propriétés Steam**.
 
 ## Choisir son périphérique et rappeler la console
 

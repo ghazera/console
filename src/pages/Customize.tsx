@@ -326,7 +326,9 @@ export function Customize({
     favorites: "Favoris",
     collection: "Mes jeux",
   };
-  const ordered = lastPlayedFirst(ctx.games);
+  const ordered = lastPlayedFirst(
+    ctx.games.filter((g) => !b.notes?.[g.id]?.hidden),
+  );
   const games = manualOrder(ordered, b.order);
   const theme = consoleTheme(p.theme);
   const wall = useMedia("wallpaper");
@@ -514,6 +516,27 @@ export function Customize({
             onChange={(theme) => patch({ theme })}
           />
           <ConsolePalette />
+          <SettingChoice
+            label="Indicateur d’accueil"
+            value={b.widget ?? "index"}
+            options={[
+              { value: "index", label: "Position du jeu" },
+              { value: "week", label: "Temps de jeu de la semaine" },
+              { value: "award", label: "Prochain succès" },
+              { value: "off", label: "Aucun" },
+            ]}
+            onChange={(widget) => record(id, { widget })}
+          />
+          <SettingChoice
+            label="Bandes-annonces à l’accueil"
+            value={p.previews}
+            switchValue={p.previews}
+            options={[
+              { value: true, label: "Aperçus muets" },
+              { value: false, label: "Désactivées" },
+            ]}
+            onChange={(previews) => preferences.set({ previews })}
+          />
           <FileSetting kind="wallpaper" />
           <SettingChoice
             label="Éclairage d’ambiance"

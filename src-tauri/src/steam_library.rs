@@ -10,6 +10,22 @@ fn field<'a>(obj: &'a Obj, key: &str) -> Option<&'a str> {
     obj.get(key)?.first()?.get_str()
 }
 
+/// Only Steam AppIDs are compatible with the launcher and tracked sessions.
+pub fn app_id(path:&str)->Option<u32> {
+    let raw=path.strip_prefix("steam://rungameid/").or_else(||path.strip_prefix("steam://run/"))?;
+    if !raw.bytes().all(|c|c.is_ascii_digit()){return None}
+    raw.parse::<u32>().ok().filter(|n|*n!=0)
+}
+
+#[test]
+fn steam_launch_targets() {
+    assert_eq!(app_id("steam://rungameid/42"),Some(42));
+    assert_eq!(app_id("steam://run/42"),Some(42));
+    for raw in ["steam://run/0","steam://run/42/x","steam://run/+7","steam://run/4294967296","steam://open/42","C:/Steam/test.exe"] {
+        assert_eq!(app_id(raw),None);
+    }
+}
+
 fn libraries(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut libraries = vec![root.to_path_buf()];
     let folders = root.join("steamapps/libraryfolders.vdf");
@@ -111,7 +127,7 @@ pub fn installed(root: &Path) -> Result<Vec<ScannedItem>, String> {
 }
 
 #[cfg(windows)]
-fn steam_key() -> Result<winreg::RegKey, String> {
+pub(crate) fn steam_key() -> Result<winreg::RegKey, String> {
     winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
         .open_subkey(r"Software\Valve\Steam")
         .map_err(|e| format!("Client Steam introuvable : {e}"))
@@ -167,14 +183,19 @@ pub fn start(id: u32, waiting:impl FnOnce()) -> Result<(), String> {
     Err("Steam n’a pas confirmé le démarrage. Vérifiez son dialogue de lancement.".into())
 }
 
-/// Only read the horizontal artwork in Steam's own cache. Never accept a path
+/// Only read the game header or logo in Steam's own cache. Never accept a path
 /// from the webview or contact a remote service to identify installed titles.
 #[cfg(any(windows, test))]
-fn cached_header(root: &Path, id: u32) -> Option<Vec<u8>> {
+fn cached_header(root: &Path, id: u32, logo:bool) -> Option<Vec<u8>> {
     use std::io::Read;
     const LIMIT: u64 = 2 * 1024 * 1024;
     let cache = root.join("appcache/librarycache").canonicalize().ok()?;
-    [format!("{id}/header.jpg"), format!("{id}_header.jpg")]
+    let (name,signature):(&str,&[u8])=if logo {
+        ("logo.png",b"\x89PNG\r\n\x1a\n")
+    }else{
+        ("header.jpg",&[0xff,0xd8,0xff])
+    };
+    [format!("{id}/{name}"), format!("{id}_{name}")]
         .into_iter()
         .find_map(|name| {
             let path = cache.join(name).canonicalize().ok()?;
@@ -183,18 +204,18 @@ fn cached_header(root: &Path, id: u32) -> Option<Vec<u8>> {
             }
             let mut data = Vec::new();
             fs::File::open(path).ok()?.take(LIMIT + 1).read_to_end(&mut data).ok()?;
-            (data.len() <= LIMIT as usize && data.starts_with(&[0xff, 0xd8, 0xff])).then_some(data)
+            (data.len() <= LIMIT as usize && data.starts_with(signature)).then_some(data)
         })
 }
 
 #[cfg(windows)]
-pub fn header(id: u32) -> Option<Vec<u8>> {
+pub fn header(id: u32,logo:bool) -> Option<Vec<u8>> {
     let path: String = steam_key().ok()?.get_value("SteamPath").ok()?;
-    cached_header(Path::new(&path), id)
+    cached_header(Path::new(&path), id,logo)
 }
 
 #[cfg(not(windows))]
-pub fn header(_id: u32) -> Option<Vec<u8>> {
+pub fn header(_id: u32,_logo:bool) -> Option<Vec<u8>> {
     None
 }
 
@@ -203,14 +224,18 @@ fn steam_artwork_is_optional_and_bounded() {
     let root = tempfile::tempdir().unwrap();
     let cache = root.path().join("appcache/librarycache");
     fs::create_dir_all(cache.join("42")).unwrap();
+    let png=b"\x89PNG\r\n\x1a\n";
+    fs::write(cache.join("42/logo.png"),png).unwrap();
+    assert_eq!(cached_header(root.path(),42,true),Some(png.to_vec()));
+    assert_eq!(cached_header(root.path(),42,false),None);
     let art = [0xff, 0xd8, 0xff, 0xdb];
     fs::write(cache.join("42_header.jpg"), art).unwrap();
-    assert_eq!(cached_header(root.path(), 42), Some(art.to_vec()));
+    assert_eq!(cached_header(root.path(),42,false), Some(art.to_vec()));
     fs::rename(cache.join("42_header.jpg"), cache.join("42/header.jpg")).unwrap();
-    assert_eq!(cached_header(root.path(), 42), Some(art.to_vec()));
-    assert_eq!(cached_header(root.path(), 43), None);
+    assert_eq!(cached_header(root.path(),42,false), Some(art.to_vec()));
+    assert_eq!(cached_header(root.path(),43,false), None);
     fs::write(cache.join("42/header.jpg"), b"invalid").unwrap();
-    assert_eq!(cached_header(root.path(), 42), None);
+    assert_eq!(cached_header(root.path(),42,false), None);
     fs::write(cache.join("42/header.jpg"), art.repeat(600_000)).unwrap();
-    assert_eq!(cached_header(root.path(), 42), None);
+    assert_eq!(cached_header(root.path(),42,false), None);
 }

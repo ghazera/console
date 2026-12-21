@@ -116,7 +116,7 @@ export function Music({ ready, blocked }: { ready: boolean; blocked: boolean }) 
       const timedOut = sleep && p.saverMusicTimer > 0 && now - sleepStarted >= p.saverMusicTimer * 60000;
       const inhibited = !availability.current.ready || availability.current.blocked || document.hidden ||
         !!document.querySelector(".boot:not(.departure)") ||
-        Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video)")).some(v => !v.paused && !v.ended);
+        Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video,.cinema-preview)")).some(v => !v.paused && !v.ended);
       const selected=system().lists.find(l=>l.id===system().playlist);
       if (library !== getSongs()||activeList!==selected) {
         library = getSongs();

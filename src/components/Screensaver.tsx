@@ -59,7 +59,7 @@ export function Screensaver({ blocked }: { blocked: boolean }) {
   useEffect(() => {
     const inhibited = () => blocked || idle.pending > 0 || document.hidden ||
       Array.from(document.querySelectorAll('[role="dialog"], [aria-busy="true"]')).some(el=>!el.closest('.departure')) ||
-      Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video)")).some(v => !v.paused && !v.ended);
+      Array.from(document.querySelectorAll<HTMLVideoElement>("video:not(.sleep-video,.cinema-preview)")).some(v => !v.paused && !v.ended);
     const resume=()=>{idle.last=Date.now();idle.cancelHold();setPhase("off");setProgress(0);};
     window.addEventListener("homeconsole:resume",resume);
     const start = () => {

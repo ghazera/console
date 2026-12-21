@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { AppCtx } from "../ctx";
 import { api, isTauri } from "../api";
-import { notify, patch, system } from "../journal";
+import { notify } from "../journal";
 import { SettingRow } from "../components/SettingControls";
 import { StreamingTile } from "../components/StreamingTile";
 import { YouTubeTV } from "../components/YouTubeTV";
 import { streamingServices } from "../streamingServices";
-import { IconClock, IconMonitor, IconRefresh } from "../icons";
-import { PadStatus } from "../components/Pulse";
+import { IconMonitor, IconRefresh, IconFolder, IconGamepad } from "../icons";
+import { MessageCenter } from "./MessageCenter";
+import { Storage } from "./Storage";
+import { PortalArt } from "../components/PortalArt";
 import { scan, useFound } from "../gameDiscovery";
 import { toast } from "../toast";
 import { newGame } from "../newGame";
@@ -91,74 +93,6 @@ export function Applications({
     </>
   );
 }
-function bytes(n: number) {
-  return n > 1073741824
-    ? (n / 1073741824).toFixed(1) + " Go"
-    : (n / 1048576).toFixed(1) + " Mo";
-}
-type Report = {
-  disks: { name: string; size: number; free: number }[];
-  games: { id: string; bytes: number | null; path: string; scope: string }[];
-};
-function Storage({ ctx }: { ctx: AppCtx }) {
-  const [report, set] = useState<Report>(),
-    [busy, wait] = useState(false);
-  function read() {
-    wait(true);
-    void invoke<Report>("storage_report")
-      .then(set)
-      .catch(error)
-      .finally(() => wait(false));
-  }
-  useEffect(() => {
-    if (!isTauri) return;
-    const t = setTimeout(read, 0);
-    return () => clearTimeout(t);
-  }, []);
-  return (
-    <>
-      <button className="btn" disabled={busy || !isTauri} onClick={read}>
-        <IconRefresh />
-        {busy ? "Mesure des installations…" : "Actualiser"}
-      </button>
-      <div className="metric-grid">
-        {report?.disks.map((d) => (
-          <div key={d.name}>
-            {d.name}
-            <b>{bytes(d.free)} libres</b>
-            <progress value={d.size - d.free} max={d.size || 1} />
-            sur {bytes(d.size)}
-          </div>
-        ))}
-      </div>
-      <h2>Emplacements</h2>
-      <p>
-        Un dossier de programme peut être partagé ou contenir une partie
-        seulement de l’installation.
-      </p>
-      {(
-        report?.games ??
-        ctx.games.map((g) => ({
-          id: g.id,
-          path: g.path,
-          scope: "Chemin",
-          bytes: null,
-        }))
-      )
-        .slice()
-        .sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0))
-        .map((g) => (
-          <SettingRow
-            key={g.id}
-            label={ctx.games.find((x) => x.id === g.id)?.title ?? g.id}
-            note={g.scope + " · " + g.path}
-            value={g.bytes == null ? "Taille inconnue" : bytes(g.bytes)}
-            onClick={() => ctx.openGame(g.id)}
-          />
-        ))}
-    </>
-  );
-}
 type Snapshot = { name: string; path: string };
 type Update = { version: number; current: number; saved?: string };
 function SystemPanel({ ctx }: { ctx: AppCtx }) {
@@ -195,132 +129,171 @@ function SystemPanel({ ctx }: { ctx: AppCtx }) {
     choose([]);
     toast.show(title + " ajouté");
   }
-  const download = !!version && version.version > version.current;
+  const download =
+    !!version && !version.saved && version.version > version.current;
   return (
     <>
+      <div className="hub-three system-actions">
+        <button
+          className="hub-feature"
+          disabled={disabled || start === null}
+          aria-pressed={!!start}
+          onClick={() =>
+            task(async () => {
+              if (!start) await api.setStartFullscreen(true);
+              await api.setWindowsStartup(!start);
+              set(!start);
+            })
+          }
+        >
+          <PortalArt destination="system" />
+          <span className="hub-kicker">
+            <IconMonitor /> Démarrage
+          </span>
+          <strong>Mode salon</strong>
+          <small>Plein écran à l’ouverture de session Windows.</small>
+          <b>
+            {start === null ? "Indisponible" : start ? "Activé" : "Désactivé"}
+          </b>
+        </button>
+        <button
+          className="hub-feature"
+          disabled={disabled}
+          onClick={() =>
+            task(async () => {
+              const v = await invoke<Update>("update_center", { download });
+              save(v);
+              if (v.saved)
+                notify("Téléchargement terminé · " + v.saved, "download");
+            })
+          }
+        >
+          <PortalArt destination="storage" />
+          <span className="hub-kicker">
+            <IconRefresh /> Xeeron
+          </span>
+          <strong>Centre de mises à jour</strong>
+          <small>
+            {version
+              ? "Locale " + version.current + " · GitHub " + version.version
+              : "Archive Windows vérifiée par SHA-256"}
+          </small>
+          <b>
+            {version?.saved
+              ? "ZIP téléchargé · Revérifier"
+              : download
+                ? "Télécharger"
+                : version
+                  ? "À jour · Revérifier"
+                  : "Vérifier"}
+          </b>
+        </button>
+        <button
+          className="hub-feature"
+          disabled={disabled}
+          onClick={() => task(() => scan(ctx.games))}
+        >
+          <PortalArt destination="search" />
+          <span className="hub-kicker">
+            <IconGamepad /> Bibliothèque
+          </span>
+          <strong>Détection des jeux</strong>
+          <small>Steam, Epic, EA et Ubisoft</small>
+          <b>Analyser</b>
+        </button>
+      </div>
       {!isTauri && (
         <p>Ces outils utilisent les services de l’application Windows.</p>
       )}
-      <SettingRow
-        label="Mode salon"
-        note="Démarrer Xeeron en plein écran à l’ouverture de session Windows"
-        value={start == null ? "Indisponible" : start ? "Activé" : "Désactivé"}
-        disabled={disabled || start == null}
-        onClick={() =>
-          task(async () => {
-            if (!start) await api.setStartFullscreen(true);
-            await api.setWindowsStartup(!start);
-            set(!start);
-          })
-        }
-      />
-      <SettingRow
-        label="Centre de mises à jour"
-        note={
-          version
-            ? "Version locale " +
-              version.current +
-              " · GitHub " +
-              version.version +
-              " · Décompressez le ZIP dans un nouveau dossier."
-            : "Branche homeconsole-refonte · vérification SHA-256 du ZIP"
-        }
-        value={
-          busy
-            ? "Patientez…"
-            : download
-              ? "Télécharger"
-              : version
-                ? "À jour · Revérifier"
-                : "Vérifier"
-        }
-        disabled={disabled}
-        onClick={() =>
-          task(async () => {
-            const v = await invoke<Update>("update_center", { download });
-            save(v);
-            if (v.saved)
-              notify("Téléchargement terminé · " + v.saved, "download");
-          })
-        }
-      />
-      <h2>Sauvegardes locales</h2>
-      <SettingRow
-        label="Copier un dossier de sauvegardes"
-        note="Fermez le jeu puis sélectionnez son dossier de sauvegardes. Une restauration crée un sous-dossier séparé."
-        value="Parcourir"
-        disabled={disabled || !!ctx.running.size}
-        onClick={() =>
-          task(async () =>
-            list(await invoke("save_copies", { action: "create" })),
-          )
-        }
-      />
-      {copies.map((c) => (
-        <SettingRow
-          key={c.name}
-          label={c.path}
-          note={c.name}
-          disabled={disabled || !!ctx.running.size}
-          value="Restaurer une copie"
-          onClick={() =>
-            task(async () => {
-              const path = await invoke<string | null>("save_copies", {
-                action: "restore",
-                copy: c.name,
-              });
-              if (path) notify("Copie restaurée · " + path);
-            })
-          }
-        />
-      ))}
-      <h2>Installations détectées</h2>
-      <SettingRow
-        label="Steam, Epic, EA et Ubisoft"
-        note="Détection automatique toutes les quatre minutes"
-        value="Analyser"
-        disabled={disabled}
-        onClick={() => task(() => scan(ctx.games))}
-      />
-      {choices.length > 0 && (
-        <>
-          <h3>Choisir le programme du jeu</h3>
-          {choices.map((v) => (
-            <SettingRow
-              key={v.path}
-              label={v.name}
-              note={v.path}
-              value="Ajouter"
-              disabled={busy}
-              onClick={() => task(() => add(v.path, v.name))}
-            />
-          ))}
-          <button className="btn" onClick={() => choose([])}>
-            Annuler
-          </button>
-        </>
+      {busy && <p role="status">Opération en cours…</p>}
+      {version?.saved && (
+        <p className="update-ready">
+          Décompressez l’archive dans un nouveau dossier · {version.saved}
+        </p>
       )}
-      {!choices.length &&
-        found.map((f) => (
+      <div className="system-tools">
+        <section className="hub-panel">
+          <h2>
+            <IconFolder />
+            Sauvegardes locales · {copies.length}
+          </h2>
           <SettingRow
-            key={f.path}
-            disabled={disabled}
-            label={f.source + " · " + f.name}
-            note={f.path}
-            value={f.folder ? "Choisir le programme" : "Ajouter"}
+            label="Copier un dossier de sauvegardes"
+            note="Fermez le jeu puis sélectionnez son dossier de sauvegardes. Une restauration crée un sous-dossier séparé."
+            value="Parcourir"
+            disabled={disabled || !!ctx.running.size}
             onClick={() =>
-              task(async () => {
-                if (!f.folder) return add(f.path, f.name);
-                const items = (await api.scanFolder(f.path)).filter((v) =>
-                  /\.exe$/i.test(v.path),
-                );
-                choose(items);
-                if (!items.length) toast.show("Aucun programme détecté");
-              })
+              task(async () =>
+                list(await invoke("save_copies", { action: "create" })),
+              )
             }
           />
-        ))}
-      {!found.length && <p>Aucune nouvelle installation à afficher.</p>}
+          {copies.map((c) => (
+            <SettingRow
+              key={c.name}
+              label={c.path}
+              note={c.name}
+              disabled={disabled || !!ctx.running.size}
+              value="Restaurer une copie"
+              onClick={() =>
+                task(async () => {
+                  const path = await invoke<string | null>("save_copies", {
+                    action: "restore",
+                    copy: c.name,
+                  });
+                  if (path) notify("Copie restaurée · " + path);
+                })
+              }
+            />
+          ))}
+        </section>
+        <section className="hub-panel">
+          <h2>
+            <IconGamepad />
+            Installations détectées · {found.length}
+          </h2>
+          <small>Détection automatique toutes les quatre minutes</small>
+          {choices.length > 0 && (
+            <>
+              <h3>Choisir le programme du jeu</h3>
+              {choices.map((v) => (
+                <SettingRow
+                  key={v.path}
+                  label={v.name}
+                  note={v.path}
+                  value="Ajouter"
+                  disabled={busy}
+                  onClick={() => task(() => add(v.path, v.name))}
+                />
+              ))}
+              <button className="btn" onClick={() => choose([])}>
+                Annuler
+              </button>
+            </>
+          )}
+          {!choices.length &&
+            found.map((f) => (
+              <SettingRow
+                key={f.path}
+                disabled={disabled}
+                label={f.source + " · " + f.name}
+                note={f.path}
+                value={f.folder ? "Choisir le programme" : "Ajouter"}
+                onClick={() =>
+                  task(async () => {
+                    if (!f.folder) return add(f.path, f.name);
+                    const items = (await api.scanFolder(f.path)).filter((v) =>
+                      /\.exe$/i.test(v.path),
+                    );
+                    choose(items);
+                    if (!items.length) toast.show("Aucun programme détecté");
+                  })
+                }
+              />
+            ))}
+          {!found.length && <p>Aucune nouvelle installation à afficher.</p>}
+        </section>
+      </div>
     </>
   );
 }
@@ -328,29 +301,5 @@ export function ConsoleSystem({ ctx }: { ctx: AppCtx }) {
   if (ctx.page === "storage") return <Storage ctx={ctx} />;
   if (ctx.page === "system") return <SystemPanel ctx={ctx} />;
   if (ctx.page === "apps") return <Applications ctx={ctx} />;
-  return (
-    <>
-      <PadStatus full />
-      <div className="toolbar-x">
-        <button className="btn" onClick={() => ctx.setPage("system")}>
-          Installations et mises à jour
-        </button>
-        <button
-          className="btn"
-          disabled={!system().news.length}
-          onClick={() => patch({ news: [] })}
-        >
-          Effacer le journal
-        </button>
-      </div>
-      {!system().news.length && <p>Aucune notification.</p>}
-      {system().news.map((item, i) => (
-        <div className="stat-line" key={i}>
-          <IconClock />
-          <strong>{item.message}</strong>
-          <time>{new Date(item.time).toLocaleString("fr")}</time>
-        </div>
-      ))}
-    </>
-  );
+  return <MessageCenter ctx={ctx} />;
 }

@@ -110,10 +110,8 @@ html[data-contrast="true"] .backdrop {
 .pad-status > span,
 .toolbar-x,
 .atlas-title,
-.stat-line,
 .folder-row,
-.perf,
-.calendar-head {
+.perf {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -225,8 +223,7 @@ html[data-contrast="true"] .backdrop {
   }
 }
 .perf,
-.atlas-title,
-.calendar-head {
+.atlas-title {
   justify-content: space-between;
 }
 .toolbar-x,
@@ -271,7 +268,6 @@ html[data-contrast="true"] .backdrop {
 .app-deck,
 .deck,
 .award-grid,
-.metric-grid,
 .sort-list {
   display: grid;
   gap: 1.1rem;
@@ -286,7 +282,6 @@ html[data-contrast="true"] .backdrop {
 .app-deck:empty {
   display: none;
 }
-.folder-cover,
 .native-tile {
   position: relative;
   isolation: isolate;
@@ -304,52 +299,11 @@ html[data-contrast="true"] .backdrop {
   --saver-brightness: 1;
   --saver-duration: 22s;
 }
-.folder-art,
-.folder-art img {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: scale 0.7s var(--ease);
-}
-.folder-cover:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(25deg, #050b16 2%, #070d1cc9 30%, #0611230d 92%);
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #fff2;
-}
-.folder-cover strong {
-  font-size: 1.28rem;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
-}
-.stat-line {
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.stat-line time {
-  margin-left: auto;
-  font-size: 0.88rem;
-  color: var(--text-dim);
-}
-.stat-line b {
-  color: var(--accent);
-}
 .award-grid,
-.metric-grid,
 .sort-list {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .award-grid article,
-.metric-grid > div,
-.calendar,
 .sort-item {
   background: linear-gradient(135deg, #fff1, transparent), #1321299c;
   border: 1px solid var(--line);
@@ -377,12 +331,6 @@ html[data-contrast="true"] .backdrop {
   color: #ffe792;
   background: #995122;
 }
-.metric-grid b {
-  font-size: 1.95rem;
-  font-weight: 520;
-  display: block;
-  margin: 0.5rem 0;
-}
 .atlas progress,
 .transition-content progress {
   display: block;
@@ -391,30 +339,8 @@ html[data-contrast="true"] .backdrop {
   accent-color: var(--accent);
   margin: 0.85rem 0;
 }
-.activity-pane {
-  display: grid;
-  grid-template-columns: 2fr 3fr;
-  gap: 2.3rem;
-}
-.calendar {
-  margin-top: 1rem;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.4rem;
-  text-align: center;
-  padding: 1rem;
-}
-.calendar button {
-  border-radius: 0.7rem;
-  aspect-ratio: 1;
-  background: #ffffff09;
-}
-.calendar button.played {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .atlas
-  :is(.calendar button, .folder-row button, .sort-item)[aria-pressed="true"] {
+  :is(.folder-row button, .sort-item)[aria-pressed="true"] {
   background: var(--accent);
   color: #172321;
 }
@@ -438,20 +364,6 @@ html[data-contrast="true"] .backdrop {
 }
 .native-tile.Kodi {
   background: linear-gradient(130deg, #0783bf, #152c56);
-}
-.roll {
-  max-width: 16rem;
-  margin: auto;
-  text-align: center;
-}
-.rolling .cover {
-  animation: roll 0.09s ease infinite;
-}
-@keyframes roll {
-  from {
-    scale: 0.95;
-    opacity: 0.5;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-motion="system"][data-effects="on"]
@@ -500,13 +412,9 @@ html[data-contrast="true"] .backdrop {
   }
   .atlas-grid,
   .app-deck,
-  .metric-grid,
   .award-grid,
   .sort-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .activity-pane {
-    grid-template-columns: 1fr;
   }
   .topbar .tab,
   .explore-link {
@@ -770,7 +678,7 @@ html[data-contrast="true"] .backdrop {
   text-align: right;
 }
 html[data-motion="reduced"]
-  :is(.pulse-toast, .pulse-toast svg, .portal svg, .rolling .cover) {
+  :is(.pulse-toast, .pulse-toast svg, .portal svg) {
   animation: none !important;
 }
 

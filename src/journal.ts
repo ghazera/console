@@ -94,6 +94,12 @@ export function notify(message: string, type = "info") {
   patch({ news: [item, ...state.news].slice(0, 100) });
   window.dispatchEvent(new CustomEvent("xeeron:notice", { detail: item }));
 }
+export function elapsed(seconds: number) {
+  const h = Math.floor(seconds / 3600),
+    m = Math.floor((seconds % 3600) / 60);
+  if (!h) return seconds && seconds < 60 ? seconds + " s" : m + " min";
+  return h + " h" + (m ? " " + m + " min" : "");
+}
 export function weekStart(now = new Date()) {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
@@ -189,6 +195,20 @@ export function finish(profile: string, game: Game, seconds: number) {
       ),
     );
   return Math.min(100, Math.floor((awards[4][2] * 100) / b.goal));
+}
+export const RECENT_WINDOW = 14 * 86400;
+export function lastPlayedFirst(games: Game[]) {
+  return [...games].sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0));
+}
+export function recentlyPlayed(ordered: Game[], now: number) {
+  return ordered
+    .filter(
+      (g) =>
+        g.last_played != null &&
+        g.last_played > 0 &&
+        (g.last_played + RECENT_WINDOW) * 1000 > now,
+    )
+    .slice(0, 8);
 }
 export function manualOrder(games: Game[], ids: string[]) {
   const ranks = new Map(ids.map((id, i) => [id, i]));

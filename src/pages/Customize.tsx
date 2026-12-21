@@ -1,3 +1,14 @@
+import { consoleTheme } from "../consoleThemes";
+import { Artwork } from "../components/Artwork";
+import {
+  IconClock,
+  IconStar,
+  IconGamepad,
+  IconImage,
+  IconSparkle,
+  IconRefresh,
+} from "../icons";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ConsolePalette } from "../components/ConsolePalette";
 import {
@@ -9,6 +20,8 @@ import { preferences, usePreferences } from "../preferences";
 import {
   book,
   manualOrder,
+  lastPlayedFirst,
+  recentlyPlayed,
   patch,
   record,
   useSystem,
@@ -299,82 +312,211 @@ export function Customize({ ctx }: { ctx: AppCtx }) {
     id = ctx.currentProfile!.id,
     b = book(id);
   const [picked, pick] = useState("");
+  const [now] = useState(Date.now);
   const names: Record<string, string> = {
     recent: "Lancés récemment",
     favorites: "Favoris",
     collection: "Mes jeux",
   };
-  const games = manualOrder(ctx.games, b.order);
+  const ordered = lastPlayedFirst(ctx.games);
+  const games = manualOrder(ordered, b.order);
+  const theme = consoleTheme(p.theme);
+  const wall = useMedia("wallpaper");
+  const skins = ["normal", "oled", "retro", "minimal"];
+  const labels = ["Horizon", "OLED · Noir profond", "Rétro", "Minimaliste"];
+  const shelves: Record<string, typeof games> = {
+    recent: recentlyPlayed(ordered, now),
+    favorites: ordered.filter((g) => g.favorite),
+    collection: games,
+  };
+  const visible = b.rows.filter((key) => shelves[key]?.length);
+  const art = shelves[visible[0]]?.slice(0, 5) ?? [];
+  const icons: Record<string, typeof IconStar> = {
+    recent: IconClock,
+    favorites: IconStar,
+    collection: IconGamepad,
+  };
+  const held = names[picked] ?? games.find((g) => g.id === picked)?.title;
+
   function order(key: "rows" | "order", ids: string[]) {
-    return ids.map((v) => (
-      <button
-        key={v}
-        data-nav-id={"order-" + v}
-        className="sort-item"
-        aria-pressed={picked === v}
-        onClick={() => {
-          if (!ids.includes(picked)) return pick(v);
-          const next = ids.filter((x) => x !== picked);
-          next.splice(ids.indexOf(v), 0, picked);
-          record(id, { [key]: next });
-          pick("");
-        }}
-      >
-        {picked === v ? "◆ " : "↕ "}
-        {names[v] ?? ctx.games.find((g) => g.id === v)?.title}
-      </button>
-    ));
+    return ids.map((v, i) => {
+      const Icon = icons[v];
+      const game = games.find((g) => g.id === v);
+      return (
+        <button
+          key={v}
+          data-nav-id={"order-" + v}
+          className="sort-item"
+          aria-pressed={picked === v}
+          onClick={() => {
+            if (!ids.includes(picked)) return pick(v);
+            const next = ids.filter((x) => x !== picked);
+            next.splice(ids.indexOf(v), 0, picked);
+            record(id, { [key]: next });
+            pick("");
+          }}
+        >
+          <span className="sort-pos">{i + 1}</span>
+          {Icon ? (
+            <Icon />
+          ) : (
+            game && (
+              <span className="hub-thumb" aria-hidden="true">
+                <Artwork src={game.cover} title={game.title} />
+              </span>
+            )
+          )}
+          <strong>{names[v] ?? game?.title}</strong>
+        </button>
+      );
+    });
   }
   return (
     <>
-      <SettingChoice
-        label="Style de la console"
-        value={s.theme}
-        options={["normal", "oled", "retro", "minimal"].map((value, i) => ({
-          value,
-          label: ["Horizon", "OLED · Noir profond", "Rétro", "Minimaliste"][i],
-        }))}
-        onChange={(theme) => patch({ theme })}
-      />
-      <ConsolePalette />
-      <FileSetting kind="wallpaper" />
-      <SettingRange
-        label="Sons de navigation"
-        value={p.volume}
-        min={0}
-        max={100}
-        step={5}
-        unit=" %"
-        onChange={(volume) => preferences.set({ volume })}
-      />
-      <SettingRow
-        label="Animations"
-        value={p.reducedMotion ? "Réduites" : "Complètes"}
-        onClick={() => preferences.set({ reducedMotion: !p.reducedMotion })}
-      />
-      <Speed />
-      <h2>Rangées de l’accueil</h2>
-      <p>Choisissez un élément, puis sa nouvelle position dans la liste.</p>
-      <div className="sort-list">{order("rows", b.rows)}</div>
-      <h2>Mes jeux</h2>
-      <div className="sort-list">
-        {order(
-          "order",
-          games.map((g) => g.id),
+      <section className="custom-layout">
+        <div
+          className="style-display hub-panel"
+          style={
+            {
+              "--preview-tone": theme.accent,
+              "--preview-hue": 185 + theme.shift,
+            } as CSSProperties
+          }
+        >
+          <div className="hub-line">
+            <h2>{labels[skins.indexOf(s.theme)]}</h2>
+            <span className="hub-kicker">{theme.label}</span>
+          </div>
+          <div
+            aria-hidden="true"
+            className="mini-console"
+            data-look={s.theme}
+            style={
+              wall
+                ? {
+                    backgroundImage:
+                      "linear-gradient(#0d142844,#050811ad),url(" + wall + ")",
+                  }
+                : undefined
+            }
+          >
+            <div className="mini-top">
+              <b>XEERON</b>
+              <span>Accueil</span>
+              <i />
+              <i />
+            </div>
+            <div className="mini-shelf">
+              <strong>{names[visible[0] ?? "collection"]}</strong>
+              <div>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <span key={i}>
+                    {art[i] ? (
+                      <Artwork src={art[i].cover} title={art[i].title} />
+                    ) : (
+                      <IconGamepad />
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+            {visible[1] && (
+              <>
+                <strong>{names[visible[1]]}</strong>
+                <div className="mini-next">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="hub-panel design-choices">
+          <h2>
+            <IconImage />
+            Apparence
+          </h2>
+          <SettingChoice
+            label="Style de la console"
+            value={s.theme}
+            options={skins.map((value, i) => ({
+              value,
+              label: labels[i],
+              visual: (
+                <span className="skin-sample" data-look={value}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ),
+            }))}
+            onChange={(theme) => patch({ theme })}
+          />
+          <ConsolePalette />
+          <FileSetting kind="wallpaper" />
+        </div>
+        <div className="hub-panel design-choices">
+          <h2>
+            <IconSparkle />
+            Sons et animations
+          </h2>
+          <SettingRange
+            label="Sons de navigation"
+            value={p.volume}
+            min={0}
+            max={100}
+            step={5}
+            unit=" %"
+            onChange={(volume) => preferences.set({ volume })}
+          />
+          <SettingRow
+            label="Animations"
+            value={p.reducedMotion ? "Réduites" : "Complètes"}
+            onClick={() => preferences.set({ reducedMotion: !p.reducedMotion })}
+          />
+          <Speed />
+        </div>
+      </section>
+      <section className="hub-panel layout-order">
+        <div className="hub-line">
+          <h2>Rangées de l’accueil</h2>
+          <button
+            className="btn"
+            onClick={() => {
+              record(id, {
+                rows: ["recent", "favorites", "collection"],
+                order: [],
+              });
+              pick("");
+            }}
+          >
+            <IconRefresh />
+            Rétablir l’ordre par défaut
+          </button>
+        </div>
+        <p role="status">
+          {held
+            ? "Déplacer « " +
+              held +
+              " » · Choisis la nouvelle position ou valide à nouveau pour annuler."
+            : "Sélectionne une rangée ou un jeu, puis sa nouvelle position."}
+        </p>
+        <div className="sort-list">{order("rows", b.rows)}</div>
+        {!!games.length && (
+          <>
+            <h2>Mes jeux</h2>
+            <div className="sort-list">
+              {order(
+                "order",
+                games.map((g) => g.id),
+              )}
+            </div>
+          </>
         )}
-      </div>
-      <button
-        className="btn"
-        onClick={() => {
-          record(id, {
-            rows: ["recent", "favorites", "collection"],
-            order: [],
-          });
-          pick("");
-        }}
-      >
-        Rétablir l’ordre par défaut
-      </button>
+      </section>
     </>
   );
 }

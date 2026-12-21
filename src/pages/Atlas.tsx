@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { AppCtx, ExtraPage } from "../ctx";
 import type { Game } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
@@ -8,7 +8,10 @@ import { AvatarMark } from "../components/PlayerAvatar";
 import { avatarGradient } from "../avatars";
 import { OskField } from "../OskField";
 import { IconBack } from "../icons";
-import { ProfileHub, Cards, Collections } from "./ProfileHub";
+import { Activity } from "./Activity";
+import { Surprise } from "./Surprise";
+import { Collections } from "./Collections";
+import { ProfileHub, Cards } from "./ProfileHub";
 import { ConsoleSystem, Applications } from "./ConsoleSystem";
 import { Customize } from "./Customize";
 import { book, system } from "../journal";
@@ -27,41 +30,6 @@ const pages = {
   search: "Recherche globale",
   explore: "Explorer",
 } as const;
-function RandomGame({ ctx }: { ctx: AppCtx }) {
-  const [index, show] = useState(0),
-    [run, start] = useState(1),
-    [busy, wait] = useState(true);
-  useEffect(() => {
-    let n = 0;
-    const timer = setInterval(() => {
-      show(Math.floor(Math.random() * ctx.games.length));
-      if (++n === 13) {
-        clearInterval(timer);
-        wait(false);
-      }
-    }, 90);
-    return () => clearInterval(timer);
-  }, [run, ctx.games.length]);
-  const game = ctx.games[index];
-  if (!game) return <p>Ajoutez des jeux pour lancer le tirage.</p>;
-  return (
-    <div className={"roll " + (busy ? "rolling" : "")}>
-      <div inert={busy}>
-        <Cards games={[game]} ctx={ctx} />
-      </div>
-      <button
-        className="btn accent"
-        disabled={busy}
-        onClick={() => {
-          wait(true);
-          start(run + 1);
-        }}
-      >
-        {busy ? "Sélection en cours…" : "Relancer le tirage"}
-      </button>
-    </div>
-  );
-}
 export default function Atlas({
   ctx,
   all,
@@ -101,6 +69,13 @@ export default function Atlas({
       (!restricted || !["storage", "apps", "system", "inbox"].includes(k)) &&
       (pages[k] + " " + captions[k]).toLocaleLowerCase().includes(q),
   );
+  const folderKey = "folder." + ctx.currentProfile?.id;
+  const [folder, setFolder] = useState(() => sessionStorage.getItem(folderKey));
+  const [edit, editing] = useState(false);
+  function select(key: string) {
+    sessionStorage.setItem(folderKey, key);
+    setFolder(key);
+  }
   const back = () =>
     page === "explore" ? ctx.goHome() : ctx.setPage("explore");
   return (
@@ -110,6 +85,14 @@ export default function Atlas({
       className="atlas console-screen"
       onAction={(a) => {
         if (a === "back") {
+          if (
+            page === "collections" &&
+            b.folders.some((f) => f.id === folder)
+          ) {
+            if (edit) editing(false);
+            else select("");
+            return true;
+          }
           back();
           return true;
         }
@@ -207,12 +190,19 @@ export default function Atlas({
           })}
         </div>
       )}
-      {page === "random" && <RandomGame ctx={ctx} />}
-      {page === "collections" && <Collections ctx={ctx} />}
-      {page === "style" && <Customize ctx={ctx} />}
-      {["me", "activity", "awards"].includes(page) && (
-        <ProfileHub ctx={ctx} all={all} />
+      {page === "random" && <Surprise ctx={ctx} />}
+      {page === "collections" && (
+        <Collections
+          ctx={ctx}
+          chosen={folder}
+          select={select}
+          edit={edit}
+          editing={editing}
+        />
       )}
+      {page === "style" && <Customize ctx={ctx} />}
+      {page === "activity" && <Activity ctx={ctx} />}
+      {["me", "awards"].includes(page) && <ProfileHub ctx={ctx} all={all} />}
       {["system", "inbox", "storage", "apps"].includes(page) && (
         <ConsoleSystem ctx={ctx} />
       )}

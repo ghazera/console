@@ -15,7 +15,14 @@ import {
   IconUsers,
 } from "../icons";
 import { avatarGradient } from "../avatars";
-import { book, record, sum, trophies, weekStart } from "../journal";
+import {
+  elapsed as time,
+  book,
+  record,
+  sum,
+  trophies,
+  weekStart,
+} from "../journal";
 import { setPin, verify } from "../profileAccess";
 import { Artwork } from "./Artwork";
 import { AvatarMark } from "./PlayerAvatar";
@@ -24,13 +31,6 @@ import { Modal } from "./Modal";
 import { skies } from "../skies";
 import { Skyline } from "./Skyline";
 import { SettingRow } from "./SettingControls";
-
-function time(s: number) {
-  const hours = Math.floor(s / 3600),
-    minutes = Math.floor((s % 3600) / 60);
-  if (!hours) return s > 0 && s < 60 ? s + " s" : minutes + " min";
-  return hours + " h" + (minutes ? " " + minutes + " min" : "");
-}
 
 function BannerPicker({ id, close }: { id: string; close: () => void }) {
   const current = book(id).banner;

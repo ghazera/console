@@ -8,9 +8,7 @@ import { IconGrid, IconPlay, IconInfo, IconStop, IconArrow, IconStar, IconDown, 
 import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
 
-import {book,manualOrder,useSystem} from "../journal";
-const RECENT_WINDOW = 14 * 86400;
-const RECENT_LIMIT = 8;
+import {book,manualOrder,useSystem,RECENT_WINDOW,lastPlayedFirst,recentlyPlayed} from "../journal";
 
 export function Home({ ctx }: { ctx: AppCtx }) {
   const {focusGame, clearFocusGame, games: gameList} = ctx;
@@ -28,16 +26,9 @@ export function Home({ ctx }: { ctx: AppCtx }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [focusGame, clearFocusGame, gameList]);
-  const ordered = useMemo(
-    () =>
-      [...ctx.games]
-        .sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0)),
-    [ctx.games],
-  );
+  const ordered = useMemo(() => lastPlayedFirst(ctx.games), [ctx.games]);
   const [now, setNow] = useState(() => Date.now());
-  const recent = useMemo(() => ordered.filter(g =>
-    g.last_played != null && g.last_played > 0 && (g.last_played + RECENT_WINDOW) * 1000 > now
-  ).slice(0, RECENT_LIMIT), [ordered, now]);
+  const recent = useMemo(() => recentlyPlayed(ordered, now), [ordered, now]);
   useEffect(() => {
     // Update an idle console at the next expiry and after resuming from sleep.
     const refresh = () => setNow(Date.now());

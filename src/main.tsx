@@ -10,6 +10,7 @@ import './machines.css'
 import './hub.css'
 import './atlas.css'
 import './explore.css'
+import './hubPages.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

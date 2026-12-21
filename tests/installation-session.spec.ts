@@ -601,7 +601,7 @@ test('Outils Windows du menu en jeu et du centre système',async({page})=>{
    if(cmd==='save_copies')return [{name:'Avant une partie',path:'D:/Saves'}]
    if(cmd==='update_center')return {version:2,current:2}
    if(cmd==='detect_titles')return [{name:'Galaxie',path:'D:/Galaxie.exe',source:'Epic'}]
-   if(cmd==='storage_report')return {disks:[{name:'D',free:2147483648,size:8589934592}],games:[{id:'demo-0',bytes:536870912,path:'D:/Exemple',scope:'Dossier du programme'}]}
+   if(cmd==='storage_report')return {disks:[{name:'D',free:2147483648,size:8589934592},{name:'C:',free:1073741824,size:4294967296}],games:[{id:'demo-0',bytes:536870912,path:'D:/Exemple',scope:'Dossier du programme'},{id:'demo-1',bytes:1073741824,path:'C:\\Jeux',scope:'Dossier du programme'}]}
    return call(cmd,args)
   }
   w.emit("session-menu","demo-0")
@@ -624,6 +624,17 @@ test('Outils Windows du menu en jeu et du centre système',async({page})=>{
  await page.locator('[data-nav-id="portal-storage"]').click()
  await expect(page.locator('.atlas')).toContainText('2.0 Go libres')
  await expect(page.locator('.atlas')).toContainText('512.0 Mo')
+ const installed=page.locator('.storage-list .hub-game')
+ await expect(installed.first()).toContainText('Forza Horizon')
+ await page.locator('[data-nav-id="drive-D"]').click()
+ await expect(installed.first()).toContainText('Halo Infinite')
+ await expect(page.locator('[data-nav-id="disk-game-demo-1"]')).toHaveCount(0)
+ await page.locator('[data-nav-id="drive-C:"]').click()
+ await expect(installed.first()).toContainText('Forza Horizon')
+ await page.locator('.storage-list').getByRole('button',{name:'Nom',exact:true}).click()
+ await expect(installed.first()).toContainText('Cyberpunk')
+ await page.getByRole('button',{name:'Tous les disques'}).click()
+ await expect(installed).toHaveCount(8)
  const operations=await page.evaluate(()=>(window as any).operations)
  expect(operations[0]).toEqual(['system_key',{key:'up',id:'demo-0'}])
  expect(operations.map((v:any)=>v[0])).toEqual(['system_key','session_home','set_start_fullscreen','set_windows_startup'])

@@ -1,0 +1,976 @@
+.atlas-grid .portal {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.28rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.15rem;
+  text-align: left;
+  min-height: clamp(10rem, 19.5vh, 16rem);
+  padding: 1.32rem;
+  background: #101a31;
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px #fff2,
+    0 0.6rem 1.6rem #02081424;
+}
+.portal-player {
+  grid-column: span 2;
+}
+.portal-art,
+.portal-contours,
+.skyline,
+.portal::after {
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+.portal::after {
+  content: "";
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px #ffffff28,
+    inset 0 1px 0 #ffffff17;
+}
+.portal-art {
+  z-index: -1;
+  background:
+    linear-gradient(24deg, #050c1cf2 0%, transparent 63%),
+    radial-gradient(
+      ellipse at 82% 24%,
+      color-mix(in srgb, var(--tone) 70%, var(--shade)),
+      transparent 62%
+    ),
+    linear-gradient(118deg, var(--base) 10%, var(--shade));
+}
+.portal-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #06091777, transparent 55%);
+}
+.portal-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #fff6 0.8px, transparent 1px) 0 0/14px
+    14px;
+  mask-image: linear-gradient(142deg, #000, transparent 39%);
+  opacity: 0.46;
+}
+.portal-contours {
+  color: var(--light);
+}
+.portal-object {
+  position: absolute;
+  width: 52%;
+  height: 89%;
+  top: 1%;
+  right: 1.2%;
+  overflow: visible;
+  filter: drop-shadow(0 0.72rem 0.6rem #0004);
+}
+.portal-copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  text-shadow: 0 2px 6px #0006;
+}
+.portal-copy strong {
+  font-size: 1.32rem;
+  letter-spacing: -0.034em;
+  font-weight: 650;
+  line-height: 1.12;
+}
+.atlas .portal-copy small {
+  color: #f0f3ffda;
+  font-size: 0.94rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pilot-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  width: 4.7rem;
+  aspect-ratio: 1;
+  box-shadow:
+    0 0 0 0.16rem #fff,
+    0 0 0 0.45rem #ffffff28,
+    0 0.8rem 1.8rem #06102270;
+  font-size: 2.4rem;
+  font-weight: 620;
+}
+.pilot-avatar .avatar-mark {
+  width: 80%;
+  height: 80%;
+}
+.pilot-avatar .portrait-letter {
+  font-size: inherit;
+}
+.portal.portal-player {
+  align-items: center;
+  padding-inline: 2rem;
+  gap: 1.5rem;
+}
+.portal-player .portal-copy {
+  display: flex;
+  flex-direction: column-reverse;
+  max-width: 48%;
+}
+.portal-player .portal-copy strong {
+  font-size: 1rem;
+  font-weight: 510;
+}
+.portal-player .portal-copy small {
+  font-size: 1.95rem;
+  letter-spacing: -0.04em;
+  font-weight: 660;
+  color: white;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.skyline {
+  z-index: -1;
+  overflow: hidden;
+  background: var(--night);
+}
+.skyline svg {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 900/260;
+  position: absolute;
+  top: 0;
+  right: 0;
+  mask-image: linear-gradient(90deg, transparent 1%, black 34%);
+}
+.skyline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #050b23b3, #050b2366 40%, transparent 65%),
+    linear-gradient(0deg, #060c2280, transparent 32%);
+}
+.portal-player .skyline svg {
+  height: 100%;
+  width: auto;
+  mask-image: linear-gradient(90deg, transparent 6%, black 49%);
+}
+
+.portal-player .skyline::after {
+  background: linear-gradient(90deg, #050b23ed, #050b2388 35%, transparent 62%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-effects="on"][data-motion="system"] {
+    & .portal-object,
+    & .portal-player .skyline {
+      transition: scale 0.54s var(--ease);
+    }
+    & .portal:is(:focus, :hover) :is(.portal-object, .skyline) {
+      scale: 1.09;
+    }
+    & .portal-contours {
+      animation: contour-flow 8s ease-in-out infinite alternate;
+      transform-origin: top right;
+    }
+    & .portal-float {
+      animation: relic-float 5.2s ease-in-out infinite;
+      transform-origin: center;
+    }
+    & [data-scene="random"] .portal-float {
+      animation-name: cube-tumble;
+    }
+    & .portal:is(:hover, :focus) .portal-object {
+      translate: 0 -1%;
+    }
+    & .portal-shimmer,
+    & .portal-glint,
+    & .sky-stars {
+      animation: relic-light 2.8s ease-in-out infinite alternate;
+    }
+    & .portal-glint {
+      animation-delay: -2s;
+    }
+    & .portal-peek {
+      animation: folder-peek 4.6s ease infinite;
+    }
+    & .portal-tile {
+      animation: tile-pop 4s ease-in-out infinite;
+    }
+    & .portal-bar {
+      animation: bar-pulse 3s ease-in-out infinite;
+    }
+    & .portal-signal {
+      stroke-dasharray: 330;
+      animation: signal-draw 6s ease-out infinite;
+    }
+    & .portal-chime {
+      transform-origin: 105px 48px;
+      animation: bell-chime 5.5s ease-in-out infinite;
+    }
+    & .portal-fan {
+      animation: fan-open 5s ease-in-out infinite;
+    }
+    & .portal-disk {
+      animation: disk-lift 4s ease-in-out infinite;
+    }
+    & .portal-gear {
+      animation: wheel-turn 32s linear infinite;
+    }
+    & .portal-lens {
+      animation: lens-search 6s ease-in-out infinite;
+    }
+    & .sky-cloud {
+      animation: cloud-drift 29s ease-in-out alternate infinite;
+    }
+    & .sky-birds {
+      animation: birds-glide 18s ease-in-out alternate infinite;
+    }
+    & .sky-streak {
+      animation: sky-trail 11s ease-in infinite;
+    }
+    & .sky-island {
+      animation: island-float 9s ease-in-out infinite alternate;
+    }
+    & .sky-scarf {
+      transform-origin: 611px 129px;
+      animation: scarf-wind 2.4s ease-in-out infinite alternate;
+    }
+  }
+}
+@keyframes contour-flow {
+  to {
+    transform: scale(1.17, 1.24);
+  }
+}
+@keyframes relic-float {
+  50% {
+    transform: translateY(-5px) rotate(3deg);
+  }
+}
+@keyframes relic-light {
+  0%,
+  15% {
+    opacity: 0.42;
+  }
+  70%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes folder-peek {
+  40%,
+  65% {
+    transform: translateY(-11px);
+  }
+}
+@keyframes tile-pop {
+  25% {
+    transform: translateY(-8px) scale(1.06);
+  }
+}
+@keyframes bar-pulse {
+  50% {
+    transform: scaleY(0.65);
+  }
+}
+@keyframes signal-draw {
+  0% {
+    stroke-dashoffset: 330;
+  }
+  42%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes bell-chime {
+  4%,
+  12% {
+    transform: rotate(8deg);
+  }
+  8%,
+  16% {
+    transform: rotate(-8deg);
+  }
+  21%,
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes fan-open {
+  50% {
+    transform: rotate(var(--spread));
+  }
+}
+@keyframes disk-lift {
+  42% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes wheel-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cube-tumble {
+  35% {
+    transform: rotate(-7deg) translateY(-5px);
+  }
+  65% {
+    transform: rotate(10deg) translateY(-8px);
+  }
+}
+@keyframes lens-search {
+  33% {
+    transform: translate(-9px, 7px);
+  }
+  67% {
+    transform: translate(6px, -3px);
+  }
+}
+@keyframes cloud-drift {
+  to {
+    transform: translateX(-55px);
+  }
+}
+@keyframes birds-glide {
+  to {
+    transform: translate(54px, -19px);
+  }
+}
+@keyframes sky-trail {
+  0%,
+  72% {
+    opacity: 0;
+    transform: translate(160px, -70px);
+  }
+  79% {
+    opacity: 0.84;
+  }
+  93%,
+  100% {
+    opacity: 0;
+    transform: translate(-180px, 83px);
+  }
+}
+@keyframes island-float {
+  to {
+    transform: translateY(-5px);
+  }
+}
+@keyframes scarf-wind {
+  to {
+    transform: skewY(9deg) scaleX(0.9);
+  }
+}
+
+.profile-banner,
+.sky-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.55rem;
+  color: #fff;
+  box-shadow: 0 1.4rem 3.2rem #03081b33;
+  background: #0b152d;
+}
+.profile-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: clamp(16rem, 30vh, 22rem);
+  gap: 1.8rem;
+  padding: 2.2rem 3rem;
+}
+.profile-banner::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px #ffffff27;
+  border-radius: inherit;
+}
+.pilot-identity,
+.pilot-tools,
+.pilot-stats,
+.pilot-stats span,
+.pilot-tools button {
+  display: flex;
+  align-items: center;
+}
+.pilot-identity {
+  gap: 2.1rem;
+  width: 64%;
+}
+.pilot-identity .pilot-avatar {
+  width: 8rem;
+  font-size: 4rem;
+}
+.pilot-identity .pilot-avatar::before {
+  content: "";
+  position: absolute;
+  inset: -0.8rem;
+  border: 1px dashed #ffffff6b;
+  border-radius: 50%;
+}
+.pilot-details {
+  min-width: 0;
+}
+.atlas .pilot-identity h2 {
+  font-size: clamp(2.45rem, 3.8vw, 4.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.047em;
+  font-weight: 690;
+  margin: 0 0 0.76rem;
+  overflow-wrap: anywhere;
+  text-shadow: 0 3px 1.4rem #080b2855;
+}
+.pilot-stats {
+  font-size: 1.02rem;
+  flex-wrap: wrap;
+  gap: 0.62rem 1.45rem;
+  font-weight: 510;
+}
+.pilot-stats span {
+  gap: 0.48rem;
+}
+.pilot-stats svg,
+.pilot-tools svg {
+  width: 1.16rem;
+  height: 1.16rem;
+}
+.pilot-stats span:last-child svg {
+  color: #ffd37a;
+}
+.pilot-tools {
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.pilot-tools button {
+  border-radius: 2rem;
+  background: #090e27bd;
+  padding: 0.78rem 1.2rem;
+  gap: 0.52rem;
+  font-size: 0.94rem;
+  font-weight: 570;
+  border: 1px solid #fff3;
+  color: white;
+}
+.pilot-tools .primary-tool {
+  background: white;
+  color: #101734;
+}
+.pilot-tools button:is(:hover, :focus-visible) {
+  background: var(--accent);
+  color: #071325;
+  border-color: transparent;
+}
+.dashboard-panels {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 1.15rem;
+  margin: 1.25rem 0;
+}
+.dashboard-panel {
+  text-align: left;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  border-radius: 1.35rem;
+  background: linear-gradient(130deg, #21374bcf, #101d32db);
+  border: 1px solid #dfeeff24;
+  padding: 1.4rem 1.55rem;
+  box-shadow: 0 1.2rem 2rem #0a102115;
+}
+.atlas .dash-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.22rem;
+  font-size: 1.32rem;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+}
+.dash-label svg {
+  color: var(--text-dim);
+}
+.atlas .weekly {
+  background:
+    radial-gradient(ellipse at 100% 20%, #11686855, transparent 80%), #102631eb;
+}
+.atlas .trophy-case {
+  background:
+    radial-gradient(ellipse at 100% 20%, #885e814a, transparent 74%), #211f36ed;
+}
+.dash-score {
+  font-size: 2rem;
+  font-weight: 670;
+  letter-spacing: -0.04em;
+}
+.dash-score small {
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+  font-weight: 480;
+}
+.first-run {
+  border-radius: 0.9rem;
+  padding: 1rem;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  flex: 1;
+  text-align: center;
+  gap: 0.62rem;
+}
+.first-run strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--accent);
+}
+.first-run > svg {
+  color: #9ac8ef;
+}
+.rank-game {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.1rem 0.2rem;
+  border-radius: 0.7rem;
+  text-align: left;
+}
+.rank-game:only-of-type {
+  flex: 1;
+}
+.rank-game:only-of-type .rank-art {
+  width: 5.2rem;
+  aspect-ratio: 3/4;
+}
+.rank-place {
+  font-size: 0.92rem;
+  color: var(--text-dim);
+  width: 0.9rem;
+  text-align: center;
+}
+.rank-art {
+  flex: none;
+  width: 2.84rem;
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+  box-shadow: 0 2px 6px #0001;
+}
+.rank-game .fb-initial {
+  opacity: 1;
+  font-size: 1.6rem;
+  color: #fff9;
+  position: static;
+  font-weight: 650;
+}
+.rank-game .cover-fallback {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.rank-game .fb-title {
+  display: none;
+}
+.rank-title {
+  min-width: 0;
+  display: grid;
+  gap: 0.48rem;
+  flex: 1;
+}
+.rank-title strong {
+  font-size: 1rem;
+  font-weight: 580;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-game > span:last-child {
+  font-size: 0.91rem;
+  color: #c3d6e5;
+}
+.rank-track {
+  height: 0.25rem;
+  background: #fff2;
+  border-radius: 1rem;
+}
+.rank-track i {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, #73a9ff, #8ce7fc);
+}
+.week-plot {
+  display: flex;
+  justify-content: space-around;
+  gap: 0.6rem;
+  flex: 1;
+  min-height: 5rem;
+}
+.week-plot > span {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--text-dim);
+  font-size: 0.79rem;
+}
+.week-plot > span > span {
+  position: relative;
+  flex: 1;
+  width: 1.14rem;
+  border-radius: 0.38rem;
+  background: #d9ffff18;
+  overflow: hidden;
+}
+.week-plot i {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(#8efce0, #1fb6af);
+}
+.week-plot [data-today] {
+  color: #8efce0;
+  font-weight: 720;
+}
+.week-plot [data-today] > span {
+  box-shadow: inset 0 0 0 1px #8efce0a6;
+}
+.dash-link,
+.next-trophy {
+  font-size: 0.94rem;
+  color: var(--text-dim);
+  margin-top: auto;
+}
+.dash-link {
+  color: #8efce0;
+  font-weight: 570;
+}
+.case-shelf {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex: 1;
+}
+.case-shelf > span {
+  display: grid;
+  width: 16%;
+  aspect-ratio: 0.86;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    152deg,
+    #dfdff8,
+    #706c91 53%,
+    #444360 54%,
+    #b1b1ca
+  );
+  color: #a59fba;
+  clip-path: polygon(50% 0, 100% 23%, 100% 77%, 50% 100%, 0 77%, 0 23%);
+}
+.case-shelf > span::before {
+  position: absolute;
+  content: "";
+  inset: 0.19rem;
+  background: linear-gradient(146deg, #484561, #23243c);
+  clip-path: inherit;
+  z-index: -1;
+}
+.case-shelf > span[data-won="true"] {
+  background: linear-gradient(
+    150deg,
+    #fffad1,
+    #ffad41 52%,
+    #cf712c 53%,
+    #fffa8a
+  );
+  color: #ffea9b;
+}
+.case-shelf > span[data-won="true"]::before {
+  background: linear-gradient(142deg, #fdae39, #84412c);
+}
+.case-shelf svg {
+  width: 58%;
+  height: auto;
+}
+.next-trophy strong {
+  font-weight: 620;
+  color: #ffdb91;
+}
+.dashboard-panel:is(button):is(:hover, :focus-visible),
+.rank-game:is(:hover, :focus-visible),
+.first-run:is(:hover, :focus-visible) {
+  border-color: #fff6;
+  box-shadow: inset 0 0 0 20rem #ffffff0a;
+}
+.sky-choice .modal-panel {
+  width: min(72rem, 90vw);
+  max-width: 90vw;
+}
+.sky-preview {
+  height: clamp(9rem, 25vh, 16rem);
+  display: flex;
+  align-items: center;
+  padding: 2rem;
+  font-size: 2.1rem;
+  letter-spacing: -0.03em;
+}
+.sky-options {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin: 1.4rem 0;
+}
+.sky-options button {
+  font-size: 0.92rem;
+  border-radius: 0.7rem;
+  display: grid;
+  gap: 0.48rem;
+  padding: 0.3rem;
+}
+.sky-options button span {
+  height: clamp(2rem, 6.8vh, 5rem);
+  border-radius: 0.55rem;
+  display: grid;
+  place-items: center;
+}
+.sky-options button[aria-pressed="true"] span {
+  box-shadow: inset 0 0 0 0.18rem white;
+}
+.sky-options button svg {
+  filter: drop-shadow(0 1px 3px #0009);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-effects="on"][data-motion="system"] {
+    & .rank-track i,
+    & .week-plot i {
+      animation: pilot-grow 0.55s var(--ease) both;
+      transform-origin: bottom left;
+    }
+    & .week-plot i {
+      animation-name: pilot-rise;
+    }
+    & .case-shelf > span {
+      transition: translate 0.34s var(--ease);
+    }
+    & .trophy-case:is(:hover, :focus) .case-shelf > span {
+      translate: 0 -0.34rem;
+    }
+    & .case-shelf > span:nth-child(2n) {
+      transition-delay: 0.07s;
+    }
+    & .pilot-identity .pilot-avatar::before {
+      animation: wheel-turn 72s linear infinite;
+    }
+  }
+}
+@keyframes pilot-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pilot-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (max-width: 1300px) {
+  .profile-banner {
+    padding: 1.7rem 2.2rem;
+    min-height: 16rem;
+  }
+  .portal-object {
+    height: 78%;
+  }
+  .portal-copy strong {
+    font-size: 1.21rem;
+  }
+  .pilot-identity .pilot-avatar {
+    width: 6.5rem;
+  }
+  .dashboard-panel {
+    padding: 1.1rem;
+  }
+  .dashboard-panels {
+    gap: 0.85rem;
+  }
+}
+@media (max-width: 1080px) {
+  .dashboard-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ranking {
+    grid-column: span 2;
+  }
+  .profile-banner .skyline svg {
+    right: -12%;
+  }
+  .pilot-identity {
+    width: 85%;
+  }
+  .sky-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .dashboard-panels,
+  .atlas .atlas-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ranking,
+  .portal-player {
+    grid-column: auto;
+  }
+  .pilot-identity {
+    width: 100%;
+    gap: 1.5rem;
+  }
+  .pilot-identity .pilot-avatar {
+    width: 4rem;
+    font-size: 2rem;
+  }
+}
+html[data-soft="true"] .portal-object,
+html[data-soft="true"] .pilot-avatar .avatar-mark {
+  filter: none;
+}
+html[data-contrast="true"] .dashboard-panel {
+  background: black;
+  border-color: #fff;
+}
+html[data-contrast="true"]
+  :is(
+    .next-trophy,
+    .rank-game > span:last-child,
+    .portal-copy small,
+    .week-plot > span
+  ) {
+  color: white;
+}
+html[data-skin="minimal"] .portal-art {
+  opacity: 0.55;
+}
+html[data-skin="minimal"] .dashboard-panel {
+  background: #23272b;
+}
+.recent-sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr));
+  gap: 1rem;
+}
+.recent-sessions button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 1rem;
+  background: #101f31d6;
+  border: 1px solid #fff2;
+  padding: 0.8rem 1rem;
+  border-radius: 1rem;
+  min-width: 0;
+}
+.recent-sessions .session-art {
+  width: 5.2rem;
+  height: 3.5rem;
+  flex: none;
+  border-radius: 0.68rem;
+}
+.session-art .fb-initial {
+  font-size: 2rem;
+  color: #fff;
+  opacity: 0.7;
+  left: 36%;
+}
+.session-art .fb-title {
+  display: none;
+}
+.recent-sessions button > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 0.24rem;
+}
+.recent-sessions strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-sessions time {
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+.recent-sessions b {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--accent);
+  font-weight: 560;
+}
+/* Reserve room for all three rows between the larger TV header and button hints. */
+@media (min-width: 1251px) {
+  html[data-display="tv"] .atlas-grid .portal {
+    min-height: max(7.8rem, 17.4vh);
+    padding: 1rem;
+  }
+  html[data-display="tv"] .atlas-grid .portal-player {
+    padding-inline: 1.75rem;
+  }
+  html[data-display="tv"] .portal-object {
+    height: 75%;
+    width: 43%;
+  }
+  html[data-display="tv"] .portal-copy strong {
+    font-size: 1.19rem;
+  }
+  html[data-display="tv"] .portal-copy small {
+    font-size: 0.87rem;
+  }
+  html[data-display="tv"] .portal-player .portal-copy small {
+    font-size: 1.65rem;
+  }
+  html[data-display="tv"] .profile-banner {
+    min-height: 12.4rem;
+    gap: 1.18rem;
+    padding: 1.5rem 2rem;
+  }
+  html[data-display="tv"] .pilot-identity .pilot-avatar {
+    width: 5.7rem;
+    font-size: 3rem;
+  }
+  html[data-display="tv"] .pilot-identity h2 {
+    font-size: 2.6rem;
+    margin-bottom: 0.4rem;
+  }
+  html[data-display="tv"] .pilot-tools button {
+    padding: 0.63rem 0.9rem;
+  }
+  html[data-display="tv"] .dashboard-panels {
+    margin-top: 1rem;
+  }
+  html[data-display="tv"] .dashboard-panel {
+    padding: 1rem;
+    gap: 0.45rem;
+  }
+  html[data-display="tv"] .dash-label {
+    font-size: 1.18rem;
+  }
+  html[data-display="tv"] .dash-score {
+    font-size: 1.55rem;
+  }
+  html[data-display="tv"] .rank-art {
+    width: 2.25rem;
+  }
+  html[data-display="tv"] .week-plot {
+    min-height: 4rem;
+  }
+}

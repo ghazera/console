@@ -2,40 +2,30 @@ import { useEffect, useState } from "react";
 import type { AppCtx, ExtraPage } from "../ctx";
 import type { Game } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
-import { SaverArt } from "../components/SaverArt";
+import { PortalArt } from "../components/PortalArt";
+import { Skyline } from "../components/Skyline";
+import { AvatarMark } from "../components/PlayerAvatar";
+import { avatarGradient } from "../avatars";
 import { OskField } from "../OskField";
-import {
-  IconClock,
-  IconUsers,
-  IconApps,
-  IconGrid,
-  IconStar,
-  IconImage,
-  IconSettings,
-  IconFolder,
-  IconChip,
-  IconSparkle,
-  IconInfo,
-  IconBack,
-} from "../icons";
+import { IconBack } from "../icons";
 import { ProfileHub, Cards, Collections } from "./ProfileHub";
 import { ConsoleSystem, Applications } from "./ConsoleSystem";
 import { Customize } from "./Customize";
 import { book, system } from "../journal";
 
 const pages = {
-  me: ["Mon profil", IconUsers, 6],
-  awards: ["Succès", IconStar, 3],
-  collections: ["Collections", IconFolder, 4],
-  apps: ["Applications", IconApps, 8],
-  activity: ["Activité", IconClock, 1],
-  inbox: ["Centre de notifications", IconInfo, 2],
-  style: ["Personnalisation", IconImage, 7],
-  storage: ["Centre de stockage", IconChip, 5],
-  system: ["Système", IconSettings, 0],
-  random: ["Surprends-moi", IconSparkle, 11],
-  search: ["Recherche globale", IconGrid, 12],
-  explore: ["Explorer", IconGrid, 7],
+  me: "Mon profil",
+  awards: "Succès",
+  collections: "Collections",
+  apps: "Applications",
+  activity: "Activité",
+  inbox: "Centre de notifications",
+  style: "Personnalisation",
+  storage: "Centre de stockage",
+  system: "Système",
+  random: "Surprends-moi",
+  search: "Recherche globale",
+  explore: "Explorer",
 } as const;
 function RandomGame({ ctx }: { ctx: AppCtx }) {
   const [index, show] = useState(0),
@@ -88,14 +78,16 @@ export default function Atlas({
   );
   const q = page === "search" ? search.trim().toLocaleLowerCase() : "";
   const b = book(ctx.currentProfile?.id);
+  const count = (n: number, label: string) =>
+    n + " " + label + (n === 1 ? "" : "s");
   const captions = {
     me: ctx.currentProfile?.name,
-    activity: b.history.length + " sessions",
-    collections: b.folders.length + " dossiers",
-    awards: Object.keys(b.unlocked).length + " trophées",
+    activity: count(b.history.length, "session"),
+    collections: count(b.folders.length, "dossier"),
+    awards: count(Object.keys(b.unlocked).length, "trophée"),
     apps: "Streaming et programmes",
     style: "Thèmes et accueil",
-    inbox: system().news.length + " messages",
+    inbox: count(system().news.length, "message"),
     storage: "Disques et installations",
     system: "Mises à jour et sauvegardes",
     random: "Un jeu au hasard",
@@ -103,11 +95,11 @@ export default function Atlas({
     explore: "",
   };
   const visible = (Object.keys(pages) as ExtraPage[]).filter(
-    (k) =>
+    (k): k is Exclude<ExtraPage, "explore"> =>
       k !== page &&
       k !== "explore" &&
       (!restricted || !["storage", "apps", "system", "inbox"].includes(k)) &&
-      (pages[k][0] + " " + captions[k]).toLocaleLowerCase().includes(q),
+      (pages[k] + " " + captions[k]).toLocaleLowerCase().includes(q),
   );
   const back = () =>
     page === "explore" ? ctx.goHome() : ctx.setPage("explore");
@@ -124,7 +116,7 @@ export default function Atlas({
       }}
     >
       <div className="atlas-title">
-        <h1>{pages[page][0]}</h1>
+        <h1>{pages[page]}</h1>
         <button className="btn" onClick={back}>
           <IconBack />
           {page === "explore" ? "Accueil" : "Explorer"}
@@ -176,19 +168,40 @@ export default function Atlas({
       {(page === "explore" || page === "search") && (
         <div className="atlas-grid">
           {visible.map((key, i) => {
-            const [title, Icon, theme] = pages[key];
+            const player = ctx.currentProfile;
             return (
               <button
-                className={"portal saver-" + theme}
+                className={key === "me" ? "portal portal-player" : "portal"}
                 key={key}
                 data-nav-initial={(page === "explore" && !i) || undefined}
                 data-nav-id={"portal-" + key}
                 onClick={() => ctx.setPage(key)}
               >
-                <SaverArt theme={theme} />
-                <Icon size={28} />
-                <strong>{title}</strong>
-                <small>{captions[key]}</small>
+                {key === "me" ? (
+                  <>
+                    <Skyline index={b.banner} />
+                    {player && (
+                      <span
+                        className="pilot-avatar"
+                        style={{ background: avatarGradient(player.avatar) }}
+                      >
+                        <AvatarMark name={player.name} value={player.avatar} />
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <PortalArt destination={key} />
+                )}
+                <span className="portal-copy">
+                  <strong>
+                    {key === "inbox"
+                      ? "Notifications"
+                      : key === "storage"
+                        ? "Stockage"
+                        : pages[key]}
+                  </strong>
+                  <small>{captions[key]}</small>
+                </span>
               </button>
             );
           })}

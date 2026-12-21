@@ -32,8 +32,7 @@ html[data-skin="oled"] .backdrop {
   background: #000;
 }
 html[data-skin="oled"] .backdrop > *,
-html[data-skin="minimal"] .backdrop > *,
-html[data-skin="minimal"] .portal .saver-art {
+html[data-skin="minimal"] .backdrop > * {
   display: none;
 }
 html[data-skin="minimal"] .backdrop {
@@ -96,7 +95,7 @@ html[data-contrast="true"]
   color: white;
   border: 1px solid #fff9;
 }
-html[data-contrast="true"] :is(.portal, .profile-banner) .saver-art {
+html[data-contrast="true"] :is(.portal-art,.skyline) {
   opacity: 0.34;
 }
 html[data-contrast="true"] .backdrop {
@@ -257,8 +256,7 @@ html[data-contrast="true"] .backdrop {
 .atlas-title {
   margin-bottom: 1.5rem;
 }
-.atlas-title h1,
-.profile-banner h1 {
+.atlas-title h1 {
   font-size: 2.55rem;
   font-weight: 630;
   letter-spacing: -0.05em;
@@ -288,8 +286,6 @@ html[data-contrast="true"] .backdrop {
 .app-deck:empty {
   display: none;
 }
-.atlas-grid .portal,
-.profile-banner,
 .folder-cover,
 .native-tile {
   position: relative;
@@ -308,8 +304,6 @@ html[data-contrast="true"] .backdrop {
   --saver-brightness: 1;
   --saver-duration: 22s;
 }
-.portal .saver-art,
-.profile-banner .saver-art,
 .folder-art,
 .folder-art img {
   position: absolute;
@@ -320,9 +314,7 @@ html[data-contrast="true"] .backdrop {
   object-fit: cover;
   transition: scale 0.7s var(--ease);
 }
-.portal:before,
-.folder-cover:before,
-.profile-banner:before {
+.folder-cover:before {
   content: "";
   position: absolute;
   inset: 0;
@@ -331,45 +323,11 @@ html[data-contrast="true"] .backdrop {
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px #fff2;
 }
-.portal > svg {
-  margin-bottom: auto;
-  filter: drop-shadow(0 1px 5px #0009);
-}
-.portal strong,
 .folder-cover strong {
   font-size: 1.28rem;
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.12;
-}
-.atlas .portal small {
-  color: #f3f8ffcb;
-  font-size: 0.96rem;
-}
-.portal:is(:hover, :focus) .saver-art {
-  scale: 1.12;
-}
-.portal:is(:focus, :hover) > svg {
-  animation: unlock 0.45s var(--ease);
-}
-.profile-banner {
-  min-height: 15rem;
-  gap: 1.6rem;
-  padding: 2.6rem;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-}
-.profile-banner .profile-avatar {
-  width: 7.5rem;
-  height: 7.5rem;
-}
-.banner-thumb {
-  display: block;
-  position: relative;
-  height: 6.2rem;
-  overflow: hidden;
-  --saver-brightness: 1;
 }
 .stat-line {
   padding: 1rem 0;
@@ -618,8 +576,7 @@ html[data-contrast="true"] .backdrop {
     :is(
       .screensaver:not(.still),
       .current-saver .saver-preview:not(.still),
-      .choice-card:focus .saver-preview:not(.still),
-      .portal:focus
+      .choice-card:focus .saver-preview:not(.still)
     )
     :is(.droplet, .koi, .bubble, .warp, .flame, .firefly, .ember, .weather) {
     animation: var(--scene)
@@ -841,9 +798,7 @@ html[data-motion="reduced"]
 .app-deck .card-slot {
   max-width: 23rem;
 }
-.portal:focus .saver-art .scene-stars {
-  animation: scene-flicker 5s infinite alternate;
-}
+
 @media (max-width: 1300px) {
   html[data-display="tv"] .tab svg,
   .topbar:has(.pad-status) .clock {

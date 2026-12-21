@@ -2,17 +2,10 @@ import { useState } from "react";
 import type { AppCtx } from "../ctx";
 import type { Game } from "../types";
 import { GameCard } from "../components/GameCard";
-import { SaverArt } from "../components/SaverArt";
-import { AvatarMark } from "../components/PlayerAvatar";
-import { avatarGradient } from "../avatars";
-import {
-  SettingRange,
-  SettingRow,
-  SettingChoice,
-} from "../components/SettingControls";
+import { PlayerDashboard } from "../components/PlayerDashboard";
+import { SettingRange } from "../components/SettingControls";
 import { OskField } from "../OskField";
 import { IconStar, IconCheck, IconClock } from "../icons";
-import { saverThemes } from "../saverThemes";
 import {
   book,
   record,
@@ -22,7 +15,6 @@ import {
   type Entry,
   type Folder,
 } from "../journal";
-import { setPin, verify } from "../profileAccess";
 import { Artwork } from "../components/Artwork";
 
 const duration = (s: number) =>
@@ -77,9 +69,7 @@ export function ProfileHub({ ctx, all }: { ctx: AppCtx; all: Game[] }) {
   const p = ctx.currentProfile!,
     id = p.id,
     b = book(id);
-  const [edit, set] = useState(false);
   const fav = ctx.games.filter((g) => g.favorite);
-  const total = ctx.games.reduce((a, g) => a + g.playtime_secs, 0);
   const [month, change] = useState(
       () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     ),
@@ -216,86 +206,41 @@ export function ProfileHub({ ctx, all }: { ctx: AppCtx; all: Game[] }) {
     );
   return (
     <>
-      <div className={"profile-banner saver-" + b.banner}>
-        <SaverArt theme={b.banner} />
-        <span
-          className="profile-avatar"
-          style={{ background: avatarGradient(p.avatar) }}
-        >
-          <AvatarMark value={p.avatar} name={p.name} />
-        </span>
-        <div>
-          <h1>{p.name}</h1>
-          {duration(total)} de jeu · {fav.length} favoris ·{" "}
-          {Object.keys(b.unlocked).length} trophées
-        </div>
-      </div>
-      <div className="toolbar-x">
-        <button className="btn accent" onClick={ctx.openProfileSelect}>
-          Changer de profil
-        </button>
-        <button className="btn" onClick={() => ctx.setPage("awards")}>
-          Mes succès
-        </button>
-        <button className="btn" onClick={() => ctx.setPage("activity")}>
-          Toute mon activité
-        </button>
-      </div>
-      <SettingChoice
-        label="Bannière"
-        value={b.banner}
-        options={saverThemes.map((s, value) => ({
-          value,
-          label: s.name,
-          visual: (
-            <span className={"banner-thumb saver-" + value}>
-              <SaverArt theme={value} />
-            </span>
-          ),
-        }))}
-        onChange={(banner) => record(id, { banner })}
-      />
-      {id === "guest" ? (
-        <p>
-          Profil temporaire. Journal et collections sont effacés à la fermeture
-          de Xeeron. Les jeux installés restent accessibles.
-        </p>
-      ) : (
+      <PlayerDashboard key={id} ctx={ctx} all={all} />
+      {b.history.length > 0 && (
         <>
-          <SettingRow
-            label="Verrouillage du profil"
-            value={b.pin ? "Supprimer le PIN" : "Créer un PIN"}
-            onClick={() => void setPin(id)}
-          />
-          {b.pin && (
-            <SettingRow
-              label="Contrôle parental"
-              note="Limite les jeux et bloque les applications, les imports et les outils système. Code requis pour modifier ces règles."
-              value={edit ? "Terminé" : b.restricted ? "Actif" : "Configurer"}
-              onClick={async () => {
-                if (edit || (await verify(id))) set(!edit);
-              }}
-            />
-          )}
-          {edit && b.pin && (
-            <>
-              <SettingRow
-                label="Mode famille"
-                value={b.restricted ? "Activé" : "Désactivé"}
-                onClick={() => record(id, { restricted: !b.restricted })}
-              />
-              {all.map((g) => (
-                <SettingRow
-                  label={g.title}
-                  value={b.blocked.includes(g.id) ? "Bloqué" : "Autorisé"}
-                  key={g.id}
+          <h2>Activité récente</h2>
+          <div className="recent-sessions">
+            {b.history.slice(0, 3).map((e) => {
+              const game = ctx.games.find((g) => g.id === e.id);
+              return (
+                <button
+                  key={e.end}
+                  data-nav-id={"session-" + e.end}
                   onClick={() =>
-                    record(id, { blocked: toggle(b.blocked, g.id) })
+                    game ? ctx.openGame(game.id) : ctx.setPage("activity")
                   }
-                />
-              ))}
-            </>
-          )}
+                >
+                  <span className="session-art" aria-hidden="true">
+                    <Artwork
+                      title={e.title}
+                      src={game?.hero ?? game?.cover ?? null}
+                    />
+                  </span>
+                  <span>
+                    <strong>{e.title}</strong>
+                    <time dateTime={new Date(e.end).toISOString()}>
+                      {new Date(e.end).toLocaleString("fr", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </span>
+                  <b>{duration(e.seconds)}</b>
+                </button>
+              );
+            })}
+          </div>
         </>
       )}
       {!!fav.length && (
@@ -304,8 +249,6 @@ export function ProfileHub({ ctx, all }: { ctx: AppCtx; all: Game[] }) {
           <Cards games={fav} ctx={ctx} />
         </>
       )}
-      <h2>Activité récente</h2>
-      <Timeline items={b.history.slice(0, 5)} />
     </>
   );
 }

@@ -6,7 +6,9 @@ L’application Windows x64 utilise Microsoft Edge WebView2. Si vous utilisez l�
 
 Depuis le bandeau supérieur, ouvrez **Explorer**. Le menu rapide (**H**, Options ou Start) donne aussi accès au profil, à la recherche globale (**F3**) et au tirage **Surprends-moi**. Le tirage montre une fiche avant de lancer un jeu.
 
-- **Mon profil** permet de choisir une bannière et de retrouver vos favoris. Pour changer d’avatar, allez dans **Réglages → Votre espace → Personnaliser**.
+[Aperçu d’Explorer](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-explorer.jpg) · [Aperçu de Mon profil](https://raw.githubusercontent.com/ghazera/console/homeconsole-refonte/docs/media/xeeron-mon-profil.jpg)
+
+- **Mon profil** affiche votre classement par temps de jeu, votre activité de la semaine, vos trophées et vos favoris. Utilisez **Modifier le profil** pour changer de nom ou d’avatar. Dans **Bannière**, sélectionnez une des 14 palettes du panorama animé, puis confirmez avec **Appliquer**. Le choix est propre au profil et indépendant de la veille.
 - **Activité** regroupe les sessions terminées depuis cette version. Sélectionnez une date pour consulter le détail de la journée. Les anciens compteurs restent visibles et servent de point de départ commun. Les nouvelles parties sont attribuées au profil qui lance le jeu.
 - **Succès** permet de régler deux objectifs hebdomadaires. Les six trophées locaux de Xeeron se débloquent en fin de partie. Ils sont indépendants des trophées des éditeurs.
 - **Collections** permet de créer un dossier, de choisir les jeux et de désigner une couverture. Retirer un dossier conserve ses jeux.

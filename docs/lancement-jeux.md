@@ -193,6 +193,24 @@ Dans melonDS 1.1 sous Linux, un programme de test lit le bouton A de la DS. Avec
 
 Dans Dolphin 2503 sous Linux, deux exécutables de test en modes Wii et GameCube ont démarré en plein écran. La fermeture de la fenêtre de rendu a terminé chaque processus avec le code 0. Le chemin de fermeture Windows est compilé pour x64. La veille physique et la fermeture sur un PC Windows avec une DualShock restent à vérifier.
 
+## Associer un appareil Bluetooth
+
+Dans **Réglages → Manettes & navigation**, choisissez **Bluetooth**. Ce bouton est disponible même sans manette connectée. Vous pouvez aussi ouvrir **Explorer → Système → Centre des pilotes → Réglages Bluetooth**.
+
+1. Si le Bluetooth est désactivé, choisissez **Activer le Bluetooth**. Windows peut demander votre autorisation. Xeeron vérifie ensuite que la radio est active.
+2. Placez l’appareil en mode appairage. La recherche dure 40 secondes et couvre le Bluetooth classique et le Bluetooth Low Energy. Vous pouvez la relancer.
+3. Dans **À proximité**, choisissez votre appareil puis **Associer**. Vérifiez le nom et, si Windows le demande, confirmez le code sur les deux appareils. En cas de doute, annulez.
+4. Attendez la confirmation de Windows et choisissez **Terminé**. Pour une manette, appuyez sur une touche afin qu’elle rejoigne Xeeron. Le groupe **Déjà associés** peut inclure des appareils actuellement déconnectés.
+
+| Manette | Mode appairage |
+| --- | --- |
+| DualShock 4 | Manette éteinte, maintenez **PS + SHARE** jusqu’au clignotement rapide. |
+| DualSense | Manette éteinte, maintenez **PS + Création** jusqu’au clignotement rapide. |
+| Xbox compatible Bluetooth | Allumez la manette et maintenez le bouton de synchronisation jusqu’au clignotement rapide. |
+| 8BitDo | Choisissez le mode Bluetooth et maintenez **Pair** si le modèle le permet. Les variantes uniquement USB ou 2,4 GHz nécessitent le câble ou leur récepteur. |
+
+Si Windows bloque l’activation ou si l’appareil nécessite une procédure particulière, utilisez **Ouvrir les paramètres Windows**. Revenez dans Xeeron et relancez la recherche. Pour réassocier un appareil déjà enregistré, supprimez-le d’abord dans les paramètres Windows. Fermer le menu arrête la recherche et laisse le Bluetooth activé.
+
 ## Centre des pilotes
 
 Ouvrez **Explorer → Système → Centre des pilotes**, même sans manette branchée. Le centre est aussi disponible dans **Réglages → Manettes & navigation**, sous **Matériel** si une manette est connectée.

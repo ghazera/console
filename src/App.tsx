@@ -1,3 +1,4 @@
+import { HardwareDialogs } from "./controllerEditor";
 import { captureCover, useGlass } from "./glass";
 import { consoleTheme } from "./consoleThemes";
 import { Xeeron } from "./components/Xeeron";
@@ -143,6 +144,7 @@ export default function App() {
   const [quick, setQuick] = useState(false);
   const knownPads = useRef(new Map<number, string>());
   const pendingProfiles = useRef<number[]>([]);
+  const [hardwareDialogs, setHardwareDialogs] = useState(0);
   const initialProfileComplete = useRef(false);
   const [toasts, setToasts] = useState(toast.current());
   useEffect(() => toast.subscribe(setToasts), []);
@@ -290,7 +292,7 @@ export default function App() {
       sessionWasActive.current = true;
       return;
     }
-    if (profileOverlay !== null || !initialProfileComplete.current || !currentProfile) return;
+    if (hardwareDialogs || profileOverlay !== null || !initialProfileComplete.current || !currentProfile) return;
     // Give the native session time to unplug its virtual targets before offering another player seat.
     if (sessionWasActive.current) {
       const timer = setTimeout(() => {
@@ -305,7 +307,7 @@ export default function App() {
     }
     const next=pendingProfiles.current.shift();
     if (next !== undefined) setProfileOverlay(next);
-  }, [gamepads, booted, currentProfile, profileOverlay, running.size, launchPending]);
+  }, [gamepads, booted, currentProfile, profileOverlay, running.size, launchPending, hardwareDialogs]);
   /* oxlint-enable react/set-state-in-effect */
   useEffect(()=>{
     controllers.prompt(typeof profileOverlay === "number" ? profileOverlay : null);
@@ -471,6 +473,7 @@ export default function App() {
   const padInput = !["keyboard", "mouse"].includes(source);
   const completedGame=playerGames.find(g=>g.id===lastSession);
   return (
+    <HardwareDialogs value={setHardwareDialogs}>
     <FocusScope id="shell" priority={-10} className="app">
       {!booted && (
         <Boot
@@ -671,5 +674,6 @@ export default function App() {
         ))}
       </div>
     </FocusScope>
+    </HardwareDialogs>
   );
 }

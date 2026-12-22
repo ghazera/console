@@ -8,6 +8,8 @@
 
 Décompressez le ZIP puis lancez **Xeeron.exe** avec WebView2 installé. En jeu ou en streaming, appuyez sur **PS**, **Guide Xbox** ou **Ctrl + Alt + Origine** pour rappeler la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
 
+Pour [associer une manette ou un autre appareil](docs/lancement-jeux.md#associer-un-appareil-bluetooth), ouvrez [Réglages → Manettes & navigation → Bluetooth](docs/media/xeeron-bluetooth.png). Vous pouvez y activer le Bluetooth, rechercher un appareil et confirmer l’association.
+
 Pour convertir une manette PlayStation en manette Xbox 360, ouvrez [Explorer → Système → Centre des pilotes](docs/media/xeeron-pilotes.png). Xeeron vérifie si ViGEmBus est disponible et vous propose de [l’installer](docs/lancement-jeux.md#centre-des-pilotes) si nécessaire.
 
 Pour jouer en dehors de Xeeron, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)

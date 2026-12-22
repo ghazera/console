@@ -1,3 +1,4 @@
+import { BluetoothCenter, BluetoothIcon } from "./BluetoothCenter";
 import { DriverCenter, DriverEntry } from "./DriverCenter";
 import { isTauri } from "../api";
 import { StudioArt } from "./StudioArt";
@@ -49,6 +50,7 @@ const actionNames: Record<string, string> = {
   right: "Droite",
 };
 export function ControllerManager({ ctx }: { ctx: AppCtx }) {
+  const [bluetooth, showBluetooth] = useState(false);
   const [drivers, showDrivers] = useState(false);
   const state = useControllers();
   const {devices} = useNativeDevices();
@@ -184,6 +186,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   return (
     <ControllerEditor value={c?.index}>
     <div className="controller-manager" data-controller-editor={c?.index}>
+      {bluetooth && <BluetoothCenter onClose={()=>showBluetooth(false)}/>}
       {drivers && <DriverCenter playing={ctx.running.size>0} onClose={()=>showDrivers(false)}/>}
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
       {state.host === null && state.pads.length > 0 && (
@@ -263,6 +266,9 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
       }}>Identifier J{c.player}</button>}
       <button className="btn player-disclosure" aria-expanded={playersOpen} onClick={()=>setPlayersOpen(!playersOpen)}>Réattribuer les joueurs</button>
       <button className="btn guide-trigger" onClick={()=>setGuide(true)} aria-label="Guide des commandes" title="Guide des commandes"><IconInfo/>{!c && "Guide des commandes"}</button>
+      {isTauri && <button className="btn bluetooth-trigger" onClick={()=>showBluetooth(true)}>
+        <BluetoothIcon/> Bluetooth
+      </button>}
       </div>
       {playersOpen && (<div className="pairing-strip">
 

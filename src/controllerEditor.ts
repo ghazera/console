@@ -1,6 +1,17 @@
-import { createContext } from "react";
+import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from "react";
 import { controllers, correctedAxis } from "./controllers";
 import type { InputPad } from "./inputPads";
+
+// Bluetooth may connect a new controller before Windows finishes pairing.
+// Let the open hardware dialogs finish before handing input to that player.
+export const HardwareDialogs = createContext<Dispatch<SetStateAction<number>> | null>(null);
+export function useHardwareDialog() {
+  const count = useContext(HardwareDialogs);
+  useEffect(() => {
+    count?.(n => n + 1);
+    return () => count?.(n => n - 1);
+  }, [count]);
+}
 
 // Carry the selected input through portals, without sharing unrelated dialogs.
 export const ControllerEditor = createContext<number | undefined>(undefined);

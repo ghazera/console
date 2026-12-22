@@ -1,7 +1,9 @@
+import { useHardwareDialog } from "../controllerEditor";
+import { BluetoothCenter, BluetoothIcon } from "./BluetoothCenter";
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../api";
-import { IconArrow, IconCheck, IconChip, IconGamepad, IconMonitor, IconRefresh } from "../icons";
+import { IconArrow, IconCheck, IconChip, IconGamepad, IconRefresh } from "../icons";
 import { notify } from "../journal";
 import { Modal } from "./Modal";
 import "../drivers.css";
@@ -48,6 +50,8 @@ export function DriverEntry({ onClick, disabled }: { onClick: () => void; disabl
 }
 
 export function DriverCenter({ onClose, playing }: { onClose: () => void; playing: boolean }) {
+  useHardwareDialog();
+  const [bluetooth, showBluetooth] = useState(false);
   const [report, setReport] = useState<Report>();
   const [scanning, setScanning] = useState(true);
   const [confirm, setConfirm] = useState(false);
@@ -129,6 +133,7 @@ export function DriverCenter({ onClose, playing }: { onClose: () => void; playin
       priority={65}
       onClose={progress ? undefined : confirm ? () => setConfirm(false) : onClose}
     >
+      {bluetooth && <BluetoothCenter onClose={() => { showBluetooth(false); scan(); }} />}
       <div className="driver-content" data-scroll>
         <section className="driver-feature" data-state={report?.bus} aria-live="polite">
           <div className="driver-orbit" aria-hidden="true">
@@ -224,7 +229,7 @@ export function DriverCenter({ onClose, playing }: { onClose: () => void; playin
                   </b>
                 </div>
                 <div>
-                  <IconMonitor />
+                  <BluetoothIcon />
                   <span>
                     Bluetooth<small>Adaptateur du PC</small>
                   </span>
@@ -278,8 +283,8 @@ export function DriverCenter({ onClose, playing }: { onClose: () => void; playin
               <button onClick={() => external(() => api.driverSettings("updates"))}>
                 Windows Update <IconArrow />
               </button>
-              <button onClick={() => external(() => api.driverSettings("bluetooth"))}>
-                Réglages Bluetooth <IconArrow />
+              <button onClick={() => showBluetooth(true)}>
+                Réglages Bluetooth
               </button>
               {report?.bus === "inactive" && (
                 <button onClick={() => external(() => api.driverSettings("apps"))}>

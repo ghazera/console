@@ -1,0 +1,224 @@
+.bluetooth-trigger svg,
+.bt-dialog svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+}
+.controller-toolbar .btn.bluetooth-trigger {
+  background: linear-gradient(120deg, #154d70, #153856);
+  color: #e5faff;
+  border: 1px solid #6fceff66;
+  gap: 0.45rem;
+}
+.controller-toolbar .btn.bluetooth-trigger:is(:hover, :focus) {
+  background: #20628a;
+  color: #fff;
+}
+.bt-dialog.modal-shade > .modal-panel {
+  width: min(54rem, 95vw);
+  max-width: 95vw;
+  max-height: 93dvh;
+  padding: clamp(1.15rem, 3vh, 1.8rem);
+  display: flex;
+  flex-direction: column;
+}
+.bt-dialog .panel-heading {
+  margin-bottom: 1rem;
+}
+.bt-dialog .panel-heading h2 {
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.bt-content {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  margin: -0.5rem;
+  scroll-padding: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.bt-hero {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  isolation: isolate;
+  border: 1px solid #9de2ff42;
+  border-radius: 1.45rem;
+  padding: 1.6rem 2rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 13% 35%, #0868978c, transparent 58%),
+    linear-gradient(108deg, #143f5d, #142137 85%);
+}
+.bt-hero h3 {
+  font-size: 1.6rem;
+  margin: 0 0 0.35rem;
+  letter-spacing: -0.03em;
+}
+.bt-hero p,
+.bt-empty,
+.bt-guide p,
+.bt-error {
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: #d4e5f5;
+  margin: 0;
+}
+.bt-beacon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4.7rem;
+  height: 4.7rem;
+  border-radius: 50%;
+  background: #a1e2ff21;
+  border: 1px solid #8ce2ff75;
+  box-shadow:
+    0 0 0 0.7rem #88dfff10,
+    0 0 0 1.5rem #8fe4ff0d,
+    0 0 0 2.45rem #89cbff09;
+}
+.bt-beacon svg {
+  width: 2.9rem;
+  height: 2.9rem;
+  color: #c0f6ff;
+}
+.bt-beacon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #a7f5ff99;
+  border-radius: inherit;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduced"], [data-effects="off"]) .bt-hero[data-pulse="true"] .bt-beacon::after {
+    animation: bt-pulse 2.2s ease-out infinite;
+  }
+}
+@keyframes bt-pulse {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+.bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.1rem;
+}
+.bt-actions:empty {
+  display: none;
+}
+.bt-actions .btn {
+  justify-content: center;
+  flex: auto;
+  min-width: 0;
+  white-space: normal;
+  gap: 0.55rem;
+}
+.bt-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.3rem 0.3rem 0.7rem;
+  gap: 0.5rem;
+}
+.bt-label strong {
+  font-size: 1.18rem;
+  letter-spacing: -0.02em;
+}
+.bt-label small {
+  color: #b0dffc;
+}
+.bt-error,
+.bt-empty,
+.bt-guide {
+  border-radius: 1rem;
+  background: #98d9ff0e;
+  padding: 0.9rem 1.05rem;
+}
+.bt-error {
+  margin-top: 1rem;
+  color: #ffe1ce;
+  background: #a53a293f;
+}
+.bt-device {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  text-align: left;
+  color: #fff;
+  padding: 1rem;
+  border-radius: 1rem;
+  margin: 0.5rem 0;
+  background: #94caff0f;
+  border: 1px solid #88beff29;
+}
+button.bt-device:is(:hover, :focus) {
+  background: #205076;
+  color: white;
+}
+.bt-device small {
+  margin-left: auto;
+  color: #d4e7fc;
+  flex: none;
+}
+.bt-device span {
+  font-weight: 620;
+  color: var(--accent);
+}
+.bt-device svg {
+  color: #9edfff;
+}
+.bt-guide {
+  margin-top: 1rem;
+}
+.bt-guide p {
+  font-size: 0.92rem;
+  margin-top: 0.4rem;
+}
+.bt-guide b {
+  color: #fff;
+  font-weight: 570;
+}
+html[data-contrast="true"] :is(.bt-hero, .bt-device, .bt-guide, .bt-error, .bluetooth-trigger) {
+  background: black;
+  color: white;
+  border: 1px solid white;
+}
+@media (max-height: 700px) {
+  .bt-hero {
+    padding: 1rem 1.5rem;
+  }
+  .bt-beacon {
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+  .bt-dialog .panel-heading {
+    margin-bottom: 0.65rem;
+  }
+  .bt-label,
+  .bt-actions,
+  .bt-guide {
+    margin-top: 0.8rem;
+  }
+}
+@media (max-width: 700px) {
+  .bt-hero {
+    padding: 1rem;
+  }
+  .bt-beacon {
+    display: none;
+  }
+  .bt-device {
+    flex-wrap: wrap;
+  }
+}

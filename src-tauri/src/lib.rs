@@ -1,3 +1,4 @@
+mod bluetooth;
 #[cfg(windows)]
 mod driver_package;
 mod drivers;
@@ -75,6 +76,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            bluetooth::bluetooth_radio,
+            bluetooth::bluetooth_scan,
+            bluetooth::bluetooth_stop,
+            bluetooth::bluetooth_pair,
             drivers::driver_report,
             drivers::install_missing_drivers,
             drivers::open_driver_settings,

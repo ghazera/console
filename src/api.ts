@@ -6,7 +6,7 @@ import { steamId } from "./catalog";
 import { gameControllerRoutes, sourceFor, sonyPlayer, type XboxSupport, type LaunchInput } from "./gameControllerRoutes";
 import type { NativeDevice } from "./nativeControllers";
 import { idle } from "./idle";
-import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   LaunchCheck,
@@ -60,6 +60,9 @@ async function browserStore<T>(fn: () => T, persist = true): Promise<T> {
   return structuredClone(result);
 }
 
+export type BluetoothRadio = "on" | "off" | "absent" | "blocked";
+export type BluetoothDevice = { key: number; name: string; ble: boolean; paired: boolean };
+
 interface DriverReport {
   bus: "ready" | "missing" | "inactive" | "restart";
   bytes: number;
@@ -78,6 +81,14 @@ export interface DesktopOptions {
   startFullscreen: boolean;
 }
 export const api = {
+  bluetoothRadio: (enable = false) => invoke<BluetoothRadio>("bluetooth_radio", { enable }),
+  bluetoothScan: (session: string, receive: (list: BluetoothDevice[]) => void) => {
+    const updates = new Channel<BluetoothDevice[]>();
+    updates.onmessage = receive;
+    return invoke<void>("bluetooth_scan", { session, updates });
+  },
+  bluetoothStop: (session: string) => invoke<void>("bluetooth_stop", { session }),
+  bluetoothPair: (session: string, key: number) => invoke<void>("bluetooth_pair", { session, key }),
   driverReport: () => invoke<DriverReport>("driver_report"),
   installMissingDrivers: () => invoke<DriverReport>("install_missing_drivers"),
   driverWebsite: () => invoke<void>("open_xbox_driver"),

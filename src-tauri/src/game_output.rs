@@ -5,6 +5,8 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub struct Route {
     pub source: u64,
+    #[serde(default)]
+    pub sony_path: Option<String>,
     pub player: u8,
     pub auto_reconnect: bool,
     #[serde(default)]
@@ -23,6 +25,11 @@ pub struct Route {
 
 impl Route {
     pub fn validate(&self) -> Result<(), String> {
+        if let Some(path) = self.sony_path.as_ref() {
+            if path.is_empty() || self.source != 0 || self.rumble_path.as_ref().is_some_and(|p| p!=path) {
+                return Err("Association PlayStation incohérente.".into());
+            }
+        }
         let mut used = [false; 17];
         for &source in &self.buttons {
             if source >= used.len() || used[source] {
@@ -130,7 +137,7 @@ mod tests {
     #[test]
     fn game_axes_preserve_neutral_calibrate_swap_and_invert() {
         let mut route = Route {
-            source: 1, player: 1, auto_reconnect: true,
+            source: 1, sony_path: None, player: 1, auto_reconnect: true,
             rumble_path: None,
             rumble_gain: 0.5,
             buttons: std::array::from_fn(|i| i),

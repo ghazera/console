@@ -50,8 +50,15 @@ pub async fn steam_header(id: u32,logo:Option<bool>) -> Result<tauri::ipc::Respo
 }
 
 #[tauri::command]
-pub async fn scan_steam() -> Result<Vec<ScannedItem>, String> {
-    tauri::async_runtime::spawn_blocking(crate::steam_library::discover).await.map_err(|e|e.to_string())?
+pub async fn scan_steam(choose: Option<bool>) -> Result<Option<Vec<ScannedItem>>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if choose == Some(true) {
+            let Some(dir) = rfd::FileDialog::new().set_title("Choisir Steam, SteamLibrary ou steamapps").pick_folder() else { return Ok(None); };
+            crate::steam_library::select_library(&dir).map(Some)
+        } else {
+            crate::steam_library::discover().map(Some)
+        }
+    }).await.map_err(|e|e.to_string())?
 }
 
 #[tauri::command]

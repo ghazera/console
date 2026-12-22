@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { controllers, type Controller } from "../controllers";
-import { gameControllerRoutes } from "../gameControllerRoutes";
+import { gameControllerRoutes, wantsXbox } from "../gameControllerRoutes";
 import type { Game, LaunchCheck } from "../types";
 import { ControllerTester } from "./ControllerTester";
 import { Modal } from "./Modal";
@@ -30,13 +30,12 @@ export function GameCheck({
     let active = true;
     async function inspect() {
       const players = controllers.get().pads.filter((p) => p.connected);
-      const virtual =
-        game.controller?.mode === "virtual" ||
-        (game.controller?.mode !== "direct" &&
-          players.some((p) => p.config.virtualXbox));
+      const support = await api.xboxSupport(game);
+      const virtual = game.controller?.mode === "virtual" ||
+        players.some((p) => wantsXbox(p,game.controller,support));
       const [system, routes] = await Promise.allSettled([
         api.checkGame(game.id, virtual),
-        gameControllerRoutes(() => api.nativeGamepads(), game.controller),
+        gameControllerRoutes(() => api.nativeGamepads(), game.controller, "all", support),
       ]);
       if (!active) return;
       const rows: LaunchCheck[] =
@@ -65,7 +64,7 @@ export function GameCheck({
             title: `J${route.player} · Xbox virtuelle`,
             ok: !!device,
             detail: device
-              ? `${device.name} · entrée native ${route.source}`
+              ? route.sonyPath ? `${device.name} · entrée PlayStation associée` : `${device.name} · entrée native ${route.source}`
               : "Manette déconnectée.",
           });
           if (device)
@@ -99,7 +98,7 @@ export function GameCheck({
     return () => {
       active = false;
     };
-  }, [game.id, game.controller, attempt]);
+  }, [game, attempt]);
   return (
     <Modal
       title="Vérifier ce jeu"

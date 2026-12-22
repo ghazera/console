@@ -51,16 +51,53 @@ pub async fn set_desktop_xbox(
     route: Option<Route>,
 ) -> Result<(), String> {
     let _reservation = launcher.reserve()?;
-    let Some(route) = route else { return output.release() };
+    let Some(route) = route else {
+        return output.release();
+    };
     if !launcher.running()?.is_empty() {
         return Err("Quittez le jeu avant d’activer le mode bureau.".into());
     }
     let sender = bus.0.clone();
-    let (guard, _) = tauri::async_runtime::spawn_blocking(move ||
+    let (guard, _) = tauri::async_runtime::spawn_blocking(move || {
         OutputBus(sender).prepare(String::new(), vec![route], true)
-    ).await.map_err(|e| e.to_string())??;
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     *output.0.lock().map_err(|e| e.to_string())? = Some(guard);
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XboxSupport {
+    driver: bool,
+    external: bool,
+    sony_paths: Vec<String>,
+}
+
+#[tauri::command]
+pub fn open_xbox_driver() -> Result<(), String> {
+    crate::streaming::open_link("https://github.com/nefarius/ViGEmBus/releases/latest")
+}
+
+#[tauri::command]
+pub async fn xbox_support() -> Result<XboxSupport, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(|| {
+            Ok(XboxSupport {
+                driver: vigem_client::Client::connect().is_ok(),
+                external: crate::process_list::running("DS4Windows.exe")?,
+                sony_paths: crate::sony_guide::active_paths(),
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        Err("La sortie Xbox nécessite Windows.".into())
+    }
 }
 
 pub struct Request {
@@ -93,7 +130,7 @@ impl OutputBus {
                 return Err("Deux sorties utilisent le même joueur.".into());
             }
             route.validate()?;
-            if !ids.insert(route.source) {
+            if !ids.insert((route.source, route.sony_path.as_deref())) {
                 return Err("Deux joueurs utilisent la même entrée native.".into());
             }
         }
@@ -149,6 +186,7 @@ pub mod windows {
     struct Output {
         route: Route,
         source: Option<GamepadId>,
+        sony_live: bool,
         hardware: Hardware,
         choice: Option<(u64, bool, Instant)>,
         wait_release: bool,
@@ -163,7 +201,7 @@ pub mod windows {
         fn disconnect(&mut self, last_connection: u64, error: &mut impl FnMut(String)) -> bool {
             self.source = None;
             // An already connected controller must never silently take this seat.
-            self.route.source = last_connection;
+            if self.route.sony_path.is_none() { self.route.source = last_connection; }
             self.feedback = None;
             self.choice = None;
             let neutral = XGamepad::default();
@@ -229,6 +267,19 @@ pub mod windows {
                     })?,
                 ]),
             };
+            Self::subscribe(target, gain, motors)
+        }
+
+        fn sony(target: &mut Xbox360Wired<Client>, gain: f32, path: &str) -> Result<Self, String> {
+            let writer = crate::controller_led::GameRumble::open(path, None)?;
+            Self::subscribe(target, gain, Motors::Sony(writer))
+        }
+
+        fn subscribe(
+            target: &mut Xbox360Wired<Client>,
+            gain: f32,
+            motors: Motors,
+        ) -> Result<Self, String> {
             let mut notifications =
                 Box::pin(target.request_notification().map_err(|e| e.to_string())?);
             notifications.as_mut().request();
@@ -290,7 +341,7 @@ pub mod windows {
                         .iter()
                         .map(|p| SessionSeat {
                             player: p.route.player,
-                            connected: p.source.is_some(),
+                            connected: p.source.is_some() || p.sony_live,
                         })
                         .collect(),
                 }
@@ -323,14 +374,20 @@ pub mod windows {
             let mut pads = Vec::new();
             let mut slots = Vec::new();
             for route in &req.routes {
-                let source = ids
-                    .iter()
-                    .find(|(_, v)| **v == route.source)
-                    .map(|(k, _)| *k)
-                    .filter(|id| input.gamepad(*id).is_connected())
-                    .ok_or(
-                        "Entrée déconnectée. Sélectionnez à nouveau la manette dans Matériel.",
-                    )?;
+                let source = if let Some(path) = route.sony_path.as_deref() {
+                    if crate::sony_guide::controls(path).is_none() {
+                        return Err(format!(
+                            "J{} · Signal PlayStation perdu. Reconnectez la manette avant de jouer.",
+                            route.player
+                        ));
+                    }
+                    None
+                } else {
+                    Some(ids.iter().find(|(_, v)| **v == route.source)
+                        .map(|(k, _)| *k)
+                        .filter(|id| input.gamepad(*id).is_connected())
+                        .ok_or("Entrée déconnectée. Sélectionnez à nouveau la manette dans Matériel.")?)
+                };
                 let client = Client::connect().map_err(|e| {
                     format!(
                         "ViGEmBus indisponible. Vérifiez le pilote Xbox virtuel sous Windows : {e}"
@@ -344,18 +401,25 @@ pub mod windows {
                 if let Ok(slot @ 0..=3) = target.get_user_index() {
                     slots.push((route.player, slot));
                 }
-                let feedback = if route.rumble_gain > 0.
-                    && (route.rumble_path.is_some() || input.gamepad(source).is_ff_supported())
-                {
-                    Some(Feedback::new(
-                        input,
-                        source,
-                        &mut target,
-                        route.rumble_gain,
-                        route.rumble_path.as_deref(),
-                    ))
-                } else {
+                let feedback = if route.rumble_gain <= 0. {
                     None
+                } else if let Some(id) = source {
+                    (route.rumble_path.is_some() || input.gamepad(id).is_ff_supported()).then(
+                        || {
+                            Feedback::new(
+                                input,
+                                id,
+                                &mut target,
+                                route.rumble_gain,
+                                route.rumble_path.as_deref(),
+                            )
+                        },
+                    )
+                } else {
+                    route
+                        .rumble_path
+                        .as_deref()
+                        .map(|path| Feedback::sony(&mut target, route.rumble_gain, path))
                 };
                 let (feedback, feedback_error) = match feedback.transpose() {
                     Ok(active) => (active, None),
@@ -367,7 +431,7 @@ pub mod windows {
                 pads.push(Output {
                     route: {
                         let mut saved = route.clone();
-                        let model = hardware(&input.gamepad(source));
+                        let model = source.and_then(|id| hardware(&input.gamepad(id)));
                         if input
                             .gamepads()
                             .filter(|(_, pad)| hardware(pad) == model)
@@ -378,8 +442,9 @@ pub mod windows {
                         }
                         saved
                     },
-                    source: Some(source),
-                    hardware: hardware(&input.gamepad(source)),
+                    source,
+                    sony_live: route.sony_path.is_some(),
+                    hardware: source.and_then(|id| hardware(&input.gamepad(id))),
                     choice: None,
                     wait_release: false,
                     menu_release: false,
@@ -430,6 +495,10 @@ pub mod windows {
                 .collect();
             let now = Instant::now();
             for out in &mut self.pads {
+                // A paired HID seat may only resume on its own physical path.
+                if out.route.sony_path.is_some() {
+                    continue;
+                }
                 if devices
                     .iter()
                     .filter(|d| d.hardware == out.hardware)
@@ -489,9 +558,8 @@ pub mod windows {
                             (*path).to_owned(),
                         )])
                         .is_ok_and(|(pads, _, _)| {
-                            pads.iter().any(|p| {
-                                out.hardware == Some((0x054c, p.product))
-                            })
+                            pads.iter()
+                                .any(|p| out.hardware == Some((0x054c, p.product)))
                         })
                 });
                 if out.route.rumble_gain > 0.
@@ -532,7 +600,10 @@ pub mod windows {
             if self.pads.is_empty() {
                 return;
             }
-            let check_waiting = self.pads.iter().any(|o| o.source.is_none())
+            let check_waiting = self
+                .pads
+                .iter()
+                .any(|o| o.source.is_none() && o.route.sony_path.is_none())
                 && self
                     .scanned
                     .is_none_or(|t| t.elapsed() >= Duration::from_millis(100));
@@ -545,34 +616,71 @@ pub mod windows {
                 if let Some(message) = out.feedback_error.take() {
                     error(message);
                 }
-                let Some(source) = out.source else {
-                    return true;
+                let (values, axes) = if let Some(path) = out.route.sony_path.as_deref() {
+                    let Some(state) = crate::sony_guide::controls(path) else {
+                        if !out.sony_live {
+                            return true;
+                        }
+                        out.sony_live = false;
+                        return out.disconnect(last_connection, &mut error);
+                    };
+                    if !out.sony_live {
+                        out.sony_live = true;
+                        out.wait_release = true;
+                        if let Some(path) = out
+                            .route
+                            .rumble_path
+                            .as_deref()
+                            .filter(|_| out.route.rumble_gain > 0.)
+                        {
+                            match Feedback::sony(&mut out.target, out.route.rumble_gain, path) {
+                                Ok(feedback) => out.feedback = Some(feedback),
+                                Err(e) => {
+                                    error(format!("Vibration indisponible après reconnexion : {e}"))
+                                }
+                            }
+                        }
+                    }
+                    (state.buttons, state.axes)
+                } else {
+                    let Some(source) = out.source else {
+                        return true;
+                    };
+                    let pad = input.gamepad(source);
+                    if !pad.is_connected() || ids.get(&source) != Some(&out.route.source) {
+                        return out.disconnect(last_connection, &mut error);
+                    }
+                    use Button::*;
+                    let values = [
+                        South,
+                        East,
+                        West,
+                        North,
+                        LeftTrigger,
+                        RightTrigger,
+                        LeftTrigger2,
+                        RightTrigger2,
+                        Select,
+                        Start,
+                        LeftThumb,
+                        RightThumb,
+                        DPadUp,
+                        DPadDown,
+                        DPadLeft,
+                        DPadRight,
+                        Mode,
+                    ]
+                    .map(|b| pad.button_data(b).map_or(0., |v| v.value()));
+                    (
+                        values,
+                        [
+                            pad.value(Axis::LeftStickX),
+                            -pad.value(Axis::LeftStickY),
+                            pad.value(Axis::RightStickX),
+                            -pad.value(Axis::RightStickY),
+                        ],
+                    )
                 };
-                let pad = input.gamepad(source);
-                if !pad.is_connected() || ids.get(&source) != Some(&out.route.source) {
-                    return out.disconnect(last_connection, &mut error);
-                }
-                use Button::*;
-                let values = [
-                    South,
-                    East,
-                    West,
-                    North,
-                    LeftTrigger,
-                    RightTrigger,
-                    LeftTrigger2,
-                    RightTrigger2,
-                    Select,
-                    Start,
-                    LeftThumb,
-                    RightThumb,
-                    DPadUp,
-                    DPadDown,
-                    DPadLeft,
-                    DPadRight,
-                    Mode,
-                ]
-                .map(|b| pad.button_data(b).map_or(0., |v| v.value()));
                 if let Some(feedback) = &mut out.feedback {
                     if let Err(e) = feedback.update() {
                         error(format!("Retour de vibration interrompu : {e}"));
@@ -580,12 +688,7 @@ pub mod windows {
                     }
                 }
                 let (bits, left_trigger, right_trigger) = out.route.digital_and_triggers(values);
-                let [lx, ly, rx, ry] = out.route.sticks([
-                    pad.value(Axis::LeftStickX),
-                    -pad.value(Axis::LeftStickY),
-                    pad.value(Axis::RightStickX),
-                    -pad.value(Axis::RightStickY),
-                ]);
+                let [lx, ly, rx, ry] = out.route.sticks(axes);
                 if out.wait_release {
                     if values.iter().any(|v| *v > 0.2)
                         || [lx, ly, rx, ry].iter().any(|v| v.unsigned_abs() > 7000)

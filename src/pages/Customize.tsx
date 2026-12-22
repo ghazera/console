@@ -477,6 +477,12 @@ export function Customize({
               <i />
               <i />
             </div>
+            {inSettings && art[0] && (
+              <div className="mini-feature">
+                <Artwork src={art[0].hero || art[0].cover} title={art[0].title}/>
+                <strong>{art[0].title}</strong>
+              </div>
+            )}
             <div className="mini-shelf">
               <strong>{names[visible[0] ?? "collection"]}</strong>
               <div>

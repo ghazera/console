@@ -25,6 +25,10 @@ test.beforeEach(async ({ page }) => {
           name:"Circuit", path:"D:/Jeux/Circuit.iso", suggested_kind:"emulated", suggested_emulator:"retroarch",
         }];
         if (cmd === "scan_steam") {
+          if (args.choose) {
+            if (fake.cancel) return null;
+            fake.failure=false;
+          }
           if (fake.failure) throw Error("offline");
           return ["Aurore","Transit"].map((name,i)=>({
             name, path:"steam://rungameid/"+(120+i), suggested_kind:"native", suggested_emulator:null,
@@ -93,4 +97,18 @@ test("le guide s’ouvre et rend la sélection au clavier sans manette", async (
   await expect(dialog.getByText("Faire défiler",{exact:true})).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(guide).toBeFocused();
+});
+
+test("Steam affiche la cause, annule et mémorise le dossier choisi", async ({page})=>{
+  await page.evaluate(()=>{(window as any).failure=true;});
+  await page.getByRole("button",{name:"Jeux Steam installés"}).click();
+  await expect(page.locator(".import-empty")).toContainText("offline");
+  const select=page.getByRole("button",{name:"Choisir une bibliothèque"});
+  await select.click();
+  await expect(page.locator(".scan-row")).toHaveCount(2);
+  await page.evaluate(()=>{(window as any).cancel=true;});
+  await select.click();
+  await expect(page.locator(".scan-row")).toHaveCount(2);
+  await page.getByRole("button",{name:"Actualiser"}).click();
+  await expect(page.locator(".scan-row")).toHaveCount(2);
 });

@@ -121,7 +121,7 @@ function MappingEditor({ value, onChange, onClose, save, busy, title }: EditorPr
         {mode === "direct"
           ? "Le jeu, Steam Input ou l’émulateur reçoit la manette physique."
           : mode === "inherit"
-            ? "Chaque joueur garde son mode de sortie. Les affectations ci-dessous s’appliquent aux sorties Xbox virtuelles."
+            ? "En mode automatique, Xeeron convertit les manettes PlayStation en Xbox 360 pour les jeux PC hors Steam si ViGEmBus est disponible. Les autres joueurs gardent leur réglage."
             : "Xeeron utilise la calibration du joueur. Choisissez une commande Xbox puis le bouton physique qui la déclenche."}
       </p>
       {mode !== "direct" && (

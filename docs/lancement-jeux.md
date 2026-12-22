@@ -111,7 +111,9 @@ Dans **Ajouter**, choisissez un dossier pour rechercher plusieurs jeux ou ouvrez
 
 La grille Steam utilise les bannières JPEG disponibles dans le cache local du client. Sans bannière compatible, un paysage prend le relais. La lecture des bannières ne transmet pas la liste des jeux à un service externe.
 
-Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèques du client Steam de l’utilisateur Windows, y compris sur d’autres disques. Ajoutez un titre, ouvrez sa fiche puis choisissez **Jouer**. Xeeron lance son AppID avec Steam et suit l’état communiqué par le client. Si Steam demande de se connecter ou de confirmer un lancement, utilisez sa fenêtre. Quittez le jeu depuis son menu ou depuis Steam pour revenir à la console.
+Dans **Ajouter**, **Jeux Steam installés** lit les manifestes des bibliothèques du client Steam de l’utilisateur Windows, y compris sur d’autres disques. Si un disque est hors ligne ou qu’un index est illisible, Xeeron continue à rechercher les jeux accessibles. Cliquez sur **Choisir une bibliothèque** pour sélectionner le dossier Steam, SteamLibrary, steamapps ou steamapps/common. Xeeron conserve le dernier dossier choisi en complément des bibliothèques trouvées automatiquement. Après avoir reconnecté un disque, choisissez **Actualiser**.
+
+Ajoutez un titre, ouvrez sa fiche puis choisissez **Jouer**. Xeeron lance son AppID avec Steam et suit l’état communiqué par le client. Si Steam demande de se connecter ou de confirmer un lancement, utilisez sa fenêtre. Quittez le jeu depuis son menu ou depuis Steam pour revenir à la console.
 
 Pour les autres jeux, **Ajouter un exe** sélectionne le programme local. Choisissez l’exécutable dans le dossier du titre, y compris pour EA et Ubisoft. Si ce programme se ferme avant de montrer une fenêtre stable, Xeeron attend jusqu’à 90 secondes une nouvelle fenêtre de jeu dans cette installation. La musique reste coupée et les sorties Xbox restent réservées. Le temps passé à attendre est exclu du compteur. Si vous annulez la connexion au lanceur, utilisez **Arrêter** dans la console pour terminer l’attente.
 
@@ -195,9 +197,15 @@ Dans Dolphin 2503 sous Linux, deux exécutables de test en modes Wii et GameCube
 
 La conversion en manette Xbox 360 utilise le pilote Windows [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases). Ce projet est archivé. Le pilote reste un prérequis distinct et Xeeron ne l’installe pas. Fermez DS4Windows et évitez une seconde conversion par Steam Input.
 
+**Pour Rayman Legends sur Ubisoft Connect**, ouvrez le jeu dans Xeeron, choisissez **Jouer** puis votre DualShock 4. Dans **Compatibilité Xbox 360**, laissez **Automatique** et vérifiez que le sous-titre indique **Sortie Xbox virtuelle**. Xeeron prépare la manette avant de lancer le jeu. Si le pilote manque, le bouton **Site officiel de ViGEmBus** ouvre la page de téléchargement. Après l’installation du pilote, relancez Xeeron et le jeu.
+
+En automatique, les DualShock 4 et DualSense passent en Xbox 360 sur les jeux PC hors Steam lorsque le pilote est disponible et que DS4Windows est fermé. Les jeux Steam, les émulateurs et les autres manettes conservent leurs réglages. **Entrée directe** laisse le jeu ou DS4Windows gérer la manette. **Xbox virtuelle** force la conversion pour ce jeu. Un choix explicite dans **Commandes** a priorité sur le réglage automatique.
+
+Pour jouer à plusieurs, choisissez **Tous les joueurs**. Avec deux manettes Sony identiques, utilisez **L3 + R3** sur une seule manette dans le menu rapide avant le lancement. Xeeron lit chaque connexion Sony associée séparément, en USB comme en Bluetooth. Si une connexion est perdue, sa sortie revient au repos. Reconnectez la même manette avec le même type de connexion pour retrouver cette place, puis relâchez les boutons et recentrez les sticks. Windows peut attribuer les ports Xbox dans un ordre différent des joueurs Xeeron si une manette XInput est déjà branchée.
+
 Dans **Réglages → Manettes & navigation → Matériel**, sélectionnez la manette physique.
 
-- **Jeu lancé par Xeeron** — Dans **Manette dans les jeux**, choisissez **Xbox virtuelle · reconnaître à la connexion** ou choisissez l’entrée physique précise. Au lancement, sélectionnez cette manette. Le réglage du jeu doit autoriser la sortie virtuelle.
+- **Jeu lancé par Xeeron** — Dans **Manette dans les jeux**, choisissez **Automatique · selon le jeu** pour utiliser le comportement décrit ci-dessus. Vous pouvez également choisir **Xbox virtuelle · reconnaître à la connexion** ou une entrée physique précise.
 - **Jeu lancé par une autre application** — Dans **Mode bureau · Xbox 360**, activez la sortie pour le joueur choisi puis ouvrez le jeu. Gardez Xeeron ouvert. Le bouton d’arrêt libère la sortie. Un lancement depuis Xeeron termine le mode bureau et utilise les réglages de la session.
 
 Vérifiez la sortie dans `joy.cpl` sous Windows. Les sticks, les gâchettes, les boutons et les vibrations compatibles passent par la sortie Xbox. Si le jeu réagit deux fois, choisissez uniquement la sortie Xbox dans ses paramètres. Xeeron ne masque pas la manette physique au système et ne convertit ni le pavé tactile ni le gyroscope.

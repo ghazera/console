@@ -68,50 +68,12 @@ mod client {
         thread::sleep,
         time::{Duration, Instant},
     };
-    use windows_sys::Win32::{
-        Foundation::{CloseHandle, ERROR_NO_MORE_FILES, GetLastError, INVALID_HANDLE_VALUE},
-        System::Diagnostics::ToolHelp::*,
-    };
-
     fn active() -> Result<bool, String> {
-        let error = "Impossible de vérifier si Steam est ouvert.";
-        // Registry PIDs may be stale while Steam updates or is closing.
-        unsafe {
-            let handle = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-            if handle == INVALID_HANDLE_VALUE {
-                return Err(error.into());
-            }
-            let mut item: PROCESSENTRY32W = std::mem::zeroed();
-            item.dwSize = std::mem::size_of_val(&item) as u32;
-            let mut ok = Process32FirstW(handle, &mut item);
-            while ok != 0 {
-                let end = item
-                    .szExeFile
-                    .iter()
-                    .position(|v| *v == 0)
-                    .unwrap_or(item.szExeFile.len());
-                if String::from_utf16_lossy(&item.szExeFile[..end])
-                    .eq_ignore_ascii_case("steam.exe")
-                {
-                    CloseHandle(handle);
-                    return Ok(true);
-                }
-                ok = Process32NextW(handle, &mut item);
-            }
-            let last = GetLastError();
-            CloseHandle(handle);
-            if last != ERROR_NO_MORE_FILES {
-                return Err(error.into());
-            }
-        }
-        Ok(false)
+        crate::process_list::running("steam.exe")
     }
 
     fn location() -> Result<(u32, PathBuf), String> {
-        let root: String = steam_key()?
-            .get_value("SteamPath")
-            .map_err(|e| e.to_string())?;
-        let root = PathBuf::from(root);
+        let root = executable()?.parent().ok_or("Dossier Steam introuvable.")?.to_owned();
         let login = fs::read_to_string(root.join("config/loginusers.vdf"))
             .map_err(|_| "Connectez-vous une fois à Steam.")?;
         let account = config::account(&login)?;

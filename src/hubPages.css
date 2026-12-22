@@ -279,8 +279,23 @@ html[data-soft=true] .draw-covers>div{filter:none;}
  margin:1rem 0;
  grid-template-columns:minmax(0, .9fr) minmax(0, 1.25fr);
 }
-.appearance-layout .style-display {grid-column:auto;}
-.appearance-layout .mini-console {max-height:17rem;}
+.appearance-layout .style-display {
+ grid-column:auto;align-self:start;justify-content:flex-start;min-width:0;
+}
+.appearance-layout .mini-console {
+ flex:none;grid-template-columns:minmax(0,1fr);padding:1rem;min-height:0;max-height:none;
+}
+.mini-feature {
+ position:relative;isolation:isolate;display:flex;align-items:end;overflow:hidden;
+ aspect-ratio:2.55;border-radius:.65rem;background:#0b1528;
+}
+.mini-feature .artwork,.mini-feature::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1;}
+.mini-feature::after {content:"";background:linear-gradient(10deg,#020917f5,transparent 85%);}
+.mini-feature .art-print .fb-title {display:none;}
+.mini-feature strong {padding:.8rem;font-size:1.04rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+@media(min-width:1151px) and (min-height:720px) {
+ .appearance-layout .style-display {position:sticky;top:.5rem;}
+}
 .appearance-layout .sound-choices {grid-column:1/-1;}
 .appearance-layout h2 {display:flex;align-items:center;gap:.6rem;font-size:1.24rem;margin:0;}
 .appearance-layout h2 svg {color:var(--accent);}
@@ -292,8 +307,13 @@ html[data-soft=true] .draw-covers>div{filter:none;}
 .layout-editor .sort-item[aria-pressed=true]{color:#102221;background:var(--accent);}
 @media(max-width:1150px){
  .appearance-layout{grid-template-columns:1fr;}
- .appearance-layout .style-display{display:grid;grid-template-columns:1fr 1.6fr;}
- .appearance-layout .mini-console{max-height:11rem;}
+ .appearance-layout .style-display{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center;}
+ .appearance-layout .mini-feature {display:none;}
+ .appearance-layout .mini-console{width:100%;max-width:27rem;justify-self:end;}
+}
+@media(max-width:700px){
+ .appearance-layout .style-display{display:flex;align-items:stretch;}
+ .appearance-layout .mini-console{max-width:none;}
 }
 
 /* Trophy gallery */

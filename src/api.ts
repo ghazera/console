@@ -2,7 +2,8 @@ import { clearDesktopTarget, expectDesktopTarget } from "./inputPads";
 import { controllers } from "./controllers";
 import {controllerModel} from "./controllerIdentity";
 import presets from "./emulatorPresets.json";
-import { gameControllerRoutes, sourceFor, type LaunchInput } from "./gameControllerRoutes";
+import { steamId } from "./catalog";
+import { gameControllerRoutes, sourceFor, sonyPlayer, type XboxSupport, type LaunchInput } from "./gameControllerRoutes";
 import type { NativeDevice } from "./nativeControllers";
 import { idle } from "./idle";
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
@@ -124,11 +125,18 @@ export const api = {
   ledDevices: () => isTauri ? invoke<{path:string;name:string;transport?:string;rumble?:boolean}[]>("led_devices") : Promise.resolve([]),
   rumbleController: (path:string,pulse:{duration:number;strongMagnitude:number;weakMagnitude:number},alternate=false) => invoke<void>("rumble_controller",{path,...(alternate ? {alternate:true} : {}),duration:Math.round(pulse.duration),strong:Math.round(Math.max(0,Math.min(1,pulse.strongMagnitude))*255),weak:Math.round(Math.max(0,Math.min(1,pulse.weakMagnitude))*255)}),
   setControllerLed: (path:string,rgb:number[]) => invoke<void>("set_controller_led",{path,rgb}),
+  xboxSupport: async (game: Game): Promise<XboxSupport | undefined> => {
+    if (!isTauri || game.kind !== "native" || !controllers.get().pads.some(p=>p.connected && sonyPlayer(p))) return;
+    const support = await invoke<Omit<XboxSupport,"automatic">>("xbox_support");
+    if (support) return {...support, automatic: !steamId(game) && !/[\\/]steamapps[\\/]common[\\/]/i.test(game.path)};
+  },
   checkGame: (id:string,virtualOutput:boolean) => invoke<LaunchCheck[]>("check_game",{id,virtualOutput}),
-  scanSteam: () => invoke<ScannedItem[]>("scan_steam"),
+  scanSteam: (choose = false) => invoke<ScannedItem[] | null>("scan_steam", {choose}),
   steamHeader: (id: number,logo=false) => tauriInvoke<ArrayBuffer>("steam_header", { id,logo }),
-  launchGame: async (id: string, settings?:Game["controller"], prepared?:(direct:import("./types").DirectSeat[])=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
-    const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),settings,choice);
+  launchGame: async (game: Game, prepared?:(direct:import("./types").DirectSeat[])=>void, emulator?:string | null, choice: LaunchInput = "all", emulatorLayout?:import("./types").EmulatorLayout) => {
+    const id = game.id;
+    const support = typeof choice === "object" || choice === "all" ? await api.xboxSupport(game) : undefined;
+    const outputs=await gameControllerRoutes(()=>api.nativeGamepads(),game.controller,choice,support);
     const mapsControllers = ["dolphin","melonds","rpcs3","pcsx2","cemu","ryujinx"].includes(emulator ?? "");
     const players = controllers.get().pads.filter(p => p.connected);
     const selected = choice === "all" ? players : typeof choice === "object" ? [choice] : [];

@@ -65,9 +65,10 @@ export function NativeControllerPower({
         <SettingChoice
           label="Manette dans les jeux"
           value={
-            controller.gameSource ?? (controller.config.virtualXbox ? -2 : -1)
+            controller.gameSource ?? (controller.config.virtualXbox ? -2 : controller.config.preferDirect ? -1 : -3)
           }
           options={[
+            { value: -3, label: "Automatique · selon le jeu" },
             { value: -1, label: "Entrée directe" },
             { value: -2, label: "Xbox virtuelle · reconnaître à la connexion" },
             ...pads
@@ -87,12 +88,13 @@ export function NativeControllerPower({
                 label: `Xbox virtuelle depuis ${p.name} · entrée ${p.id}`,
               })),
           ]}
-          note="Sous Windows, choisissez la source physique de ce joueur pour appliquer ses touches et sa calibration en jeu via ViGEmBus. Dans le jeu ou l’émulateur, sélectionnez la sortie Xbox 360."
+          note="En automatique, les jeux PC hors Steam reçoivent une manette Xbox 360 pour les DualShock 4 et DualSense si ViGEmBus est disponible. Les autres manettes gardent leur entrée directe."
           onChange={(id) =>
             controllers.setGameSource(
               controller,
               id < 0 ? undefined : id,
-              id !== -1,
+              id === -2 || id >= 0,
+              id === -1,
             )
           }
         />

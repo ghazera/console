@@ -397,7 +397,7 @@ test("native IPC launch/stop contract and actionable failure without replacing d
   await page.getByRole("button",{name:"Clavier et souris"}).click();
   await page.getByRole("button",{name:"Lancer le jeu",exact:true}).click();
   await expect(page.getByRole("status")).toContainText(
-    "Vérifiez son chemin et son émulateur",
+    "Impossible de lancer le jeu. Error: invalid executable path",
   );
   await expect(page.getByRole("heading", { name: "Jeu local" })).toBeVisible();
 });

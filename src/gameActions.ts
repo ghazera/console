@@ -138,7 +138,7 @@ export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, 
       session = { profile:ctx.currentProfile?.id??"guest",game, direct: [], restore: () => ctx.returnToGame(game.id) };
       show({ game, serial: ticket, phase: "prepare" });
       sfx.launch();
-      await api.launchGame(game.id, game.controller, (direct) => {
+      await api.launchGame(game, (direct) => {
         if (session?.game.id === game.id) session.direct = direct;
         if (scene?.serial === ticket)
           show({ game, serial: ticket, phase: "launch" });
@@ -162,7 +162,7 @@ export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, 
       show(null);
     }
     toast.error(
-      `Impossible de lancer ou d’arrêter ce jeu. Vérifiez son chemin et son émulateur dans Options du jeu. ${String(error)}`,
+      `Impossible de ${stop ? "fermer" : "lancer"} le jeu. ${String(error)}`,
     );
     return;
   } finally {

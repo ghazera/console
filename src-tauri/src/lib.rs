@@ -2,6 +2,8 @@ mod console_tools;
 mod storage_files;
 #[cfg(windows)]
 mod xinput;
+#[cfg(windows)]
+mod process_list;
 mod emulator_input;
 mod check_game;
 mod emulator_install;
@@ -46,6 +48,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            steam_library::configure(&dir);
             let store = Store::load(dir.join("library.json"));
             if store.data.settings.start_fullscreen {
                 if let Some(window) = app.get_webview_window("main") {
@@ -117,6 +120,8 @@ pub fn run() {
             commands::get_running,
             virtual_pads::get_session_seats,
             virtual_pads::desktop_xbox_active,
+            virtual_pads::xbox_support,
+            virtual_pads::open_xbox_driver,
             virtual_pads::set_desktop_xbox,
             commands::save_emulator,
             commands::pick_folder,

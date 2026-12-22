@@ -31,10 +31,12 @@ async function setup(page: Page, names: string[], count: number) {
       w.__TAURI_INTERNALS__ = {
         transformCallback: () => 1,
         invoke: async (cmd: string, args: any) => {
+          if (cmd === "xbox_support") return w.xbox;
+          if (cmd === "launch_game") w.launched=args;
           if (cmd === "select_profile") w.active = args.id;
           if (cmd === "get_library")
             return {
-              games: [],
+              games: w.game ? [w.game] : [],
               emulators: [],
               last_profile_id: w.active,
               profiles: [{ id: "p", name: "Joueur", avatar: 0 }],
@@ -465,3 +467,64 @@ test("le menu rapide associe les batteries des deux DualShock sans ouvrir les r�
   await expect(page.locator(".quick-pad").first()).toContainText("75%");
   await expect(page.locator(".quick-unpaired")).toHaveCount(0);
 });
+
+async function gameSession(page:Page, mode:"auto"|"direct"|"steam"|"missing"|"external"|"mixed"|"sony-pair"){
+  await page.addInitScript(mode=>{
+    const w=window as any;
+    const support={driver:mode!=="missing",external:mode==="external",sonyPaths:["hid0","hid1"]};
+    w.game={id:"ray",title:"Rayman Legends",kind:"native",cover:null,hero:null,genres:[],
+      path: mode==="steam"?"steam://rungameid/242550":"D:/Ubisoft/Ubisoft Game Launcher/games/Rayman Legends/Rayman Legends.exe",
+      controller:mode==="direct"?{mode:"direct"}:null};
+    w.xbox=support;
+  },mode);
+  const mixed=mode==="mixed";
+  const pair=mode==="sony-pair";
+  if(mixed||pair) await startPair(page,[id,mixed?"8BitDo Ultimate 2C":id],pair?2:1);
+  else {
+    await setup(page,[id],1);
+    await page.getByRole("dialog",{name:"Choisir un profil"}).getByRole("button",{name:/Joueur/}).click();
+  }
+  if(pair) {
+    await page.keyboard.press("F1");
+    await page.evaluate(()=>{
+      const w=window as any;
+      w.devices[1].transport="USB";
+      w.devices[1].sticks=true;
+      w.pads[0].buttons[10].pressed=w.pads[0].buttons[11].pressed=true;
+    });
+    await expect.poll(()=>page.evaluate(()=>(window as any).writes.length)).toBe(2);
+    await page.keyboard.press("Escape");
+  }
+  const action=(name:string)=>page.getByRole("button",{name,exact:true});
+  await action("Bibliothèque").click();
+  await action("Ouvrir Rayman Legends").first().click();
+  await action("Jouer").click();
+  const selection=page.getByRole("dialog",{name:"Choisir le périphérique"});
+  if(pair||mixed)await selection.getByRole("button",{name:"Tous les joueurs"}).click();
+  else {
+    await selection.getByRole("button",{name:/J1/}).click();
+    await expect(page.locator(".xbox-compat")).toBeVisible();
+    if(mode==="missing"){
+      await expect(page.locator(".xbox-compat")).toContainText("ViGEmBus absent");
+      await expect(action("Xbox virtuelle")).toBeDisabled();
+    }
+    if(mode==="external")await expect(page.locator(".xbox-compat")).toContainText("DS4Windows est actif");
+    await expect(page.locator(".binding-header")).toContainText(mode==="auto"?"Sortie Xbox virtuelle":"Entrée directe");
+    await action("Lancer le jeu").click();
+  }
+  await expect.poll(()=>page.evaluate(()=>(window as any).launched)).toBeTruthy();
+  return page.evaluate(()=>(window as any).launched);
+}
+for (const mode of ["auto","direct","steam","missing","external","mixed","sony-pair"] as const) {
+  test("Rayman · sortie Xbox PlayStation · "+mode,async({page})=>{
+    const args=await gameSession(page,mode);
+    if (mode==="sony-pair") expect(args.outputs).toMatchObject([
+      {player:1,source:0,sonyPath:"hid1",rumblePath:"hid1"},
+      {player:2,source:0,sonyPath:"hid0",rumblePath:"hid0"},
+    ]);
+    else if(mode==="auto"||mode==="mixed"){
+      expect(args.outputs).toMatchObject([{player:1,source:0,sonyPath:"hid0",rumblePath:"hid0"}]);
+      if(mode==="mixed")expect(args.mixedInputs).toBe(true);
+    }else expect(args).toEqual({id:"ray"});
+  });
+}

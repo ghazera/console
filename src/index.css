@@ -3458,3 +3458,12 @@ html[data-motion=reduced] .streaming-art i {transition:none}
   gap:.65rem;
 }
 .streaming-options .panel-actions .btn {max-width:100%;white-space:normal;text-align:start}
+.xbox-compat {
+  padding:1rem 1.15rem; margin:.4rem 0 1rem; border-radius:1.15rem;
+  background:linear-gradient(110deg,#22394a,#101e30);
+  box-shadow:inset 0 0 0 1px #fff2;
+}
+.xbox-compat small {display:block;line-height:1.4;margin-top:.35em;color:#e1edf6}
+.xbox-modes {display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.85rem}
+.xbox-modes .btn {padding:.65rem .95rem;font-size:.94rem}
+.xbox-modes .btn[aria-pressed=true] {box-shadow:inset 0 0 0 .14rem var(--accent)}

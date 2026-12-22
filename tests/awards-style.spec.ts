@@ -240,3 +240,27 @@ test("Liquid Glass · modes partagés, persistants et compatibles avec la réduc
   await page.keyboard.press("Escape");
   await expect(page.locator(".glass-focus,.glass-flight")).toHaveCount(0);
 });
+
+test("Horizon garde le titre près de l’aperçu et le jeu visible", async ({page},info) => {
+  await page.setViewportSize({width:1844,height:906});
+  await enter(page);
+  await button(page,"Réglages").click();
+  await button(page,"Interface & son").click();
+  await page.getByRole("button",{name:/Revoir l’introduction/}).focus();
+  const preview=page.locator(".appearance-layout .style-display");
+  await expect(preview.locator(".mini-feature strong")).toBeVisible();
+  for(const [width,height] of [[1844,906],[1280,720],[1024,650]]){
+    await page.setViewportSize({width,height});
+    await preview.scrollIntoViewIfNeeded();
+    const box=await preview.evaluate(p=>{
+      const header=p.querySelector(".hub-line")!.getBoundingClientRect();
+      const console=p.querySelector(".mini-console")!;
+      return {gap:console.getBoundingClientRect().top-header.bottom,
+        overflow:console.scrollHeight-console.clientHeight,side:p.scrollWidth-p.clientWidth};
+    });
+    expect(box.gap).toBeLessThan(35);
+    expect(box.overflow).toBeLessThanOrEqual(1);
+    expect(box.side).toBeLessThanOrEqual(1);
+    if(width===1844)await preview.screenshot({path:info.outputPath("horizon.png")});
+  }
+});

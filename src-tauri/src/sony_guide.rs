@@ -14,10 +14,31 @@ use std::sync::{LazyLock, Mutex};
 
 #[derive(Default)]
 struct Sample {
+    controls: Option<(Instant, crate::guide::SonyInput)>,
     power: Option<(Instant, GamepadPower)>,
     sticks: Option<(Instant, bool)>,
 }
 static READINGS: LazyLock<Mutex<HashMap<String, Sample>>> = LazyLock::new(Default::default);
+
+pub fn controls(path: &str) -> Option<crate::guide::SonyInput> {
+    let cache = READINGS.lock().ok()?;
+    let (at, input) = cache.get(path)?.controls?;
+    (at.elapsed() < Duration::from_millis(300)).then_some(input)
+}
+
+pub fn active_paths() -> Vec<String> {
+    let Ok(cache) = READINGS.lock() else {
+        return vec![];
+    };
+    cache
+        .iter()
+        .filter(|(_, s)| {
+            s.controls
+                .is_some_and(|(t, _)| t.elapsed() < Duration::from_millis(300))
+        })
+        .map(|(key, _)| key.clone())
+        .collect()
+}
 
 pub fn power(path: &str) -> Option<GamepadPower> {
     let cache = READINGS.lock().ok()?;
@@ -71,12 +92,14 @@ pub fn listen() -> Arc<AtomicBool> {
             pads.retain(|path, (product, bt, device, edge)| {
                 let mut sample = None;
                 let mut sticks = None;
+                let mut controls = None;
                 for _ in 0..64 {
                     match device.read_timeout(&mut packet, 0) {
                         Ok(0) => break,
                         Ok(n) => {
                             if let Some(held) = crate::guide::pairing_held(*product, &packet[..n]) {
                                 sticks = Some(held);
+                                controls = crate::guide::sony_input(*product, &packet[..n]);
                             }
                             if let Some(level) =
                                 crate::guide::sony_power(*product, &packet[..n], *bt)
@@ -110,6 +133,7 @@ pub fn listen() -> Arc<AtomicBool> {
                     }
                     if let Some(value) = sticks {
                         state.sticks = Some((now, value));
+                        state.controls = controls.map(|input| (now, input));
                     }
                 }
                 true

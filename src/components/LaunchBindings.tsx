@@ -5,7 +5,8 @@ import type { Controller } from "../controllers";
 import type { AppCtx } from "../ctx";
 import type { EmulatorLayout, Game } from "../types";
 import { controllerModel } from "../controllerIdentity";
-import { playerButtons } from "../gameControllerRoutes";
+import { api } from "../api";
+import { playerButtons, wantsXbox, sonyPlayer, type XboxSupport } from "../gameControllerRoutes";
 import { chooseDevice, updateLaunchGame } from "../gameActions";
 import { IconGamepad, IconPlay } from "../icons";
 import { Modal } from "./Modal";
@@ -135,7 +136,7 @@ export function LaunchBindings({
   const dolphin = game.kind === "emulated" && game.emulator === "dolphin";
   const kb = input === "keyboard";
   const model = kb ? "Clavier et souris" : controllerModel(input.name);
-  const ps = model === "DualSense" || model === "DualShock 4";
+  const ps = !kb && sonyPlayer(input);
   const family = kb ? "keyboard" : ps ? "playstation" : "gamepad";
   const slot = (game.emulator ?? "native") + "-" + family;
   const ds = game.kind === "emulated" && game.emulator === "melonds";
@@ -152,10 +153,26 @@ export function LaunchBindings({
   const [routing, setRouting] = useState(game.controller);
   const [editing, setEditing] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const virtual =
-    !kb &&
-    (routing?.mode === "virtual" ||
-      (routing?.mode !== "direct" && input.config.virtualXbox));
+  const [support, setSupport] = useState<XboxSupport>();
+  const check = ps && game.kind === "native";
+  const [checking, setChecking] = useState(check);
+  useEffect(() => {
+    if (!check) return;
+    let active = true;
+    const refresh = () => {
+      setChecking(true);
+      api.xboxSupport(game).then(value => {
+        if (active) setSupport(value);
+      }).catch(e => {
+        if (active) setError(String(e));
+      }).finally(() => { if (active) setChecking(false); });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {active = false; window.removeEventListener("focus",refresh);};
+  }, [game,check]);
+  const virtual = !kb && wantsXbox(input,routing,support);
+  const conflict = virtual && support && (support.external || !support.driver);
   const names = ps ? sony : xbox;
   let map: number[] = [];
   let mapError = "";
@@ -294,6 +311,34 @@ export function LaunchBindings({
         </div>
       </div>
       <div className="binding-scroll" data-scroll>
+        {check && !editing && support && (
+          <section className="xbox-compat">
+            <div>
+              <strong>Compatibilité Xbox 360</strong>
+              <small>{support.external
+                ? "DS4Windows est actif. Utilisez l’entrée directe pour éviter deux manettes virtuelles."
+                : !support.driver
+                  ? "Pilote ViGEmBus absent ou inaccessible. En entrée directe, le jeu doit reconnaître la manette PlayStation."
+                  : virtual
+                    ? "Xeeron crée la manette Xbox avant le démarrage du jeu et la libère à la fin de la partie."
+                    : support.automatic ? "Le jeu reçoit la manette physique." : "Steam Input peut gérer cette manette."}</small>
+            </div>
+            <div className="xbox-modes">
+              {(["inherit","direct","virtual"] as const).map((mode,i) => (
+                <button key={mode} className="btn"
+                  aria-pressed={(routing?.mode ?? "inherit") === mode}
+                  disabled={mode==="virtual" && (!support.driver || support.external)}
+                  onClick={()=>setRouting({...routing, mode})}>
+                  {["Automatique","Entrée directe","Xbox virtuelle"][i]}
+                </button>
+              ))}
+              {!support.driver && !support.external &&
+                <button className="btn" onClick={()=>void invoke("open_xbox_driver").catch(e=>setError(String(e)))}>
+                  Site officiel de ViGEmBus ↗
+                </button>}
+            </div>
+          </section>
+        )}
         {!kb && !editing && disc && <button className="setting-row" aria-pressed={virtual}
           onClick={()=>setRouting({...routing, mode:virtual?"direct":"virtual"})}>
           <span><strong>Réserver le port en jeu</strong><small>La sortie Xbox virtuelle garde la place du joueur en cas de déconnexion. Pilote ViGEmBus requis.</small></span>
@@ -398,7 +443,7 @@ export function LaunchBindings({
                   : "Les actions de jeu se règlent dans le menu des commandes du jeu."}
               </p>
             )}
-            {!kb && !virtual && !disc && (
+            {!kb && !virtual && !disc && !support && (
               <button
                 className="btn"
                 onClick={() => setRouting({ mode: "virtual" })}
@@ -459,7 +504,7 @@ export function LaunchBindings({
           <button
             className="btn accent"
             data-nav-initial
-            disabled={busy || !!mapError || (dolphin && !disc && !issue)}
+            disabled={busy || checking || !!conflict || !!mapError || (dolphin && !disc && !issue)}
             onClick={() => void start()}
           >
             <IconPlay /> Lancer le jeu

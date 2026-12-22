@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, isTauri } from "../api";
 import type { AppCtx } from "../ctx";
 import type { ScannedItem } from "../types";
@@ -32,26 +32,34 @@ export function Add({ ctx, steamImport }: { ctx: AppCtx; steamImport?: boolean }
   const [lastSource, setLastSource] = useState<Source>(steamImport ? "steam" : "folder");
   const existing = new Map(ctx.games.map(game => [gameKey(game.path), game.id]));
 
-  const scan = async (type: "folder" | "steam", path: string) => {
+  const scan = useCallback(async (type: "folder" | "steam", path: string, chooseLibrary = false) => {
     const ticket = ++request.current;
     setSource(type);
-    setItems([]);
-    setStatus(type === "steam" ? "Lecture des bibliothèques Steam…" : "Analyse du dossier…");
+    if (!chooseLibrary) setItems([]);
+    if (!chooseLibrary) setStatus(type === "steam" ? "Lecture des bibliothèques Steam…" : "Analyse du dossier…");
     try {
-      const found = type === "steam" ? await api.scanSteam() : await api.scanFolder(path);
-      if (ticket !== request.current) return;
+      const found = type === "steam" ? await api.scanSteam(chooseLibrary) : await api.scanFolder(path);
+      if (ticket !== request.current || found === null) return;
+      if (chooseLibrary) {
+        setFilter(0);
+        setQuery("");
+        toast.show("Bibliothèque Steam mémorisée");
+      }
       setItems(found);
       setStatus(found.length ? "" : type === "steam" ? "Aucun jeu Steam installé sur ce PC." : "Aucun jeu détecté dans ce dossier.");
-    } catch {
-      if (ticket === request.current) setStatus(type === "steam"
-        ? "Impossible de lire la bibliothèque. Vérifiez l’installation de Steam."
-        : "Impossible de lire ce dossier. Vérifiez son accès.");
+    } catch (error) {
+      if (ticket !== request.current) return;
+      const message = type === "steam"
+        ? "Impossible de lire la bibliothèque Steam. " + String(error || "Choisissez une bibliothèque.")
+        : "Impossible de lire ce dossier. Vérifiez son accès.";
+      if (chooseLibrary && items.length) toast.error(message);
+      else setStatus(message);
     }
-  };
+  }, [items.length]);
 
   useEffect(() => {
     if (steamImport && request.current === 0) void scan("steam", "");
-  }, [steamImport]);
+  }, [steamImport,scan]);
 
   const back = () => {
     request.current++;
@@ -161,6 +169,9 @@ export function Add({ ctx, steamImport }: { ctx: AppCtx; steamImport?: boolean }
           <button className="icon-btn" aria-label="Retour aux sources" onClick={back}><IconBack/></button>
           <h1>{source === "steam" ? "Jeux Steam installés" : "Jeux détectés"}</h1>
           {source === "folder" && <span title={folder}>{folder}</span>}
+          {source === "steam" && <button className="btn" onClick={() => scan("steam", "", true)}>
+            <IconPlus/> Choisir une bibliothèque
+          </button>}
           <button className="btn" onClick={() => scan(source, folder)}><IconRefresh/> Actualiser</button>
         </div>
         <div className="import-tools">

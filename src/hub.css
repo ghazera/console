@@ -334,3 +334,5 @@ html:not([data-theme=original]) {
   color:var(--text);
   line-height:1.35;
 }
+.import-title .btn + .btn {margin-left:0}
+.import-title:has(.btn + .btn) {flex-wrap:wrap}

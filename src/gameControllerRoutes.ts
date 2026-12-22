@@ -1,5 +1,5 @@
 import { nativeSource } from "./inputPads";
-import { hardwareIds } from "./controllerIdentity";
+import { controllerModel, hardwareIds } from "./controllerIdentity";
 import type { GameInput, NativeGamepad } from "./types";
 import { controllers, type Controller } from "./controllers";
 
@@ -51,6 +51,24 @@ export function sourceFor(
   );
 }
 
+export type XboxSupport = {
+  driver: boolean;
+  external: boolean;
+  sonyPaths: string[];
+  automatic: boolean;
+};
+
+export function sonyPlayer(p: Controller) {
+  return !!p.ledPath || ["DualShock 4", "DualSense"].includes(controllerModel(p.name));
+}
+
+export function wantsXbox(p: Controller, settings?: GameInput | null, support?: XboxSupport) {
+  if (settings?.mode === "direct") return false;
+  if (settings?.mode === "virtual" || p.config.virtualXbox) return true;
+  return !!support?.automatic && support.driver && !support.external &&
+    !p.config.preferDirect && !p.config.disableAutoAssociation && sonyPlayer(p);
+}
+
 export type LaunchInput = "keyboard" | "configured" | "all" | Controller;
 
 export function playerButtons(p:Controller) {
@@ -73,27 +91,36 @@ export async function gameControllerRoutes(
   readDevices: () => Promise<NativeGamepad[]>,
   settings?: GameInput | null,
   choice: LaunchInput = "all",
+  support?: XboxSupport,
 ) {
   if (choice === "keyboard" || choice === "configured") return [];
   const players = controllers.get().pads.filter((p) => p.connected);
   if (choice !== "all" && !players.includes(choice)) throw Error("La manette choisie a été déconnectée.");
   if (settings?.mode === "direct") return [];
   const virtual = (choice === "all" ? players : [choice])
-    .filter((p) => settings?.mode === "virtual" || p.config.virtualXbox)
+    .filter((p) => wantsXbox(p, settings, support))
     .sort((a, b) => a.player - b.player);
   if (!virtual.length && settings?.mode === "virtual")
     throw Error(
       "Connectez une manette pour utiliser la sortie Xbox de ce jeu.",
     );
   if (!virtual.length) return [];
-  const inventory = await readDevices();
+  if (support?.external && virtual.some(sonyPlayer))
+    throw Error("Fermez DS4Windows ou choisissez Entrée directe pour éviter une double conversion.");
+  if (support?.driver === false)
+    throw Error("ViGEmBus est indisponible. Choisissez Entrée directe ou installez le pilote Xbox.");
+  const sonyPathFor = (p:Controller) => p.gameSource === undefined && p.ledPath &&
+    support?.sonyPaths.includes(p.ledPath) ? p.ledPath : undefined;
+  const inventory = virtual.every(sonyPathFor) ? [] : await readDevices();
   return virtual.map((p) => {
     if (!p.connected)
       throw Error(`La manette de J${p.player} a été déconnectée.`);
-    const source = sourceFor(p, inventory, players);
+    const sonyPath = sonyPathFor(p);
+    const source = sonyPath ? 0 : sourceFor(p, inventory, players);
     const config = p.config;
     return {
       source,
+      ...(sonyPath ? {sonyPath} : {}),
       player: choice === "all" ? p.player : 1,
       autoReconnect:
         !config.disableAutoAssociation && p.gameSource === undefined,

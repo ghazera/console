@@ -1,29 +1,106 @@
-// Sony's simple Bluetooth and enhanced USB/BT reports put PS at different offsets.
-// Windows may pad a short Bluetooth report to the descriptor's maximum length.
-pub(crate) fn sony_guide(product: u16, packet: &[u8]) -> Option<bool> {
-    let offset = match (product, *packet.first()?, packet.len()) {
-        (0x05c4 | 0x09cc, 0x01, 10 | 64..) => 7,
-        (0x05c4 | 0x09cc, 0x11..=0x19, 78..) if packet[1] & 0x80 != 0 => 9,
-        (0x0ce6 | 0x0df2, 0x01, 10 | 78) => 7,
-        (0x0ce6 | 0x0df2, 0x01, 64) => 10,
-        (0x0ce6 | 0x0df2, 0x31, 78) => 11,
-        _ => return None,
-    };
-    Some(packet[offset] & 1 != 0)
+// Offsets for left X, face buttons and analogue L2. The simple Bluetooth
+// layout is shared, even when Windows pads it to a longer report size.
+fn layout(product: u16, packet: &[u8]) -> Option<(usize, usize, usize)> {
+    match (product, *packet.first()?, packet.len()) {
+        (0x05c4 | 0x09cc, 1, 10 | 64..) | (0x0ce6 | 0x0df2, 1, 10 | 78) => Some((1, 5, 8)),
+        (0x05c4 | 0x09cc, 0x11..=0x19, 78..) if packet[1] & 0x80 != 0 => Some((3, 7, 10)),
+        (0x0ce6 | 0x0df2, 1, 64) => Some((1, 8, 5)),
+        (0x0ce6 | 0x0df2, 0x31, 78) => Some((2, 9, 6)),
+        _ => None,
+    }
 }
 
-/// L3 and R3 share the high bits of the second button byte. In simple
-/// Bluetooth mode even a DualSense uses the legacy button layout.
+pub(crate) fn sony_guide(product: u16, packet: &[u8]) -> Option<bool> {
+    let (_, buttons, _) = layout(product, packet)?;
+    Some(packet[buttons + 2] & 1 != 0)
+}
+
 pub fn pairing_held(product: u16, packet: &[u8]) -> Option<bool> {
-    let second = match (product, *packet.first()?, packet.len()) {
-        (0x05c4 | 0x09cc, 0x01, 10 | 64..) => 6,
-        (0x05c4 | 0x09cc, 0x11..=0x19, 78..) if packet[1] & 0x80 != 0 => 8,
-        (0x0ce6 | 0x0df2, 0x01, 10 | 78) => 6,
-        (0x0ce6 | 0x0df2, 0x01, 64) => 9,
-        (0x0ce6 | 0x0df2, 0x31, 78) => 10,
-        _ => return None,
-    };
-    Some(packet[second] & 0xc0 == 0xc0)
+    let (_, buttons, _) = layout(product, packet)?;
+    Some(packet[buttons + 1] & 0xc0 == 0xc0)
+}
+
+#[derive(Clone, Copy)]
+pub struct SonyInput {
+    pub axes: [f32; 4],
+    pub buttons: [f32; 17],
+}
+
+// Use the same physical layout as the standard Gamepad API before applying
+// the player's calibration and per-game remap. Reserve PS for the console.
+pub fn sony_input(product: u16, packet: &[u8]) -> Option<SonyInput> {
+    let (stick, face, trigger) = layout(product, packet)?;
+    let axes = std::array::from_fn(|i| match packet[stick + i] {
+        127 | 128 => 0.,
+        v => (f32::from(v) - 127.5) / 127.5,
+    });
+    let [a, b] = [packet[face], packet[face + 1]];
+    let hat = a & 15;
+    let down = |v: bool| if v { 1.0 } else { 0.0 };
+    let buttons = [
+        down(a & 32 != 0),
+        down(a & 64 != 0),
+        down(a & 16 != 0),
+        down(a & 128 != 0),
+        down(b & 1 != 0),
+        down(b & 2 != 0),
+        f32::from(packet[trigger]) / 255.,
+        f32::from(packet[trigger + 1]) / 255.,
+        down(b & 16 != 0),
+        down(b & 32 != 0),
+        down(b & 64 != 0),
+        down(b & 128 != 0),
+        down(matches!(hat, 7 | 0 | 1)),
+        down(matches!(hat, 3..=5)),
+        down(matches!(hat, 5..=7)),
+        down(matches!(hat, 1..=3)),
+        0.,
+    ];
+    Some(SonyInput { axes, buttons })
+}
+
+#[test]
+fn xbox_layout_preserves_sony_face_buttons_hat_sticks_and_trigger_pressure() {
+    for (product, id, length, stick, face, trigger) in [
+        (0x09cc, 1, 10, 1, 5, 8),
+        (0x05c4, 1, 64, 1, 5, 8),
+        (0x09cc, 0x11, 547, 3, 7, 10),
+        (0x0ce6, 1, 64, 1, 8, 5),
+        (0x0df2, 0x31, 78, 2, 9, 6),
+    ] {
+        let mut bytes = vec![0; length];
+        bytes[0] = id;
+        bytes[1] = 0x80;
+        bytes[stick..stick + 4].copy_from_slice(&[0, 255, 255, 0]);
+        bytes[face..face + 3].copy_from_slice(&[0x31, 0x61, 1]);
+        bytes[trigger] = 127;
+        bytes[trigger + 1] = 255;
+        let sample = sony_input(product, &bytes).unwrap();
+        assert_eq!(sample.axes, [-1., 1., 1., -1.]);
+        assert_eq!(
+            sample.buttons,
+            [
+                1.,
+                0.,
+                1.,
+                0.,
+                1.,
+                0.,
+                127. / 255.,
+                1.,
+                0.,
+                1.,
+                1.,
+                0.,
+                1.,
+                0.,
+                0.,
+                1.,
+                0.
+            ]
+        );
+        assert!(sony_input(product, &bytes[..9]).is_none());
+    }
 }
 
 pub fn sony_power(

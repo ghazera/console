@@ -4,6 +4,7 @@ import { preferences, type Preferences } from "./preferences";
 import { toast } from "./toast";
 export interface ControllerConfig {
   virtualXbox: boolean;
+  preferDirect?: boolean;
   disableAutoAssociation: boolean;
   profile: string;
   color: string;
@@ -87,7 +88,7 @@ function restored(player: number | string): ControllerConfig {
     if (typeof saved[k] === "string") base[k] = saved[k];
   if (saved.rumbleDriver === "gamepad" || saved.rumbleDriver === "bluetooth") base.rumbleDriver = saved.rumbleDriver;
   if (!/^#[0-9a-f]{6}$/i.test(base.color)) base.color = "#b9ee64";
-  for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation", "virtualXbox"] as const)
+  for (const k of ["invertX", "invertY", "vibration", "disableAutoAssociation", "virtualXbox", "preferDirect"] as const)
     if (typeof saved[k] === "boolean") base[k] = saved[k];
   for (const [k, lo, hi] of [
     ["deadzone", 0.1, 0.8],
@@ -164,11 +165,11 @@ export const controllers = {
           player = 1;
           while (used.has(player)) player++;
         }
-        const disableAutoAssociation = restored(player).disableAutoAssociation;
+        const {disableAutoAssociation,preferDirect} = restored(player);
         const next: Controller = {
           index: p.index, name: p.id, connected: true, player,
           association: disableAutoAssociation ? "off" : "auto",
-          config: { ...defaults(), disableAutoAssociation },
+          config: { ...defaults(), disableAutoAssociation, preferDirect },
         };
         // A new connection has its own lifetime, even at the same browser index.
         if (old) state.pads[state.pads.indexOf(old)] = next;
@@ -204,10 +205,10 @@ export const controllers = {
     c.association = policy;
     publish();
   },
-  setGameSource(c: Controller, source?: number, enabled = source !== undefined) {
+  setGameSource(c: Controller, source?: number, enabled = source !== undefined, preferDirect = false) {
     if (!c.connected || !state.pads.includes(c)) return false;
     if (source !== undefined && state.pads.some(p=>p!==c && p.connected && p.gameSource===source)) return false;
-    if (!controllers.update(c.index,{virtualXbox:enabled})) return false;
+    if (!controllers.update(c.index,{virtualXbox:enabled,preferDirect})) return false;
     c.gameSource=source;
     publish();
     return true;

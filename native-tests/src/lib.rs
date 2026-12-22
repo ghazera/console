@@ -540,3 +540,34 @@ fn ds4_long_bluetooth_light_preserves_motors() {
     assert!(color[11..330].iter().all(|b| *b == 0));
     assert_ne!(&color[330..], &led_report::ds4_long_light([0; 3])[330..]);
 }
+
+#[test]
+fn paired_sony_inputs_reach_separate_xbox_reports() {
+    // Same product ID, independent transports and per-player controls.
+    let route = |seat: u8, path: &str| {
+        let json = serde_json::json!({
+            "source":0, "sonyPath":path, "rumblePath":path, "player":seat,
+            "autoReconnect":true, "rumbleGain":0.3, "buttons":(0..17).collect::<Vec<_>>(),
+            "axisX":0, "axisY":1, "centerX":0., "centerY":0., "sensitivity":1.,
+            "deadzone":0.2, "invertX":false, "invertY":false
+        });
+        serde_json::from_value::<game_output::Route>(json).unwrap()
+    };
+    let usb = route(1, "usb");
+    let mut bt = route(2, "bt");
+    assert!(usb.validate().is_ok() && bt.validate().is_ok());
+    let mut wired = [0; 64];
+    wired[..6].copy_from_slice(&[1, 128, 127, 128, 127, 0x28]); // Cross
+    wired[8] = 192;
+    let mut wireless = [0; 78];
+    wireless[..8].copy_from_slice(&[0x11, 0x80, 0, 255, 0, 128, 127, 0x42]); // Circle + right
+    wireless[11] = 95;
+    let first = guide::sony_input(0x09cc, &wired).unwrap();
+    let second = guide::sony_input(0x09cc, &wireless).unwrap();
+    assert_eq!(usb.digital_and_triggers(first.buttons), (0x1000,192,0));
+    assert_eq!(usb.sticks(first.axes), [0; 4]);
+    assert_eq!(bt.digital_and_triggers(second.buttons), (0x2008,0,95));
+    assert_eq!(bt.sticks(second.axes), [32767,32767,0,0]);
+    bt.rumble_path = usb.sony_path;
+    assert!(bt.validate().is_err());
+}

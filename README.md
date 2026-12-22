@@ -8,7 +8,9 @@
 
 Décompressez le ZIP puis lancez **Xeeron.exe** avec WebView2 installé. En jeu ou en streaming, appuyez sur **PS**, **Guide Xbox** ou **Ctrl + Alt + Origine** pour rappeler la console. [Périphériques, plein écran et raccourcis](docs/lancement-jeux.md#choisir-son-périphérique-et-rappeler-la-console)
 
-Pour utiliser une manette PlayStation dans un jeu ouvert en dehors de Xeeron, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. Le pilote ViGEmBus est nécessaire. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)
+Pour convertir une manette PlayStation en manette Xbox 360, ouvrez [Explorer → Système → Centre des pilotes](docs/media/xeeron-pilotes.png). Xeeron vérifie si ViGEmBus est disponible et vous propose de [l’installer](docs/lancement-jeux.md#centre-des-pilotes) si nécessaire.
+
+Pour jouer en dehors de Xeeron, activez **Réglages → Manettes & navigation → Matériel → Mode bureau · Xbox 360**. [Configurer la sortie virtuelle](docs/lancement-jeux.md#utiliser-une-manette-playstation-comme-manette-xbox)
 
 Dans [Ajouter](docs/media/xeeron-add.jpg), choisissez un dossier, Steam, un jeu PC ou une ROM. La [grille Steam](docs/media/xeeron-steam.jpg) propose une recherche et un filtre **À ajouter**. Sélectionnez **Ouvrir** pour accéder à la fiche d’un titre déjà présent.
 

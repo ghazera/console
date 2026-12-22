@@ -8,6 +8,7 @@ import { StreamingTile } from "../components/StreamingTile";
 import { YouTubeTV } from "../components/YouTubeTV";
 import { streamingServices } from "../streamingServices";
 import { IconMonitor, IconRefresh, IconFolder, IconGamepad } from "../icons";
+import { DriverCenter, DriverEntry } from "../components/DriverCenter";
 import { MessageCenter } from "./MessageCenter";
 import { Storage } from "./Storage";
 import { PortalArt } from "../components/PortalArt";
@@ -96,6 +97,7 @@ export function Applications({
 type Snapshot = { name: string; path: string };
 type Update = { version: number; current: number; saved?: string };
 function SystemPanel({ ctx }: { ctx: AppCtx }) {
+  const [drivers, showDrivers] = useState(false);
   const [start, set] = useState<boolean | null>(null),
     [copies, list] = useState<Snapshot[]>([]),
     [busy, wait] = useState(false),
@@ -213,6 +215,8 @@ function SystemPanel({ ctx }: { ctx: AppCtx }) {
           Décompressez l’archive dans un nouveau dossier · {version.saved}
         </p>
       )}
+      <DriverEntry disabled={disabled} onClick={()=>showDrivers(true)}/>
+      {drivers && <DriverCenter playing={ctx.running.size>0} onClose={()=>showDrivers(false)}/>}
       <div className="system-tools">
         <section className="hub-panel">
           <h2>

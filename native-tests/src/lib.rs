@@ -1,3 +1,6 @@
+#[cfg(test)]
+#[path = "../../src-tauri/src/driver_package.rs"]
+mod driver_package;
 #[cfg(windows)]
 #[path = "../../src-tauri/src/xinput.rs"]
 pub mod xinput;

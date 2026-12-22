@@ -9,6 +9,8 @@ import { api } from "../api";
 import { playerButtons, wantsXbox, sonyPlayer, type XboxSupport } from "../gameControllerRoutes";
 import { chooseDevice, updateLaunchGame } from "../gameActions";
 import { IconGamepad, IconPlay } from "../icons";
+import { DriverCenter } from "./DriverCenter";
+import { book } from "../journal";
 import { Modal } from "./Modal";
 
 const padInputs = [
@@ -153,11 +155,12 @@ export function LaunchBindings({
   const [routing, setRouting] = useState(game.controller);
   const [editing, setEditing] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [drivers, showDrivers] = useState(false);
   const [support, setSupport] = useState<XboxSupport>();
   const check = ps && game.kind === "native";
   const [checking, setChecking] = useState(check);
   useEffect(() => {
-    if (!check) return;
+    if (!check || drivers) return;
     let active = true;
     const refresh = () => {
       setChecking(true);
@@ -170,7 +173,7 @@ export function LaunchBindings({
     refresh();
     window.addEventListener("focus", refresh);
     return () => {active = false; window.removeEventListener("focus",refresh);};
-  }, [game,check]);
+  }, [game,check,drivers]);
   const virtual = !kb && wantsXbox(input,routing,support);
   const conflict = virtual && support && (support.external || !support.driver);
   const names = ps ? sony : xbox;
@@ -295,6 +298,7 @@ export function LaunchBindings({
       className="bindings-modal"
       onClose={busy ? undefined : editing ? () => setEditing(undefined) : back}
     >
+      {drivers && <DriverCenter playing={ctx.running.size>0} onClose={()=>showDrivers(false)}/>}
       <div className="binding-header">
         {kb ? (
           <span aria-hidden="true" className="binding-keyboard">
@@ -332,9 +336,9 @@ export function LaunchBindings({
                   {["Automatique","Entrée directe","Xbox virtuelle"][i]}
                 </button>
               ))}
-              {!support.driver && !support.external &&
-                <button className="btn" onClick={()=>void invoke("open_xbox_driver").catch(e=>setError(String(e)))}>
-                  Site officiel de ViGEmBus ↗
+              {!support.driver && ctx.currentProfile && ctx.currentProfile.id!=="guest" && !book(ctx.currentProfile.id).restricted &&
+                <button className="btn" onClick={()=>showDrivers(true)}>
+                  Centre des pilotes
                 </button>}
             </div>
           </section>

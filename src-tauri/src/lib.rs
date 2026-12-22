@@ -1,3 +1,6 @@
+#[cfg(windows)]
+mod driver_package;
+mod drivers;
 mod console_tools;
 mod storage_files;
 #[cfg(windows)]
@@ -72,6 +75,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            drivers::driver_report,
+            drivers::install_missing_drivers,
+            drivers::open_driver_settings,
             install_command::install_emulator,
             install_command::open_emulator_setup,
             media::youtube_tv_path,

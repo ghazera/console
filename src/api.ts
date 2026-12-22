@@ -60,6 +60,16 @@ async function browserStore<T>(fn: () => T, persist = true): Promise<T> {
   return structuredClone(result);
 }
 
+interface DriverReport {
+  bus: "ready" | "missing" | "inactive" | "restart";
+  bytes: number;
+  version: string;
+  bluetooth: boolean;
+  usb: number | null;
+  xinput: number;
+  external: boolean;
+}
+
 export interface DesktopOptions {
   installEmulators?: boolean;
   windows: boolean;
@@ -68,6 +78,10 @@ export interface DesktopOptions {
   startFullscreen: boolean;
 }
 export const api = {
+  driverReport: () => invoke<DriverReport>("driver_report"),
+  installMissingDrivers: () => invoke<DriverReport>("install_missing_drivers"),
+  driverWebsite: () => invoke<void>("open_xbox_driver"),
+  driverSettings: (page:"bluetooth"|"updates"|"apps") => invoke<void>("open_driver_settings",{page}),
   desktopOptions: () => invoke<DesktopOptions>("desktop_options"),
   setWindowsStartup: (enabled: boolean) => invoke<void>("set_windows_startup", {enabled}),
   setStartFullscreen: (enabled: boolean) => invoke<void>("set_start_fullscreen", {enabled}),

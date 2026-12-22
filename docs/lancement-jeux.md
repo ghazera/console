@@ -193,11 +193,22 @@ Dans melonDS 1.1 sous Linux, un programme de test lit le bouton A de la DS. Avec
 
 Dans Dolphin 2503 sous Linux, deux exécutables de test en modes Wii et GameCube ont démarré en plein écran. La fermeture de la fenêtre de rendu a terminé chaque processus avec le code 0. Le chemin de fermeture Windows est compilé pour x64. La veille physique et la fermeture sur un PC Windows avec une DualShock restent à vérifier.
 
+## Centre des pilotes
+
+Ouvrez **Explorer → Système → Centre des pilotes**, même sans manette branchée. Le centre est aussi disponible dans **Réglages → Manettes & navigation**, sous **Matériel** si une manette est connectée.
+
+Pour convertir une DualShock 4 ou une DualSense en manette Xbox 360, Xeeron utilise [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0). Son éditeur a archivé le projet. Si vous jouez en entrée directe, vous pouvez ignorer cette installation.
+
+1. Fermez les jeux et DS4Windows. Si le pilote manque, choisissez **Installer les pilotes manquants**, puis **Installer ViGEmBus**.
+2. Xeeron télécharge la version officielle 1.22.0 depuis GitHub (6,3 Mo). Il vérifie la taille du fichier, son empreinte SHA-256 et sa signature avec Windows. Si une vérification échoue, l’installation est bloquée.
+3. Vérifiez le nom de l’éditeur **Nefarius Software Solutions e.U.** dans la demande de Windows. L’installation concerne tous les utilisateurs du PC. Seul l’installateur demande les droits administrateur.
+4. Xeeron vérifie ensuite si la sortie Xbox est disponible. Si un redémarrage est nécessaire, enregistrez votre travail et redémarrez le PC vous-même. Si le pilote reste inaccessible, consultez **Applications installées** puis **Vérifier à nouveau**.
+
+Windows gère les pilotes USB, Bluetooth et XInput. Le centre indique si Windows détecte un adaptateur Bluetooth et affiche les entrées de manettes USB HID et XInput. Une manette peut apparaître dans les deux compteurs. **Windows Update** ouvre les mises à jour facultatives du PC. **Réglages Bluetooth** permet d’associer une manette.
+
 ## Utiliser une manette PlayStation comme manette Xbox
 
-La conversion en manette Xbox 360 utilise le pilote Windows [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases). Ce projet est archivé. Le pilote reste un prérequis distinct et Xeeron ne l’installe pas. Fermez DS4Windows et évitez une seconde conversion par Steam Input.
-
-**Pour Rayman Legends sur Ubisoft Connect**, ouvrez le jeu dans Xeeron, choisissez **Jouer** puis votre DualShock 4. Dans **Compatibilité Xbox 360**, laissez **Automatique** et vérifiez que le sous-titre indique **Sortie Xbox virtuelle**. Xeeron prépare la manette avant de lancer le jeu. Si le pilote manque, le bouton **Site officiel de ViGEmBus** ouvre la page de téléchargement. Après l’installation du pilote, relancez Xeeron et le jeu.
+**Pour Rayman Legends sur Ubisoft Connect**, ouvrez le jeu dans Xeeron, choisissez **Jouer** puis votre DualShock 4. Dans **Compatibilité Xbox 360**, laissez **Automatique**. Si ViGEmBus manque, ouvrez le **Centre des pilotes** directement depuis cet écran. Après l’installation, choisissez **Terminé** et vérifiez que le sous-titre indique **Sortie Xbox virtuelle** avant de lancer le jeu. Fermez DS4Windows et évitez une seconde conversion par Steam Input.
 
 En automatique, les DualShock 4 et DualSense passent en Xbox 360 sur les jeux PC hors Steam lorsque le pilote est disponible et que DS4Windows est fermé. Les jeux Steam, les émulateurs et les autres manettes conservent leurs réglages. **Entrée directe** laisse le jeu ou DS4Windows gérer la manette. **Xbox virtuelle** force la conversion pour ce jeu. Un choix explicite dans **Commandes** a priorité sur le réglage automatique.
 

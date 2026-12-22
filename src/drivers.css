@@ -1,0 +1,251 @@
+.driver-entry {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 1rem;
+  padding: 1.04rem 1.3rem;
+  margin: 0 0 1.15rem;
+  border-radius: 1.3rem;
+  color: #f8fdff;
+  border: 1px solid #baefff2e;
+  box-shadow: inset 0 1px #fff1;
+  background:
+    radial-gradient(ellipse at 2% 20%, #2c7d8b63, transparent 58%),
+    linear-gradient(112deg, #123442db, #142034ed);
+}
+.driver-entry:is(:hover, :focus) {
+  border-color: var(--accent);
+  background-color: #214253;
+}
+.driver-emblem,
+.driver-go,
+.driver-items b,
+.driver-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.driver-emblem {
+  padding: 0.72rem;
+  border-radius: 1rem;
+  background: #c4faff16;
+  color: var(--accent);
+}
+.driver-entry strong {
+  display: block;
+  font-size: 1.18rem;
+  letter-spacing: -0.03em;
+}
+.driver-entry small,
+.driver-items small {
+  display: block;
+  color: #cadce7;
+  font-size: 0.86rem;
+  margin-top: 0.18rem;
+}
+.driver-go {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 620;
+}
+.driver-center.modal-shade > .modal-panel {
+  width: min(48rem, 96vw);
+  padding: clamp(1.05rem, 3vh, 1.9rem);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+.driver-center .panel-heading {
+  margin-bottom: 0.85rem;
+}
+.driver-center .panel-heading h2 {
+  margin: 0;
+  letter-spacing: -0.045em;
+}
+.driver-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.45rem;
+  margin: -0.35rem;
+}
+.driver-feature {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.65rem;
+  overflow: hidden;
+  padding: 1.4rem 1.6rem;
+  border-radius: 1.25rem;
+  border: 1px solid #b0faff36;
+  background:
+    radial-gradient(circle at 13% 60%, #2689998c, transparent 60%), linear-gradient(125deg, #142c40, #141d33);
+}
+.driver-feature[data-state="ready"] {
+  background: radial-gradient(circle at 12%, #207961, transparent 72%), #0c2932;
+}
+.driver-feature small {
+  font-size: 0.77rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #b9f4ed;
+}
+.driver-feature h3 {
+  font-size: 1.65rem;
+  letter-spacing: -0.04em;
+  margin: 0.3rem 0;
+}
+.driver-feature p,
+.driver-confirm p,
+.driver-note,
+.driver-error {
+  color: #dae8f3;
+  line-height: 1.45;
+  font-size: 0.96rem;
+  margin: 0.5rem 0;
+}
+.driver-feature p {
+  margin: 0;
+}
+.driver-feature progress {
+  margin-top: 0.7rem;
+  max-width: 100%;
+  height: 0.5rem;
+  accent-color: var(--accent);
+}
+.driver-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: 5.7rem;
+  height: 5.7rem;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid #98ffed54;
+  background: linear-gradient(135deg, #a4fff62b, #12243a44);
+  box-shadow:
+    0 0 0 0.58rem #baffff09,
+    0 0 0 1.32rem #baffff06,
+    0 0 0 2.45rem #baffff04;
+}
+.driver-orbit::after {
+  content: "";
+  position: absolute;
+  inset: -0.57rem;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  transform: rotate(35deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduced"], [data-effects="off"]) .driver-orbit::after {
+    animation: driver-spin 9s linear infinite;
+  }
+}
+@keyframes driver-spin {
+  to {
+    transform: rotate(395deg);
+  }
+}
+.driver-items > div {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.85rem 0.55rem;
+  border-bottom: 1px solid #e1f4ff20;
+}
+.driver-items > div > svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+  color: #bcd8e9;
+}
+.driver-items > div > span {
+  font-weight: 620;
+}
+.driver-items small {
+  font-weight: 430;
+}
+.driver-items b {
+  margin-left: auto;
+  font-size: 0.92rem;
+  font-weight: 580;
+  text-align: right;
+  color: var(--accent);
+}
+.driver-confirm {
+  margin-top: 1.3rem;
+}
+.driver-error {
+  color: #ffd2b8;
+  background: #532e2d88;
+  padding: 0.85rem;
+  border-radius: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.driver-actions,
+.driver-links {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.driver-actions {
+  margin: 1.15rem 0 0.45rem;
+}
+.driver-actions .btn {
+  justify-content: center;
+  white-space: normal;
+  flex: auto;
+  min-width: 0;
+}
+.driver-links {
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+.driver-links button {
+  color: #dbeaf3;
+  font-weight: 550;
+  font-size: 0.9rem;
+  padding: 0.65rem 0.5rem;
+  border-radius: 0.75rem;
+}
+.driver-links button:is(:hover, :focus) {
+  color: white;
+  background: #325467;
+}
+html[data-contrast="true"] :is(.driver-entry, .driver-feature, .driver-error) {
+  color: white;
+  background: black;
+  border: 1px solid white;
+}
+@media (max-height: 700px) {
+  .driver-items > div {
+    padding: 0.55rem;
+  }
+  .driver-feature {
+    padding: 1rem 1.4rem;
+  }
+  .driver-links {
+    margin-top: 0.5rem;
+  }
+}
+@media (max-width: 850px) {
+  .driver-entry {
+    flex-wrap: wrap;
+  }
+  .driver-orbit,
+  .driver-entry .driver-emblem {
+    display: none;
+  }
+  .driver-feature {
+    padding: 1rem;
+  }
+  .driver-items > div {
+    flex-wrap: wrap;
+  }
+}

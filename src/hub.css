@@ -234,6 +234,13 @@
 .input-legend > div { display:grid; grid-template-columns:1fr 1.2fr 1fr; align-items:center; gap:1rem; padding:.85rem; border-bottom:1px solid var(--line); }
 .input-legend span { color:var(--accent); }
 .input-legend kbd { justify-self:end; background:#e2eeff16; border-radius:.45rem; padding:.35rem .7rem; font:inherit; }
+@media (max-height:810px) {
+  .input-guide .modal-panel { max-height:94dvh; padding:1rem 1.4rem; }
+  .input-guide .panel-heading { margin-bottom:.55rem; }
+  .input-guide .panel-heading h2 { margin:0; }
+  .input-legend > div { padding:clamp(.26rem, calc(2.5dvh - .7rem), .7rem) .6rem; }
+  .input-legend kbd { padding:.22rem .6rem; }
+}
 @media (max-width:1100px) {
   .interface-studio .settings-tabs button { font-size:.97rem; padding-left:.65rem; }
   .settings-panel .controller-workspace { gap:.8rem; }

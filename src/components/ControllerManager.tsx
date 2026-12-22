@@ -1,3 +1,5 @@
+import { DriverCenter, DriverEntry } from "./DriverCenter";
+import { isTauri } from "../api";
 import { StudioArt } from "./StudioArt";
 import { Modal } from "./Modal";
 import { IconChip, IconGamepad, IconGrid, IconInfo, IconUsers } from "../icons";
@@ -47,6 +49,7 @@ const actionNames: Record<string, string> = {
   right: "Droite",
 };
 export function ControllerManager({ ctx }: { ctx: AppCtx }) {
+  const [drivers, showDrivers] = useState(false);
   const state = useControllers();
   const {devices} = useNativeDevices();
   const [testing, setTesting] = useState<Controller | null>(null),
@@ -181,6 +184,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
   return (
     <ControllerEditor value={c?.index}>
     <div className="controller-manager" data-controller-editor={c?.index}>
+      {drivers && <DriverCenter playing={ctx.running.size>0} onClose={()=>showDrivers(false)}/>}
       {testing && <ControllerTester device={testing} onClose={closeTest} />}
       {state.host === null && state.pads.length > 0 && (
         <p role="status">
@@ -519,6 +523,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
               )}
               {section === 3 && (
                 <>
+                  {isTauri && <DriverEntry onClick={()=>showDrivers(true)}/>}
                   <h3>Vibrations</h3>
                   {(live.rumble || c.ledRumble || motorSource(c) !== undefined) ? (
                     <>
@@ -598,6 +603,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
           </div>
         </div>
       )}
+      {!c && isTauri && <DriverEntry onClick={()=>showDrivers(true)}/>}
       {!c && <div className="pair-details"><NativeControllerPower /><ControllerLed /></div>}
     </div>
     </ControllerEditor>

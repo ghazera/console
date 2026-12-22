@@ -1,3 +1,4 @@
+import { SoundPreview } from "./SoundPreview";
 import {DreamOptions} from "./DreamOptions";
 import { Customize } from "../pages/Customize";
 import { DesktopDisplay } from "./DesktopSettings";
@@ -121,6 +122,7 @@ export function InterfaceSettings({
               onChange={(v) => ctx.saveSettings(ctx.settings.rawg_api_key, v)}
             />
             {range("Volume des sons", "volume", 0, 100, 5, " %")}
+            <SoundPreview audible={ctx.settings.sound_enabled && p.volume > 0} />
             <AudioOutputSettings />
           </>
         )}

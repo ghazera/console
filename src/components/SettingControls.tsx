@@ -1,3 +1,4 @@
+import { sfx } from "../sfx";
 import { flushSync } from "react-dom";
 import { useState, type ReactNode } from "react";
 import { Modal } from "./Modal";
@@ -85,6 +86,7 @@ export function SettingChoice<T extends Value>({
             {options.map((o) => (
               <button
                 className="choice-card"
+                data-sound={o.value === false ? "toggleOff" : "toggle"}
                 key={String(o.value)}
                 data-nav-initial={o.value === value || undefined}
                 aria-pressed={draft === o.value}
@@ -108,6 +110,7 @@ export function SettingChoice<T extends Value>({
             <button
               className="btn"
               disabled={busy}
+              data-sound="back"
               onClick={() => setOpen(false)}
             >
               Annuler
@@ -158,8 +161,11 @@ export function SettingRange({
   const [open, setOpen] = useState(false),
     [draft, setDraft] = useState(value),
     [busy, setBusy] = useState(false);
-  const change = (v: number) =>
-    setDraft(Math.max(min, Math.min(max, Math.round(v * 1000) / 1000)));
+  const change = (v: number) => {
+    const next = Math.max(min, Math.min(max, Math.round(v * 1000) / 1000));
+    if (next !== draft && max > min) sfx.adjust((next - min) / (max - min));
+    setDraft(next);
+  };
   const format = (v: number) => `${v}${unit}`;
   return (
     <>
@@ -198,6 +204,7 @@ export function SettingRange({
           <div className="range-controls">
             <button
               className="btn"
+              data-sound="silent"
               data-nav-id="range-less"
               data-right={draft < max ? "range-more" : "range-value"}
               data-up="range-value"
@@ -222,6 +229,7 @@ export function SettingRange({
             />
             <button
               className="btn"
+              data-sound="silent"
               data-nav-id="range-more"
               data-left={draft > min ? "range-less" : "range-value"}
               data-up="range-value"
@@ -240,6 +248,7 @@ export function SettingRange({
             <button
               className="btn"
               disabled={busy}
+              data-sound="back"
               onClick={() => setOpen(false)}
             >
               Annuler

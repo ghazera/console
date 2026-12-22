@@ -166,7 +166,7 @@ export function Add({ ctx, steamImport }: { ctx: AppCtx; steamImport?: boolean }
         </div>
       </> : <>
         <div className="import-title">
-          <button className="icon-btn" aria-label="Retour aux sources" onClick={back}><IconBack/></button>
+          <button className="icon-btn" data-sound="back" aria-label="Retour aux sources" onClick={back}><IconBack/></button>
           <h1>{source === "steam" ? "Jeux Steam installés" : "Jeux détectés"}</h1>
           {source === "folder" && <span title={folder}>{folder}</span>}
           {source === "steam" && <button className="btn" onClick={() => scan("steam", "", true)}>

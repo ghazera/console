@@ -266,7 +266,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
       ) : (
         <div className="empty">
           <h1>Ce jeu n’est plus dans votre bibliothèque.</h1>
-          <button className="btn" onClick={ctx.backFromDetail}>
+          <button className="btn" data-sound="back" onClick={ctx.backFromDetail}>
             Retour
           </button>
         </div>

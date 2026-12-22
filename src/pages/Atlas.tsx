@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AppCtx, ExtraPage } from "../ctx";
 import type { Game } from "../types";
 import { FocusScope } from "../navigation/FocusScope";
@@ -40,6 +40,35 @@ export default function Atlas({
   restricted: boolean;
 }) {
   const page = ctx.page as ExtraPage;
+  const grid = useRef<HTMLDivElement>(null);
+  const belowProfile = useRef<string | undefined>(undefined);
+
+  function verticalPortal(direction: "up" | "down") {
+    const active = document.activeElement;
+    if (!grid.current || !(active instanceof HTMLElement) || active.parentElement !== grid.current)
+      return false;
+    // Use layout coordinates, unaffected by focus transforms or scroll. Mon profil
+    // spans two columns on large displays and one on narrow displays.
+    const cells = Array.from(grid.current.querySelectorAll<HTMLElement>(".portal"));
+    const adjacent = direction === "up"
+      ? cells.findLast(cell => cell.offsetTop < active.offsetTop)
+      : cells.find(cell => cell.offsetTop > active.offsetTop);
+    if (!adjacent) {
+      // Only leave the grid upwards from its first row.
+      if (direction === "up") active.closest(".atlas")?.scrollTo({top:0, behavior:"instant"});
+      return direction === "down";
+    }
+    const row = cells.filter(cell => cell.offsetTop === adjacent.offsetTop);
+    const aligned = row.filter(cell => cell.offsetLeft < active.offsetLeft + active.offsetWidth
+      && cell.offsetLeft + cell.offsetWidth > active.offsetLeft);
+    const remembered = active === cells[0]
+      ? aligned.find(cell => cell.dataset.navId === belowProfile.current)
+      : undefined;
+    const next = remembered ?? aligned[0] ?? row[row.length - 1];
+    if (next === cells[0]) belowProfile.current = active.dataset.navId;
+    next.focus({preventScroll:true});
+    return true;
+  }
   const queryKey = "xeeron.query." + ctx.currentProfile?.id;
   const [search, write] = useState(
     () => sessionStorage.getItem(queryKey) ?? "",
@@ -84,6 +113,7 @@ export default function Atlas({
       scroll
       className="atlas console-screen"
       onAction={(a) => {
+        if (page === "explore" && (a === "up" || a === "down") && verticalPortal(a)) return true;
         if (a === "back") {
           if (
             page === "collections" &&
@@ -100,7 +130,7 @@ export default function Atlas({
     >
       <div className="atlas-title">
         <h1>{pages[page]}</h1>
-        <button className="btn" onClick={back}>
+        <button className="btn" data-sound="back" onClick={back}>
           <IconBack />
           {page === "explore" ? "Accueil" : "Explorer"}
         </button>
@@ -149,7 +179,11 @@ export default function Atlas({
         </>
       )}
       {(page === "explore" || page === "search") && (
-        <div className="atlas-grid">
+        <div className="atlas-grid" ref={grid} onFocus={event => {
+          const first = event.currentTarget.querySelector<HTMLElement>(".portal");
+          if (page === "explore" && event.target.offsetTop === first?.offsetTop)
+            event.currentTarget.closest(".atlas")?.scrollTo({top:0, behavior:"instant"});
+        }}>
           {visible.map((key, i) => {
             const player = ctx.currentProfile;
             return (

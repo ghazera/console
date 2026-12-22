@@ -53,6 +53,12 @@ Aperçus avec des données de démonstration · [Succès](https://raw.githubuser
 
 ## Navigation et accessibilité
 
+Dans **Explorer**, remontez avec la croix directionnelle ou le stick gauche pour sélectionner **Mon profil** depuis l’une des tuiles juste en dessous. Un nouvel appui vers le haut permet de rejoindre la barre de navigation. Redescendez pour retrouver votre colonne.
+
+Dans **Réglages → Interface & son → Musique & audio → Écouter les sons**, validez une tuile pour écouter l’un des 15 sons. Les déplacements changent selon la zone. La hauteur varie légèrement à chaque pas et les sons s’adoucissent lors d’un défilement rapide.
+
+Pour ajuster les volumes, ouvrez **Réglages → Accessibilité → Sons individuels**. **Déplacement** couvre les six variantes de navigation. **Clic et confirmation** règle les touches et les validations. **Interrupteurs et curseurs** règle aussi les sons de réglage des valeurs. Un volume à zéro coupe la famille correspondante, y compris dans le panneau d’écoute.
+
 En bibliothèque, **L2/R2** ou **LT/RT** sautent deux rangées si les gâchettes sont libres. Le filtre **Multijoueur** utilise le nombre de manettes connectées avec un minimum de deux joueurs. Renseignez la capacité de chaque titre dans ses options.
 
 **Réglages → Accessibilité** regroupe le contraste, les filtres de couleur, la taille du texte, le cadre de sélection, les marges TV, la lecture vocale, les effets et le volume par action. Le mode à une main donne la validation à la gâchette gauche et le retour au bouton supérieur gauche. La confirmation prolongée demande 600 ms. La lecture vocale utilise les voix installées sur le système.

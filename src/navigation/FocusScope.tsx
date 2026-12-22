@@ -1,3 +1,4 @@
+import { focusSilently } from "../sfx";
 import { landCover } from "../glass";
 import { selector, targets } from "./focusTargets";
 import { useDeparture } from "../useDeparture";
@@ -153,12 +154,12 @@ export function FocusScope({
       // A shell between pages must not invent a navbar selection.
       // The incoming page owns initial focus; shell-only errors still get their action.
       const items = targets(root).filter(n => priority >= 0 || !n.closest("[data-global-nav]"));
-      (
+      focusSilently(
         items.find(n => n.hasAttribute("data-nav-resume")) ??
         items.find(
           (n) => !!memory.get(id) && focusKey(n) === memory.get(id),
         ) ?? initialTarget(items)
-      )?.focus({ preventScroll: true });
+      );
     };
     // Let the destination scope mount before recovering focus from a removed node.
     let restoreFrame = 0;
@@ -231,13 +232,13 @@ export function FocusScope({
             previous?.isConnected &&
             !previous.closest("[inert]")
           )
-            previous.focus({ preventScroll: true });
+            focusSilently(previous);
           else {
             const top = activeScope();
             if (top?.el.contains(document.activeElement)) return;
             if (top) {
               const nodes = targets(top.el);
-              initialTarget(nodes)?.focus({ preventScroll: true });
+              focusSilently(initialTarget(nodes));
             }
           }
         });

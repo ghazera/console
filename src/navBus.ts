@@ -50,7 +50,8 @@ export const navBus = {
     window.dispatchEvent(new Event("homeconsole:interaction"));
     if (idle.activity() || navBus._locked) return false;
     sfx.unlock();
-    if (a === "back") sfx.back();
+    if (a === "up" || a === "down" || a === "left" || a === "right") sfx.beginMove();
+    else if (a === "back") sfx.back();
     else if (a === "prev" || a === "next") sfx.tab();
     else if (a === "home" || a === "menu") sfx.open();
     (stack.at(-1)?.handler ?? fallback)(a);

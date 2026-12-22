@@ -516,7 +516,7 @@ export default function App() {
           ))}
         </TabNavigation>
         <div className="topbar-right">
-          <button className="explore-link" data-nav-id="explore" aria-current={page === "explore" ? "page" : undefined} onClick={()=>setPage("explore")}><IconGrid size={18}/>Explorer</button>
+          <button className="explore-link" data-sound="tab" data-nav-id="explore" aria-current={page === "explore" ? "page" : undefined} onClick={()=>setPage("explore")}><IconGrid size={18}/>Explorer</button>
           <MusicIndicator />
           <button
             className={`pads-indicator ${gamepads.length ? "on" : ""}`}

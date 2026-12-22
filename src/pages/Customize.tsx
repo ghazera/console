@@ -295,12 +295,12 @@ export function Accessibility() {
           label={
             [
               "Déplacement",
-              "Confirmation",
+              "Clic et confirmation",
               "Retour",
               "Onglet",
               "Ouverture",
               "Lancement",
-              "Interrupteur",
+              "Interrupteurs et curseurs",
               "Avertissement",
               "Accueil",
               "Mise en veille",

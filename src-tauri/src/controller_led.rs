@@ -64,7 +64,19 @@ fn next_sequence() -> u8 {
 }
 
 #[cfg(windows)]
+fn has_long_output(device: &hidapi::HidDevice) -> bool {
+    let mut descriptor = [0; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
+    device.get_report_descriptor(&mut descriptor)
+        .is_ok_and(|n| crate::led_report::ds4_has_long_output(&descriptor[..n]))
+}
+
+#[cfg(windows)]
 pub(crate) fn enhance_ds4(device: &hidapi::HidDevice) {
+    // Windows pads a short interrupt write to the descriptor's maximum
+    // length. Use a matching CRC at the end of the declared 0x15 report.
+    if has_long_output(device) {
+        let _ = device.write(&crate::led_report::ds4_long_stream_request());
+    }
     // Ask for calibration before reading enhanced wireless state. Some
     // revisions only enter enhanced mode after the Bluetooth feature.
     // SDL also switches to enhanced reports through a no-effect output.
@@ -93,9 +105,7 @@ impl SonyOutput {
         if ds4_bt && crate::sony_guide::power(path).is_none() {
             enhance_ds4(&device);
         }
-        let mut descriptor = [0; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
-        let long_report = ds4_bt && device.get_report_descriptor(&mut descriptor)
-            .is_ok_and(|n| crate::led_report::ds4_has_long_output(&descriptor[..n]));
+        let long_report = ds4_bt && has_long_output(&device);
         Ok(Self { device, product, bluetooth, long_report })
     }
 
@@ -107,16 +117,18 @@ impl SonyOutput {
         let packet = crate::led_report::rumble_report(
             self.product, self.bluetooth, strong, weak, next_sequence(),
         )?;
-        // A successful HidD_SetOutputReport does not prove that the motors
-        // moved. Compatibility mode sends the same standard 0x11 packet
-        // via interrupt (SDL HIDAPI), including the matching stop packet.
         let interrupt = alternate && self.bluetooth && matches!(self.product, 0x05c4 | 0x09cc);
-        let result = write(&self.device, &packet, self.bluetooth && !interrupt);
-        if result.is_err() && self.long_report {
+        if self.long_report {
+            // Keep the entire pulse (including stop) on the same transport.
+            // A successful 0x11 write can be silent on some Windows stacks.
             let long = crate::led_report::ds4_long_rumble(strong, weak);
-            return write(&self.device, &long, !interrupt);
+            return if interrupt {
+                write(&self.device, &long, false).or_else(|_| write(&self.device, &packet, true))
+            } else {
+                write(&self.device, &packet, true).or_else(|_| write(&self.device, &long, false))
+            };
         }
-        result
+        write(&self.device, &packet, self.bluetooth && !interrupt)
     }
 }
 
@@ -182,6 +194,7 @@ pub struct ControllerDevice {
     release: u16,
     transport: &'static str,
     power: Option<crate::models::GamepadPower>,
+    sticks: Option<bool>,
     led: bool,
     rumble: bool,
 }
@@ -213,6 +226,7 @@ fn enumerate_controllers() -> Result<Vec<ControllerDevice>, String> {
             product: d.product_id(),
             release: d.release_number(),
             power: crate::sony_guide::power(&d.path().to_string_lossy()),
+            sticks: crate::sony_guide::sticks(&d.path().to_string_lossy()),
             transport: match d.bus_type() {
                 _ if bluetooth(d) => "Bluetooth",
                 hidapi::BusType::Usb => "USB",
@@ -301,11 +315,12 @@ pub async fn set_controller_led(path: String, rgb: [u8; 3]) -> Result<(), String
                 }
                 return Ok(());
             }
-            let result = write(device, &crate::led_report::light_report(product, bt, rgb)?, bt);
-            if result.is_err() && output.long_report {
-                return write(device, &crate::led_report::ds4_long_light(rgb), true);
+            let standard = crate::led_report::light_report(product, bt, rgb)?;
+            if output.long_report {
+                return write(device, &crate::led_report::ds4_long_light(rgb), false)
+                    .or_else(|_| write(device, &standard, true));
             }
-            result
+            write(device, &standard, bt)
         })
         .await
         .map_err(|e| e.to_string())?;

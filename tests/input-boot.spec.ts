@@ -173,7 +173,7 @@ test("all settings, emulator fields, profile creation and cancellation are usabl
 }) => {
   test.setTimeout(60000);
   await enter(page);
-  await page.keyboard.press("q");
+  for (let i=0; i<3; i++) await page.keyboard.press("q"); // Profil, Explorer, Réglages
   for (const section of [
     "Votre espace",
     "Interface & son",
@@ -260,7 +260,7 @@ test("boot completes without skipping, replay follows sound settings, and suspen
   expect(
     (await page.evaluate(() => (window as any).audioStarts)) - afterIntro,
   ).toBe(0);
-  await page.keyboard.press("q");
+  for (let i=0; i<3; i++) await page.keyboard.press("q"); // Profil, Explorer, Réglages
   await tabTo(page, "Interface & son");
   await page.keyboard.press("Enter");
   await tabTo(page, /Revoir l’introduction/);

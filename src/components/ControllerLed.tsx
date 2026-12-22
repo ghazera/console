@@ -35,6 +35,7 @@ export function ControllerLed({ controller }: { controller?: Controller }) {
             ...available.map((d) => ({
               value: d.path,
               label: `${d.name} · ${d.transport} ${devices.indexOf(d) + 1}`,
+              visual: d.power?.percent != null ? <span>{d.power.percent} %</span> : undefined,
             })),
           ]}
           onChange={(path) => {

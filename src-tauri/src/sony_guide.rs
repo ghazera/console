@@ -12,13 +12,23 @@ use std::{
 use crate::models::GamepadPower;
 use std::sync::{LazyLock, Mutex};
 
-static POWER: LazyLock<Mutex<HashMap<String, (Instant, GamepadPower)>>> =
-    LazyLock::new(Default::default);
+#[derive(Default)]
+struct Sample {
+    power: Option<(Instant, GamepadPower)>,
+    sticks: Option<(Instant, bool)>,
+}
+static READINGS: LazyLock<Mutex<HashMap<String, Sample>>> = LazyLock::new(Default::default);
 
 pub fn power(path: &str) -> Option<GamepadPower> {
-    let cache = POWER.lock().ok()?;
-    let (at, level) = cache.get(path)?;
+    let cache = READINGS.lock().ok()?;
+    let (at, level) = cache.get(path)?.power.as_ref()?;
     (at.elapsed() < Duration::from_secs(8)).then(|| level.clone())
+}
+
+pub fn sticks(path: &str) -> Option<bool> {
+    let cache = READINGS.lock().ok()?;
+    let (at, pressed) = cache.get(path)?.sticks?;
+    (at.elapsed() < Duration::from_millis(300)).then_some(pressed)
 }
 
 // One reader across the console and game sessions. Only cache fresh samples.
@@ -26,9 +36,9 @@ pub fn listen() -> Arc<AtomicBool> {
     let signal = Arc::new(AtomicBool::new(false));
     let session = Arc::downgrade(&signal);
     std::thread::spawn(move || {
-        let mut pads: HashMap<CString, (u16, hidapi::HidDevice, ButtonEdge)> = HashMap::new();
+        let mut pads: HashMap<CString, (u16, bool, hidapi::HidDevice, ButtonEdge)> = HashMap::new();
         let mut scan = Instant::now();
-        let mut packet = [0; 128];
+        let mut packet = [0; 547];
         while session.strong_count() > 0 {
             if Instant::now() >= scan {
                 if let Ok(api) = hidapi::HidApi::new() {
@@ -46,20 +56,31 @@ pub fn listen() -> Arc<AtomicBool> {
                             }
                             pads.insert(
                                 info.path().to_owned(),
-                                (info.product_id(), device, ButtonEdge::default()),
+                                (
+                                    info.product_id(),
+                                    crate::controller_led::bluetooth(info),
+                                    device,
+                                    ButtonEdge::default(),
+                                ),
                             );
                         }
                     }
                 }
                 scan = Instant::now() + Duration::from_secs(3);
             }
-            pads.retain(|path, (product, device, edge)| {
+            pads.retain(|path, (product, bt, device, edge)| {
                 let mut sample = None;
+                let mut sticks = None;
                 for _ in 0..64 {
                     match device.read_timeout(&mut packet, 0) {
                         Ok(0) => break,
                         Ok(n) => {
-                            if let Some(level) = crate::guide::ds4_power(*product, &packet[..n]) {
+                            if let Some(held) = crate::guide::pairing_held(*product, &packet[..n]) {
+                                sticks = Some(held);
+                            }
+                            if let Some(level) =
+                                crate::guide::sony_power(*product, &packet[..n], *bt)
+                            {
                                 sample = Some(level);
                             }
                             if sony_guide(*product, &packet[..n])
@@ -70,17 +91,26 @@ pub fn listen() -> Arc<AtomicBool> {
                             }
                         }
                         Err(_) => {
-                            if let Ok(mut cache) = POWER.lock() {
+                            if let Ok(mut cache) = READINGS.lock() {
                                 cache.remove(path.to_string_lossy().as_ref());
                             }
                             return false;
                         }
                     }
                 }
-                if let Some(level) = sample
-                    && let Ok(mut cache) = POWER.lock()
+                if (sticks.is_some() || sample.is_some())
+                    && let Ok(mut cache) = READINGS.lock()
                 {
-                    cache.insert(path.to_string_lossy().into_owned(), (Instant::now(), level));
+                    let state = cache
+                        .entry(path.to_string_lossy().into_owned())
+                        .or_default();
+                    let now = Instant::now();
+                    if let Some(value) = sample {
+                        state.power = Some((now, value));
+                    }
+                    if let Some(value) = sticks {
+                        state.sticks = Some((now, value));
+                    }
                 }
                 true
             });

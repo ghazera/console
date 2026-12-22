@@ -375,3 +375,93 @@ test("DualShock Bluetooth et 8BitDo USB native sans doublon", async ({page}) => 
   await page.getByRole('button',{name:'Tester les vibrations',exact:true}).click();
   await expect.poll(() => page.evaluate(() => (window as any).pulse)).toMatchObject({alternate:true,path:"hid0"});
 });
+
+test("J2 garde sa DualShock après association par les sticks, y compris les moteurs et la batterie", async ({page}) => {
+  await startPair(page, [id,id], 2);
+  const button = (name:string | RegExp) => page.getByRole("button",{name,exact:typeof name==="string"});
+  await button("Réglages").click();
+  await button("Manettes & navigation").click();
+  await page.locator('[data-nav-id="controller-1"]').click();
+  await expect(page.locator(".sony-pair-help")).toBeVisible();
+  await page.evaluate(() => {
+    const w=window as any;
+    w.devices[0].power={state:"discharging",percent:35};
+    w.devices[1].power={state:"discharging",percent:85};
+    // Deliberately reverse the HID list relative to the browser's inputs.
+    w.devices[0].sticks=true;
+    w.devices[1].sticks=true;
+    w.pads[1].buttons[10].pressed=w.pads[1].buttons[11].pressed=true;
+  });
+  const scans = await page.evaluate(() => (window as any).scans);
+  await expect.poll(() => page.evaluate(() => (window as any).scans)).toBeGreaterThan(scans);
+  expect(await page.evaluate(() => (window as any).writes)).toEqual([]);
+  await page.evaluate(() => { (window as any).devices[1].sticks=false; });
+  await expect(button(/Connexion matérielle/)).toContainText("Bluetooth 1");
+  await page.evaluate(() => {
+    const w=window as any;
+    w.pads[1].buttons[10].pressed=w.pads[1].buttons[11].pressed=false;
+    w.devices[0].sticks=false;
+    w.devices.reverse();
+    window.dispatchEvent(new Event('focus'));
+  });
+  const header = page.locator(".topbar .pad-status > span");
+  await expect(header.nth(0)).toContainText("85%");
+  await expect(header.nth(1)).toContainText("35%");
+  await expect(header.nth(0)).toHaveAttribute("data-host","true");
+  await button(/Couleur du joueur/).click();
+  await button("Rouge").click();
+  await button("Appliquer").click();
+  await expect.poll(() => page.evaluate(() => (window as any).writes.at(-1))).toEqual({path:"hid0",rgb:[255,48,64]});
+  await button("Matériel").click();
+  await button("Tester les vibrations").click();
+  await expect.poll(() => page.evaluate(() => (window as any).pulse)).toMatchObject({path:"hid0",duration:200,strong:77,weak:77});
+  await expect(page.locator(".controller-showcase")).toContainText("35 %");
+});
+
+test("une deuxième DualShock branchée plus tard conserve le chemin de J1", async ({page}) => {
+  await setup(page,[id],1);
+  await expect.poll(()=>page.evaluate(()=>(window as any).writes.length)).toBe(1);
+  await page.evaluate(() => {
+    const w=window as any;
+    w.devices.unshift({...w.devices[0],path:"hid1"});
+    w.pads.push({...w.pads[0],index:1});
+  });
+  await expect.poll(()=>page.evaluate(()=>(window as any).writes.map((v:any)=>v.path))).toEqual(["hid0","hid1"]);
+});
+
+test("couleur du joueur reste lisible au survol et au focus dans les thèmes Liquid Glass", async ({page}) => {
+  await setup(page,[id],1);
+  await page.getByRole("dialog",{name:"Choisir un profil"}).getByRole("button",{name:/Joueur/}).click();
+  await page.getByRole("button",{name:"Réglages",exact:true}).click();
+  await page.getByRole("button",{name:"Manettes & navigation",exact:true}).click();
+  const color=page.getByRole("button",{name:/Couleur du joueur/});
+  await color.hover();
+  await expect(color.locator("small")).toHaveCSS("color","rgb(225, 237, 246)");
+  await expect(color.locator("b")).toHaveCSS("color","rgb(255, 255, 255)");
+  await page.mouse.move(0,0);
+  await color.focus();
+  await page.evaluate(()=>{document.documentElement.dataset.glass="ultra";document.documentElement.dataset.theme="ocean";});
+  await expect(color.locator("strong")).toHaveCSS("color","rgb(255, 255, 255)");
+  await expect(color.locator("small")).toHaveCSS("color","rgb(225, 237, 246)");
+  await expect(color).toHaveCSS("background-image",/rgb\(34, 57, 74\)/);
+});
+
+test("le menu rapide associe les batteries des deux DualShock sans ouvrir les réglages", async ({page}) => {
+  await startPair(page, [id,id], 2);
+  await page.evaluate(() => {
+    const w=window as any;
+    w.devices[0].power={state:"discharging",percent:75};
+    w.devices[1].power={state:"discharging",percent:25};
+    window.dispatchEvent(new Event('focus'));
+  });
+  await page.keyboard.press("F1");
+  await expect(page.locator(".quick-unpaired")).toContainText("25%");
+  await page.evaluate(() => {
+    const w=window as any;
+    w.devices[1].sticks=true;
+    w.pads[1].buttons[10].pressed=w.pads[1].buttons[11].pressed=true;
+  });
+  await expect(page.locator(".quick-pad").nth(1)).toContainText("25%");
+  await expect(page.locator(".quick-pad").first()).toContainText("75%");
+  await expect(page.locator(".quick-unpaired")).toHaveCount(0);
+});

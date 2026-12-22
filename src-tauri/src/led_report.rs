@@ -143,6 +143,13 @@ pub fn ds4_has_long_output(descriptor: &[u8]) -> bool {
     bits == 333 * 8
 }
 
+pub fn ds4_long_stream_request() -> Vec<u8> {
+    let mut packet = vec![0; 334];
+    packet[..3].copy_from_slice(&[0x15, 0xc0, 0xa0]);
+    seal_bluetooth(&mut packet);
+    packet
+}
+
 pub fn ds4_long_rumble(strong: u8, weak: u8) -> Vec<u8> {
     let mut report = vec![0; 334];
     report[..5].copy_from_slice(&[0x15, 0xc0, 0xa0, 0x01, 0]);

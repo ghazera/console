@@ -139,6 +139,11 @@ fn ds4_uses_long_bluetooth_rumble_only_for_the_declared_output() {
     descriptor[1] = 0x11;
     assert!(!led_report::ds4_has_long_output(&descriptor));
     assert!(!led_report::ds4_has_long_output(&descriptor[..5]));
+    let stream = led_report::ds4_long_stream_request();
+    assert_eq!(stream.len(), 334);
+    assert_eq!(&stream[..3], &[0x15, 0xc0, 0xa0]);
+    assert!(stream[3..330].iter().all(|v| *v == 0));
+    assert_eq!(u32::from_le_bytes(stream[330..].try_into().unwrap()), 0xeea21a5);
     let motor = led_report::ds4_long_rumble(128, 64);
     assert_eq!(motor.len(), 334);
     assert_eq!(&motor[..8], &[0x15, 0xc0, 0xa0, 1, 0, 0, 64, 128]);

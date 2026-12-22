@@ -48,7 +48,8 @@ export function NativeControllerPower({
   // Only fold a HID sample into a Windows card when both identities
   // are unique. Otherwise keep the manually associated player's reading.
   const powers = new Map<number, NativeGamepad["power"]>();
-  let selectedPower = devices.find(d => d.path === controller?.nativePath)?.power;
+  const selected = devices.find(d => d.path === controller?.nativePath);
+  let selectedPower = selected?.power;
   for (const device of devices) {
     if (!device.power) continue;
     const matches = (p: {vendor?: number|null; product?: number|null}) =>
@@ -127,7 +128,7 @@ export function NativeControllerPower({
         </section>
       )}
       <h3>Batterie des manettes</h3>
-      {selectedPower && <p>Batterie de J{controller?.player} · Bluetooth · {selectedPower.state === "charged" ? 100 : selectedPower.percent} %</p>}
+      {selectedPower && <p>Batterie de J{controller?.player} · {selected?.transport} · {selectedPower.state === "charged" ? 100 : selectedPower.percent} %</p>}
       {!isTauri ? (
         <p>
           Le navigateur ne fournit pas la batterie des manettes. Ouvrez

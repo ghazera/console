@@ -63,6 +63,9 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
     state.pads.find((p) => p.index === selected && p.connected) ??
     state.pads.find((p) => p.connected && p.index===state.host) ??
     state.pads.find((p) => p.connected);
+  const physical = devices.find(d => d.path === c?.nativePath);
+  const unpairedSony = devices.filter(d => d.vendor === 0x054c && d.led &&
+    !state.pads.some(p => p.connected && p.nativePath === d.path));
   const wirelessDS4 = devices.some(d => d.path === c?.ledPath && d.transport === "Bluetooth"
     && d.vendor === 0x054c && [0x05c4, 0x09cc].includes(d.product));
   const usbOnly = devices.filter(d => d.transport === "USB" && (d.vendor === 0x2dc8 || is8BitDo(d.name)))
@@ -198,6 +201,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
             ["Se déplacer", "Croix ou stick gauche", "Flèches · Tab"],
             ["Confirmer", "A / Croix", "Entrée"],
             ["Retour", "B / Rond", "Échap"],
+            ["Associer une manette Sony", "Maintenir L3 + R3", "Connexion matérielle"],
             ["Changer d’onglet", "LB / L1 · RB / R1", "Q / E"],
             ["Explorer / Mon profil", "LT / L2 · RT / R2", "H → Menu rapide"],
             ["Saut dans la bibliothèque", "LT / L2 · RT / R2", "—"],
@@ -302,6 +306,13 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                 />
               </Suspense>
             )}
+            {physical?.led && <small className="shared-pad">
+              {physical.transport} · {physical.power?.state === "charged" ? "100 %" : physical.power?.percent != null
+                ? physical.power.percent+" %" + (physical.power.state === "charging" ? " · En charge" : "")
+                : physical.sticks == null ? "Aucun signal HID récent" : "Niveau de batterie indisponible"}
+            </small>}
+            {!c.nativePath && c.association !== "off" && unpairedSony.length > 0 && !is8BitDo(c.name) &&
+              <p className="sony-pair-help">Maintenez <strong>L3 + R3</strong> sur la manette à associer pour activer la barre lumineuse, la batterie et les vibrations.</p>}
             {state.host!==c.index && <small className="shared-pad">J{c.player} peut régler sa manette ici avec l’hôte.</small>}
             {inspected !== undefined && <output>{buttonNames[inspected] ?? "Bouton"} · #{inspected}</output>}
             <div className="controller-list">
@@ -375,7 +386,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                     note={c.ledPath ? "J"+c.player+" · Couleur de la barre lumineuse et du profil" :
                       is8BitDo(c.name) ? "Couleur Xeeron uniquement. La LED 8BitDo dépend du modèle et du mode de connexion." :
                       c.nativePath ? "Couleur Xeeron uniquement. Éclairage matériel indisponible." :
-                      "Pour une barre lumineuse Sony, vérifiez la connexion matérielle ci-dessous."}
+                      "Barre lumineuse non associée · Vérifiez la connexion matérielle ci-dessous."}
                     onChange={(color)=>setControllerColor(c,color)} />
                   <ControllerLed controller={c} />
                   {c.ledPath && <button className="btn" onClick={()=>void setControllerColor(c,c.config.color)}>

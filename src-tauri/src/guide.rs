@@ -12,10 +12,74 @@ pub(crate) fn sony_guide(product: u16, packet: &[u8]) -> Option<bool> {
     Some(packet[offset] & 1 != 0)
 }
 
+/// L3 and R3 share the high bits of the second button byte. In simple
+/// Bluetooth mode even a DualSense uses the legacy button layout.
+pub fn pairing_held(product: u16, packet: &[u8]) -> Option<bool> {
+    let second = match (product, *packet.first()?, packet.len()) {
+        (0x05c4 | 0x09cc, 0x01, 10 | 64..) => 6,
+        (0x05c4 | 0x09cc, 0x11..=0x19, 78..) if packet[1] & 0x80 != 0 => 8,
+        (0x0ce6 | 0x0df2, 0x01, 10 | 78) => 6,
+        (0x0ce6 | 0x0df2, 0x01, 64) => 9,
+        (0x0ce6 | 0x0df2, 0x31, 78) => 10,
+        _ => return None,
+    };
+    Some(packet[second] & 0xc0 == 0xc0)
+}
+
+pub fn sony_power(
+    product: u16,
+    packet: &[u8],
+    bluetooth: bool,
+) -> Option<crate::models::GamepadPower> {
+    use crate::models::GamepadPower::*;
+    match (product, *packet.first()?, packet.len(), bluetooth) {
+        (0x05c4 | 0x09cc, 1, 64, false) => ds4_level(packet[30]),
+        (0x05c4 | 0x09cc, _, _, true) => ds4_power(product, packet),
+        (0x0ce6 | 0x0df2, 1, 64, false) | (0x0ce6 | 0x0df2, 0x31, 78.., true) => {
+            let status = packet[53 + usize::from(bluetooth)];
+            let percent = ((status & 15) * 10 + 5).min(100);
+            match status >> 4 {
+                0 => Some(Discharging(percent)),
+                1 => Some(Charging(percent)),
+                2 => Some(Charged),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn sticks_and_power_follow_the_transport_and_model() {
+    use crate::models::GamepadPower::*;
+    for (pid, id, n, buttons, level, bt) in [
+        (0x05c4, 1, 64, 6, 30, false),
+        (0x09cc, 0x11, 547, 8, 32, true),
+        (0x0ce6, 1, 64, 9, 53, false),
+        (0x0df2, 0x31, 78, 10, 54, true),
+    ] {
+        let mut data = vec![0; n];
+        data[0] = id;
+        data[1] = 0x80;
+        data[buttons] = 0x40;
+        assert_eq!(pairing_held(pid, &data), Some(false));
+        data[buttons] |= 0x80;
+        assert_eq!(pairing_held(pid, &data), Some(true));
+        data[level] = 0x16;
+        assert_eq!(sony_power(pid, &data, bt), Some(Charging(65)));
+        assert_eq!(sony_power(pid, &data[..9], bt), None);
+        assert_eq!(sony_power(pid, &data, !bt), None);
+    }
+    let mut simple = [0; 78];
+    simple[0] = 1;
+    simple[6] = 0xc0;
+    assert_eq!(pairing_held(0x09cc, &simple), Some(true));
+    assert_eq!(sony_power(0x09cc, &simple, true), None);
+}
+
 /// DualShock 4 enhanced Bluetooth report: two transport bytes, then
 /// the common state block. The short/padded 0x01 report has no charge data.
 pub fn ds4_power(product: u16, packet: &[u8]) -> Option<crate::models::GamepadPower> {
-    use crate::models::GamepadPower::*;
     if !matches!(product, 0x05c4 | 0x09cc)
         || packet.len() < 78
         || !matches!(packet[0], 0x11..=0x19)
@@ -23,7 +87,11 @@ pub fn ds4_power(product: u16, packet: &[u8]) -> Option<crate::models::GamepadPo
     {
         return None;
     }
-    let status = packet[32];
+    ds4_level(packet[32])
+}
+
+fn ds4_level(status: u8) -> Option<crate::models::GamepadPower> {
+    use crate::models::GamepadPower::*;
     let level = status & 15;
     match (status & 16 != 0, level) {
         (true, 11) => Some(Charged),

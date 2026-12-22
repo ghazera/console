@@ -157,3 +157,14 @@ html[data-contrast=true] .quick-modal .modal-panel{background:#050505;backdrop-f
 html[data-contrast=true] .quick-modal button{color:white;border-color:white;}
 html[data-contrast=true] .quick-modal button[aria-current]{color:var(--accent);}
 html[data-soft=true] .quick-modal .portal-object{filter:none;}
+.quick-modal .host-actions .quick-unpaired {
+  display: grid;
+  padding: .8rem 1rem;
+  gap: .5rem;
+  color: #eef6ff;
+  border: 1px solid #e6f4ff40;
+  border-radius: 1rem;
+  background: #051224a8;
+}
+.quick-unpaired > span {display:flex;justify-content:space-between;gap:1rem}
+.quick-unpaired small {line-height:1.45;color:#d4e5f5}

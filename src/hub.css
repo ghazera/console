@@ -156,13 +156,6 @@
   box-shadow:inset 0 1px #effaff0c;
   background:linear-gradient(100deg,#233849a8,#192c3bad);
 }
-.settings-panel :is(.controller-manager,.interface-studio) .setting-row:is(:hover,:focus) {
-  background:linear-gradient(110deg,#f3fff7,#d6f1ef);
-  color:#132934;
-  outline:none;
-  box-shadow:0 .4rem 1rem #040a1233;
-}
-.settings-panel :is(.controller-manager,.interface-studio) .setting-row:is(:hover,:focus) :is(b,small) { color:#145345; }
 .settings-panel :is(.controller-manager,.interface-studio) .setting-row b { overflow-wrap:anywhere; text-align:right; font-size:.94rem; }
 .settings-panel .setting-row .row-arrow { flex:none; }
 .studio-level { width:clamp(3rem,9vw,13rem); height:.4rem; border-radius:3rem; background:#8d9fa355; overflow:hidden; }
@@ -316,8 +309,6 @@ html:not([data-theme=original]) {
   & .settings-nav-item:focus, & .import-tools > button[aria-pressed=true] {
     background:color-mix(in srgb,var(--accent) 32%,white);
   }
-  & .settings-panel .setting-row:is(:hover,:focus) { background:linear-gradient(100deg,#ffffff,color-mix(in srgb,var(--accent) 45%,white)); color:#102130; }
-  & .settings-panel .setting-row:is(:hover,:focus) :is(b,small) { color:#1b3341; }
   & .choice-card[aria-pressed=true] { background:var(--accent-soft); }
 }
 

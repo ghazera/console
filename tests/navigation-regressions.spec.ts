@@ -6,7 +6,10 @@ async function start(page:Page){
 }
 for(const size of [{width:1920,height:1080},{width:1280,height:600}])test(`physical controller reaches audio, volumes and every settings section at ${size.width}x${size.height}`,async({page})=>{
   await page.setViewportSize(size);await start(page);
-  await tap(page,4); // LB from Home selects Settings, with focus in its content.
+  for (const id of ["me","explore","tab-settings"]) {
+    await tap(page,4);
+    await expect(page.locator(`[data-nav-id="${id}"]`)).toHaveAttribute("aria-current","page");
+  }
   await expect(page.getByRole('button',{name:'Votre espace',exact:true})).toBeFocused();
   await tap(page,13);await tap(page,0);
   await expect(page.getByRole('button',{name:'Interface & son',exact:true})).toBeFocused();
@@ -29,8 +32,12 @@ test('navbar keeps focus after pointer and controller activation, until Down ent
   await tab.getByRole('button',{name:'Réglages',exact:true}).click();
   await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
   await page.waitForTimeout(500);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
-  await tap(page,5);await expect(tab.getByRole('button',{name:'Accueil',exact:true})).toBeFocused();
-  await tap(page,4);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();
+  for (const id of ["explore","me","tab-home","tab-library","tab-add","tab-settings"]) {
+    await tap(page,5);
+    const item = page.locator(`.topbar [data-nav-id="${id}"]`);
+    await expect(item).toHaveAttribute("aria-current","page");
+    await expect(item).toBeFocused();
+  }
   await tap(page,14);await tap(page,0);await expect(tab.getByRole('button',{name:'Ajouter',exact:true})).toBeFocused();
   await expect(page.locator('.add-wrap')).toBeVisible();
   await tap(page,15);await tap(page,0);await expect(tab.getByRole('button',{name:'Réglages',exact:true})).toBeFocused();

@@ -144,6 +144,9 @@ export function PadStatus({
   const players = pads
     .filter((v) => v.connected)
     .sort((a, b) => a.player - b.player);
+  const unassigned = onHost && players.some(p => !p.nativePath && p.association !== "off")
+    ? hid.devices.filter(d => d.vendor === 0x054c && d.led && !players.some(p => p.nativePath === d.path))
+    : [];
   // Keep the host in the compact two-player display even when J3 or J4 takes over.
   const visible = full ? players : players.slice(0, 2);
   const primary = players.find((p) => p.index === host);
@@ -226,6 +229,17 @@ export function PadStatus({
           </span>
         );
       })}
+      {unassigned.length > 0 && (
+        <span className="quick-unpaired">
+          {unassigned.map(d => (
+            <span key={d.path}>
+              {d.name} · {d.transport}
+              <b>{d.power?.state === "charged" ? "100%" : d.power?.percent != null ? d.power.percent + "%" : "—"}</b>
+            </span>
+          ))}
+          <small>Maintenez L3 + R3 sur une seule manette pour l’associer à son joueur.</small>
+        </span>
+      )}
       {!full && players.length > 2 && "+" + (players.length - 2)}
     </span>
   );

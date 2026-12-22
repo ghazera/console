@@ -366,8 +366,10 @@ export default function App() {
         if (page === "detail") backFromDetail();
         else if (page !== "home") goHome();
       } else if (a === "prev" || a === "next") {
-        const order: Page[] = restricted ? ["home", "library", "explore", "me"]
-          : ["home", "library", "add", "explore", "me", "settings"];
+        const order: Page[] = [
+          ...SECTIONS.filter(s => !restricted || s.id === "home" || s.id === "library").map(s => s.id),
+          "explore", "me",
+        ];
         const i = Math.max(order.indexOf(page), 0);
         const destination = order[(i + (a === "next" ? 1 : -1) + order.length) % order.length];
         const inNavbar = !!document.activeElement?.closest("[data-global-nav]");

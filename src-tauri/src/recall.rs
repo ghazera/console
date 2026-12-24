@@ -396,16 +396,8 @@ pub mod desktop {
             }
             *menu = None;
         } else {
-            console
-                .show()
-                .and_then(|_| console.unminimize())
-                .and_then(|_| console.set_fullscreen(false))
-                .and_then(|_| console.unmaximize())
-                .and_then(|_| console.set_size(tauri::LogicalSize::new(740., 580.)))
-                .and_then(|_| console.center())
-                .map_err(|e| e.to_string())?;
-            activate(console.hwnd().map_err(|e| e.to_string())?.0)?;
-            console.as_ref().set_focus().map_err(|e| e.to_string())?;
+            // The console comes back full screen; the game menu is drawn over it.
+            show_console(&console)?;
             *menu = Some(active.into());
         }
         MENU_OPEN.store(menu.is_some(), Ordering::Relaxed);

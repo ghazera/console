@@ -138,7 +138,13 @@ function readInputs(): InputPad[] {
   const result: InputPad[] = [...web];
   for (const native of available) {
     const browser = matched.get(native);
-    if (!browser) {
+    if (browser && browser.mapping !== "standard" && engaged.has(native.source)) {
+      result[web.indexOf(browser)] = {
+        id: browser.id, index: browser.index, connected: true, mapping: "standard",
+        buttons: native.buttons, axes: native.axes,
+        vibrationActuator: browser.vibrationActuator,
+      };
+    } else if (!browser) {
       if (is8BitDo(native.id) || engaged.has(native.source)) {
         nativeSeats.add(native.source);
         result.push(native);

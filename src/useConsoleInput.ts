@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { gameOwnsController, sessionRecalled } from "./gameActions";
 import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { browserMotor, motorSource, playRumble } from "./rumble";
+import { sonyPlayer } from "./gameControllerRoutes";
 import { controllerTest } from "./controllerTest";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
@@ -105,7 +106,7 @@ export function useConsoleInput() {
         const pad = inputPads().find(p => p?.connected && p.index === device?.index && p.id === name);
         const intensity = device?.config.navigationHaptics ?? 0;
         const now = performance.now();
-        if (device?.config.vibration && intensity > 0 && (browserMotor(pad) || device.ledRumble || motorSource(device) !== undefined) && now - lastHaptic >= 90) {
+        if (device?.config.vibration && intensity > 0 && (browserMotor(pad) || (isTauri && sonyPlayer(device)) || motorSource(device) !== undefined) && now - lastHaptic >= 90) {
           lastHaptic = now;
           try {
             void playRumble(device,pad,{

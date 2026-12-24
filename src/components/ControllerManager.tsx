@@ -13,6 +13,7 @@ import { AvatarMark } from "./PlayerAvatar";
 import { avatarGradient } from "../avatars";
 import { inputPads } from "../inputPads";
 import { browserMotor, motorSource, playRumble } from "../rumble";
+import { sonyPlayer } from "../gameControllerRoutes";
 import { setControllerColor } from "../controllerColor";
 import { useNativeDevices } from "../nativeControllers";
 import { ControllerLed } from "./ControllerLed";
@@ -531,7 +532,7 @@ export function ControllerManager({ ctx }: { ctx: AppCtx }) {
                 <>
                   {isTauri && <DriverEntry onClick={()=>showDrivers(true)}/>}
                   <h3>Vibrations</h3>
-                  {(live.rumble || c.ledRumble || motorSource(c) !== undefined) ? (
+                  {(live.rumble || (isTauri && sonyPlayer(c)) || motorSource(c) !== undefined) ? (
                     <>
                       {(live.rumble || wirelessDS4) && c.ledRumble && (
                         <SettingChoice label="Sortie de vibration des menus" value={c.config.rumbleDriver}

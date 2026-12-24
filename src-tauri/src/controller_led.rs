@@ -356,10 +356,13 @@ pub async fn rumble_controller(
                 let mut output = SonyOutput::open(&path)?;
                 let alternate = alternate.unwrap_or(false);
                 // Short, low-amplitude menu pulses may not overcome motor inertia.
-                // Spin up briefly, then honour the requested level. Never energise
-                // a disabled channel. Game feedback bypasses this menu envelope.
-                let boost = |v: u8| if v == 0 { 0 } else { v.max(105) };
-                let attack = duration.min(32);
+                // Keep navigation ticks strong for their whole (brief) length, and
+                // only spin up longer pulses. Never energise a disabled channel.
+                // Game feedback bypasses this menu envelope.
+                let tick = duration <= 150;
+                let boost = |v: u8| if v == 0 { 0 } else { v.max(if tick { 140 } else { 105 }) };
+                let duration = if tick { duration.max(90) } else { duration };
+                let attack = if tick { duration } else { 32 };
                 let started = (|| -> Result<(), String> {
                     output.pulse(boost(strong), boost(weak), alternate)?;
                     std::thread::sleep(std::time::Duration::from_millis(attack));

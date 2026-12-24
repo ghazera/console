@@ -1,6 +1,7 @@
 import { inputPads, nativeSource, type InputPad } from "./inputPads";
 import { api, isTauri } from "./api";
-import type { Controller } from "./controllers";
+import { controllers, type Controller } from "./controllers";
+import { controllerModel, hardwareIds } from "./controllerIdentity";
 
 type Pulse = { duration: number; strongMagnitude: number; weakMagnitude: number };
 type Result = { status: string; output?: string };
@@ -20,6 +21,26 @@ export function browserMotor(pad?: InputPad | null) {
       (!actuator.effects || actuator.effects.includes("dual-rumble"))) return actuator;
 }
 
+let hidList: { at: number; devices: ReturnType<typeof api.controllerDevices> } | undefined;
+
+// A PlayStation pad that was never paired with L3 + R3 has no HID path yet. Its
+// WebView actuator often reports success without moving, so find the pad by model
+// when there is no ambiguity.
+async function sonyPath(device: Controller): Promise<string | undefined> {
+  if (!isTauri || device.association === "off") return;
+  const model = controllerModel(device.name);
+  const ids = hardwareIds(device.name);
+  if (ids ? ids.vendor !== 0x054c : model !== "DualShock 4" && model !== "DualSense") return;
+  if (!hidList || performance.now() - hidList.at > 3000)
+    hidList = { at: performance.now(), devices: api.controllerDevices() };
+  const taken = controllers.get().pads.filter(p => p !== device && p.connected).map(p => p.nativePath);
+  const matches = (await hidList.devices.catch(() => [])).filter(d =>
+    d.vendor === 0x054c && d.rumble && !taken.includes(d.path) &&
+    (ids ? d.product === ids.product
+      : (model === "DualShock 4" ? [0x05c4, 0x09cc] : [0x0ce6, 0x0df2]).includes(d.product)));
+  return matches.length === 1 ? matches[0].path : undefined;
+}
+
 async function send(device: Controller, pulse: Pulse): Promise<Result> {
   const path = device.ledPath;
   const source = motorSource(device);
@@ -28,13 +49,14 @@ async function send(device: Controller, pulse: Pulse): Promise<Result> {
   const routes = device.config.rumbleDriver === "gamepad"
     ? ["gamepad", "hid", "native"] as const
     : ["hid", "gamepad", "native"] as const;
+  const hid = path && device.ledRumble ? path : await sonyPath(device);
   const errors: string[] = [];
   for (const route of routes) {
     if (!current()) return interrupted;
     try {
-      if (route === "hid" && isTauri && path && device.ledRumble) {
+      if (route === "hid" && isTauri && hid) {
         const alternate = device.config.rumbleDriver === "bluetooth";
-        await api.rumbleController(path, pulse, alternate);
+        await api.rumbleController(hid, pulse, alternate);
         return current() ? { status: "complete", output: alternate ? "HID Bluetooth" : "HID Sony" } : interrupted;
       }
       if (route === "gamepad") {

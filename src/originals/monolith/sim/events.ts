@@ -1,0 +1,143 @@
+// Events: rare, tied to the day, the season and what the players have built.
+import { CREATURES } from "../data/creatures";
+
+import { clamp, cos, hypot, min, PI, sin } from "../world/noise";
+import { make, spill } from "./bag";
+import { homeFor, spawn } from "./beasts";
+import { hurtHero } from "./harm";
+import { emit, isNight, type EventKind, type World } from "./state";
+
+const LONG: Record<EventKind, number> = { migration: 60, raid: 150, titan: 150, outage: 240, debris: 14, tremor: 9, signal: 300 };
+/** Somewhere worth attacking: where most pieces are. */
+export function camp(w: World) {
+  let x = 0, z = 0, n = 0;
+  for (const p of w.pieces.values()) if (p.z > -522) {
+    x += p.x;
+    z += p.z;
+    n++;
+  }
+  return n >= 12 ? { x: x / n, z: z / n, n } : null;
+}
+export function start(w: World, kind: EventKind) {
+  const { dice } = w, here = w.heroes.find((h) => h.here), a = dice.between(0, PI * 2);
+  const t = { kind, t: 0, long: LONG[kind], x: 0, z: 0, x2: 0, z2: 0, done: false, data: 0 };
+  const about = here && here.z > -500 ? here : { x: 0, z: 0 };
+  switch (kind) {
+    case "migration": {
+      const herd = dice.pick(w.herds.filter((h) => h.kind === "ramelin")), to = homeFor(w, "ramelin", 0);
+      if (!herd) return;
+      herd.moving = to;
+      Object.assign(t, { x: herd.x, z: herd.z, x2: to.x, z2: to.z });
+      break;
+    }
+    case "raid": {
+      const base = camp(w);
+      if (!base) return;
+      t.x = base.x;
+      t.z = base.z;
+      t.data = 1;
+      const n = min(7, 2 + Math.floor(w.day / 3) + (w.heroes.filter((h) => h.here).length > 1 ? 1 : 0)), machines = w.day > 5 && dice.roll() < 0.5;
+      for (let i = 0; i < n; i++) {
+        const b = spawn(w, machines ? (i % 3 ? "lucarne" : "semeur") : "ferlou", clamp(base.x + sin(a) * 58 + dice.between(-5, 5), -360, 360), clamp(base.z + cos(a) * 58 + dice.between(-5, 5), -360, 360));
+        const h = w.heroes.filter((o) => o.here)[i % w.heroes.filter((o) => o.here).length];
+        Object.assign(b, { foe: h?.id ?? 0, aware: 2, mood: CREATURES[b.kind].temper === "guard" ? "alarm" : "chase", mark: 1 });
+      }
+      break;
+    }
+    case "titan": {
+      // The Surveyor crosses the hall from wall to wall, without a look down.
+      const far = 385, b = a + PI + dice.between(-0.7, 0.7);
+      Object.assign(t, { x: sin(a) * far, z: cos(a) * far, x2: sin(b) * far, z2: cos(b) * far });
+      break;
+    }
+    case "debris": {
+      const d = dice.between(26, 60);
+      t.x = clamp(about.x + sin(a) * d, -330, 330);
+      t.z = clamp(about.z + cos(a) * d, -330, 330);
+      break;
+    }
+    case "signal": {
+      const at = homeFor(w, "ramelin", 0);
+      t.x = at.x;
+      t.z = at.z;
+      break;
+    }
+  }
+  w.trouble = t;
+  emit(w, "event", { x: t.x, y: w.land.soil(t.x || 0.1, t.z || 0.1), z: t.z }, -1, 1, kind);
+}
+export function titanAt(w: World): { x: number; z: number; yaw: number } | null {
+  const t = w.trouble;
+  if (t?.kind !== "titan") return null;
+  const k = clamp(t.t / t.long);
+  return { x: t.x + (t.x2 - t.x) * k, z: t.z + (t.z2 - t.z) * k, yaw: Math.atan2(t.x2 - t.x, t.z2 - t.z) };
+}
+export function tickEvents(w: World, dt: number) {
+  const t = w.trouble;
+  // The sun can go out; it always comes back.
+  const out = t?.kind === "outage" && t.t < t.long - 6;
+  w.sun += ((out ? 0.04 : 1) - w.sun) * min(1, dt * (out ? 0.7 : 0.35));
+  if (!t) {
+    if (w.stag.engaged) return;
+    w.quiet -= dt;
+    if (w.quiet > 0) return;
+    w.quiet = w.dice.between(200, 420);
+    const night = isNight(w), odds: [EventKind, number][] = [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? 2.2 : 0]];
+    let r = w.dice.roll() * odds.reduce((n, [, k]) => n + k, 0);
+    for (const [k, n] of odds) if ((r -= n) <= 0 && n) return start(w, k);
+    return;
+  }
+  const before = t.t;
+  t.t += dt;
+  const at = (s: number) => before < s && t.t >= s;
+  switch (t.kind) {
+    case "tremor":
+      if (at(1)) emit(w, "quake", { x: 0, z: 0 }, -1, 0.7);
+      break;
+    case "debris":
+      if (at(0.2)) emit(w, "quake", { x: t.x, z: t.z }, -1, 0.5);
+      if (at(6.5)) {
+        const y = w.land.soil(t.x, t.z);
+        emit(w, "debris", { x: t.x, y, z: t.z });
+        for (const h of w.heroes) if (h.here && hypot(h.x - t.x, h.z - t.z) < 5) hurtHero(w, h, 45, "blunt", t, 14);
+        for (let i = 0; i < 6; i++) spill(w, { ...make(i < 4 ? "scrap" : i < 5 ? "wire" : "crystal"), n: i < 4 ? 3 : 1 }, t.x, y + 1.4, t.z, -1, 6);
+      }
+      break;
+    case "titan": {
+      const p = titanAt(w)!;
+      if (Math.floor(t.t / 2.6) !== Math.floor(before / 2.6)) {
+        const y = w.land.soil(p.x, p.z);
+        emit(w, "titan", { x: p.x, y, z: p.z }, -1, 1);
+        // Mind the feet.
+        for (const h of w.heroes) if (h.here && hypot(h.x - p.x, h.z - p.z) < 7 && h.y - y < 4) hurtHero(w, h, 30, "blunt", p, 12);
+      }
+      break;
+    }
+    case "signal":
+      if (at(3)) w.capsule = { x: t.x, y: w.land.soil(t.x, t.z), z: t.z, left: t.long };
+      if (w.capsule) {
+        const c = w.capsule, h = w.heroes.find((o) => o.here && hypot(o.x - c.x, o.z - c.z) < 2.6);
+        if (h) {
+          for (const [id, n] of [["ingot", 5], ["wire", 4], ["crystal", 1], ["tonic", 2]] as const) spill(w, { ...make(id), n }, c.x, c.y + 1.6, c.z, -1, 2);
+          emit(w, "crate", { x: c.x, y: c.y, z: c.z }, h.id, 2);
+          w.capsule = null;
+          t.t = t.long;
+          // Somebody else was listening.
+          for (let i = 0; i < 2; i++) Object.assign(spawn(w, "lucarne", c.x + 14 * (i ? 1 : -1), c.z + 9), { foe: h.id, aware: 2, mood: "alarm", mark: 1 });
+        }
+      }
+      break;
+    case "outage":
+      if (at(0.1)) emit(w, "outage", { x: 0, z: 0 });
+      if (at(t.long - 6)) emit(w, "sunback", { x: 0, z: 0 });
+      break;
+  }
+  if (t.t >= t.long) {
+    w.trouble = null;
+    // Raiders without a herd leave with the event.
+    if (t.kind === "raid" || t.kind === "signal") for (const b of w.beasts) if (b.mark === 1 && b.mood !== "dead") {
+      const near = w.heroes.some((h) => h.here && hypot(h.x - b.x, h.z - b.z) < 40);
+      if (!near) b.mood = "dead";
+    }
+  }
+}

@@ -1,0 +1,42 @@
+// What grows or lies about, and what it gives.
+import type { ItemId } from "./items";
+
+export type NodeKind = "oak" | "filin" | "pine" | "elder" | "bush" | "rock" | "boulder" | "heap" | "crystal" | "stick" | "pebble" | "cap" | "flax" | "bulb" | "deadwood" | "mangrove" | "crust" | "peat" | "reed" | "lume";
+export interface NodeDef {
+  name: string;
+  /** "hand" is picked up in one go. */
+  tool: "chop" | "mine" | "hand";
+  tier: number;
+  health: number;
+  drops: [ItemId, number, number][];
+  /** Trunk or rock, for bodies to bump into. */
+  radius: number;
+  tall: number;
+  /** Days before it is back; 0 never. */
+  back: number;
+  tree?: boolean;
+}
+const n = (name: string, tool: NodeDef["tool"], tier: number, health: number, radius: number, tall: number, back: number, drops: NodeDef["drops"], tree = false): NodeDef => ({ name, tool, tier, health, radius, tall, back, drops, tree });
+export const NODES: Record<NodeKind, NodeDef> = {
+  oak: n("Chêne-dalle", "chop", 1, 70, 0.42, 11, 5, [["wood", 9, 13], ["resin", 0, 2]], true),
+  filin: n("Filin", "chop", 1, 42, 0.2, 9, 4, [["wood", 5, 8], ["fiber", 1, 3]], true),
+  pine: n("Aiguille", "chop", 1, 60, 0.34, 15, 5, [["wood", 8, 12], ["resin", 1, 3]], true),
+  elder: n("Ancien", "chop", 2, 320, 1.25, 26, 0, [["wood", 34, 44], ["resin", 6, 9]], true),
+  bush: n("Buisson à baies", "hand", 0, 1, 0, 1, 1.5, [["berry", 2, 4]]),
+  rock: n("Roche", "mine", 1, 40, 0.75, 1, 6, [["stone", 6, 10]]),
+  boulder: n("Bloc", "mine", 1, 120, 1.7, 2.6, 0, [["stone", 18, 26]]),
+  heap: n("Amas de ferraille", "mine", 1, 60, 0.95, 1.2, 4, [["scrap", 5, 8], ["wire", 0, 2]]),
+  crystal: n("Cristal", "mine", 2, 60, 0.5, 1.5, 6, [["crystal", 2, 4]]),
+  stick: n("Branche", "hand", 0, 1, 0, 0.2, 1, [["wood", 1, 2]]),
+  pebble: n("Cailloux", "hand", 0, 1, 0, 0.2, 1, [["stone", 1, 3]]),
+  cap: n("Bolet", "hand", 0, 1, 0, 0.4, 1.5, [["cap", 1, 2]]),
+  flax: n("Lin sauvage", "hand", 0, 1, 0, 0.9, 1.2, [["fiber", 2, 4]]),
+  bulb: n("Rave-lune", "hand", 0, 1, 0, 0.5, 2, [["bulb", 1, 2]]),
+  deadwood: n("Arbre mort", "chop", 1, 50, 0.32, 8, 5, [["wood", 6, 9]], true),
+  mangrove: n("Palétuvier", "chop", 2, 90, 0.5, 9, 5, [["wood", 10, 14], ["fiber", 2, 4]], true),
+  crust: n("Croûte de vert-de-gris", "mine", 2, 80, 0.95, 1.3, 4, [["verdigris", 3, 5], ["scrap", 1, 3]]),
+  peat: n("Butte de tourbe", "mine", 1, 40, 0.8, 0.7, 4, [["peat", 3, 5]]),
+  reed: n("Roseaux", "hand", 0, 1, 0, 1.6, 1.2, [["fiber", 2, 5]]),
+  lume: n("Lumignon", "hand", 0, 1, 0, 0.6, 1.5, [["cap", 1, 3]]),
+};
+export const KINDS = Object.keys(NODES) as NodeKind[];

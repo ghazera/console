@@ -75,7 +75,7 @@ test("library → options → edit → cancel/restore → persist, plus truthful
   page.on("pageerror", (e) => errors.push(e.message));
   await enter(page);
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
-  await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+  await expect(page.locator(".library-grid .card-slot")).toHaveCount(10);
   await page
     .getByRole("button", { name: "Ouvrir Halo Infinite", exact: true })
     .click();
@@ -200,7 +200,7 @@ test("search, empty filters, profile creation through virtual keyboard and local
   // Empty submission is intentional and clears a search.
   for (let i = 0; i < 11; i++) await page.keyboard.press("Backspace");
   await page.getByRole("button", { name: "Valider", exact: true }).click();
-  await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+  await expect(page.locator(".library-grid .card-slot")).toHaveCount(10);
   await page.getByRole("button", { name: "Changer de profil" }).click();
   await page.getByRole("button", { name: /Nouveau profil/ }).click();
   await page.getByRole("button", { name: "Couleur 3", exact: true }).click();
@@ -284,7 +284,7 @@ for (const [width, height] of [
     await page
       .getByRole("button", { name: "Bibliothèque", exact: true })
       .click();
-    await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+    await expect(page.locator(".library-grid .card-slot")).toHaveCount(10);
     const overflowing = await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,
     );
@@ -432,16 +432,15 @@ test("removal requires confirmation, modal cancel restores focus, and empty libr
   await page
     .getByRole("button", { name: "Retirer le jeu", exact: true })
     .click();
-  await expect(page.locator(".library-grid .card-slot")).toHaveCount(7);
+  await expect(page.locator(".library-grid .card-slot")).toHaveCount(9);
   await page.evaluate(() => {
     const data = JSON.parse(localStorage.getItem("homeconsole.library.v1")!);
     data.games = [];
     localStorage.setItem("homeconsole.library.v1", JSON.stringify(data));
   });
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Bibliothèque vide" }),
-  ).toBeVisible({timeout:12000});
+  // Only the games that come with the console are left.
+  await expect(page.locator(".card-slot")).toHaveCount(2, {timeout:12000});
   await page
     .getByRole("button", { name: "Ajouter un jeu", exact: true })
     .click();
@@ -483,7 +482,7 @@ test("custom controller mapping drives actual actions; physical text supports se
     page.getByRole("textbox", { name: "Rechercher un jeu" }),
   ).toHaveValue("Forz!a");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+  await expect(page.locator(".library-grid .card-slot")).toHaveCount(10);
   await expect(
     page.getByRole("button", { name: /Rechercher un jeu/ }),
   ).toBeFocused();
@@ -509,7 +508,7 @@ test("failed preference persistence is reported and never presented as saved", a
   await expect(page.getByRole('status')).toContainText('n’a pas pu être enregistré');
   await page.keyboard.press('Escape');
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
-  await expect(page.locator(".library-grid .card-slot")).toHaveCount(8);
+  await expect(page.locator(".library-grid .card-slot")).toHaveCount(10);
 });
 
 test("interface audio follows focus and clicks, and respects mute", async ({

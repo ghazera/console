@@ -6,6 +6,7 @@ import { toast } from "./toast";
 import { sfx } from "./sfx";
 import type { LaunchInput } from "./gameControllerRoutes";
 import {finish,rememberTotal} from "./journal";
+import { originalOf, originals } from "./originals";
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 const publish = () => listeners.forEach((notify) => notify());
@@ -108,7 +109,33 @@ export function gameExited(id: string, success: boolean, seconds?: number) {
   );
   ended.restore();
 }
+let original: { profile: string; game: Game; since: number } | null = null;
+function openOriginal(game: Game, ctx: AppCtx) {
+  if (pending.size || originals.get()) return;
+  if (ctx.running.size) {
+    toast.error("Quittez le jeu en cours avant d’en lancer un autre.");
+    return;
+  }
+  original = { profile: ctx.currentProfile?.id ?? "guest", game, since: performance.now() };
+  sfx.launch();
+  show({ game, serial: ++serial, phase: "launch" }, 1500);
+  originals.show(originalOf(game));
+}
+function closeOriginal() {
+  if (!original || originals.get()) return;
+  const { profile, game, since } = original;
+  original = null;
+  const seconds = Math.round((performance.now() - since) / 1000);
+  show({ game, serial: ++serial, phase: "return", success: true, seconds, progress: finish(profile, game, seconds) }, 2200);
+}
+originals.subscribe(closeOriginal);
+// Closing the console in the middle of a game still counts the time played.
+window.addEventListener("pagehide", () => originals.show(null));
 export async function launchGame(game: Game, ctx: AppCtx, choice?: LaunchInput, layout?:EmulatorLayout) {
+  if (originalOf(game)) {
+    openOriginal(game, ctx);
+    return;
+  }
   if (!isTauri) {
     toast.error(
       "Le lancement des jeux est disponible dans l’application PC Xeeron.",

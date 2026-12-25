@@ -129,14 +129,18 @@ const tap = async (page: Page, pad: number, index: number) => {
   await button(page, pad, index, false);
   await frames(page);
 };
+/** The card on the home screen leads to the game's page, like every other game. */
+const play = async (page: Page) => {
+  await page.locator('[data-nav-id="collection-original-lefil"]').click();
+  const entry = page.locator('[data-nav-id="detail-play"]');
+  await expect(entry).toBeFocused();
+  return entry;
+};
 const picture = async (page: Page) => (await page.locator(".fil canvas").screenshot()).toString("base64");
 
 test("Le Fil : clavier, pause isolée des menus et retour à l’accueil", async ({ page }) => {
   await home(page);
-  const entry = page.locator('[data-nav-id="original-lefil"]');
-  await page.locator('[data-nav-id="hero-detail"]').focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(entry).toBeFocused();
+  const entry = await play(page);
   await page.keyboard.press("Enter");
   const game = page.getByRole("dialog", { name: "Le Fil" });
   await expect(game.getByRole("button", { name: "À deux" })).toBeFocused();
@@ -164,7 +168,7 @@ test("Le Fil : clavier, pause isolée des menus et retour à l’accueil", async
 
 test("Le Fil : deux manettes jouent, sentent le fil et mettent en pause", async ({ page }) => {
   await home(page, 2);
-  const entry = page.locator('[data-nav-id="original-lefil"]');
+  const entry = await play(page);
   await expect(async () => {
     await entry.focus();
     await frames(page);
@@ -197,7 +201,7 @@ test("Le Fil : deux manettes jouent, sentent le fil et mettent en pause", async 
 
 test("Le Fil : une seule manette tient les deux lumières", async ({ page }) => {
   await home(page, 1);
-  await page.locator('[data-nav-id="original-lefil"]').click();
+  await (await play(page)).click();
   const game = page.getByRole("dialog", { name: "Le Fil" });
   await game.getByRole("button", { name: "Seul" }).focus();
   await expect(game.getByRole("region", { name: /^Brume/ })).toContainText("Stick droit");
@@ -208,7 +212,7 @@ test("Le Fil : une seule manette tient les deux lumières", async ({ page }) => 
 
 test("Le Fil : finir un chapitre ouvre le suivant et garde la progression", async ({ page }) => {
   await home(page);
-  await page.locator('[data-nav-id="original-lefil"]').click();
+  await (await play(page)).click();
   const game = page.getByRole("dialog", { name: "Le Fil" });
   await expect(game.getByRole("button", { name: "La Phalène" })).toBeDisabled();
   // Handles next to the start: the ending is what is tested here.

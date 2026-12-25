@@ -38,7 +38,7 @@ import {guest,verify} from "./profileAccess";
 import {Pulse,PadStatus} from "./components/Pulse";
 import {book,useSystem,localTimes,rememberTotal} from "./journal";
 import {Display} from "./pages/Customize";
-import { useOriginalOpen } from "./originals";
+import { originalGames, originalOf, useOriginalOpen } from "./originals";
 const LeFil=lazy(()=>import("./originals/lefil/LeFil"));
 const MortesEaux=lazy(()=>import("./originals/mortes-eaux/MortesEaux"));
 const Atlas=lazy(()=>import("./pages/Atlas"));
@@ -398,7 +398,8 @@ export default function App() {
     const key=(e:KeyboardEvent)=>{if(e.key==="F3"&&booted&&profileOverlay===null&&!running.size&&!document.querySelector('[role="dialog"]')){e.preventDefault();setPage("search")}}
     window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key)
   },[booted,profileOverlay,running,setPage])
-  const playerGames = useMemo(() => localTimes(playerLibrary.apply(currentProfile?.id ?? null, lib.games),currentProfile?.id??"").filter(g=>!policy.restricted||!policy.blocked.includes(g.id)), [currentProfile, lib,policy]);
+  const everyGame = useMemo(() => [...lib.games, ...originalGames], [lib.games]);
+  const playerGames = useMemo(() => localTimes(playerLibrary.apply(currentProfile?.id ?? null, everyGame),currentProfile?.id??"").filter(g=>!policy.restricted||!policy.blocked.includes(g.id)), [currentProfile, lib,everyGame,policy]);
   const ctx: AppCtx = useMemo(
     () => ({
       games: playerGames,
@@ -419,6 +420,12 @@ export default function App() {
       refresh,
       saveGame: async (g) => {
         const original = lib.games.find(game => game.id === g.id);
+        if (originalOf(g)) {
+          if (!currentProfile) return;
+          playerLibrary.favorite(currentProfile.id, g.id, g.favorite);
+          setLib(old => ({...old}));
+          return;
+        }
         if (currentProfile) {
           playerLibrary.favorite(currentProfile.id, g.id, g.favorite);
           setLib(old => ({...old}));
@@ -572,7 +579,7 @@ export default function App() {
               {page === "add" && <Add ctx={ctx} steamImport={steamImport} />}
               {page === "settings" && <Settings ctx={ctx} />}
               {page === "detail" && <Detail ctx={ctx} />}
-              {currentProfile&&!["home","settings","library","detail","add"].includes(page)&&<Atlas key={currentProfile.id} ctx={ctx} all={lib.games} restricted={restricted}/>}
+              {currentProfile&&!["home","settings","library","detail","add"].includes(page)&&<Atlas key={currentProfile.id} ctx={ctx} all={everyGame} restricted={restricted}/>}
             </>
           )
         )}</Suspense>
@@ -610,7 +617,7 @@ export default function App() {
             Onglets
           </span>
           {page==="library"&&padInput&&!extra.single&&<span className="hint-item"><kbd>{padKind==="playstation"?"L2 / R2":"LT / RT"}</kbd> Défilement rapide</span>}
-          {page === "detail" && (
+          {page === "detail" && !originalGames.some(g => g.id === detailId) && (
             <span className="hint-item">
               {padInput ? (
                 <ActionGlyph action="menu" kind={padKind} />

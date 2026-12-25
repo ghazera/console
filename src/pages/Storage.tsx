@@ -1,3 +1,4 @@
+import { originalOf } from "../originals";
 import { useState, useEffect, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../api";
@@ -41,7 +42,7 @@ export function Storage({ ctx }: { ctx: AppCtx }) {
     return () => clearTimeout(t);
   }, []);
   const paths = new Map(report?.games.map((g) => [g.id, g]));
-  const all = ctx.games.map((game) => ({
+  const all = ctx.games.filter((g) => !originalOf(g)).map((game) => ({
     game,
     ...(paths.get(game.id) ?? {
       id: game.id,

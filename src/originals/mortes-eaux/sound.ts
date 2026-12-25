@@ -42,6 +42,7 @@ export class Sound {
   private box!: { source: AudioBufferSourceNode; gain: GainNode };
   private chaseTone!: BiquadFilterNode;
   private droneTone!: BiquadFilterNode;
+  private rainTone!: BiquadFilterNode;
   private scene: Scene = "off";
   private beat = [0, 0];
   private breath = [0, 0];
@@ -153,9 +154,13 @@ export class Sound {
   }
   private makeBeds() {
     const bed = (name: Bed, to: AudioNode = this.out) => (this.beds[name] = this.node(0, to));
+    // Rain falls outside: walls take its hiss away and leave a faint rumble.
     const rain = bed("rain");
-    this.loopNoise(this.filter("highpass", 1400, this.node(0.35, rain)));
-    this.loopNoise(this.filter("bandpass", 480, this.node(0.8, rain), 0.5), 0.8);
+    this.rainTone = this.filter("lowpass", 4200, rain, 0.3);
+    this.loopNoise(this.filter("highpass", 900, this.node(0.3, this.rainTone)));
+    const patter = this.node(0.7, this.rainTone);
+    this.loopNoise(this.filter("bandpass", 480, patter, 0.5), 0.8);
+    this.lfo(0.17, 0.25, patter.gain);
     const wind = bed("wind"), howl = this.filter("bandpass", 380, wind, 5);
     this.loopNoise(howl);
     this.lfo(0.11, 170, howl.frequency);
@@ -636,11 +641,13 @@ export class Sound {
     if (!this.live || !this.audio) return;
     const a = this.audio, t = a.currentTime, playing = this.scene === "play", set = (g: AudioParam, v: number, slow = 0.25) => g.setTargetAtTime(v, t, slow), { beds } = this;
     const alive = w.players.filter((p) => p.state !== "wisp"), ears = playing ? w.players : [], outside = playing ? ears.filter((p) => p.z > -1).length / ears.length : 1;
-    const edge = playing ? max(0, ...ears.map((p) => (p.z < 0 ? exp(p.z / 7) : 1))) : 1;
-    set(beds.rain.gain, this.scene === "off" ? 0 : 0.05 + 0.13 * max(outside, edge * 0.5));
-    set(beds.wind.gain, this.scene === "off" ? 0 : 0.12 + 0.3 * outside);
-    const wet = playing ? min(1, max(0, ...ears.map((p) => p.depth)) + 0.15) : 0.5;
-    set(beds.sea.gain, this.scene === "off" ? 0 : 0.2 + 0.35 * outside + 0.3 * wet);
+    const edge = playing ? max(0, ...ears.map((p) => (p.z < 0 ? exp(p.z / 3) : 1))) : 1;
+    const open = max(outside, edge * 0.45);
+    set(beds.rain.gain, this.scene === "off" ? 0 : 0.012 + 0.05 * open);
+    set(this.rainTone.frequency, 260 + 3900 * open * open);
+    set(beds.wind.gain, this.scene === "off" ? 0 : 0.03 + 0.17 * outside);
+    const wet = playing ? min(1, max(0, ...ears.map((p) => p.depth))) : 0.3;
+    set(beds.sea.gain, this.scene === "off" ? 0 : 0.05 + 0.19 * outside + 0.22 * wet);
     set(beds.hum.gain, playing && w.power > 0 ? 0.045 * (1 - outside) : 0, 0.5);
 
     // Everybody hears the worst that happens to either of them.

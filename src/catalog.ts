@@ -1,4 +1,5 @@
 import type { Game } from "./types";
+import { originalOf } from "./originals";
 export function steamId(game: Game) {
   const id = Number(
     /^steam:\/\/(?:rungameid|run)\/(\d+)$/.exec(game.path)?.[1],
@@ -7,6 +8,7 @@ export function steamId(game: Game) {
 }
 export function platform(game: Game) {
   if (steamId(game)) return "Steam";
+  if (originalOf(game)) return "Original Xeeron";
   if (game.kind === "emulated") return "Émulé";
   if (/[/\\]EA Games[/\\]|[/\\]Origin Games[/\\]/i.test(game.path)) return "EA";
   if (/[/\\]Ubisoft( Game Launcher)?[/\\]/i.test(game.path)) return "Ubisoft";

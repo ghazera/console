@@ -1,9 +1,28 @@
 import { useSyncExternalStore } from "react";
 import type { InputPad } from "./inputPads";
+import type { Game } from "./types";
+import filCover from "./originals/art/lefil-cover.webp";
+import filHero from "./originals/art/lefil-hero.webp";
+import eauxCover from "./originals/art/mortes-eaux-cover.webp";
+import eauxHero from "./originals/art/mortes-eaux-hero.webp";
 
 // Games built into the console. While one is being played it reads the
 // controllers itself, so menus must not react to the same buttons.
 export type Original = "lefil" | "mortes-eaux";
+
+// They sit in the library like any other game, but never reach library.json.
+const SCHEME = "xeeron://";
+const here = (asset: string) => new URL(asset, window.location.href).href;
+const entry = (id: Original, title: string, genres: string[], description: string, cover: string, hero: string): Game => ({
+  id: "original-" + id, title, path: SCHEME + id, kind: "native", emulator: null, cover: here(cover), hero: here(hero), trailer: null,
+  description, genres, rating: null, players: 2, favorite: false, playtime_secs: 0, last_played: null, added_at: 0,
+});
+export const originalGames: readonly Game[] = [
+  entry("mortes-eaux", "Mortes-Eaux", ["Horreur", "Coopération"], "La mer se retire, l’hôtel remonte. Descendez à deux, videz ses chambres et repartez avant la marée. Quelque chose écoute.", eauxCover, eauxHero),
+  entry("lefil", "Le Fil", ["Plateforme", "Coopération"], "Deux lumières, un seul fil. Six chapitres et trois gardiens pour réveiller la Lune.", filCover, filHero),
+];
+export const originalOf = (game: Pick<Game, "path">) =>
+  game.path.startsWith(SCHEME) ? (game.path.slice(SCHEME.length) as Original) : null;
 let open: Original | null = null;
 let playing = false;
 let draining = false;

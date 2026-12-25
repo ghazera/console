@@ -16,6 +16,7 @@ import { Modal } from "../components/Modal";
 import { OskField } from "../OskField";
 import { assetUrl, formatLastPlayed } from "../cover";
 import { launchGame } from "../gameActions";
+import { originalOf } from "../originals";
 import { toast } from "../toast";
 import {
   IconPlay,
@@ -48,6 +49,8 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
   const limited =
     book(ctx.currentProfile?.id).restricted ||
     ctx.currentProfile?.id === "guest";
+  // An original comes with the console: nothing to locate, map or repair.
+  const original = !!game && !!originalOf(game);
   useSceneTint(game);
   const art = game && steamArt(game);
   const favorite = async () => {
@@ -71,7 +74,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
           ctx.backFromDetail();
           return true;
         }
-        if (!limited && a === "menu") {
+        if (!limited && !original && a === "menu") {
           setOptions(true);
           return true;
         }
@@ -151,7 +154,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   )}
                   {game.favorite ? "Dans vos favoris" : "Ajouter aux favoris"}
                 </button>
-                <button
+                {!original && <button
                   className="icon-btn"
                   disabled={limited}
                   data-nav-id="game-options" data-up="detail-back"
@@ -160,7 +163,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   onClick={() => setOptions(true)}
                 >
                   <IconSettings size={24} />
-                </button>
+                </button>}
               </div>
               <div className="detail-stats">
                 <div>
@@ -183,7 +186,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                   </b>
                 </div>
               </div>
-              <div className="game-tools">
+              {!original && <div className="game-tools">
                 {isTauri && !limited && steamId(game) && (
                   <SteamInput game={game} blocked={!!ctx.running.size} />
                 )}
@@ -204,7 +207,7 @@ export function Detail({ ctx }: { ctx: AppCtx }) {
                     <IconCheck /> Vérifier ce jeu
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
           <div className="detail-extra">

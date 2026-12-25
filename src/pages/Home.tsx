@@ -10,6 +10,7 @@ import { formatLastPlayed } from "../cover";
 import {
   IconGrid,
   IconPlay,
+  IconPlus,
   IconInfo,
   IconStop,
   IconArrow,
@@ -20,7 +21,7 @@ import {
 } from "../icons";
 import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
-import { OriginalEntry } from "../originals/OriginalEntry";
+import { originalOf } from "../originals";
 
 import {
   nextTrophy,
@@ -227,7 +228,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 >
                   <IconInfo size={20} /> Détails
                 </button>
-                <OriginalEntry disabled={!!ctx.running.size} down={cardId(0, 0)} />
               </div>
               <p className="hero-playtime">
                 {active.playtime_secs > 0 && <IconClock size={16} />}
@@ -344,6 +344,17 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                       <GameCard game={g} running={ctx.running.has(g.id)} />
                     </button>
                   ))}
+                  {shelf.id === "collection" && ctx.games.every(originalOf) && (
+                    <button
+                      className="library-tile"
+                      data-nav-id="home-add"
+                      data-up="open-library"
+                      onClick={() => ctx.setPage("add")}
+                    >
+                      <IconPlus size={34} />
+                      <strong>Ajouter un jeu</strong>
+                    </button>
+                  )}
                   {shelf.id === "collection" && (
                     <button
                       className="library-tile"
@@ -371,7 +382,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
           <button className="btn accent" onClick={() => ctx.setPage("library")}>
             Bibliothèque
           </button>
-          <OriginalEntry />
         </div>
       ) : (
         <div className="empty">
@@ -381,7 +391,6 @@ export function Home({ ctx }: { ctx: AppCtx }) {
           <button className="btn accent" onClick={() => ctx.setPage("add")}>
             Ajouter un jeu
           </button>
-          <OriginalEntry />
         </div>
       )}
     </FocusScope>

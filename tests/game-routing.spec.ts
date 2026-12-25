@@ -185,7 +185,7 @@ test("a desktop-only physical input gets a player seat and operates its profile 
   });
   await page.goto("/");
   await expect(page.locator(".topbar-profile")).toContainText("Camille");
-  await expect(page.getByRole('heading',{name:'Bibliothèque vide'})).toBeVisible({timeout:15000});
+  await expect(page.getByRole('button',{name:'Ajouter un jeu'})).toBeVisible({timeout:15000});
   await page.evaluate(() => (window as any).pressNative());
   const prompt = page.getByRole("dialog", { name: /Joueur 1/ });
   const profile = prompt.getByRole("button", { name: /Camille/ });

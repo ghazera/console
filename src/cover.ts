@@ -3,7 +3,7 @@ import type { Game } from "./types";
 
 export function assetUrl(path: string | null): string | null {
   if (!path) return null;
-  if (/^(https?:|asset:|data:|blob:)/.test(path)) return path;
+  if (/^(https?:|asset:|tauri:|data:|blob:)/.test(path)) return path;
   if ("__TAURI_INTERNALS__" in window) return convertFileSrc(path);
   return path.startsWith("/") ? path : null;
 }

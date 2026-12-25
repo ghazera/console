@@ -246,11 +246,18 @@ test.describe("Mortes-Eaux dans la console", () => {
     await button(page, pad, index, false);
     await frames(page);
   };
+  /** The card on the home screen leads to the game's page, like every other game. */
+  const play = async (page: Page) => {
+    await page.locator('[data-nav-id="collection-original-mortes-eaux"]').click();
+    const entry = page.locator('[data-nav-id="detail-play"]');
+    await expect(entry).toBeFocused();
+    return entry;
+  };
   const divers = (page: Page) => page.evaluate(() => (window as any).mortesEaux.world.players.map((p: any) => ({ x: p.x, z: p.z, yaw: p.yaw, crouch: p.crouch, lamp: p.lamp, whistle: p.whistle })));
 
   test("deux manettes plongent, regardent, sentent et mettent en pause", async ({ page }) => {
     await home(page, 2);
-    const entry = page.locator('[data-nav-id="original-mortes-eaux"]');
+    const entry = await play(page);
     await expect(async () => {
       await entry.focus();
       await frames(page);
@@ -298,7 +305,7 @@ test.describe("Mortes-Eaux dans la console", () => {
 
   test("clavier seul, réglages gardés et retour à l’accueil", async ({ page }) => {
     await home(page);
-    const entry = page.locator('[data-nav-id="original-mortes-eaux"]');
+    const entry = await play(page);
     await entry.click();
     await phase(page, "title");
     const game = page.getByRole("dialog", { name: "Mortes-Eaux" });
@@ -329,7 +336,7 @@ test.describe("Mortes-Eaux dans la console", () => {
 
   test("une nuit réussie paie la cale, une nuit ratée se rejoue", async ({ page }) => {
     await home(page, 0, { night: 2, coins: 60, owned: ["bag"], best: 1 });
-    await page.locator('[data-nav-id="original-mortes-eaux"]').click();
+    await (await play(page)).click();
     await phase(page, "title");
     const game = page.getByRole("dialog", { name: "Mortes-Eaux" }), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.v1")!));
     await expect(game.getByText("Nuit 2 sur 5")).toBeVisible();

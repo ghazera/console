@@ -2,6 +2,7 @@ import type {Notes} from "./catalog";
 import { useSyncExternalStore } from "react";
 import { toast } from "./toast";
 import type { Game } from "./types";
+import { originalOf } from "./originals";
 
 export type Entry = { id: string; title: string; end: number; seconds: number };
 export type Folder = {
@@ -281,9 +282,11 @@ export function recentlyPlayed(ordered: Game[], now: number) {
     )
     .slice(0, 8);
 }
+// Games chosen by hand keep their place. An original nobody has opened yet
+// comes first, so that a new one is seen without looking for it.
 export function manualOrder(games: Game[], ids: string[]) {
   const ranks = new Map(ids.map((id, i) => [id, i]));
-  return [...games].sort(
-    (a, b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity),
-  );
+  const rank = (g: Game) =>
+    ranks.get(g.id) ?? (originalOf(g) && !g.last_played ? -1 : ids.length);
+  return [...games].sort((a, b) => rank(a) - rank(b));
 }

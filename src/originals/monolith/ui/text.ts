@@ -93,7 +93,8 @@ export function toast(w: World, e: Happening): { title: string; note?: string; b
     case "stagdead": return { title: "Le Cerf de Fer se tait", note: "Quelque chose bat encore dans sa poitrine", big: true };
     case "level": return { title: `${SKILLS[e.note as Skill]} ${e.amount}` };
     case "learn": return e.amount === 2 ? { title: CREATURES[e.note as Species].name, note: "Au bestiaire", icon: `c-${e.note}` } : null;
-    case "break": return { title: `${item(e.note as ItemId).name} : cassé`, icon: `i-${e.note}` };
+    // A tool that gives up says so. A rock that does has no name.
+    case "break": return e.note ? { title: `${item(e.note as ItemId).name} : cassé`, icon: `i-${e.note}` } : null;
     case "death": return { title: `${w.heroes[e.who]?.look.name} est tombé·e`, note: w.rules.death ? "Son sac est resté là-bas" : undefined };
     case "save": return { title: "Partie enregistrée" };
     default: return null;

@@ -22,14 +22,14 @@ function tuft() {
     index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4);
     if (flower) {
       // A head of petals, folded away unless this tuft is in bloom.
-      const top = [c * (r + lean * tall), tall * (1 - lean * 0.35), s * (r + lean * tall)], at = position.length / 3, tilt = 0.75, n = 10;
+      const top = [c * (r + lean * tall), tall * (1 - lean * 0.35), s * (r + lean * tall)], at = position.length / 3, tilt = 0.75, n = 15;
       position.push(top[0], top[1] - 0.012, top[2]);
       blade.push(1, 0, 0, 2);
       for (let p = 0; p < n; p++) {
-        // Five petals, cupped, turned towards whoever walks by.
-        const b = (p / n) * 6.283, q = p % 2 ? 0.024 : 0.056, x = Math.cos(b) * q, z = Math.sin(b) * q, y = p % 2 ? 0.004 : 0.02, u = x * Math.cos(tilt) + y * Math.sin(tilt), v = y * Math.cos(tilt) - x * Math.sin(tilt);
+        // Five round petals, cupped, turned towards whoever walks by.
+        const k = p % 3, b = (((p - k) / 3 + [0, 0.27, 0.73][k]) / 5) * 6.283, q = k ? 0.044 : 0.017, x = Math.cos(b) * q, z = Math.sin(b) * q, y = k ? 0.016 : 0.004, u = x * Math.cos(tilt) + y * Math.sin(tilt), v = y * Math.cos(tilt) - x * Math.sin(tilt);
         position.push(top[0] + c * u - s * z, top[1] + v, top[2] + s * u + c * z);
-        blade.push(1, p % 2 ? 0.35 : 1, 0, 2);
+        blade.push(1, k ? 1 : 0.35, 0, 2);
         index.push(at, at + 1 + p, at + 1 + ((p + 1) % n), at, at + 1 + ((p + 1) % n), at + 1 + p);
       }
     }

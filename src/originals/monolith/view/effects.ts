@@ -237,7 +237,11 @@ export class Effects {
         break;
       case "stagphase":
       case "stagroar":
-        this.throw(x + sin(w.stag.yaw) * 3, y + 4.4, z + cos(w.stag.yaw) * 3, 24, { stuff: "smoke", color: WHITE, life: 1.6, size: 0.3, grow: 1.6, vx: sin(w.stag.yaw) * 6, vz: cos(w.stag.yaw) * 6, vy: 1.5, loose: 1.4, drag: 2.2, alpha: 0.24 });
+        // A breath drawn out ahead of the muzzle: slow puffs stay near it, quick ones carry far.
+        for (let i = 0; i < 16; i++) {
+          const k = i / 15, ahead = 2.2 + k * 1.6, push = 1.5 + k * 9;
+          this.throw(x + sin(w.stag.yaw) * ahead, y + 3.7 - k * 0.25, z + cos(w.stag.yaw) * ahead, 1, { stuff: "smoke", color: WHITE, life: 0.9 + k * 0.7, size: 0.12 + k * 0.1, grow: 0.5 + k * 0.9, vx: sin(w.stag.yaw) * push, vz: cos(w.stag.yaw) * push, vy: 0.3, loose: 0.5 + k * 0.5, drag: 1.9, alpha: 0.13 });
+        }
         break;
       case "stagwake":
         this.throw(x, y + 1.6, z, 90, { stuff: "leaf", color: GREEN, life: 3.5, size: 0.08, loose: 3, vy: 3, spread: 1.8, fall: 1.5, drag: 1.2 });

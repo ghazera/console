@@ -7,6 +7,7 @@ import { Game } from "../../src/originals/monolith/sim/game";
 import { growthNear } from "../../src/originals/monolith/sim/nature";
 import { idle, type Hero, type Intent, type World } from "../../src/originals/monolith/sim/state";
 import { most } from "../../src/originals/monolith/sim/survival";
+import { toast } from "../../src/originals/monolith/ui/text";
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const look = (name: string) => ({ name, suit: 0, skin: 0, hair: 0, tint: 0 });
@@ -24,7 +25,10 @@ export function run(g: Game, seconds: number, plan: (h: Hero, i: Intent, t: numb
     for (const h of g.world.heroes) if (h.here && plan(h, wishes[h.id], k / 60) === true) stop = true;
     if (stop) break;
     g.step(wishes);
-    heard.push(...g.drain().map((e) => e.cue));
+    for (const e of g.drain()) {
+      toast(g.world, e); // Whatever happens, the interface must be able to say it.
+      heard.push(e.cue);
+    }
     for (const h of g.world.heroes) if (![h.x, h.y, h.z, h.health, h.stamina].every(Number.isFinite)) throw new Error(`NaN pour ${h.look.name}`);
   }
   return heard;

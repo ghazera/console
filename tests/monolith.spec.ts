@@ -12,6 +12,7 @@ import { Library } from "../src/originals/monolith/sim/save";
 import { nave, wake } from "../src/originals/monolith/sim/stag";
 import { idle, isNight, lightOf, type Hero, type World } from "../src/originals/monolith/sim/state";
 import { most } from "../src/originals/monolith/sim/survival";
+import { toast } from "../src/originals/monolith/ui/text";
 import { GATE_Z, regionAt } from "../src/originals/monolith/world/land";
 import { Dice } from "../src/originals/monolith/world/noise";
 import { aimAt, begin, duel, gatherer, goTo, look, run, wrap } from "./support/explorers";
@@ -295,7 +296,10 @@ for (const [seed, mode] of [[21, "normal"], [22, "hard"], [23, "creative"]] as c
         }
       }
       g.step(wishes);
-      for (const e of g.drain()) if (![e.x, e.y, e.z, e.amount].every(Number.isFinite)) throw new Error(JSON.stringify(e));
+      for (const e of g.drain()) {
+        if (![e.x, e.y, e.z, e.amount].every(Number.isFinite)) throw new Error(JSON.stringify(e));
+        toast(w, e);
+      }
       if (k % 120 === 0) {
         for (const h of w.heroes) {
           expect([h.x, h.y, h.z, h.health, h.stamina, h.thirst, h.heat].every(Number.isFinite)).toBe(true);

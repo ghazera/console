@@ -254,6 +254,9 @@ const VERTEX: Record<Kind, [head: string, body: string]> = {
 attribute vec4 blade; attribute vec4 spot; attribute vec4 way; uniform vec4 uFeet[6]; uniform vec2 uReach; varying vec3 vTone; varying vec2 vBlade;`, `
     float away = distance(spot.xz, cameraPosition.xz), turn = fract(sin(dot(spot.xz, vec2(12.9, 78.2))) * 437.5) * 6.283, ct = cos(turn), st = sin(turn);
     float grown = spot.w * (1. - smoothstep(uReach.x, uReach.y, away)) * step(blade.w * .5 - .5, way.w * 4.);
+    // What would stand right in front of the lens lies down: petals first, then blades.
+    float lens = distance(cameraPosition, spot.xyz + vec3(0., .6 * spot.w, 0.));
+    grown *= blade.w > 1.5 ? smoothstep(1.3, 2.6, lens) : smoothstep(.45, 1.5, lens);
     float inBloom = step(.02, way.w);
     if (blade.w > 1.5) grown *= inBloom;
     // Far tufts are fewer but wider.

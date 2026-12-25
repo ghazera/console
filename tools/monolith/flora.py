@@ -499,11 +499,12 @@ def bloomplant(g):
 
 @plant("strands")
 def strands(g):
-    """What hangs in the depths in place of ivy: threads, with a light at the end of some."""
-    for i in range(15):
-        x = (i - 7) * 0.21 + g.u(-0.05, 0.05)
+    """What hangs in the depths in place of ivy: threads, with a light at the end of some.
+    Hundreds are in sight at once: as few triangles as will do."""
+    for i in range(11):
+        x = (i - 5) * 0.29 + g.u(-0.07, 0.07)
         l = g.u(1.1, 3.1)
         z = 0.06 + 0.08 * (i % 3)
-        g.tube([(x, 0, z), (x + 0.03, -l * 0.35, z + 0.03), (x - 0.02, -l * 0.7, z + 0.02), (x, -l, z)], [0.022, 0.015, 0.011, 0.004], 4, "#b9c9cc", (0.6, 0, 0.1, 0))
+        g.tube([(x, 0, z), (x + 0.03, -l * 0.5, z + 0.03), (x, -l, z)], [0.022, 0.014, 0.005], 3, "#b9c9cc", (0.6, 0, 0.1, 0))
         if i % 2 == 0:
-            g.tube([(x, -l + 0.03, z), (x, -l - 0.02, z), (x, -l - 0.09, z), (x, -l - 0.13, z)], [0.006, 0.034, 0.028, 0.003], 7, "#8ff2ff", (0.4, 0, 0.8, 0))
+            g.tube([(x, -l + 0.03, z), (x, -l - 0.04, z), (x, -l - 0.13, z)], [0.006, 0.036, 0.003], 4, "#8ff2ff", (0.4, 0, 0.8, 0))

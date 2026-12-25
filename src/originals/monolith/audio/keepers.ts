@@ -68,8 +68,9 @@ export const KEEPERS: Partial<Record<Cue, Give>> = {
       steam(s, wide(p), 0.55, 1.9);
       return s.tone({ place: wide(p), gain: 0.12, wet: 0.6 }, 1900, 2350, 1.6, "sine", 0.12);
     }
-    if (e.note === "king") return s.grains({ place: wide(p), gain: 0.22 * e.amount, wet: 0.7 }, 5, 0.35, 2100, 5200, 0.05, 9);
-    s.burst({ place: wide(p), gain: 0.4 * e.amount, wet: 0.3 }, "bandpass", e.note === "titan" ? 380 : 700, 180, 0.35, 1, 0.01);
+    if (e.note === "king") return s.grains({ place: wide(p), gain: 0.5 * e.amount, wet: 0.7 }, 7, 0.4, 2100, 5200, 0.05, 9);
+    s.burst({ place: wide(p), gain: min(1, 1.1 * e.amount), wet: 0.35 }, "bandpass", e.note === "titan" ? 380 : 620, 160, 0.42, 0.8, 0.01);
+    if (e.note === "mother") s.thud({ place: wide(p), gain: 0.4, wet: 0.3 }, 92, 0.2);
     if (e.note === "titan") steam(s, p, 0.2, 0.5, 0.06);
   },
   wrise: (s, _, __, p) => {
@@ -145,12 +146,12 @@ export const COMPANY: Partial<Record<Cue, Give>> = {
     if (["raft", "cart", "buggy"].includes(e.note ?? "")) s.creak({ place: own, gain: 0.16, wet: 0.05, at: 0.05 }, 130, 0.25, 1, 9);
   },
   drill: (s, _, __, p) => {
-    s.strike({ place: p, gain: 0.16, wet: 0.3 }, 210, [[1, 1, 0.2], [2.7, 0.5, 0.1]]);
-    s.grains({ place: p, gain: 0.3, wet: 0.2 }, 12, 0.6, 400, 1700, 0.05);
+    s.strike({ place: p, gain: 0.34, wet: 0.3 }, 210, [[1, 1, 0.2], [2.7, 0.5, 0.1]]);
+    s.grains({ place: p, gain: 0.6, wet: 0.2 }, 12, 0.6, 400, 1700, 0.05);
   },
   turret: (s, _, __, p) => {
-    s.burst({ place: p, gain: 0.5, wet: 0.3 }, "bandpass", 2600, 500, 0.07, 0.8, 0.001);
-    s.thud({ place: p, gain: 0.3, wet: 0.2 }, 130, 0.08);
+    s.burst({ place: p, gain: 0.95, wet: 0.3 }, "bandpass", 2600, 500, 0.07, 0.8, 0.001);
+    s.thud({ place: p, gain: 0.6, wet: 0.2 }, 130, 0.09);
     s.strike({ place: p, gain: 0.12, wet: 0.3 }, 900, [[1, 1, 0.12], [2.7, 0.4, 0.06]]);
   },
   // Close to one ear, and never a word.

@@ -1,17 +1,20 @@
 // The two lower halls, their keepers, current, tamed beasts and things that roll or float.
 import { expect, test } from "@playwright/test";
-import type { ItemId } from "../src/originals/monolith/data/items";
+import { item, ITEM_IDS, type ItemId } from "../src/originals/monolith/data/items";
+import { NODES, type NodeKind } from "../src/originals/monolith/data/nodes";
+import { RECIPES } from "../src/originals/monolith/data/recipes";
 import { SPECIES, CREATURES } from "../src/originals/monolith/data/creatures";
-import { PIECES, type PieceId } from "../src/originals/monolith/data/pieces";
+import { PIECE_IDS, PIECES, type PieceId } from "../src/originals/monolith/data/pieces";
 import { MODES } from "../src/originals/monolith/data/rules";
 import { count, make, put } from "../src/originals/monolith/sim/bag";
 import { spawn } from "../src/originals/monolith/sim/beasts";
 import { erect } from "../src/originals/monolith/sim/build";
 import { Game } from "../src/originals/monolith/sim/game";
+import { growthNear } from "../src/originals/monolith/sim/nature";
 import { board, deploy, dismount } from "../src/originals/monolith/sim/rigs";
-import { gateAt, idle, type Hero, type World } from "../src/originals/monolith/sim/state";
+import { gateAt, type Hero, type World } from "../src/originals/monolith/sim/state";
 import { offer, WARDENS } from "../src/originals/monolith/sim/wardens";
-import { gateZ, HALLS, regionAt, SASES, type Region } from "../src/originals/monolith/world/land";
+import { gateZ, HALLS, REGION_IDS, regionAt, SASES, type Region } from "../src/originals/monolith/world/land";
 import { aimAt, begin, goTo, look, run, wrap } from "./support/explorers";
 import { brave, feed, readyFor } from "./support/keepers";
 
@@ -202,12 +205,46 @@ test("Monolith : cinq minutes dans chaque halle du bas restent stables, avec ou 
   }
 });
 
-test("Monolith : chaque machine a son plan, sa recette et son rôle dans le réseau", () => {
-  const w = begin(3).w;
-  for (const id of ["generator", "battery", "bulblamp", "heater", "pump", "belt", "drill", "sensor", "turret", "keeper", "solar", "windmill", "wheel", "pylon", "trough", "fence"] as PieceId[]) {
-    expect(PIECES[id], id).toBeTruthy();
-    expect(Object.keys(PIECES[id].cost).length, `${id} coûte quelque chose`).toBeGreaterThan(0);
+test("Monolith : tout s’obtient, halle après halle, sans rien demander à celle d’après", () => {
+  const { w } = begin(9), found = new Set<string>(["berry"]), built = new Set<string>(["hand"]), opened = new Set<string>(["glider", "filter"]);
+  const missing: string[] = [];
+  // What each hall really grows, read from a real world.
+  const grows = REGION_IDS.map((r) => {
+    const H = HALLS[r], kinds = new Set<NodeKind>();
+    growthNear(w, H.x, H.z, H.r, (g) => void (regionAt(g.z) === r && kinds.add(g.kind)));
+    return kinds;
+  });
+  const KEEPER = [null, "mother", "titan", "king"] as const, HEART = ["heart", "gullet", "pulse", "crown"];
+  for (const r of REGION_IDS) {
+    for (let more = true; more; ) {
+      const before = found.size + built.size;
+      const best = (what: "chop" | "mine") => Math.max(0, ...[...found].map((id) => item(id as ItemId).weapon?.[what] ?? 0));
+      for (const k of REGION_IDS.slice(0, r + 1)) for (const kind of grows[k]) {
+        const n = NODES[kind];
+        if (n.tool === "hand" || best(n.tool) >= n.tier) n.drops.forEach(([id]) => found.add(id));
+      }
+      for (const s of SPECIES) if (CREATURES[s].region <= r) CREATURES[s].drops.forEach(([id]) => found.add(id));
+      for (const id of [...found]) {
+        const d = item(id as ItemId);
+        if (d.smelts && built.has("furnace")) found.add(d.smelts.into);
+        if (d.cooks && built.has("fire")) found.add(d.cooks.into);
+      }
+      if (built.has("furnace")) found.add("coal");
+      for (const p of PIECE_IDS) if (Object.keys(PIECES[p].cost).every((id) => found.has(id))) built.add(p);
+      for (const c of RECIPES) if ((c.at === "hand" || built.has(c.at)) && (!c.unlock || opened.has(c.unlock)) && Object.keys(c.cost).every((id) => found.has(id))) found.add(c.out);
+      more = found.size + built.size > before;
+    }
+    // Then its keeper: the offering must already be in the bag.
+    const k = KEEPER[r];
+    if (k) {
+      if (!found.has(WARDENS[k].offer[0])) missing.push(`offrande de ${WARDENS[k].name} : ${WARDENS[k].offer[0]}`);
+      WARDENS[k].drops.forEach(([id]) => found.add(id));
+      opened.add(k);
+    } else ["heart", "glow", "ingot", "crystal", "cell"].forEach((id) => found.add(id)), opened.add("stag");
+    expect(found.has(HEART[r]), `le cœur qui ouvre la halle ${r + 1}`).toBe(true);
   }
-  expect(idle().my).toBe(0);
-  expect(w.rigs).toEqual([]);
+  // One last round, for what the last keeper opens.
+  for (const c of RECIPES) if ((c.at === "hand" || built.has(c.at)) && (!c.unlock || opened.has(c.unlock)) && Object.keys(c.cost).every((id) => found.has(id))) found.add(c.out);
+  missing.push(...ITEM_IDS.filter((id) => !found.has(id)), ...PIECE_IDS.filter((id) => !built.has(id)));
+  expect(missing).toEqual([]);
 });

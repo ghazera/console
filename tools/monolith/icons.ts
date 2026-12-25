@@ -7,6 +7,8 @@ import { geometry, type Library } from "../../src/originals/common/models";
 import { costume, matter, plantDepth } from "../../src/originals/monolith/view/matter";
 import { COLUMNS, SHEET } from "../../src/originals/monolith/ui/icons";
 
+/** Dark steel on a dark slot: these get more light than the rest. */
+const DIM = new Set(["i-blacksword", "i-blackpike", "i-stinger", "i-coal", "i-scale"]);
 const CELL = 144, FLORA = new Set(["bush", "flax", "reed", "bulb", "cap", "lume"]);
 /** Moving parts, put back where the game puts them. */
 const PARTS: Record<string, [string, number, number, number]> = {
@@ -62,7 +64,8 @@ export function drawSheet(r: THREE.WebGLRenderer, library: Library) {
     const sun = new THREE.DirectionalLight("#fff0d8", 3.4), back = new THREE.DirectionalLight("#9fc4e8", 1.5), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     sun.position.copy(dir).multiplyScalar(2).addScaledVector(up, 2).addScaledVector(side, -1.5).multiplyScalar(R);
     back.position.copy(dir).multiplyScalar(-2).addScaledVector(side, 2).addScaledVector(up, 1).multiplyScalar(R);
-    s.add(sun, back, new THREE.HemisphereLight("#cfe2f2", "#6a6254", 1.1));
+    if (DIM.has(name)) (sun.intensity = 7), (back.intensity = 6);
+    s.add(sun, back, new THREE.HemisphereLight("#cfe2f2", "#6a6254", DIM.has(name) ? 5 : 1.1));
     const x = (i % COLUMNS) * CELL, y = (rows - 1 - Math.floor(i / COLUMNS)) * CELL;
     r.setViewport(x, y, CELL, CELL);
     r.setScissor(x, y, CELL, CELL);

@@ -23,6 +23,11 @@ const aimAt = (p: Player, x: number, z: number) => wrap(Math.atan2(-(x - p.x), -
 
 export function think(w: World, id: number, b: Brain): Intent {
   const p = w.players[id], out = idle(), { nav } = w.hotel;
+  if (p.state === "held") {
+    // People press about six times a second.
+    out.use = b.skill > 0 && Math.floor(w.time * 6) % 2 === 0;
+    return out;
+  }
   if (p.state !== "up") return out;
   b.plan -= DT;
   b.cooldown -= DT;
@@ -34,11 +39,11 @@ export function think(w: World, id: number, b: Brain): Intent {
   if (b.plan <= 0) {
     b.plan = 0.8;
     b.goal = null;
-    if (mate?.state === "down" && left > 40) b.goal = { x: mate.x, z: mate.z, item: -1, kind: "ally" };
+    if ((mate?.state === "down" || mate?.state === "held") && left > 40) b.goal = { x: mate.x, z: mate.z, item: -1, kind: "ally" };
     else if (p.heavy >= 0 || full || late || (p.battery < 0.12 && p.bag.length)) b.goal = { ...boat, item: -1, kind: "boat" };
     else {
       const start = freeCell(nav, p.x, p.z);
-      const best = w.items.filter((i) => !i.banked && i.bag < 0 && (b.skip.get(i.id) ?? 0) < w.time && bagUsed(w, p) + (ITEMS[i.kind].heavy ? 0 : ITEMS[i.kind].bulk) <= bagSize(w))
+      const best = w.items.filter((i) => !i.banked && i.bag < 0 && i.thief < 0 && (b.skip.get(i.id) ?? 0) < w.time && bagUsed(w, p) + (ITEMS[i.kind].heavy ? 0 : ITEMS[i.kind].bulk) <= bagSize(w))
         .map((i) => {
           const def = ITEMS[i.kind], wet = w.water - floorAt(w.hotel, i.x, i.z), far = Math.hypot(i.x - p.x, i.z - p.z);
           let worth = i.kind === "key" ? 60 : i.kind === "helmet" ? 400 : i.value / Math.max(1, def.bulk);
@@ -76,7 +81,7 @@ export function think(w: World, id: number, b: Brain): Intent {
   } else b.stuck += DT;
 
   // --- Residents ---
-  let flee: { x: number; z: number } | null = null, still = false, sneak = false, look: { x: number; z: number } | null = null, back = false;
+  let flee: { x: number; z: number } | null = null, still = false, sneak = false, look: { x: number; z: number } | null = null, back = false, shun: { x: number; z: number } | null = null, dark = false, pay = false;
   if (b.skill > 0) for (const m of w.monsters) {
     if (m.mood === "gone" || m.mood === "retreat") continue;
     const d = Math.hypot(m.x - p.x, m.z - p.z), clear = d < 20 && sees(w.hotel, p.x, p.z, m.x, m.z, w.shut);
@@ -92,6 +97,20 @@ export function think(w: World, id: number, b: Brain): Intent {
       still = d > 3;
       back = d < 3.4;
       if (m.mood === "lunge") flee = m;
+    } else if (m.kind === "bride") {
+      // Never in front of the eyes, and keep walking.
+      if ((m.mood === "weep" && clear && d < 14) || ((m.mood === "stalk" || m.mood === "breath") && m.prey === id)) shun = m;
+    } else if (m.kind === "arms") {
+      if (d < 1.9 && m.mood === "hang") sneak = true;
+    } else if (m.kind === "watcher") {
+      if ((clear && d < 13) || (m.mood === "hunt" && d < 9)) dark = true;
+      if (m.mood === "hunt" && d < 5) flee = m;
+      else if (clear && d < 5) sneak = true;
+    } else if (m.kind === "mask") {
+      if (m.mood === "beg" && m.prey === id && p.bag.length && b.cooldown <= 0) {
+        pay = true;
+        b.cooldown = 1.5;
+      } else if (m.prey === id && d < 3 && !p.bag.length) flee = m;
     } else if (m.kind === "eel" && m.mood === "hunt" && m.prey === id) still = d > 2;
   }
   if (still && (b.lurk += DT) > 9) still = false;
@@ -116,6 +135,11 @@ export function think(w: World, id: number, b: Brain): Intent {
     out.run = true;
   }
   const dist = b.goal ? Math.hypot(b.goal.x - p.x, b.goal.z - p.z) : 9;
+  if (shun) {
+    const s = shun as { x: number; z: number }, off = wrap(Math.atan2(-(at.x - p.x), -(at.z - p.z)) - Math.atan2(-(s.x - p.x), -(s.z - p.z)));
+    if (Math.abs(off) < 1.2) look = { x: 2 * p.x - s.x, z: 2 * p.z - s.z };
+  }
+  out.drop = pay;
   const facingGoal = look ?? (b.goal && dist < 1.7 && b.goal.kind !== "boat" ? b.goal : at);
   const turn = aimAt(p, facingGoal.x, facingGoal.z);
   out.turn = Math.max(-7 * DT, Math.min(7 * DT, turn));
@@ -169,7 +193,7 @@ export function think(w: World, id: number, b: Brain): Intent {
       if (b.stuck > 9.2) b.stuck = 0;
     }
   }
-  if (!p.lamp && p.battery > 0) out.lamp = true;
+  if (p.lamp === dark && p.battery > 0) out.lamp = true;
   return out;
 }
 

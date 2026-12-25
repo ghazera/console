@@ -14,7 +14,7 @@ Deux jeux originaux Xeeron sont dans la bibliothèque dès l’installation, ave
 
 **Le Fil** : deux lumières reliées par un fil, six chapitres et trois gardiens, à deux manettes, au clavier ou seul avec deux sticks. [Voir le jeu](docs/media/le-fil.jpg)
 
-**Mortes-Eaux** : un jeu d’horreur en 3D et en écran partagé. À marée basse, un grand hôtel englouti refait surface : deux scaphandriers le pillent dans le noir et doivent rejoindre le bateau avant que la mer ne le reprenne. Hôtels générés, quatre habitants, cinq nuits puis des nuits sans fin, à deux manettes, au clavier ou seul. Les modèles se reconstruisent avec `tools/mortes-eaux`. [Voir le jeu](docs/media/mortes-eaux.jpg)
+**Mortes-Eaux** : un jeu d’horreur en 3D et en écran partagé. À marée basse, ce que la mer avait pris refait surface : deux scaphandriers le pillent dans le noir et doivent rejoindre le bateau avant qu’elle ne le reprenne. Avant chaque sortie, la carte marine propose quatre lieux, un hôtel, un paquebot coupé en deux, un sanatorium et une fête foraine, chacun avec ses pièces, ses habitants, sa météo et son prix. Neuf créatures, une marchande, cinq nuits puis des nuits sans fin, à deux manettes, au clavier ou seul. Chaque joueur voit les boutons de sa propre manette, PlayStation, Xbox ou Nintendo. Les modèles se reconstruisent avec `tools/mortes-eaux`. [Voir le jeu](docs/media/mortes-eaux.jpg)
 
 Pour [associer une manette ou un autre appareil](docs/lancement-jeux.md#associer-un-appareil-bluetooth), ouvrez [Réglages → Manettes & navigation → Bluetooth](docs/media/xeeron-bluetooth.png). Vous pouvez y activer le Bluetooth, rechercher un appareil et confirmer l’association.
 

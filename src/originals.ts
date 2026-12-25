@@ -18,7 +18,7 @@ const entry = (id: Original, title: string, genres: string[], description: strin
   description, genres, rating: null, players: 2, favorite: false, playtime_secs: 0, last_played: null, added_at: 0,
 });
 export const originalGames: readonly Game[] = [
-  entry("mortes-eaux", "Mortes-Eaux", ["Horreur", "Coopération"], "La mer se retire, l’hôtel remonte. Descendez à deux, videz ses chambres et repartez avant la marée. Quelque chose écoute.", eauxCover, eauxHero),
+  entry("mortes-eaux", "Mortes-Eaux", ["Horreur", "Coopération"], "La mer se retire et rend ce qu’elle a pris. Choisissez un lieu sur la carte, videz-le à deux et repartez avant la marée. Quelque chose écoute.", eauxCover, eauxHero),
   entry("lefil", "Le Fil", ["Plateforme", "Coopération"], "Deux lumières, un seul fil. Six chapitres et trois gardiens pour réveiller la Lune.", filCover, filHero),
 ];
 export const originalOf = (game: Pick<Game, "path">) =>

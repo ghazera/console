@@ -1,8 +1,8 @@
 // Deterministic 60 Hz simulation. It knows nothing of three.js, pads or sound:
 // the view reads the state and the events, bots drive it the same way players do.
-import { ITEMS, LOOT, nightAt, type ItemKind, type Night, type Tide, type Upgrade } from "./defs";
+import { ITEMS, LOOT, nightAt, type ItemKind, type Night, type Tide, type Tool, type Upgrade, type Ware, type Weather } from "./defs";
 import {
-  Rng, buildHotel, CEILING, cellCenter, DOOR, floorAt, freeCell, LOW, sees, slide, T, tileAt, type Box, type Hotel,
+  Rng, buildHotel, CEILING, cellCenter, DOOR, floorAt, freeCell, LOW, sees, slide, T, tileAt, type Box, type Hotel, type PlaceId,
 } from "./hotel";
 import { stepMonsters, wake, type Monster } from "./monsters";
 
@@ -26,8 +26,10 @@ export interface Intent {
   lamp: boolean;
   call: boolean;
   tool: boolean;
+  /** Next thing on the belt. */
+  swap: boolean;
 }
-export const idle = (): Intent => ({ mx: 0, my: 0, turn: 0, tilt: 0, run: false, use: false, crouch: false, drop: false, lamp: false, call: false, tool: false });
+export const idle = (): Intent => ({ mx: 0, my: 0, turn: 0, tilt: 0, run: false, use: false, crouch: false, drop: false, lamp: false, call: false, tool: false, swap: false });
 
 export interface Item {
   id: number;
@@ -48,11 +50,16 @@ export interface Item {
   room: number;
   /** Which locked door a key opens, or whose helmet this is. */
   link: number;
+  /** Gone for good: eaten, or a key that did its work. */
+  lost: boolean;
+  /** Monster running away with it, or -1. */
+  thief: number;
 }
 export type Target =
   | { type: "item" | "door" | "ally"; id: number; hold: number }
   | { type: "breaker" | "lever"; id: 0; hold: number };
-export type PlayerState = "up" | "caught" | "down" | "wisp";
+/** Held: hanging from the ceiling by hands that are not theirs. */
+export type PlayerState = "up" | "caught" | "held" | "down" | "wisp";
 export interface Player {
   id: number;
   state: PlayerState;
@@ -88,7 +95,13 @@ export interface Player {
   bleed: number;
   helped: number;
   by: Monster["kind"] | "sea" | null;
-  flares: number;
+  /** The very one that did it, or -1. */
+  foe: number;
+  /** What hangs on the belt, and which one is at hand. */
+  belt: Record<Tool, number>;
+  tool: Tool;
+  /** Seconds of serum left. */
+  boost: number;
   whistle: number;
   /** Radius of the last sounds made, fades quickly. */
   noise: number;
@@ -115,6 +128,10 @@ export interface Flare {
   vz: number;
   left: number;
 }
+/** A clockwork monkey, clapping until its spring gives out. */
+export interface Toy extends Flare {
+  yaw: number;
+}
 export interface Jelly {
   x: number;
   z: number;
@@ -130,7 +147,9 @@ export type Cue =
   | "step" | "splash" | "pick" | "drop" | "break" | "ring" | "door" | "shut" | "locked" | "unlock" | "smash" | "pound" | "lamp" | "empty" | "call"
   | "decoy" | "caught" | "down" | "revive" | "wisp" | "return" | "bank" | "heavy" | "grip" | "flare" | "shock" | "power" | "powerout" | "bell" | "horn"
   | "lever" | "leave" | "listen" | "waltz" | "heard" | "stomp" | "clack" | "ding" | "spotted" | "burn" | "vanish" | "lunge" | "surge" | "bite" | "pearl"
-  | "quota" | "gasp" | "wake" | "wind" | "crouch" | "sonar" | "creak";
+  | "quota" | "gasp" | "wake" | "wind" | "crouch" | "sonar" | "creak"
+  | "weep" | "scream" | "breath" | "grab" | "struggle" | "free" | "glare" | "scan" | "beg" | "gulp" | "laugh" | "giggle" | "nip" | "snatch"
+  | "charm" | "toy" | "wound" | "serum" | "swap" | "squeak";
 export interface Happening {
   cue: Cue;
   x: number;
@@ -168,6 +187,9 @@ export interface World {
   monsters: Monster[];
   jellies: Jelly[];
   flares: Flare[];
+  toys: Toy[];
+  /** Captures the lucky eye can still turn away. */
+  charm: number;
   upgrades: ReadonlySet<Upgrade>;
   time: number;
   /** Tide clock, 0..1; the pearl makes it run faster. */
@@ -200,18 +222,26 @@ export function seaLevel(tide: number) {
   return 2.6;
 }
 
-export function createWorld(seed: number, number: number, count: number, upgrades: Iterable<Upgrade> = [], fov = 0.56, tide: Tide = 1): World {
-  const night = nightAt(number, count, tide), hotel = buildHotel(seed, night.plan), rng = new Rng(seed ^ 0x5bd1e995);
+export interface Trip {
+  place?: PlaceId;
+  weather?: Weather;
+  wares?: Partial<Record<Ware, number>>;
+}
+export function createWorld(seed: number, number: number, count: number, upgrades: Iterable<Upgrade> = [], fov = 0.56, tide: Tide = 1, trip: Trip = {}): World {
+  const night = nightAt(number, count, tide, trip.place, trip.weather), hotel = buildHotel(seed, night.plan), rng = new Rng(seed ^ 0x5bd1e995);
   const own = new Set(upgrades);
   const mid = hotel.entrance.x;
+  // The hold is shared out, one thing at a time.
+  const share = (id: number, kind: Ware) => Math.floor(((trip.wares?.[kind] ?? 0) + count - 1 - id) / count);
   const players = Array.from({ length: count }, (_, id): Player => ({
     id, state: "up", x: mid + (count > 1 ? (id ? 0.7 : -0.7) : 0), y: 0, z: 7.7, vx: 0, vz: 0, yaw: 0, pitch: 0, low: 0, crouch: false, running: false,
     stamina: 1, winded: false, lamp: true, battery: 1, air: 1, depth: 0, under: false, swim: false, bag: [], heavy: -1, target: null, progress: 0, spent: false,
-    stun: 0, clock: 0, bleed: 1, helped: 0, by: null, flares: (number > 1 ? 1 : 0) + (own.has("flares") ? 2 : 0), whistle: 0, noise: 0, quiet: 9, stride: 0, fear: 0,
+    stun: 0, clock: 0, bleed: 1, helped: 0, by: null, foe: -1,
+    belt: { flare: (number > 1 ? 1 : 0) + (own.has("flares") ? 2 : 0), monkey: share(id, "monkey"), serum: share(id, "serum"), pass: share(id, "pass") }, tool: "flare", boost: 0, whistle: 0, noise: 0, quiet: 9, stride: 0, fear: 0,
     wind: count > 1 ? 0 : 1, sonar: 0, aboard: true, stats: { value: 0, saves: 0, falls: 0, loud: 0, metres: 0 },
   }));
   const w: World = {
-    seed, rng, number, night, hotel, players, items: [], doors: [], shut: [], monsters: [], jellies: [], flares: [], upgrades: own, time: 0, tide: 0, rush: 1,
+    seed, rng, number, night, hotel, players, items: [], doors: [], shut: [], monsters: [], jellies: [], flares: [], toys: [], charm: own.has("charm") ? 1 : 0, upgrades: own, time: 0, tide: 0, rush: 1,
     water: seaLevel(0), power: 0, haul: 0, quota: night.quota, warned: 0, leaving: 0, outcome: null, events: [], noises: [], fov, mercy: 0, pearlLifted: false,
   };
   w.doors = hotel.doors.map((d) => {
@@ -219,9 +249,10 @@ export function createWorld(seed: number, number: number, count: number, upgrade
     return { open, swing: open ? 1 : 0, locked: d.locked, broken: false };
   });
   refreshDoors(w);
+  for (const p of players) settle(p);
   stock(w);
   // Jellyfish drift along the corridors, always leaving room to pass.
-  const halls = hotel.rooms.filter((o) => o.kind === "corridor" && o.floor === LOW), spa = hotel.rooms.filter((o) => ["spa", "ballroom", "laundry"].includes(o.kind) && !o.locked);
+  const halls = hotel.rooms.filter((o) => o.kind === "corridor" && o.floor === LOW), spa = hotel.rooms.filter((o) => ["spa", "ballroom", "laundry", "hydro", "engine", "hold", "train"].includes(o.kind) && !o.locked);
   for (let i = 0; i < night.jellyfish; i++) {
     const room = i % 2 && spa.length ? rng.pick(spa) : rng.pick(halls), side = rng.chance(0.5) ? 0.75 : -0.75;
     const wide = room.w >= room.h, at = rng.range(0.15, 0.85), span = Math.min(4, ((wide ? room.w : room.h) * T) / 3);
@@ -237,8 +268,8 @@ export function createWorld(seed: number, number: number, count: number, upgrade
 function stock(w: World) {
   const { hotel, rng, night } = w;
   const spawn = (kind: ItemKind, x: number, y: number, z: number, room: number, link = -1) => {
-    const def = ITEMS[kind], value = Math.round(def.value * (kind === "pearl" || !def.value ? 1 : rng.range(0.85, 1.2)));
-    w.items.push({ id: w.items.length, kind, value, x, y, z, yaw: rng.range(0, 6.28), vy: 0, bag: -1, held: [], banked: false, ring: 0, room, link });
+    const def = ITEMS[kind], value = Math.round(def.value * (kind === "pearl" || !def.value ? 1 : rng.range(0.85, 1.2) * night.worth));
+    w.items.push({ id: w.items.length, kind, value, x, y, z, yaw: rng.range(0, 6.28), vy: 0, bag: -1, held: [], banked: false, ring: 0, room, link, lost: false, thief: -1 });
   };
   const spots = rng.shuffle([...hotel.spots]), used = new Set<(typeof spots)[number]>();
   const open = (room: number) => !hotel.rooms[room].locked;
@@ -261,7 +292,7 @@ function stock(w: World) {
     const deep = room.floor === LOW ? 1 : 0;
     const odds = LOOT.map((k) => {
       const def = ITEMS[k];
-      return def.odds[deep] * (def.rooms?.includes(room.kind) ? 3.2 : 1) * (room.locked ? (def.value / 45) ** 2 : 1);
+      return def.odds[deep] * (def.rooms?.includes(room.kind) ? 3.2 : 1) * (def.home ? (def.home === hotel.place ? 1.8 : 0.2) : 1) * (room.locked ? (def.value / 45) ** 2 : 1);
     });
     let roll = rng.next() * odds.reduce((a, b) => a + b, 0), k = 0;
     while ((roll -= odds[k]) > 0 && k < odds.length - 1) k++;
@@ -269,7 +300,7 @@ function stock(w: World) {
     left--;
   }
   // Heavy pieces stand on the floor of the larger rooms, deep ones first.
-  const halls = rng.shuffle(hotel.rooms.filter((o) => !["corridor", "lobby", "bathroom"].includes(o.kind) && !o.locked)).sort((a, b) => a.floor - b.floor);
+  const halls = rng.shuffle(hotel.rooms.filter((o) => !["corridor", "lobby", "bathroom", "mirrors", "court"].includes(o.kind) && !o.locked)).sort((a, b) => a.floor - b.floor);
   const floorSpot = (room: (typeof halls)[number]) => {
     const x = (room.c + rng.range(0.3, 0.7) * room.w) * T, z = -(room.r + rng.range(0.3, 0.7) * room.h) * T;
     return cellCenter(hotel.nav, freeCell(hotel.nav, x, z, (k) => {
@@ -323,11 +354,22 @@ export const lampOn = (p: Player) => p.state === "up" && p.lamp && p.battery > 0
 /** The boat is the only safe place. */
 export const reachable = (w: World, p: Player) => p.state === "up" && p.z < 0.4 && w.leaving <= 0;
 
+/** How long each of them takes its time. */
+export const SCENE: Partial<Record<Monster["kind"], number>> = { listener: 2.3, bellboy: 2.4, double: 2.2, eel: 1.9, bride: 2.6, watcher: 2.5, mask: 2.5 };
 export function capture(w: World, p: Player, m: Monster) {
   if (p.state !== "up") return;
+  if (w.charm > 0) {
+    // The eye breaks instead of the diver.
+    w.charm--;
+    w.mercy = 15;
+    p.stun = 0.5;
+    emit(w, "charm", p, p.id);
+    return;
+  }
   p.state = "caught";
-  p.clock = 1.5;
+  p.clock = SCENE[m.kind] ?? 2;
   p.by = m.kind;
+  p.foe = m.id;
   p.yaw = Math.atan2(-(m.x - p.x), -(m.z - p.z));
   p.pitch = m.kind === "listener" ? 0.42 : m.kind === "eel" ? -0.3 : 0.05;
   p.vx = p.vz = 0;
@@ -335,6 +377,39 @@ export function capture(w: World, p: Player, m: Monster) {
   release(w, p);
   w.mercy = 15;
   emit(w, "caught", p, p.id);
+}
+/** Hands close around the helmet and pull. Whoever fights back, or has a friend, gets loose. */
+export function seize(w: World, p: Player, m: Monster) {
+  if (p.state !== "up" || w.mercy > 0) return;
+  p.state = "held";
+  p.clock = HOLD_FOR;
+  p.helped = 0;
+  p.by = m.kind;
+  p.foe = m.id;
+  p.vx = p.vz = 0;
+  p.spent = true;
+  release(w, p);
+  emit(w, "grab", p, p.id);
+}
+export const HOLD_FOR = 7.5;
+function loosen(w: World, p: Player, by = p.id) {
+  p.state = "up";
+  p.by = null;
+  p.stun = 0.45;
+  p.helped = 0;
+  p.spent = true;
+  const m = w.monsters.find((o) => o.id === p.foe);
+  if (m) Object.assign(m, { mood: "sated", clock: 0, prey: -1 });
+  emit(w, "free", p, p.id, by === p.id ? 1 : 2);
+}
+/** Puts something useful in the hand when the belt runs out of what was there. */
+export function settle(p: Player, from = 0) {
+  const kinds = Object.keys(p.belt) as Tool[], at = kinds.indexOf(p.tool);
+  if (!from && p.belt[p.tool]) return;
+  for (let i = 1; i <= kinds.length; i++) {
+    const next = kinds[(at + i) % kinds.length];
+    if (p.belt[next]) return void (p.tool = next);
+  }
 }
 function fall(w: World, p: Player) {
   p.state = "down";
@@ -357,6 +432,7 @@ function release(w: World, p: Player) {
 function rise(w: World, p: Player, at?: { x: number; z: number }) {
   p.state = "up";
   p.by = null;
+  p.foe = -1;
   p.air = Math.max(p.air, 0.6);
   p.battery = Math.max(p.battery, 0.25);
   p.stamina = 1;
@@ -395,7 +471,7 @@ function aim(w: World, p: Player): Target | null {
     score = s;
     best = target();
   };
-  for (const o of w.players) if (o !== p && o.state === "down") offer(o.x, o.y + 0.3, o.z, 2.2, 1.1, 0.5, () => ({ type: "ally", id: o.id, hold: w.upgrades.has("kit") ? 1.5 : 3 }));
+  for (const o of w.players) if (o !== p && (o.state === "down" || o.state === "held")) offer(o.x, o.y + (o.state === "held" ? 0.9 : 0.3), o.z, 2.2, 1.1, 0.5, () => ({ type: "ally", id: o.id, hold: o.state === "held" ? 0.7 : w.upgrades.has("kit") ? 1.5 : 3 }));
   const busy = p.heavy >= 0;
   if (!busy) for (const item of w.items) {
     if (item.banked || item.bag >= 0 || Math.abs(item.x - p.x) > 2.5 || Math.abs(item.z - p.z) > 2.5) continue;
@@ -437,6 +513,7 @@ function act(w: World, p: Player, t: Target) {
     }
     item.bag = p.id;
     item.ring = 0;
+    item.thief = -1;
     p.bag.push(item.id);
     emit(w, "pick", item, p.id, item.value);
     noise(w, item.x, item.z, def.noisy ? 6 : 2.5, p.id);
@@ -444,13 +521,19 @@ function act(w: World, p: Player, t: Target) {
     const d = w.hotel.doors[t.id], s = w.doors[t.id];
     if (s.locked) {
       const key = p.bag.find((id) => w.items[id].kind === "key" && w.items[id].link === t.id);
-      if (key === undefined) {
+      if (key === undefined && p.belt.pass > 0) {
+        // The skeleton key snaps in the lock, but the lock turns.
+        p.belt.pass--;
+        settle(p);
+      } else if (key === undefined) {
         emit(w, "locked", d, p.id);
         noise(w, d.x, d.z, 4, p.id);
         return;
       }
-      p.bag = p.bag.filter((id) => id !== key);
-      w.items[key].banked = true;
+      if (key !== undefined) {
+        p.bag = p.bag.filter((id) => id !== key);
+        Object.assign(w.items[key], { banked: true, lost: true });
+      }
       s.locked = false;
       emit(w, "unlock", d, p.id);
     }
@@ -462,9 +545,15 @@ function act(w: World, p: Player, t: Target) {
     noise(w, d.x, d.z, p.crouch ? 2.5 : 5, p.id);
   } else if (t.type === "ally") {
     const o = w.players[t.id];
-    rise(w, o);
+    if (o.state === "held") loosen(w, o, p.id);
+    else rise(w, o);
     p.stats.saves++;
   } else if (t.type === "breaker") {
+    if (w.night.weather === "dark") {
+      // Lightning took the fuses tonight.
+      emit(w, "locked", w.hotel.breaker, p.id);
+      return;
+    }
     w.power = 75;
     emit(w, "power", w.hotel.breaker, p.id);
     noise(w, w.hotel.breaker.x, w.hotel.breaker.z, 26);
@@ -488,6 +577,7 @@ function dropOne(w: World, p: Player) {
   const item = w.items[id], def = ITEMS[item.kind], f = facing(p), spot = { x: p.x + f.x * 0.75, z: p.z + f.z * 0.75 };
   if (!sees(w.hotel, p.x, p.z, spot.x, spot.z, w.shut)) Object.assign(spot, { x: p.x, z: p.z });
   item.bag = -1;
+  item.room = -1; // No longer where it was found: it falls.
   item.x = spot.x;
   item.z = spot.z;
   item.y = eyeOf(p) - 0.45;
@@ -531,7 +621,17 @@ export function step(w: World, intents: readonly Intent[]) {
     }
   }
   stepItems(w);
-  stepFlares(w);
+  for (const f of w.flares) fly(w, f);
+  w.flares = w.flares.filter((f) => f.left > 0);
+  for (const t of w.toys) {
+    fly(w, t);
+    // Its cymbals carry far, and never quite on the beat.
+    if (Math.floor(t.left * 2.2) !== Math.floor((t.left + DT) * 2.2)) {
+      emit(w, "toy", t);
+      noise(w, t.x, t.z, 19);
+    }
+  }
+  w.toys = w.toys.filter((t) => t.left > 0);
   for (const j of w.jellies) {
     j.phase += DT * 0.16;
     j.spark = Math.max(0, j.spark - DT);
@@ -565,6 +665,31 @@ function stepPlayer(w: World, p: Player, input: Intent) {
   p.aboard = onBoat(w, p.x, p.z);
   if (p.state === "caught") {
     if ((p.clock -= DT) <= 0) fall(w, p);
+    return;
+  }
+  if (p.state === "held") {
+    const floor = floorAt(hotel, p.x, p.z), from = w.monsters.find((o) => o.id === p.foe);
+    if (from) {
+      p.x += (from.x - p.x) * DT * 5;
+      p.z += (from.z - p.z) * DT * 5;
+    }
+    p.y += (floor + 0.62 - p.y) * DT * 2.5;
+    p.yaw += input.turn * 0.4;
+    p.pitch += (0.62 - p.pitch) * DT * 4;
+    p.helped = Math.max(0, p.helped - DT * 0.1);
+    if (!input.use) p.spent = false;
+    else if (!p.spent) {
+      p.spent = true;
+      p.helped += 0.1;
+      emit(w, "struggle", p, p.id, p.helped);
+      noise(w, p.x, p.z, 7, p.id);
+    }
+    if (p.helped >= 1) loosen(w, p);
+    else if ((p.clock -= DT) <= 0) {
+      p.stats.falls++;
+      if (from) Object.assign(from, { mood: "sated", clock: 0, prey: -1 });
+      fall(w, p);
+    }
     return;
   }
   p.yaw += input.turn;
@@ -611,6 +736,7 @@ function stepPlayer(w: World, p: Player, input: Intent) {
 
   // On their feet.
   p.stun = Math.max(0, p.stun - DT);
+  p.boost = Math.max(0, p.boost - DT);
   const dazed = p.stun > 0, cap = CEILING + floor;
   p.depth = p.aboard ? 0 : Math.max(0, w.water - floor);
   p.swim = p.depth > 1.35;
@@ -622,7 +748,10 @@ function stepPlayer(w: World, p: Player, input: Intent) {
   p.running = input.run && wants > 0.3 && !tired && !p.crouch && p.heavy < 0 && !dazed;
   if (input.run && p.crouch && wants > 0.5 && !p.swim) p.crouch = false;
   p.low += ((p.crouch && !p.swim ? 1 : 0) - p.low) * Math.min(1, DT * 10);
-  if (p.running) {
+  if (p.boost > 0) {
+    p.stamina = 1;
+    p.winded = false;
+  } else if (p.running) {
     p.stamina -= DT / 7;
     if (p.stamina <= 0) {
       p.winded = true;
@@ -633,13 +762,16 @@ function stepPlayer(w: World, p: Player, input: Intent) {
   if (p.winded && p.stamina > 0.4) p.winded = false;
 
   let speed = p.crouch ? 1.35 : p.running ? 4.7 : 2.75;
-  if (p.swim) speed = input.run && !tired ? 2.7 : 2.05;
+  if (p.swim) speed = (input.run && !tired ? 2.7 : 2.05) * (w.upgrades.has("fins") ? 1.5 : 1);
   else speed *= 1 - 0.36 * Math.min(1, Math.max(0, p.depth - 0.2) / 1);
   speed *= 1 - 0.025 * Math.max(0, bagUsed(w, p) - 1);
   if (p.heavy >= 0) {
     const both = w.items[p.heavy].held.length > 1;
-    speed *= both ? 0.86 : w.players.length === 1 ? 0.72 : 0.44;
+    if (ITEMS[w.items[p.heavy].kind].rolls) speed *= both ? 0.95 : 0.8;
+    else if (w.upgrades.has("sled")) speed *= both ? 0.96 : w.players.length === 1 ? 0.88 : 0.64;
+    else speed *= both ? 0.86 : w.players.length === 1 ? 0.72 : 0.44;
   }
+  if (p.boost > 0) speed *= 1.12;
   if (dazed) speed = 0;
   const grip = Math.min(1, DT * (dazed ? 3 : p.swim ? 4 : 13));
   p.vx += (dirX * speed - p.vx) * grip;
@@ -664,7 +796,7 @@ function stepPlayer(w: World, p: Player, input: Intent) {
   const lungs = w.upgrades.has("air") ? 45 : 20;
   if (p.under) {
     const before = p.air;
-    p.air -= DT / lungs;
+    if (p.boost <= 0) p.air -= DT / lungs;
     if (before > 0.3 && p.air <= 0.3) emit(w, "gasp", p, p.id, 2);
     if (p.air <= 0) {
       p.air = 0;
@@ -684,7 +816,11 @@ function stepPlayer(w: World, p: Player, input: Intent) {
     const wet = p.depth > 0.12, soft = w.upgrades.has("soles") ? 0.65 : 1;
     let loud = (p.crouch ? 1.4 : p.running ? 10.5 : 4.4) * soft;
     if (wet) loud = Math.max(loud, p.crouch ? 2.5 : p.swim ? 5 : p.running ? 12 : 6.5);
-    if (p.heavy >= 0) loud = Math.max(loud, w.items[p.heavy].held.length > 1 ? 5.5 : 8);
+    if (p.heavy >= 0) {
+      const rolls = ITEMS[w.items[p.heavy].kind].rolls;
+      loud = Math.max(loud, rolls ? 9 : w.items[p.heavy].held.length > 1 ? 5.5 : 8);
+      if (rolls) emit(w, "squeak", w.items[p.heavy], p.id);
+    }
     if (p.running && p.bag.some((id) => ITEMS[w.items[id].kind].noisy)) {
       loud = Math.max(loud, 13);
       emit(w, "ring", p, p.id, 0.4);
@@ -715,11 +851,25 @@ function stepPlayer(w: World, p: Player, input: Intent) {
       emit(w, "sonar", p, p.id);
     }
   }
-  if (input.tool && p.flares > 0 && p.heavy < 0 && !dazed) {
-    p.flares--;
-    const lift = Math.sin(p.pitch) * 7 + 2.2;
-    w.flares.push({ x: p.x + f.x * 0.4, y: eyeOf(p) - 0.15, z: p.z + f.z * 0.4, vx: f.x * 7.5 + p.vx, vy: lift, vz: f.z * 7.5 + p.vz, left: 11 });
-    emit(w, "flare", p, p.id);
+  if (input.swap) {
+    const before = p.tool;
+    settle(p, 1);
+    if (p.tool !== before) emit(w, "swap", p, p.id);
+  }
+  if (input.tool && p.belt[p.tool] > 0 && p.heavy < 0 && !dazed && p.tool !== "pass") {
+    p.belt[p.tool]--;
+    if (p.tool === "serum") {
+      p.boost = 15;
+      p.air = 1;
+      emit(w, "serum", p, p.id);
+    } else {
+      const force = p.tool === "flare" ? 7.5 : 5.5, lift = Math.sin(p.pitch) * 7 + 2.2;
+      const thrown = { x: p.x + f.x * 0.4, y: eyeOf(p) - 0.15, z: p.z + f.z * 0.4, vx: f.x * force + p.vx, vy: lift, vz: f.z * force + p.vz, left: 11 };
+      if (p.tool === "flare") w.flares.push(thrown);
+      else w.toys.push({ ...thrown, left: 13, yaw: p.yaw });
+      emit(w, p.tool === "flare" ? "flare" : "wound", p, p.id);
+    }
+    settle(p);
   }
   if (input.drop) dropOne(w, p);
 
@@ -752,14 +902,14 @@ function becomeWisp(w: World, p: Player) {
   const at = { x: p.x, z: p.z };
   for (const id of p.bag) {
     const a = w.rng.range(0, 6.28), item = w.items[id];
-    item.bag = -1;
+    item.bag = item.room = -1;
     item.x = at.x + Math.cos(a) * 0.5;
     item.z = at.z + Math.sin(a) * 0.5;
     slide(w.hotel, item, 0.12, w.shut);
     item.y = p.y + 0.3;
   }
   p.bag = [];
-  w.items.push({ id: w.items.length, kind: "helmet", value: 0, x: at.x, y: p.y + 0.2, z: at.z, yaw: 0, vy: 0, bag: -1, held: [], banked: false, ring: 0, room: -1, link: p.id });
+  w.items.push({ id: w.items.length, kind: "helmet", value: 0, x: at.x, y: p.y + 0.2, z: at.z, yaw: 0, vy: 0, bag: -1, held: [], banked: false, ring: 0, room: -1, link: p.id, lost: false, thief: -1 });
   emit(w, "wisp", p, p.id);
 }
 function bank(w: World, item: Item, who: number) {
@@ -796,6 +946,7 @@ function stepItems(w: World) {
       item.z = p.z;
       continue;
     }
+    if (item.thief >= 0) continue; // The thief moves it.
     if (item.held.length) {
       // A heavy piece follows its carriers like a weight on a rope.
       const bx = item.x, bz = item.z;
@@ -857,31 +1008,29 @@ function stepItems(w: World) {
   }
 }
 
-function stepFlares(w: World) {
-  for (const f of w.flares) {
-    f.left -= DT;
-    const floor = f.z > 0 ? 0 : floorAt(w.hotel, f.x, f.z);
-    f.vy -= 9 * DT;
-    const before = { x: f.x, z: f.z };
-    f.x += f.vx * DT;
-    f.z += f.vz * DT;
-    if (slide(w.hotel, f, 0.08, w.shut)) {
-      f.vx = (f.x - before.x) * 20;
-      f.vz = (f.z - before.z) * 20;
-    }
-    f.y += f.vy * DT;
-    if (f.y < floor + 0.05) {
-      f.y = floor + 0.05;
-      if (f.vy < -1.5) {
-        f.vy *= -0.3;
-        noise(w, f.x, f.z, 9);
-      } else f.vy = 0;
-      f.vx *= 0.9;
-      f.vz *= 0.9;
-    }
-    if (Math.floor(f.left) !== Math.floor(f.left + DT)) noise(w, f.x, f.z, 9);
+/** Thrown things: flares and toys. */
+function fly(w: World, f: Flare) {
+  f.left -= DT;
+  const floor = f.z > 0 ? 0 : floorAt(w.hotel, f.x, f.z);
+  f.vy -= 9 * DT;
+  const before = { x: f.x, z: f.z };
+  f.x += f.vx * DT;
+  f.z += f.vz * DT;
+  if (slide(w.hotel, f, 0.08, w.shut)) {
+    f.vx = (f.x - before.x) * 20;
+    f.vz = (f.z - before.z) * 20;
   }
-  w.flares = w.flares.filter((f) => f.left > 0);
+  f.y += f.vy * DT;
+  if (f.y < floor + 0.05) {
+    f.y = floor + 0.05;
+    if (f.vy < -1.5) {
+      f.vy *= -0.3;
+      noise(w, f.x, f.z, 9);
+    } else f.vy = 0;
+    f.vx *= 0.9;
+    f.vz *= 0.9;
+  }
+  if (Math.floor(f.left) !== Math.floor(f.left + DT)) noise(w, f.x, f.z, 9);
 }
 
 function finish(w: World) {

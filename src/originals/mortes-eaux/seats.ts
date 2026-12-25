@@ -1,16 +1,16 @@
 import { controllers, correctedAxis, type Controller } from "../../controllers";
 import { inputPads, type InputPad } from "../../inputPads";
-import { detectPadKind } from "../../useConsoleInput";
+import { buttonsOf } from "./glyphs";
 import { DT, idle, type Intent } from "./sim";
 
 /** Where a diver takes orders from. */
 export type Seat = { kind: "pad"; index: number; name: string } | { kind: "keys"; hand: "mouse" | "arrows" };
-export type Action = "use" | "drop" | "crouch" | "run" | "lamp" | "call" | "tool";
-type Edge = "drop" | "crouch" | "lamp" | "call" | "tool";
-const EDGES: Edge[] = ["drop", "crouch", "lamp", "call", "tool"];
+export type Action = "use" | "drop" | "crouch" | "run" | "lamp" | "call" | "tool" | "swap";
+type Edge = Exclude<Action, "use" | "run">;
+const EDGES: Edge[] = ["drop", "crouch", "lamp", "call", "tool", "swap"];
 const KEYS: Record<"mouse" | "arrows", Record<Action, string[]>> = {
-  mouse: { use: ["KeyE", "Mouse0"], drop: ["KeyG", "Mouse2"], crouch: ["KeyC", "ControlLeft"], run: ["ShiftLeft"], lamp: ["KeyF"], call: ["Space"], tool: ["KeyR", "Mouse1"] },
-  arrows: { use: ["Enter", "NumpadEnter"], drop: ["Backspace"], crouch: ["ControlRight"], run: ["ShiftRight"], lamp: ["KeyL"], call: ["KeyM", "Semicolon"], tool: ["KeyK"] },
+  mouse: { use: ["KeyE", "Mouse0"], drop: ["KeyG", "Mouse2"], crouch: ["KeyC", "ControlLeft"], run: ["ShiftLeft"], lamp: ["KeyF"], call: ["Space"], tool: ["KeyR", "Mouse1"], swap: ["KeyQ"] },
+  arrows: { use: ["Enter", "NumpadEnter"], drop: ["Backspace"], crouch: ["ControlRight"], run: ["ShiftRight"], lamp: ["KeyL"], call: ["KeyM", "Semicolon"], tool: ["KeyK"], swap: ["KeyJ"] },
 };
 export function seatsFor(count: number, swapped = false): Seat[] {
   const pads: Seat[] = controllers.get().pads.filter((p) => p.connected).sort((a, b) => a.player - b.player).map((p) => ({ kind: "pad", index: p.index, name: p.name }));
@@ -25,18 +25,6 @@ export function seatPad(seat: Seat): { pad?: InputPad; device?: Controller } {
     device: controllers.get().pads.find((c) => c.connected && c.index === seat.index && c.name === seat.name),
   };
 }
-/** What is printed on the button that does it. */
-export function glyphs(seat: Seat): Record<Action | "move" | "look", string> {
-  if (seat.kind === "keys")
-    return seat.hand === "mouse"
-      ? { move: "ZQSD", look: "Souris", use: "E", drop: "G", crouch: "C", run: "Maj", lamp: "F", call: "Espace", tool: "R" }
-      : { move: "↑ ↓", look: "← →", use: "Entrée", drop: "⌫", crouch: "Ctrl", run: "Maj", lamp: "L", call: "M", tool: "K" };
-  const kind = detectPadKind(seat.name);
-  if (kind === "playstation") return { move: "L", look: "R", use: "✕", drop: "□", crouch: "○", run: "L2", lamp: "R1", call: "L1", tool: "R2" };
-  if (kind === "switch") return { move: "L", look: "R", use: "B", drop: "Y", crouch: "A", run: "ZL", lamp: "R", call: "L", tool: "ZR" };
-  return { move: "LS", look: "RS", use: "A", drop: "X", crouch: "B", run: "LT", lamp: "RB", call: "LB", tool: "RT" };
-}
-
 /** Turns buttons and sticks into intentions, one diver each. */
 export class Hand {
   seat: Seat;
@@ -82,8 +70,7 @@ export class Hand {
     } else {
       const { pad, device } = seatPad(seat);
       if (!pad || !device) return false;
-      const c = device.config, b = c.buttonMap, hit = (i: number) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.35;
-      const map: Record<Action, number[]> = { use: [b.confirm], drop: [b.erase], crouch: [b.back, 11], run: [6], lamp: [5], call: [4], tool: [7] };
+      const c = device.config, map = buttonsOf(seat), hit = (i: number) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.35;
       down = (a) => map[a].some(hit);
       const x = correctedAxis(pad.axes[c.axisX] ?? 0, c.centerX, c.sensitivity, c.invertX), y = correctedAxis(pad.axes[c.axisY] ?? 0, c.centerY, c.sensitivity, c.invertY), l = Math.hypot(x, y);
       if (l > 0.18) {

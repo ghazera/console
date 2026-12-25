@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 
 
 def work(names, cache):
-    import lib, props, actors  # noqa: F401
+    import lib, props, places, actors, residents  # noqa: F401
     for name in names:
         t = time.time()
         lib.reset()
@@ -32,9 +32,9 @@ if __name__ == "__main__":
     if names and names[0] == "--worker":
         work(names[1:], cache)
         sys.exit()
-    import lib, props, actors  # noqa: F401
+    import lib, props, places, actors, residents  # noqa: F401
     todo = names or list(props.MAKERS)
-    slow = ["diver", "listener", "bellboy", "eel", "mermaid", "statue", "fist", "palm"]
+    slow = ["diver", "listener", "bellboy", "eel", "bride", "watcher", "arms", "mask", "crab", "merchant", "face", "boat", "mermaid", "statue", "fist", "palm"]
     todo.sort(key=lambda n: slow.index(n) if n in slow else 99)
     jobs = [subprocess.Popen([sys.executable, __file__, out, "--worker", *todo[i::4]]) for i in range(min(4, len(todo)))]
     if any(j.wait() for j in jobs):

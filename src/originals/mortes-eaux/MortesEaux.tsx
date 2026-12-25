@@ -9,15 +9,20 @@ import { usePreferences } from "../../preferences";
 import { playRumble } from "../../rumble";
 import { toast } from "../../toast";
 import { after, fresh, loadCampaign, loadOptions, nicknames, OPTIONS, SAVE, type Campaign, type Options } from "./campaign";
-import { arrivals, nightAt, RESIDENTS, STORY, TIDES, UPGRADES, type Upgrade } from "./defs";
+import { Chart } from "./Chart";
+import { Coin } from "./Coin";
+import { nightAt, placeOf, residentsAt, RESIDENTS, STORY, TIDES, WEATHERS, weatherOf } from "./defs";
+import { FAMILIES, familyOf, glyph, type Icons, type Part } from "./glyphs";
+import type { PlaceId } from "./hotel";
 import { Hud } from "./hud";
-import { Hand, glyphs, pausePressed, seatPad, seatsFor, type Action, type Seat } from "./seats";
+import { Hand, pausePressed, seatPad, seatsFor, type Seat } from "./seats";
+import { Shop, type Buy } from "./Shop";
 import { createWorld, DT, step, type Happening, type World } from "./sim";
 import { Sound } from "./sound";
 import { Stage, storm, TINTS, type Rect, type Shot } from "./view/stage";
 import "./mortesEaux.css";
 
-type Phase = "loading" | "failed" | "title" | "options" | "brief" | "play" | "pause" | "result" | "shop" | "end";
+type Phase = "loading" | "failed" | "title" | "options" | "chart" | "brief" | "play" | "pause" | "result" | "shop" | "end";
 interface Tally {
   won: boolean;
   haul: number;
@@ -32,12 +37,15 @@ const LIGHTS = [0.72, 1, 1.45], LOOKS = [0.65, 1, 1.45];
 
 function shotFor(phase: Phase, w: World, t: number): Shot {
   const mid = w.hotel.entrance.x, a = Math.sin(t * 0.13), b = Math.sin(t * 0.21);
-  if (phase === "brief") return { x: mid - 1.7 + a * 0.25, y: 1.75 + b * 0.05, z: 5.4 - Math.min(2.6, t * 0.1), yaw: 0.3 + b * 0.02, pitch: 0.02, fov: 52 };
+  // Coming in: the whole place, and its one open door.
+  if (phase === "brief") return { x: mid - 8.4 + a * 0.4, y: 3 + b * 0.12, z: 27 - 6 * (1 - Math.exp(-t * 0.06)), yaw: -0.1 + b * 0.012, pitch: 0.09 + a * 0.006, fov: 50 };
+  // Alongside the barge, close enough to be looked at.
+  if (phase === "shop") return { x: mid - 3.1 + a * 0.08, y: 1.52 + b * 0.05, z: 12.75, yaw: 2.03 + a * 0.012, pitch: 0.045 + b * 0.01, fov: 47 };
   // The pearl is out: the boat sails into the morning.
   if (w.outcome?.pearl && w.outcome.won) return { x: mid + 3.4 + a * 0.3, y: Math.max(-0.6, w.water) + 2.5 + b * 0.1, z: 11 + Math.min(6, t * 0.25), yaw: Math.PI - 0.24 + b * 0.012, pitch: 0.03 + a * 0.006, fov: 46 };
   // The ride home: the boat ahead of the lens, the hotel going under.
-  if (["result", "shop"].includes(phase)) return { x: mid - 7.5 + a * 0.4, y: Math.max(-0.6, w.water) + 3.4 + b * 0.12, z: 45 + Math.min(12, t * 0.4), yaw: 0.06 + b * 0.012, pitch: 0.03 + a * 0.006, fov: 46 };
-  return { x: mid - 3.1 + a * 0.3, y: 1.55 + b * 0.06, z: 12.2, yaw: 0.12 + a * 0.012, pitch: 0.1 + b * 0.008, fov: 56 };
+  if (phase === "result") return { x: mid - 7.5 + a * 0.4, y: Math.max(-0.6, w.water) + 3.4 + b * 0.12, z: 45 + Math.min(12, t * 0.4), yaw: 0.06 + b * 0.012, pitch: 0.03 + a * 0.006, fov: 46 };
+  return { x: mid - 4.5 + a * 0.3, y: 1.8 + b * 0.06, z: 13.4, yaw: 0.02 + a * 0.012, pitch: 0.1 + b * 0.008, fov: 54 };
 }
 /** The pair on the pier, before anything goes wrong. */
 function overture() {
@@ -46,26 +54,17 @@ function overture() {
   return w;
 }
 
-const Coin = () => <svg className="eaux-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d9a94e" /><circle cx="12" cy="12" r="7" fill="none" stroke="#6b4714" strokeWidth="1.6" /><path d="M8.5 14c1.4-2 2.1 1 3.5-1s2.1 1 3.5-1M8.5 10.500c1.4-2 2.1 1 3.5-1s2.1 1 3.5-1" fill="none" stroke="#6b4714" strokeWidth="1.5" strokeLinecap="round" /></svg>;
-const SHOP: Record<Upgrade, string> = {
-  bag: "M6 9h12l1.5 11h-15zM9 9V6a3 3 0 0 1 6 0v3M9 13h6",
-  battery: "M4 8h14v9H4zM18 11h2.500v3H18M8 10.500v4M12 10.500v4",
-  soles: "M5 6c0-3 5-3 5 0 0 4 0 5 4 7 4 1.5 6 2 6 5H5zM5 15h9",
-  flares: "M8 21 13 9M13 9l-3-1M13 9l2 3M14 5V2M18 7l2-2M18 11h3M10 4 9 2",
-  air: "M8.5 8h7v11a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2zM10 8V4.500h4V8M14 5h4.5",
-  sonar: "M12 20a8 8 0 0 1 0-16M12 16a4 4 0 0 1 0-8M12 12h.01M16 6.500a7.5 7.5 0 0 1 0 11M18.5 4a11 11 0 0 1 0 16",
-  kit: "M4 8h16v11H4zM9 8V5h6v3M12 10.500v6M9 13.500h6",
-};
-function Crew({ seats, busy }: { seats: Seat[]; busy: boolean[] }) {
-  const shown: [Action | "move" | "look", string][] = [["use", "Agir"], ["run", "Courir"], ["crouch", "Se baisser"], ["lamp", "Lampe"], ["call", "Siffler"], ["drop", "Lâcher"], ["tool", "Fusée"]];
+const Key = ({ seat, part, icons }: { seat: Seat; part: Part; icons: Icons }) => <span dangerouslySetInnerHTML={{ __html: glyph(seat, part, icons) }} />;
+function Crew({ seats, busy, icons }: { seats: Seat[]; busy: boolean[]; icons: [Icons, Icons] }) {
+  const shown: [Part, string][] = [["use", "Agir"], ["run", "Courir"], ["crouch", "Se baisser"], ["lamp", "Lampe"], ["call", "Siffler"], ["drop", "Lâcher"], ["tool", "Outil"], ["swap", "Changer"]];
   return (
     <div className="eaux-crew">
       {seats.map((seat, i) => {
-        const keys = glyphs(seat), name = seat.kind === "pad" ? controllerLabel(seat.name) : seat.hand === "mouse" ? "Clavier et souris" : "Clavier, flèches";
+        const name = seat.kind === "pad" ? controllerLabel(seat.name) : seat.hand === "mouse" ? "Clavier et souris" : "Clavier, flèches";
         return (
           <section key={i} data-busy={busy[i] || undefined} style={{ "--tint": TINTS[i] } as CSSProperties} aria-label={name}>
             <h3>{name}</h3>
-            <dl>{shown.map(([a, label]) => <div key={a}><dt><kbd>{keys[a as Action]}</kbd></dt><dd>{label}</dd></div>)}</dl>
+            <dl>{shown.map(([a, label]) => <div key={a}><dt><Key seat={seat} part={a} icons={icons[i]} /></dt><dd>{label}</dd></div>)}</dl>
           </section>
         );
       })}
@@ -100,7 +99,7 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
     g.phase = next;
     g.held.clear();
     originals.play(next === "play");
-    g.sound?.mood(next === "play" ? "play" : next === "pause" ? "off" : ["result", "shop", "end"].includes(next) ? "shore" : "menu");
+    g.sound?.mood(next === "play" ? "play" : next === "pause" ? "off" : ["result", "end"].includes(next) ? "shore" : next === "shop" ? "market" : "menu");
     if (next === "play") {
       g.hands.forEach((h) => h.reset());
       if (g.hands.some((h) => h.seat.kind === "keys" && h.seat.hand === "mouse")) void Promise.resolve(canvas.current?.requestPointerLock?.()).catch(() => {});
@@ -136,28 +135,45 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
     // What a wider view shows also counts as being watched.
     g.world.fov = crew < 2 ? 0.82 : o.split === "side" ? 0.56 : 0.98;
   };
-  const prepare = (crew: number, campaign = save) => {
+  /** The chart is unfolded on the wheelhouse table. */
+  const plan = (crew: number) => {
     const g = game.current;
     g.sound?.start();
     setCount(crew);
+    g.hud?.clear();
+    g.hud = null;
+    g.stage!.market = false;
+    go("chart");
+  };
+  const prepare = (crew: number, place: PlaceId = save.place) => {
+    const g = game.current, campaign = { ...save, place };
+    if (place !== save.place) keep(campaign);
+    g.stage!.market = false;
     // A share of the clock is enough: every night gets its own hotel.
     const seed = (Date.now() ^ (campaign.night * 7919)) & 0x7fffffff;
-    g.world = createWorld(seed, campaign.night, crew, campaign.owned, undefined, options.tide);
+    g.world = createWorld(seed, campaign.night, crew, campaign.owned, undefined, options.tide, { place, weather: weatherOf(campaign.night, place), wares: campaign.wares });
     g.stage!.dawn = 0;
     g.stage!.enter(g.world);
+    g.stage!.dress(campaign.fancies);
     go("brief");
   };
-  const dive = () => {
+  const board = () => {
     const g = game.current;
+    g.hud = new Hud(overlay.current!, g.world, g.hands.map((h) => h.seat), g.rects, { pictures: g.pictures, icons: options.icons, met: save.met });
+  };
+  const dive = () => {
+    const g = game.current, { place } = save, { fare } = placeOf(place);
+    // Paid once a night: a second attempt is on the house.
+    if (fare && save.paid !== place) keep({ ...save, paid: place, coins: Math.max(0, save.coins - fare) });
     seat(count);
-    g.hud = new Hud(overlay.current!, g.world, g.hands.map((h) => h.seat), g.rects, g.pictures);
+    board();
     g.stage!.keep();
     go("play");
   };
   const resume = () => {
     const g = game.current;
     seat(count);
-    g.hud = new Hud(overlay.current!, g.world, g.hands.map((h) => h.seat), g.rects, g.pictures);
+    board();
     g.sound?.start();
     go("play");
   };
@@ -168,7 +184,9 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
     g.world = overture();
     g.world.players.length = count;
     g.stage!.dawn = 0;
+    g.stage!.market = false;
     g.stage!.enter(g.world);
+    g.stage!.dress(save.fancies);
     go("title");
   };
   const quit = () => originals.show(null);
@@ -179,10 +197,21 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
     // The second diver steps in or out of the picture.
     g.world.players = overture().players.slice(0, crew);
   };
-  const buy = (id: Upgrade, price: number) => {
-    if (save.owned.includes(id) || save.coins < price) return;
-    game.current.sound?.tap("sold");
-    keep({ ...save, coins: save.coins - price, owned: [...save.owned, id] });
+  const trade = () => {
+    const g = game.current;
+    g.stage!.market = true;
+    go("shop");
+  };
+  const buy = (what: Buy, price: number, allowed: boolean) => {
+    const g = game.current;
+    g.stage!.deal(allowed ? "sold" : "poor");
+    g.sound?.tap(allowed ? "sold" : "poor");
+    if (!allowed) return;
+    const next = { ...save, coins: save.coins - price };
+    if (what.shelf === "upgrade") next.owned = [...save.owned, what.id];
+    else if (what.shelf === "ware") next.wares = { ...save.wares, [what.id]: save.wares[what.id] + 1 };
+    else g.stage!.dress((next.fancies = [...save.fancies, what.id]));
+    keep(next);
   };
   const controls = useRef({ go, finish: () => {} });
   useLayoutEffect(() => {
@@ -195,6 +224,7 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
         setTally({ won: o.won, haul: o.haul, quota: o.quota, gain: o.gain, night: w.number, crew: w.players.map((p, i) => ({ name: names[i], value: p.stats.value, saves: p.stats.saves, falls: p.stats.falls, aboard: o.aboard[i] })) });
         keep(after(save, w));
         g.sound?.tap("stamp");
+        g.stage!.market = false;
         go(o.won && w.number === STORY ? "end" : "result");
       },
     };
@@ -262,6 +292,20 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
           case "locked": own(0.25, 0.4, 90); break;
           case "unlock": case "door": own(0.1, 0.25, 50); break;
           case "flare": own(0.4, 0.6, 140); break;
+          case "grab": stage.shock(e.who, 0.8); own(1, 0.8, 520); break;
+          case "struggle": stage.struggle(e.who); own(0.35 + e.amount * 0.5, 0.7, 70); break;
+          case "free": stage.shock(e.who, 0.3); own(0.8, 0.8, 240); break;
+          case "scream": stage.shock(e.who, 0.6); near(26, 0.9, 700); break;
+          case "breath": own(0.04, 0.3, 380); break;
+          case "scan": own(0.12, 0.3, 260); break;
+          case "glare": stage.shock(e.who, 0.5); near(22, 0.8, 600); break;
+          case "laugh": near(9, 0.35, 300); break;
+          case "nip": if (e.amount < 1) near(5, 0.4, 60); else own(0.3, 0.8, 110); break;
+          case "snatch": own(0.4, 0.5, 160); break;
+          case "charm": stage.shock(e.who, 0.6); own(1, 1, 420); break;
+          case "wound": own(0.05, 0.3, 320); break;
+          case "serum": own(0.3, 0.6, 500); break;
+          case "swap": own(0, 0.2, 30); break;
         }
       };
       const loop = (now: number) => {
@@ -296,7 +340,7 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
           setBusy((old) => (next.some((b, i) => b !== !!old[i]) ? next : old));
         }
         const t = (now - g.since) / 1000, still = at !== "play" && at !== "pause";
-        if (["result", "shop", "end"].includes(at)) {
+        if (["result", "end"].includes(at)) {
           // The sea closes over the roof, or the sun comes up.
           const morning = w.outcome?.pearl && w.outcome.won;
           w.water += ((morning ? 0.4 : 2.7) - w.water) * Math.min(1, dt * 0.09);
@@ -418,7 +462,7 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
     // While a menu is open, listen to whoever would play.
     if (game.current.phase !== "play") game.current.hands = seatsFor(count, options.swap).map((s) => new Hand(s));
   }, [seatKey, count, options.swap, phase]);
-  const night = nightAt(save.night, count, options.tide), started = save.night > 1 || save.coins > 0 || save.owned.length > 0;
+  const place = placeOf(save.place), weather = weatherOf(save.night, save.place), tonight = nightAt(save.night, count, options.tide, save.place, weather), started = save.night > 1 || save.coins > 0 || save.owned.length > 0;
   const cycle = <T,>(list: readonly T[], value: T) => list[(list.indexOf(value) + 1) % list.length];
   const label = (n: number) => (n > STORY ? `Nuit ${n}` : `Nuit ${n} sur ${STORY}`);
   return createPortal(
@@ -429,7 +473,8 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
           if (phase === "pause") resume();
           else if (phase === "options") go(back);
           else if (phase === "title" || phase === "failed" || phase === "loading") quit();
-          else if (phase === "brief" || phase === "end") title();
+          else if (phase === "brief" || phase === "shop") plan(count);
+          else if (phase === "chart" || phase === "end") title();
           return true;
         }
         if (a === "home" && phase === "pause") {
@@ -455,15 +500,15 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
               <h1>Mortes-Eaux</h1>
               <p className="eaux-lead">{started ? label(save.night) : "La mer se retire. L’hôtel remonte."}</p>
               <div className="eaux-actions">
-                <button className="main" data-nav-initial data-sound="confirm" onFocus={() => show(2)} onClick={() => prepare(2)}>À deux</button>
-                <button data-sound="confirm" onFocus={() => show(1)} onClick={() => prepare(1)}>Seul</button>
+                <button className="main" data-nav-initial data-sound="confirm" onFocus={() => show(2)} onClick={() => plan(2)}>À deux</button>
+                <button data-sound="confirm" onFocus={() => show(1)} onClick={() => plan(1)}>Seul</button>
               </div>
               <div className="eaux-actions small">
                 <button onClick={() => { setBack("title"); go("options"); }}>Réglages</button>
-                {started && <button className={sure ? "danger" : ""} onBlur={() => setSure(false)} onClick={() => (sure ? (keep({ ...fresh(), best: save.best, done: save.done }), setSure(false)) : setSure(true))}>{sure ? "Tout effacer ?" : "Nouvelle partie"}</button>}
+                {started && <button className={sure ? "danger" : ""} onBlur={() => setSure(false)} onClick={() => (sure ? (keep({ ...fresh(), best: save.best, done: save.done, met: save.met }), setSure(false)) : setSure(true))}>{sure ? "Tout effacer ?" : "Nouvelle partie"}</button>}
                 <button data-sound="back" onClick={quit}>Quitter</button>
               </div>
-              <Crew seats={seats} busy={busy} />
+              <Crew seats={seats} busy={busy} icons={options.icons} />
             </>
           )}
           {phase === "options" && (
@@ -473,28 +518,40 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
                 {back === "title" && <button data-nav-initial onClick={() => change({ tide: cycle([0, 1, 2] as const, options.tide) })}>Marée <b>{TIDES[options.tide]}</b></button>}
                 <button data-nav-initial={back === "pause" || undefined} onClick={() => change({ split: cycle(["side", "stack"] as const, options.split) })}>Écran <b>{options.split === "side" ? "Côte à côte" : "L’un sur l’autre"}</b></button>
                 <button onClick={() => change({ swap: !options.swap })}>Places <b>{options.swap ? "Inversées" : "Normales"}</b></button>
+                {seats.map((s, i) => s.kind === "pad" && (
+                  <button key={i} onClick={() => change({ icons: options.icons.map((k, j) => (j === i ? cycle(["auto", "playstation", "xbox", "switch"] as const, k) : k)) as [Icons, Icons] })}>
+                    Touches{seats.length > 1 ? ` ${i + 1}` : ""} <b>{options.icons[i] === "auto" ? `Auto, ${FAMILIES[familyOf(s)]}` : FAMILIES[options.icons[i] as keyof typeof FAMILIES]}</b>
+                  </button>
+                ))}
                 <button onClick={() => change({ light: cycle([0, 1, 2] as const, options.light) })}>Luminosité <b>{["Sombre", "Normale", "Claire"][options.light]}</b></button>
                 <button onClick={() => change({ look: cycle([0, 1, 2] as const, options.look) })}>Regard <b>{["Lent", "Normal", "Vif"][options.look]}</b></button>
                 <button onClick={() => change({ flip: !options.flip })}>Axe vertical <b>{options.flip ? "Inversé" : "Normal"}</b></button>
                 <button onClick={() => change({ quality: cycle([-1, 0, 1, 2, 3] as const, options.quality) })}>Image <b>{["Auto", "Légère", "Moyenne", "Haute", "Maximale"][options.quality + 1]}</b></button>
               </div>
               <div className="eaux-actions"><button data-sound="back" onClick={() => go(back)}>Retour</button></div>
-              <Crew seats={seats} busy={busy} />
+              <Crew seats={seats} busy={busy} icons={options.icons} />
             </>
           )}
+          {phase === "chart" && <Chart save={save} count={count} tide={options.tide} pictures={pictures} sail={(to) => prepare(count, to)} shop={trade} back={title} />}
           {phase === "brief" && (
             <>
-              <h1>{save.night > STORY ? `Nuit ${save.night}` : ["Première nuit", "Deuxième nuit", "Troisième nuit", "Quatrième nuit", "Dernière nuit"][save.night - 1]}</h1>
-              <p className="eaux-goal"><Coin /> {night.quota}</p>
-              {arrivals(save.night).map((who) => (
-                <figure key={who}>
-                  <img src={pictures[who]} alt="" />
-                  <figcaption><strong>{RESIDENTS[who].name}</strong>{RESIDENTS[who].rule}</figcaption>
-                </figure>
-              ))}
+              <h1>{place.name}</h1>
+              <p className="eaux-lead">{[label(save.night), WEATHERS[weather].name].join(", ")}</p>
+              <p className="eaux-goal"><Coin /> {tonight.quota}</p>
+              <div className="eaux-warned">
+                {residentsAt(tonight).map((who) => {
+                  const known = who === "pearl" || save.met.includes(who);
+                  return (
+                    <figure key={who} data-unknown={!known || undefined}>
+                      <img src={pictures[who]} alt="" />
+                      <figcaption>{known && <strong>{RESIDENTS[who].name}</strong>}{RESIDENTS[who].rule}</figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
               <div className="eaux-actions">
                 <button className="main" data-nav-initial data-sound="launch" onClick={dive}>Entrer</button>
-                <button data-sound="back" onClick={title}>Retour</button>
+                <button data-sound="back" onClick={() => plan(count)}>Carte</button>
               </div>
             </>
           )}
@@ -507,7 +564,7 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
                 <button onClick={() => prepare(count)}>Recommencer la nuit</button>
                 <button data-sound="back" onClick={title}>Menu</button>
               </div>
-              <Crew seats={seats} busy={busy} />
+              <Crew seats={seats} busy={busy} icons={options.icons} />
             </>
           )}
           {(phase === "result" || phase === "end") && tally && (
@@ -526,34 +583,13 @@ export default function MortesEaux({ soundEnabled }: { soundEnabled: boolean }) 
               </ul>
               <div className="eaux-actions">
                 {tally.won
-                  ? <button className="main" data-nav-initial data-sound="confirm" onClick={() => go("shop")}>{phase === "end" ? "Y retourner" : "Continuer"}</button>
-                  : <button className="main" data-nav-initial data-sound="confirm" onClick={() => prepare(count)}>Réessayer</button>}
+                  ? <button className="main" data-nav-initial data-sound="confirm" onClick={trade}>{phase === "end" ? "Y retourner" : "Continuer"}</button>
+                  : <button className="main" data-nav-initial data-sound="confirm" onClick={() => plan(count)}>Réessayer</button>}
                 <button data-sound="back" onClick={title}>Menu</button>
               </div>
             </>
           )}
-          {phase === "shop" && (
-            <>
-              <h1>La cale</h1>
-              <p className="eaux-goal"><Coin /> {save.coins}</p>
-              <div className="eaux-shop">
-                {UPGRADES.map((u) => {
-                  const owned = save.owned.includes(u.id);
-                  return (
-                    <button key={u.id} data-owned={owned || undefined} aria-disabled={owned || save.coins < u.price} data-sound={owned || save.coins < u.price ? "none" : "confirm"} onClick={() => buy(u.id, u.price)}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SHOP[u.id]} /></svg>
-                      <span><strong>{u.name}</strong>{u.gain}</span>
-                      {owned ? <em>À bord</em> : <em><Coin /> {u.price}</em>}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="eaux-actions">
-                <button className="main" data-nav-initial data-sound="confirm" onClick={() => prepare(count)}>Nuit suivante</button>
-                <button data-sound="back" onClick={title}>Menu</button>
-              </div>
-            </>
-          )}
+          {phase === "shop" && <Shop save={save} pictures={pictures} buy={buy} look={(lean) => { if (game.current.stage) game.current.stage.pick = lean; }} next={() => plan(count)} menu={title} />}
         </div>
       )}
     </FocusScope>,

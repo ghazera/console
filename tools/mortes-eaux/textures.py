@@ -1,4 +1,4 @@
-"""Paints the seamless surfaces of the hotel: python textures.py OUT_DIR
+"""Paints the seamless surfaces of every place: python textures.py OUT_DIR [NAME...]
 
 Every surface gives a colour image and a relief image (normal x, normal y, roughness).
 """
@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 N = 1024
 OUT = sys.argv[1]
+ONLY = set(sys.argv[2:])
 os.makedirs(OUT, exist_ok=True)
 yy, xx = np.mgrid[0:N, 0:N] / N
 rng = np.random.default_rng(20)
@@ -54,6 +55,8 @@ def blur(a, r):
 
 
 def save(name, color=None, height=None, rough=None, bump=1.0):
+    if ONLY and name not in ONLY:
+        return
     if color is not None:
         Image.fromarray((np.clip(color, 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/{name}.webp", quality=82, method=6)
     if height is not None:
@@ -263,4 +266,115 @@ Image.fromarray(sheet).resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/grain.we
 # --- Water: two scales of ripples ------------------------------------------------------------
 wv = field(3.4, 2, 60, 71) + 0.35 * field(2.6, 8, 160, 72)
 save("water", None, wv * 0.5, 0.5 + 0.25 * np.clip(1 - np.abs(field(3.2, 3, 24, 73)) * 1.6, 0, 1) ** 2 * 2 - 0.0, 1.0)
+# --- The other places ------------------------------------------------------------------------
+flat = lambda h: np.ones((N, N, 3)) * hexa(h)
+drip = smooth(0.0, 1.8, field(2.3, 3, 220, 80, (1, 10)) * 0.8 + field(3, 1, 8, 81) * 0.6)
+
+# Ship plates: old paint, rivets, rust running from every seam.
+sx, sy = (xx * 2) % 1, (yy * 2 + (np.floor(xx * 2) % 2) * 0.5) % 1
+seam = np.minimum(np.minimum(sx, 1 - sx), np.minimum(sy, 1 - sy))
+lap = 1 - smooth(0.004, 0.012, seam)
+rx, ry = (xx * 32) % 1 - 0.5, (yy * 32) % 1 - 0.5
+near = (np.abs(np.minimum(sx, 1 - sx) - 1 / 32) < 1 / 33) | (np.abs(np.minimum(sy, 1 - sy) - 1 / 32) < 1 / 33)
+rv = np.hypot(rx, ry)
+rivet = np.sqrt(np.clip(1 - (rv / 0.3) ** 2, 0, 1)) * near
+flake = smooth(0.75, 0.86, field(1.9, 3, 160, 82) * 0.7 + field(3, 1, 9, 83) * 0.75 + blur(lap + rivet * 0.5, 10) * 1.1)
+rust = np.clip(0.5 + 0.22 * fine + 0.25 * field(2, 6, 200, 84), 0, 1)
+c = flat("#8f9a86") * (0.93 + 0.05 * cloud + 0.03 * fine)[..., None]
+c = mix(c, hexa("#6b4326"), np.clip(drip * 0.55 + blur(flake, 14) * 0.35, 0, 0.8))
+c = mix(c, mix(flat("#3b1c10"), hexa("#8a4319"), rust), flake)
+c = mix(c, hexa("#15110d"), lap * 0.8)
+save("steel", c, rivet * 1.3 - lap * 0.9 - flake * 0.5 + fine * 0.05 * flake, 0.46 + flake * 0.4 + 0.05 * fine, 0.9)
+
+# Tread plate: raised lozenges, worn to bare metal in the middle of the way.
+q = 12
+ux, uy = (xx + yy) * q, (xx - yy) * q
+odd = (np.floor(ux) + np.floor(uy)) % 2
+ax, ay = ux % 1 - 0.5, uy % 1 - 0.5
+bar = np.where(odd > 0, np.hypot(ax / 0.44, ay / 0.13), np.hypot(ax / 0.13, ay / 0.44))
+stud = 1 - smooth(0.7, 1.0, bar)
+grime = smooth(0, 1.6, cloud * 0.8 + big * 0.7)
+c = mix(flat("#3f4442"), hexa("#6a3a1c"), np.clip(rust * 0.7 + grime * 0.3 - stud * 0.3, 0, 0.9))
+c = mix(c, hexa("#8d9290"), stud * 0.45 * (1 - grime))
+c = mix(c, hexa("#181510"), grime * 0.45)
+save("deck", c, stud * 0.9 + fine * 0.05, 0.62 - stud * 0.22 + grime * 0.1, 0.9)
+
+# Glazed ward tiles in running bond, crazed, some gone.
+nx_, ny_ = 12, 12
+row = (yy * ny_).astype(int)
+fx, fy = (xx * nx_ + (row % 2) * 0.5) % 1, (yy * ny_) % 1
+tid = (((xx * nx_ + (row % 2) * 0.5).astype(int) % nx_) + row * nx_)
+tr = np.random.default_rng(90).random(nx_ * ny_ + 1)[tid]
+tr2 = np.random.default_rng(91).random(nx_ * ny_ + 1)[tid]
+ed = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy))
+joint = 1 - smooth(0.02, 0.05, ed)
+gone = (tr2 > 0.94).astype(float) * (1 - joint)
+craze = (1 - smooth(0, 0.035, np.abs(field(2.0, 6, 140, 92)))) * smooth(0.55, 0.8, tr)
+c = mix(flat("#d3d9cc"), hexa("#a9bfb0"), (tr * 0.6))
+c *= (0.94 + 0.03 * fine)[..., None]
+c = mix(c, hexa("#7a6a45"), np.clip(drip * 0.62 + smooth(0.8, 2.2, cloud) * 0.3, 0, 0.8))
+c = mix(c, hexa("#4b3a24"), craze * 0.55)
+c = mix(c, hexa("#2e2a20"), joint * 0.85)
+c = mix(c, flat("#6f6757") * (0.8 + 0.1 * fine[..., None]), gone)
+save("ward", c, np.clip(ed * 6, 0, 0.5) * 1.2 - joint * 0.8 - gone * 0.9 - craze * 0.12, 0.12 + joint * 0.6 + gone * 0.7 + drip * 0.25 + 0.03 * fine, 1.0)
+
+# Linoleum: a big dull chequer, waxed for forty years, then drowned.
+tx, ty = (xx * 6).astype(int), (yy * 6).astype(int)
+fx, fy = (xx * 6) % 1, (yy * 6) % 1
+ed = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy))
+joint = 1 - smooth(0.006, 0.018, ed)
+fleck = smooth(0.9, 1.4, field(0.8, 30, 300, 93))
+c = mix(flat("#8d927a"), hexa("#38493f"), ((tx + ty) % 2).astype(float))
+c = mix(c, hexa("#c3c0a4"), fleck * 0.35)
+scuff = smooth(0.9, 1.8, field(2, 4, 200, 94, (1, 5)))
+c = mix(c, hexa("#1f211b"), scuff * 0.4 + joint * 0.7)
+puddle = smooth(0.2, 1.5, big * 0.8 + cloud * 0.6)
+c = mix(c, hexa("#3e3a26"), puddle * 0.55)
+curl = np.random.default_rng(95).random((6, 6))[ty, tx]
+save("lino", c, -joint * 0.7 + (curl > 0.86) * np.clip(0.5 - ed, 0, 1) * 0.8 + cloud * 0.05, 0.36 - puddle * 0.2 + scuff * 0.3 + joint * 0.3, 0.9)
+
+# Circus canvas: stripes, seams, and everything that has run down them.
+st = (xx * 4) % 1
+red = smooth(0.0, 0.012, st) * (1 - smooth(0.5, 0.512, st))
+thread = np.sin(xx * math.tau * 200) * np.sin(yy * math.tau * 200)
+fold = field(2.6, 1, 14, 96, (1, 0.18))
+sew = 1 - smooth(0.004, 0.012, np.minimum(np.abs(st - 0.506), np.minimum(st, 1 - st) + 0.004))
+stitch = sew * (np.sin(yy * math.tau * 48) > -0.2)
+c = mix(flat("#c9b48a"), hexa("#8e1f1c"), red)
+c *= (0.9 + 0.05 * thread + 0.09 * fold + 0.04 * cloud)[..., None]
+c = mix(c, hexa("#3a2a1a"), np.clip(drip * 0.6 + smooth(0.7, 2, cloud + big * 0.5) * 0.4, 0, 0.85))
+c = mix(c, hexa("#1d241c"), mould * 0.6)
+c = mix(c, hexa("#e2d3a8"), stitch * 0.35)
+save("canvas", c, fold * 0.55 + thread * 0.05 - sew * 0.35 + stitch * 0.3, 0.88 - drip * 0.25, 1.0)
+
+# Coursed stone, for what stands in the weather.
+rows_ = 10
+row = (yy * rows_).astype(int)
+offs = np.random.default_rng(97).random(rows_)[row]
+wd = np.array([3, 4, 5, 4, 3, 5, 4, 3, 4, 5])[row]
+fx, fy = (xx * wd + offs) % 1, (yy * rows_) % 1
+bid = ((xx * wd + offs).astype(int) % wd) + row * 7
+br = np.random.default_rng(98).random(200)[bid]
+wobx = field(2.4, 4, 80, 99) * 0.012
+ed = np.minimum(np.minimum(fx, 1 - fx) * rows_ / wd, np.minimum(fy, 1 - fy)) + wobx
+joint = 1 - smooth(0.03, 0.09, ed)
+pit = smooth(0.8, 1.6, field(1.6, 10, 240, 100))
+c = mix(flat("#6c7270"), hexa("#8b8a7e"), br)
+c *= (0.86 + 0.1 * cloud + 0.06 * fine)[..., None]
+c = mix(c, hexa("#26352a"), np.clip(drip * 0.7 + smooth(0.5, 1.8, cloud + big * 0.6) * 0.4, 0, 0.85))
+c = mix(c, hexa("#1c1f1d"), joint * 0.75 + pit * 0.3)
+save("stone", c, np.clip(ed * 3, 0, 0.6) + br * 0.35 - pit * 0.35 + cloud * 0.12 + fine * 0.05, 0.8 - drip * 0.35, 1.0)
+
+# Wet ground: silt ribbed by the tide, gravel, dead weed.
+warpy = field(3, 1, 7, 101) * 0.05
+rib = np.sin((yy + warpy) * math.tau * 14 + field(2.8, 2, 20, 102) * 0.9)
+peb = smooth(1.1, 1.35, field(1.0, 24, 90, 103))
+weed = smooth(1.2, 1.7, field(1.8, 6, 200, 104, (0.5, 2)) + big * 0.4)
+c = mix(flat("#4a4636"), hexa("#6b634c"), smooth(-0.6, 1, rib) * 0.6)
+c *= (0.88 + 0.1 * cloud + 0.06 * fine)[..., None]
+c = mix(c, hexa("#7f7d70"), peb * 0.6)
+c = mix(c, hexa("#1f2a19"), weed * 0.8)
+pool = smooth(0.5, 1.5, -rib * 0.4 + big * 0.9)
+c = mix(c, hexa("#1e1f19"), pool * 0.6)
+save("sand", c, rib * 0.32 + peb * 0.7 + weed * 0.25 + fine * 0.06, 0.8 - pool * 0.62 + peb * 0.05, 1.0)
 print(sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT)) // 1024, "Ko")

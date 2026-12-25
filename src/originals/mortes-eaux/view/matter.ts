@@ -1,4 +1,4 @@
-// One material draws the whole hotel: surfaces come from two texture arrays for the
+// One material draws every place: surfaces come from two texture arrays for the
 // architecture and from per-vertex values for furniture and characters. The same
 // shader knows about the tide: wet bands, absorption, caustics, and lamps by room.
 import * as THREE from "three";
@@ -11,6 +11,20 @@ import planks from "../assets/planks.webp?url";
 import planksRelief from "../assets/planks-relief.webp?url";
 import plaster from "../assets/plaster.webp?url";
 import plasterRelief from "../assets/plaster-relief.webp?url";
+import steel from "../assets/steel.webp?url";
+import steelRelief from "../assets/steel-relief.webp?url";
+import deck from "../assets/deck.webp?url";
+import deckRelief from "../assets/deck-relief.webp?url";
+import ward from "../assets/ward.webp?url";
+import wardRelief from "../assets/ward-relief.webp?url";
+import lino from "../assets/lino.webp?url";
+import linoRelief from "../assets/lino-relief.webp?url";
+import cloth from "../assets/canvas.webp?url";
+import clothRelief from "../assets/canvas-relief.webp?url";
+import stone from "../assets/stone.webp?url";
+import stoneRelief from "../assets/stone-relief.webp?url";
+import sand from "../assets/sand.webp?url";
+import sandRelief from "../assets/sand-relief.webp?url";
 import tiles from "../assets/tiles.webp?url";
 import tilesRelief from "../assets/tiles-relief.webp?url";
 import wallA from "../assets/wall-a.webp?url";
@@ -22,10 +36,10 @@ import wood from "../assets/wood.webp?url";
 import woodRelief from "../assets/wood-relief.webp?url";
 
 /** Surfaces by layer. The three wallpapers share one relief. */
-export const LAYERS = ["wallA", "wallB", "wallC", "carpet", "parquet", "tiles", "plaster", "wood", "planks"] as const;
+export const LAYERS = ["wallA", "wallB", "wallC", "carpet", "parquet", "tiles", "plaster", "wood", "planks", "steel", "deck", "ward", "lino", "canvas", "stone", "sand"] as const;
 export type Layer = (typeof LAYERS)[number];
 /** Metres covered by one repeat. */
-export const SPAN: Record<Layer, number> = { wallA: 2.4, wallB: 2.4, wallC: 2.4, carpet: 2.2, parquet: 3.2, tiles: 2.4, plaster: 4, wood: 1.6, planks: 1.8 };
+export const SPAN: Record<Layer, number> = { wallA: 2.4, wallB: 2.4, wallC: 2.4, carpet: 2.2, parquet: 3.2, tiles: 2.4, plaster: 4, wood: 1.6, planks: 1.8, steel: 2.8, deck: 1.4, ward: 1.8, lino: 2.6, canvas: 2.6, stone: 3.4, sand: 4.5 };
 export const LAMPS = 96;
 export const POINTS = 5;
 
@@ -39,6 +53,7 @@ export const shared = {
   uGrain: { value: null as THREE.Texture | null },
   uRipple: { value: null as THREE.Texture | null },
   /** Which room each point light belongs to; 0 lights everything. */
+  uYard: { value: 0 },
   uZones: { value: new Float32Array(POINTS) },
   uHaze: { value: 0.07 },
   uHazeTint: { value: new THREE.Color(0.012, 0.02, 0.024) },
@@ -81,8 +96,8 @@ const tile = (img: HTMLImageElement | HTMLCanvasElement) => {
 /** Loads every surface once; `size` drops to 512 on modest machines. */
 export async function loadSurfaces(size = 1024) {
   const [albedo, relief, ripple, grains] = await Promise.all([
-    layers([wallA, wallB, wallC, carpet, parquet, tiles, plaster, wood, planks], true, size),
-    layers([wallRelief, carpetRelief, parquetRelief, tilesRelief, plasterRelief, woodRelief, planksRelief], false, size),
+    layers([wallA, wallB, wallC, carpet, parquet, tiles, plaster, wood, planks, steel, deck, ward, lino, cloth, stone, sand], true, size),
+    layers([wallRelief, carpetRelief, parquetRelief, tilesRelief, plasterRelief, woodRelief, planksRelief, steelRelief, deckRelief, wardRelief, linoRelief, clothRelief, stoneRelief, sandRelief], false, size),
     image(water), image(grain),
   ]);
   // The grain image holds four grey tiles, one per channel.
@@ -169,13 +184,14 @@ uniform mediump sampler2DArray uAlbedo;
 uniform mediump sampler2DArray uRelief;
 uniform sampler2D uGrain;
 uniform float uZones[${POINTS}];
+uniform float uYard;
 uniform vec3 uSuit;
 uniform vec3 uVisor;
 uniform float uFade;
 uniform float uRim;
 ${TIDE}
-const float SPANS[9] = float[9](${Object.values(SPAN).map((n) => n.toFixed(2)).join(",")});
-const float RELIEFS[9] = float[9](0., 0., 0., 1., 2., 3., 4., 5., 6.);
+const float SPANS[${LAYERS.length}] = float[${LAYERS.length}](${Object.values(SPAN).map((n) => n.toFixed(2)).join(",")});
+const float RELIEFS[${LAYERS.length}] = float[${LAYERS.length}](${LAYERS.map((_, i) => `${Math.max(0, i - 2)}.`).join(",")});
 vec3 bend(vec3 n, vec2 slope, vec2 uv) {
   vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
   vec2 ux = dFdx(uv), uy = dFdy(uv);
@@ -251,7 +267,11 @@ export function matter(look?: Costume, options: THREE.MeshStandardMaterialParame
       .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(
         "getPointLightInfo( pointLight, geometryPosition, directLight );",
         /* glsl */ `getPointLightInfo( pointLight, geometryPosition, directLight );
-        if (vZone > .5 && uZones[ i ] > .5 && abs(vZone - uZones[ i ]) > .5) directLight.color *= 0.;`))
+        if (vZone > .5 && uZones[ i ] > .5 && abs(vZone - uZones[ i ]) > .5) directLight.color *= 0.;`).replace(
+        "getDirectionalLightInfo( directionalLight, directLight );",
+        /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
+        // The moon does not come through roofs.
+        if (vZone > .5 && abs(vZone - uYard) > .5) directLight.color *= 0.;`))
       .replace("#include <aomap_fragment>", /* glsl */ `
         float dance = caustics(vWorld.xz + vWorld.y * .35);
         float reach = under > 0. ? 1. : exp(under * 1.5) * .55;

@@ -25,9 +25,9 @@ interface Voice {
   place?: Place;
   wet?: number;
 }
-type Bed = "rain" | "wind" | "sea" | "hum" | "drone" | "dread" | "chase" | "flare" | "engine" | "choir";
-export type Scene = "off" | "menu" | "shore" | "play";
-export type Tap = "coin" | "stamp" | "sold" | "turn";
+type Bed = "rain" | "wind" | "sea" | "hum" | "drone" | "dread" | "chase" | "flare" | "engine" | "choir" | "tubes" | "hull";
+export type Scene = "off" | "menu" | "shore" | "market" | "play";
+export type Tap = "coin" | "stamp" | "sold" | "poor" | "turn";
 
 export class Sound {
   private audio: BaseAudioContext | null = null;
@@ -40,6 +40,8 @@ export class Sound {
   private beds = {} as Record<Bed, GainNode>;
   private disc!: { source: AudioBufferSourceNode; gain: GainNode; tone: BiquadFilterNode; pan: StereoPannerNode };
   private box!: { source: AudioBufferSourceNode; gain: GainNode };
+  /** The fair's organ, somewhere behind the canvas. */
+  private organ!: { source: AudioBufferSourceNode; gain: GainNode; tone: BiquadFilterNode };
   private chaseTone!: BiquadFilterNode;
   private droneTone!: BiquadFilterNode;
   private rainTone!: BiquadFilterNode;
@@ -194,6 +196,15 @@ export class Sound {
     this.osc("sawtooth", 41, this.filter("lowpass", 190, chug, 2)).start();
     this.loopNoise(this.filter("bandpass", 240, chug, 1));
     this.lfo(6.3, 0.5, chug.gain);
+    // Hospital tubes: a mains buzz with a rattle in it.
+    const tubes = bed("tubes"), rattle = this.node(0.6, tubes);
+    for (const [f, g] of [[100, 0.5], [200, 0.35], [300, 0.22], [1200, 0.05], [2400, 0.03]]) this.osc("sawtooth", f, this.filter("bandpass", f, this.node(g, rattle), 6)).start();
+    this.lfo(0.31, 0.3, rattle.gain);
+    // A hull: plates that take turns bearing the sea.
+    const hull = bed("hull"), plate = this.filter("bandpass", 170, hull, 9);
+    this.loopNoise(plate, 0.6);
+    this.lfo(0.09, 60, plate.frequency);
+    this.osc("triangle", 43, this.node(0.5, hull)).start();
     // The pearl sings in open fifths.
     const choir = bed("choir"), mouth = this.filter("bandpass", 760, this.node(1.6, choir), 1.1);
     for (const m of [62, 69, 74, 76]) {
@@ -215,6 +226,10 @@ export class Sound {
       return s;
     };
     this.disc = { source: loop(this.waltz(false), tone), gain, tone, pan };
+    const wind_ = this.node(0, this.out), far = this.filter("lowpass", 900, wind_, 0.9);
+    wind_.connect(this.node(1.1, this.hall));
+    this.organ = { source: loop(this.disc.source.buffer!, far), gain: wind_, tone: far };
+    this.lfo(0.23, 0.035, this.organ.source.playbackRate);
     const box = this.node(0, this.out);
     box.connect(this.node(0.9, this.hall));
     this.box = { source: loop(this.waltz(true), box), gain: box };
@@ -346,6 +361,60 @@ export class Sound {
     }
   }
 
+  /** A throat: a buzzing source through three resonances. Syllables are [at, from, to, hold, level]. */
+  private voice(v: Voice, syllables: [number, number, number, number, number][], mouth: [number, number, number], { rough = 0, air = 0.12, shake = 5, bend = 1 } = {}) {
+    const a = this.audio!, t = this.now(v), out = this.send(v), sum = a.createGain();
+    mouth.forEach((f, i) => sum.connect(this.filter("bandpass", f, this.node([1.5, 1, 0.5][i], out), [5, 8, 9][i])));
+    for (const [at, from, to, hold, level] of syllables) {
+      const start = t + at, env = this.env(start, min(0.05, hold * 0.3), hold, level, sum), o = this.osc("sawtooth", from, env), wave = a.createOscillator(), depth = a.createGain();
+      o.frequency.linearRampToValueAtTime(from * (1 + (bend - 1) * 0.5), start + hold * 0.3);
+      o.frequency.exponentialRampToValueAtTime(to, start + hold);
+      wave.frequency.value = rough || shake;
+      depth.gain.value = rough ? from * 0.32 : from * 0.022;
+      wave.connect(depth);
+      depth.connect(o.frequency);
+      for (const n of [o, wave]) {
+        n.start(start);
+        n.stop(start + hold + 0.1);
+      }
+      if (air) this.burst({ ...v, at: (v.at ?? 0) + at, gain: (v.gain ?? 1) * level * air }, "bandpass", mouth[1], mouth[1] * 1.2, hold, 1.5, hold * 0.2);
+    }
+  }
+  private weeping(v: Voice, sobs = 4) {
+    const list: [number, number, number, number, number][] = [];
+    let at = 0;
+    for (let i = 0; i < sobs; i++) {
+      const f = 500 - i * 22 + random() * 40, short = i % 3 === 2;
+      list.push([at, f, f * 0.72, short ? 0.62 : 0.3, 0.8 - i * 0.08]);
+      at += short ? 0.95 : 0.36 + random() * 0.06;
+    }
+    this.voice(v, list, [620, 1180, 2700], { shake: 6.5, bend: 1.18, air: 0.35 });
+    // The breath caught in between.
+    this.burst({ ...v, gain: (v.gain ?? 1) * 0.3, at: (v.at ?? 0) + at }, "bandpass", 900, 2300, 0.18, 2, 0.24);
+  }
+  /** It starts as a laugh, and forgets how to stop. */
+  private laughing(v: Voice, base: number, n: number, pace: number, mouth: [number, number, number]) {
+    const list: [number, number, number, number, number][] = [];
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const f = base * (1.18 - (i / n) * 0.42) * (0.97 + random() * 0.06);
+      list.push([at, f * 1.14, f * 0.82, pace * 0.72, 0.9 - (i / n) * 0.35]);
+      at += pace * (1 + (i / n) ** 2 * 1.3);
+    }
+    this.voice(v, list, mouth, { air: 0.5, bend: 1.06 });
+  }
+  private shriek(v: Voice, hold = 1.5) {
+    this.voice(v, [[0, 520, 1180, hold * 0.32, 0.9], [hold * 0.2, 1180, 860, hold, 1]], [980, 1700, 3300], { rough: 74, air: 0.8 });
+    for (const m of [86, 87.3, 92.6]) this.tone({ ...v, gain: (v.gain ?? 1) * 0.16 }, hz(m), hz(m - 3), hold, "sawtooth", 0.02, 6000);
+  }
+  private foghorn(v: Voice, hold: number, f = 58) {
+    for (const [r, d] of [[1, -6], [1, 7], [1.5, 0], [2.01, 4]]) this.tone({ ...v, gain: (v.gain ?? 1) * 0.34 }, f * r * 2 ** (d / 1200), f * r * 0.97, hold, "sawtooth", hold * 0.22, 420);
+  }
+  private crunch(v: Voice, n = 9, span = 0.12) {
+    for (let i = 0; i < n; i++) this.burst({ ...v, gain: (v.gain ?? 1) * (0.5 + random() * 0.5), at: (v.at ?? 0) + random() * span }, "bandpass", 700 + random() * 2600, 500, 0.02 + random() * 0.04, 3);
+    this.thud({ ...v, gain: (v.gain ?? 1) * 0.9 }, 74, 0.2);
+  }
+
   // --- Where things are heard ------------------------------------------------------
   private place(w: World, x: number, y: number, z: number, reach = 3.2): Place {
     let best: Place = { gain: 0, pan: 0, clear: 0 };
@@ -369,8 +438,13 @@ export class Sound {
       case "step": {
         const g = 0.1 + amount * 0.3, soft = w.upgrades.has("soles") ? 0.6 : 1, v = { place: own, gain: g * soft, wet: 0.1 };
         this.tone({ ...v, gain: v.gain * 0.9 }, 95 + random() * 20, 50, 0.09);
-        if (kind === "corridor" || kind === "bedroom" || kind === "suite") this.burst(v, "lowpass", 620, 260, 0.09, 0.7);
-        else if (["lobby", "kitchen", "bathroom", "spa", "laundry"].includes(kind)) {
+        const site = w.night.plan.place ?? "hotel", iron = ["storage", "hold", "engine", "berths", "galley"].includes(kind) && site === "liner", tiles = ["lobby", "kitchen", "bathroom", "spa", "laundry", "ward", "theatre", "hydro", "morgue", "shock", "pharmacy", "mirrors"].includes(kind) || (site === "clinic" && kind === "corridor");
+        if (iron) {
+          this.strike_({ place: own, gain: v.gain * 0.3, wet: 0.5 }, 210 + random() * 40, [[1, 1, 0.16], [2.7, 0.6, 0.1], [4.9, 0.3, 0.06]]);
+          this.burst({ ...v, wet: 0.3 }, "bandpass", 700, 320, 0.06, 2);
+        } else if (kind === "court" || kind === "midway") this.burst({ ...v, wet: 0.05 }, "bandpass", 900 + random() * 500, 400, 0.13, 0.6, 0.012);
+        else if (!tiles && (kind === "corridor" || kind === "bedroom" || kind === "suite" || kind === "cabin" || kind === "waxworks")) this.burst(v, "lowpass", 620, 260, 0.09, 0.7);
+        else if (tiles) {
           this.burst({ ...v, gain: v.gain * 0.8, wet: 0.3 }, "bandpass", 1900 + random() * 500, 900, 0.035, 1.2);
           this.burst({ ...v, wet: 0.25 }, "lowpass", 900, 300, 0.07);
         } else {
@@ -521,16 +595,41 @@ export class Sound {
         this.tone({ place: near, gain: 0.4, wet: 0.7, at: 0.12 }, 79, 226, 0.75, "sawtooth", 0.3, 1300);
         break;
       }
-      case "stomp":
+      case "stomp": {
+        const who_ = w.monsters.find((m) => m.x === x && m.z === z)?.kind;
+        if (who_ === "mask") {
+          // Shoes far too big for it.
+          this.thud({ place: this.place(w, x, y, z, 4), gain: 0.3, wet: 0.5 }, 74, 0.16);
+          this.tone({ place, gain: 0.05, wet: 0.5, at: 0.03 }, 640 + random() * 120, 980 + random() * 160, 0.09, "triangle", 0.02);
+          break;
+        }
+        if (who_ === "watcher") {
+          this.thud({ place: this.place(w, x, y, z, 5), gain: 0.4 + amount * 0.4, wet: 0.7 }, 58, 0.24);
+          for (const at of [0, 0.05]) this.strike_({ place, gain: 0.05 + amount * 0.05, wet: 0.6, at: at + 0.02 }, 1900 + random() * 900, [[1, 1, 0.22], [1.52, 0.6, 0.16]]);
+          break;
+        }
         this.thud({ place: this.place(w, x, y, z, 5.5), gain: 0.55 + amount * 0.55, wet: 0.6 }, 46 + random() * 6, 0.34);
         if (random() < 0.5) this.burst({ place, gain: 0.1, wet: 0.4, at: 0.04 }, "bandpass", 1200, 600, 0.09, 2);
         break;
-      case "clack":
+      }
+      case "clack": {
+        const who_ = w.monsters.find((m) => m.x === x && m.z === z)?.kind;
+        if (who_ === "crab") {
+          for (let i = 0; i < 4; i++) this.burst({ place, gain: 0.13, wet: 0.35, at: i * 0.035 + random() * 0.02 }, "bandpass", 2600 + random() * 1600, 1800, 0.012, 5);
+          break;
+        }
+        if (who_ === "bride") {
+          // Palms, then nails.
+          this.burst({ place: this.place(w, x, y, z, 5), gain: 0.5, wet: 0.5 }, "lowpass", 900, 200, 0.07, 0.8);
+          for (let i = 0; i < 3; i++) this.burst({ place, gain: 0.16, wet: 0.5, at: 0.03 + i * 0.02 }, "bandpass", 3100, 2300, 0.012, 5);
+          break;
+        }
         for (const at of [0, 0.045 + random() * 0.05]) {
           this.strike_({ place: this.place(w, x, y, z, 5), gain: 0.42, wet: 0.5, at }, 1750 + random() * 500, [[1, 1, 0.05], [1.83, 0.7, 0.035], [3.2, 0.5, 0.02]]);
           this.burst({ place, gain: 0.3, wet: 0.4, at }, "bandpass", 1300, 900, 0.03, 2);
         }
         break;
+      }
       case "ding":
         this.strike_({ place: this.place(w, x, y, z, 7), gain: 0.4 * amount, wet: 0.9 }, 2217, [[1, 1, 1.6], [1.004, 0.7, 1.5], [2.41, 0.45, 0.7], [3.9, 0.2, 0.25]]);
         break;
@@ -572,6 +671,9 @@ export class Sound {
         if (amount === 1) this.strike_({ ...v, gain: 0.35 }, 2217, [[1, 1, 2.4], [2.41, 0.4, 1]]);
         else if (amount === 2) this.whistle(v.place, 0, 3, 0);
         else if (amount === 3) this.tone({ ...v, gain: 0.8 }, 46, 31, 2.8, "sawtooth", 0.8, 240);
+        else if (amount === 4) this.weeping({ ...v, gain: 0.5 }, 5);
+        else if (amount === 6) this.foghorn({ ...v, gain: 0.8 }, 3.2, 52);
+        else if (amount === 7) this.laughing({ ...v, gain: 0.6 }, 170, 8, 0.24, [430, 900, 2200]);
         else {
           this.creak({ ...v, gain: 0.7 }, 28, 1.6);
           this.thud({ ...v, gain: 1, at: 1.2 }, 45, 0.7);
@@ -584,6 +686,96 @@ export class Sound {
         break;
       case "sonar":
         this.tone({ gain: 0.2, wet: 1.2, at: 0.25 }, 1480, 1460, 1.4, "sine", 0.004);
+        break;
+      case "creak":
+        this.creak({ place, gain: 0.3 * amount, wet: 0.7 }, 26 + random() * 8, 0.9, 1.4);
+        break;
+      case "weep":
+        this.weeping({ place: this.place(w, x, y, z, 6), gain: 0.42, wet: 0.9 }, 3 + Math.floor(random() * 3));
+        break;
+      case "scream":
+        this.shriek({ place: this.place(w, x, y, z, 9), gain: 0.6, wet: 0.9 }, 1.7);
+        break;
+      case "breath": {
+        // Right against the ear, whatever the distance.
+        const v = { place: { ...own, clear: 0.9 }, wet: 0.25 };
+        this.burst({ ...v, gain: 0.2 }, "bandpass", 640, 1500, 0.35, 2.2, 0.5);
+        this.voice({ ...v, gain: 0.09, at: 0.95 }, [[0, 190, 150, 0.7, 1]], [540, 1120, 2500], { rough: 31, air: 1.6 });
+        break;
+      }
+      case "grab":
+        this.thud({ place: own, gain: 1.2, wet: 0.5 }, 48, 0.8);
+        for (let i = 0; i < 5; i++) this.burst({ place: own, gain: 0.5, wet: 0.3, at: 0.04 + i * 0.09 }, "lowpass", 1100, 240, 0.08, 0.9);
+        for (const m of [68, 69.3, 74.6]) this.tone({ place: own, gain: 0.16, wet: 0.6 }, hz(m), hz(m + 4), 0.8, "sawtooth", 0.02, 3600);
+        this.gasp(own, 0.7);
+        break;
+      case "struggle":
+        this.creak({ place: own, gain: 0.2 + amount * 0.18, wet: 0.2 }, 40 + amount * 34, 0.18, 1.8);
+        this.burst({ place: own, gain: 0.3, wet: 0.15 }, "bandpass", 500 + amount * 700, 1300, 0.09, 1, 0.02);
+        break;
+      case "free":
+        this.burst({ place: own, gain: 0.7, wet: 0.4 }, "bandpass", 1500, 420, 0.3, 1.2, 0.01);
+        this.thud({ place: own, gain: 0.8, wet: 0.5, at: 0.26 }, 66, 0.35);
+        this.gasp(own, 0.65);
+        break;
+      case "scan":
+        // Cogs, and a lens that warms up.
+        for (let i = 0; i < 6; i++) this.burst({ place: this.place(w, x, y, z, 6), gain: 0.22, wet: 0.5, at: i * 0.07 }, "bandpass", 1900 + i * 160, 1500, 0.015, 5);
+        this.tone({ place: own, gain: 0.12, wet: 0.7 }, 210, 620, 1.1, "triangle", 0.4);
+        break;
+      case "glare": {
+        const far = this.place(w, x, y, z, 11);
+        this.foghorn({ place: far, gain: 1.3, wet: 0.9 }, 1.9);
+        this.burst({ place: far, gain: 0.5, wet: 0.5 }, "bandpass", 2600, 1400, 0.05, 3);
+        for (const m of [81, 82.2]) this.tone({ place: own, gain: 0.1, wet: 0.6 }, hz(m - 12), hz(m), 1.3, "sawtooth", 0.5, 4200);
+        break;
+      }
+      case "beg":
+        this.voice({ place: this.place(w, x, y, z, 5), gain: 0.34, wet: 0.45 }, [[0, 150, 205, 0.42, 0.8], [0.62, 160, 262, 0.7, 1]], [330, 760, 2100], { air: 0.3, bend: 0.94 });
+        break;
+      case "gulp":
+        for (const [at, f] of [[0, 210], [0.3, 160], [0.52, 118]]) this.tone({ place, gain: 0.5, wet: 0.3, at }, f, f * 2.3, 0.1, "sine", 0.02);
+        this.crunch({ place, gain: 0.35, wet: 0.3, at: 0.06 }, 6, 0.3);
+        this.laughing({ place, gain: 0.3, wet: 0.5, at: 0.95 }, 175, 3, 0.2, [330, 760, 2100]);
+        break;
+      case "laugh":
+        this.laughing({ place: this.place(w, x, y, z, amount < 1 ? 5 : 8), gain: 0.32 + amount * 0.16, wet: 0.8 }, amount < 1 ? 150 : 185, amount < 1 ? 5 : 9, 0.2, [430, 900, 2200]);
+        break;
+      case "giggle":
+        this.laughing({ place: this.place(w, x, y, z, 4.5), gain: 0.26, wet: 0.7 }, 690 + random() * 160, 5, 0.11, [1100, 2100, 3600]);
+        break;
+      case "nip":
+        // Knuckles on a door, or claws on a boot.
+        if (amount < 1) for (let i = 0; i < 3; i++) this.thud({ place: this.place(w, x, y, z, 5), gain: 0.42, wet: 0.7, at: i * 0.27 }, 128, 0.1);
+        else for (const at of [0, 0.07]) this.burst({ place: own, gain: 0.4, wet: 0.2, at }, "bandpass", 3000, 1700, 0.025, 4);
+        break;
+      case "snatch":
+        for (let i = 0; i < 9; i++) this.burst({ place, gain: 0.2, wet: 0.35, at: i * 0.05 }, "bandpass", 2200 + i * 210, 1800, 0.014, 5);
+        this.laughing({ place, gain: 0.24, wet: 0.7, at: 0.2 }, 820, 6, 0.09, [1100, 2100, 3600]);
+        break;
+      case "charm":
+        for (let i = 0; i < 8; i++) this.strike_({ place: own, gain: 0.2, wet: 0.6, at: i * 0.03 }, 1900 + random() * 3200, [[1, 1, 0.5], [1.61, 0.5, 0.3]]);
+        this.thud({ place: own, gain: 1, wet: 0.7 }, 60, 0.7);
+        [74, 81, 86].forEach((m, i) => this.tone({ place: own, gain: 0.12, wet: 1, at: 0.1 + i * 0.05 }, hz(m), hz(m), 1.6, "triangle", 0.03));
+        break;
+      case "wound":
+        for (let i = 0; i < 9; i++) this.burst({ place: own, gain: 0.2, wet: 0.15, at: i * 0.045 }, "bandpass", 2400 + i * 90, 1900, 0.012, 6);
+        break;
+      case "toy":
+        this.burst({ place: this.place(w, x, y, z, 6), gain: 0.6, wet: 0.3 }, "highpass", 5200, 3800, 0.24, 0.9);
+        this.strike_({ place: this.place(w, x, y, z, 6), gain: 0.22, wet: 0.3 }, 3170, [[1, 1, 0.2], [1.37, 0.8, 0.16], [1.93, 0.6, 0.12]]);
+        break;
+      case "serum":
+        this.strike_({ place: own, gain: 0.16, wet: 0.2 }, 3100, [[1, 1, 0.14], [1.7, 0.5, 0.08]]);
+        this.burst({ place: own, gain: 0.2, wet: 0.1, at: 0.12 }, "highpass", 2600, 6000, 0.45, 0.8, 0.1);
+        this.tone({ place: own, gain: 0.16, wet: 0.7, at: 0.3 }, 96, 340, 1.3, "sawtooth", 0.5, 900);
+        break;
+      case "swap":
+        this.burst({ place: own, gain: 0.12, wet: 0.05 }, "bandpass", 1600, 1100, 0.025, 2.5);
+        this.burst({ place: own, gain: 0.1, wet: 0.05, at: 0.06 }, "bandpass", 700, 900, 0.05, 1.2);
+        break;
+      case "squeak":
+        for (const [at, f] of [[0, 1750], [0.16, 2150]]) this.tone({ place: this.place(w, x, y, z, 4), gain: 0.05, wet: 0.4, at }, f, f * 1.22, 0.11, "triangle", 0.03);
         break;
     }
   }
@@ -604,17 +796,63 @@ export class Sound {
     this.burst({ place, gain, wet: 0.12 }, "bandpass", 700, 2100, 0.2, 1.3, 0.28);
     this.burst({ place, gain: gain * 0.7, wet: 0.12, at: 0.55 }, "bandpass", 1300, 420, 0.5, 1.1, 0.08);
   }
+  /** A capture lasts two seconds or so: the sound follows each gesture of it. */
   private scream(place: Place, by: Monster["kind"] | "sea" | null) {
-    const v = { place, wet: 0.5 };
-    this.thud({ ...v, gain: 1.5 }, 40, 1.3);
-    for (const m of [73, 74.2, 79.5, 80.4, 86]) this.tone({ ...v, gain: 0.2 }, hz(m), hz(m + (by === "eel" ? -12 : 3)), 1.15, "sawtooth", 0.008, 5200);
-    this.burst({ ...v, gain: 0.55 }, "bandpass", 3600, 800, 1, 0.8, 0.005);
-    if (by === "listener") {
-      this.tone({ ...v, gain: 0.55 }, 95, 420, 1, "sawtooth", 0.02, 1700);
-      this.tone({ ...v, gain: 0.5 }, 101, 440, 1, "sawtooth", 0.02, 1500);
-    } else if (by === "bellboy") for (let i = 0; i < 12; i++) this.strike_({ ...v, gain: 0.35, at: i * 0.075 }, 2217, [[1, 1, 0.4], [2.41, 0.5, 0.2]]);
-    else if (by === "eel") this.bubbles({ ...v, gain: 0.5 }, 26, 1);
-    else this.whistle(place, 0, 3, 0.1);
+    const v = { place, wet: 0.5 }, sting = (gain: number, up: number) => {
+      for (const m of [73, 74.2, 79.5, 80.4, 86]) this.tone({ ...v, gain: 0.2 * gain }, hz(m), hz(m + up), 1, "sawtooth", 0.008, 5200);
+      this.burst({ ...v, gain: 0.5 * gain }, "bandpass", 3600, 800, 0.8, 0.8, 0.005);
+    };
+    this.thud({ ...v, gain: 1.4 }, 40, 1.2);
+    if (by === "bride") {
+      // Nothing, for a second and a half. That is the worst of it.
+      this.burst({ ...v, gain: 0.16 }, "bandpass", 500, 1300, 0.5, 2, 0.6);
+      this.creak({ ...v, gain: 0.2, at: 0.9 }, 30, 0.7, 1.6);
+      this.shriek({ ...v, gain: 1.05, at: 1.62 }, 1);
+      this.thud({ ...v, gain: 1.3, at: 1.62 }, 44, 0.8);
+      return;
+    }
+    sting(by === "watcher" || by === "double" ? 0.5 : 1, by === "eel" ? -12 : 3);
+    switch (by) {
+      case "listener":
+        this.burst({ ...v, gain: 0.6 }, "bandpass", 700, 4200, 0.28, 5, 0.01, 1.4);
+        for (const [f, k] of [[95, 0.5], [101, 0.45], [143, 0.25]]) this.tone({ ...v, gain: k }, f, f * 4.3, 1.75, "sawtooth", 0.3, 1700);
+        this.thud({ ...v, gain: 1.6, at: 1.94 }, 46, 0.5);
+        this.strike_({ ...v, gain: 0.3, at: 1.94 }, 320, [[1, 1, 0.7], [2.3, 0.7, 0.5], [3.9, 0.4, 0.3]]);
+        break;
+      case "bellboy":
+        for (const at of [0.31, 0.69]) this.burst({ ...v, gain: 0.3, at }, "bandpass", 1900, 1500, 0.02, 3);
+        for (let i = 0; i < 7; i++) this.strike_({ ...v, gain: 0.3, at: 0.8 + i * 0.17 }, 2217, [[1, 1, 0.4], [2.41, 0.5, 0.2]]);
+        this.creak({ ...v, gain: 0.35, at: 1 }, 52, 1, 1.7);
+        this.crunch({ ...v, gain: 0.9, at: 2.12 }, 10, 0.09);
+        break;
+      case "eel":
+        for (const at of [0.08, 0.7, 1.28]) {
+          this.crunch({ ...v, gain: 0.6, at }, 5, 0.08);
+          this.burst({ ...v, gain: 0.7, at }, "bandpass", 420, 1400, 0.36, 0.8, 0.04);
+        }
+        this.bubbles({ ...v, gain: 0.5 }, 30, 1.7);
+        break;
+      case "watcher":
+        this.foghorn({ ...v, gain: 1.4, at: 0.35 }, 2.1, 49);
+        for (const m of [69, 70.1, 81.2]) this.tone({ ...v, gain: 0.12, at: 0.9 }, hz(m), hz(m + 19), 1.5, "sine", 1.1);
+        break;
+      case "mask":
+        this.laughing({ ...v, gain: 0.5, at: 0.15 }, 200, 6, 0.15, [430, 900, 2200]);
+        this.creak({ ...v, gain: 0.5, at: 0.85 }, 34, 0.85, 1.5);
+        this.crunch({ ...v, gain: 1.3, at: 1.76 }, 14, 0.14);
+        break;
+      case "arms":
+        for (let i = 0; i < 6; i++) this.burst({ ...v, gain: 0.5, at: i * 0.12 }, "lowpass", 1000, 220, 0.09, 0.9);
+        this.creak({ ...v, gain: 0.4, at: 0.2 }, 44, 1.2, 1.8);
+        break;
+      case "double":
+        this.whistle(place, 0, 3, 0.1);
+        this.whistle(place, 1, 3, 0.95);
+        this.burst({ ...v, gain: 0.5, at: 0.9 }, "highpass", 900, 6400, 1.2, 0.8, 1);
+        break;
+      default:
+        this.whistle(place, 0, 3, 0.1);
+    }
   }
   private horn(at: number, long: number, gain: number) {
     for (const [m, d] of [[38, -7], [38, 6], [45, 0], [50, 3]]) this.tone({ gain, wet: 1.1, at }, hz(m + d / 100), hz(m + d / 100) * 0.985, long * 1.5, "sawtooth", 0.18, 480);
@@ -630,7 +868,10 @@ export class Sound {
     if (!this.live || !this.audio) return;
     if (kind === "coin") this.strike_({ gain: 0.12, wet: 0.2 }, hz(90 + random() * 4), [[1, 1, 0.16], [2.4, 0.4, 0.07]]);
     else if (kind === "stamp") this.thud({ gain: 0.9, wet: 0.6 }, 66, 0.4);
-    else if (kind === "sold") [86, 91, 95].forEach((m, i) => this.strike_({ gain: 0.14, wet: 0.4, at: i * 0.07 }, hz(m), [[1, 1, 0.5], [2.4, 0.4, 0.2]]));
+    else if (kind === "sold") {
+      [86, 91, 95].forEach((m, i) => this.strike_({ gain: 0.14, wet: 0.4, at: i * 0.07 }, hz(m), [[1, 1, 0.5], [2.4, 0.4, 0.2]]));
+      this.voice({ gain: 0.2, wet: 0.35, at: 0.28 }, [[0, 88, 74, 0.5, 1]], [300, 720, 1900], { rough: 27, air: 0.5 });
+    } else if (kind === "poor") this.voice({ gain: 0.24, wet: 0.35 }, [[0, 82, 76, 0.2, 1], [0.3, 78, 62, 0.42, 1]], [260, 640, 1700], { rough: 24, air: 0.5 });
     else this.burst({ gain: 0.1, wet: 0.1 }, "bandpass", 1400, 900, 0.05, 1.4);
   }
   /** Sets which ambience plays outside of a night. */
@@ -665,6 +906,13 @@ export class Sound {
     set(beds.dread.gain, playing ? max(0, this.threat - 0.35) * 0.055 : 0);
     set(beds.chase.gain, chase * 0.22, chase ? 0.12 : 0.6);
     set(this.chaseTone.frequency, 260 + chase * 900);
+    const site = w.night.plan.place ?? "hotel", inside = playing ? 1 - outside : 0;
+    set(beds.tubes.gain, site === "clinic" ? inside * (w.power > 0 ? 0.02 : 0.008) : 0, 0.6);
+    set(beds.hull.gain, site === "liner" ? inside * 0.3 : 0, 0.8);
+    // The organ is nearer than it should be, and lower when nobody moves.
+    set(this.organ.gain.gain, site === "fair" ? 0.012 + inside * 0.05 * (1 - this.threat * 0.8) : 0, 1.2);
+    set(this.organ.source.playbackRate, 0.84 - deep * 0.16, 1);
+    set(this.organ.tone.frequency, 500 + inside * 700, 1);
     set(beds.engine.gain, playing && w.leaving > 0 ? 0.35 : 0, 0.4);
     set(beds.choir.gain, playing && w.pearlLifted ? 0.05 : 0, 1.5);
     set(beds.flare.gain, playing ? max(0, ...w.flares.map((f) => this.place(w, f.x, f.y, f.z).gain * min(1, f.left))) * 0.13 : 0, 0.08);
@@ -681,7 +929,9 @@ export class Sound {
       set(this.disc.tone.frequency, 500 + at.clear * at.clear * 4200);
       set(this.disc.pan.pan, max(-1, min(1, at.pan)), 0.1);
     }
-    set(this.box.gain.gain, this.scene === "menu" ? 0.3 : this.scene === "shore" ? 0.2 : 0, 0.7);
+    set(this.box.gain.gain, this.scene === "menu" ? 0.3 : this.scene === "shore" ? 0.2 : this.scene === "market" ? 0.17 : 0, 0.7);
+    // Alongside the barge the same waltz drags its feet.
+    set(this.box.source.playbackRate, this.scene === "market" ? 0.71 : 1, 0.5);
     if (strike.flash > 0 && strike.strike !== this.strike && this.scene !== "off") {
       this.strike = strike.strike;
       const g = strike.near * (0.35 + outside * 0.65), at = 0.4 + (1 - strike.near) * 2;
@@ -703,6 +953,7 @@ export class Sound {
     if ((this.groan -= dt) <= 0) {
       this.groan = 9 + random() * 16;
       const place = { gain: 1, clear: 0.4, pan: random() * 1.6 - 0.8 };
+      if (random() < 0.55 && this.local(site, place)) return;
       if (random() < 0.5) this.creak({ place, gain: 0.35, wet: 1.4 }, 20 + random() * 14, 1.8 + random());
       else {
         const f = 38 + random() * 22;
@@ -714,6 +965,31 @@ export class Sound {
       this.breathe(w, p, i, dt);
       this.heart(w, p, i, dt);
     });
+  }
+  /** What each place does when it believes itself alone. */
+  private local(site: string, place: Place) {
+    const v = { place, wet: 1.4 }, roll = random();
+    if (site === "liner") {
+      if (roll < 0.6) {
+        // Plates sing like something very large, far below.
+        const f = 92 + random() * 60;
+        this.tone({ ...v, gain: 0.3 }, f, f * (random() < 0.5 ? 1.7 : 0.6), 2.4, "sine", 0.9);
+        this.tone({ ...v, gain: 0.12 }, f * 2.02, f * 3, 2.2, "sine", 1);
+      } else for (let i = 0; i < 6; i++) this.strike_({ ...v, gain: 0.1, at: i * 0.12 + random() * 0.05 }, 380 + random() * 240, [[1, 1, 0.3], [2.6, 0.5, 0.18]]);
+      return true;
+    }
+    if (site === "clinic") {
+      if (roll < 0.35) [76, 72, 67].forEach((m, i) => this.strike_({ ...v, gain: 0.08, at: i * 0.55 }, hz(m) * (1 - i * 0.012), [[1, 1, 1.3], [2, 0.3, 0.7]]));
+      else if (roll < 0.7) for (let i = 0; i < 8; i++) this.burst({ ...v, gain: 0.12, at: i * 0.16 + random() * 0.04 }, "bandpass", 1500 + random() * 1200, 1100, 0.02, 4);
+      else this.voice({ ...v, gain: 0.07 }, [[0, 210, 180, 0.5, 1], [0.6, 236, 205, 0.4, 0.8], [1.1, 190, 150, 0.9, 1]], [480, 900, 2300], { air: 1.2 });
+      return true;
+    }
+    if (site === "fair") {
+      if (roll < 0.5) this.laughing({ ...v, gain: 0.09 }, 620 + random() * 260, 6, 0.12, [1000, 1900, 3400]);
+      else this.creak({ ...v, gain: 0.35 }, 44, 2.2, 0.6);
+      return true;
+    }
+    return false;
   }
   /** Air moving in a brass helmet; it tells how tired and how scared one is. */
   private breathe(w: World, p: Player, i: number, dt: number) {

@@ -1,11 +1,15 @@
 // The picture: one scene, one camera per diver, everything read from the simulation.
 import * as THREE from "three";
-import { ITEMS, type ItemKind } from "../defs";
-import { floorAt, sees, T, tileAt } from "../hotel";
-import { boatLift, EYE, eyeOf, facing, lampOn, leverAt, type Player, type World } from "../sim";
-import { EelBody, poseBellboy, poseDiver, poseDouble, poseListener, poseOf, Rig } from "./actors";
+import { ITEMS, WARES, type Fancy, type ItemKind, type MonsterKind, type Weather } from "../defs";
+import { floorAt, roofless, sees, T, tileAt, type PlaceId } from "../hotel";
+import type { Monster } from "../monsters";
+import { boatLift, EYE, facing, HOLD_FOR, lampOn, leverAt, SCENE, type Player, type World } from "../sim";
+import { beamOf, Cat, DiverBody, embody, Merchant, ordeal, poseOf, type Air, type Body, type Hold } from "./actors";
 import { buildRooms, zoneOf, type Building, type Light } from "./building";
 import { Dust, glowMaterial, Picture, Rain, Sea, Sky } from "./fx";
+import { lettering, marksTexture, type Lettering } from "./ink";
+import { noise, ramp, type Spot } from "./motion";
+import type { Moving } from "./outdoors";
 import { costume, loadSurfaces, matter, POINTS, shared, wearSurfaces, type Surfaces } from "./matter";
 import { geometry, loadModels, type Library } from "./models";
 
@@ -82,6 +86,20 @@ export interface Shot {
   pitch: number;
   fov: number;
 }
+/** Leaves and frames, place by place. */
+const DOORS: Record<PlaceId, [leaf: string, frame: string]> = { hotel: ["door", "frame"], liner: ["hatch", "hatchframe"], clinic: ["wardoor", "wardframe"], fair: ["fairdoor", "fairframe"] };
+/** How thick the air is outside, and its colour. */
+const SKIES: Record<Weather, { haze: number; tint: [number, number, number]; moon: number; mist: number; swell: number }> = {
+  calm: { haze: 0.0145, tint: [0.026, 0.042, 0.052], moon: 1, mist: 7, swell: 1 },
+  spring: { haze: 0.017, tint: [0.026, 0.045, 0.053], moon: 1.5, mist: 6, swell: 1.7 },
+  fog: { haze: 0.052, tint: [0.045, 0.062, 0.068], moon: 0.35, mist: 1.8, swell: 0.55 },
+  swarm: { haze: 0.0155, tint: [0.016, 0.042, 0.06], moon: 0.8, mist: 7, swell: 0.8 },
+  dark: { haze: 0.026, tint: [0.006, 0.01, 0.013], moon: 0, mist: 5, swell: 1.1 },
+};
+/** Where the crew keeps what fits on a shelf. */
+const SHELF = { x: -1.35, z: 1.2, yaw: Math.PI / 2, boards: [0.78, 0.42, 0.08] };
+/** Where the barge waits, next to the boat. */
+const BARGE = { x: -6.6, z: 13.2 };
 interface Past {
   x: number;
   y: number;
@@ -101,6 +119,7 @@ interface Eye {
   lift: number;
   shock: number;
   dark: number;
+  white: number;
   grey: number;
   spirit: number;
   exposure: number;
@@ -112,6 +131,9 @@ export class Stage {
   library!: Library;
   private surfaces?: Surfaces;
   time = 0;
+  /** Height of the sea in this picture. */
+  water = 0;
+  private level_ = 0;
   flash = 0;
   calm = false;
   /** 0 night .. 1 the morning after. */
@@ -137,14 +159,24 @@ export class Stage {
   private roomMeshes: THREE.Mesh[] = [];
   private outside!: THREE.Mesh;
   private building!: Building;
-  private doors: THREE.Group[] = [];
+  private doors: { frame: THREE.Mesh; hinge: THREE.Group }[] = [];
+  private marks: THREE.Mesh[] = [];
+  private ink = marksTexture();
+  private inked = new THREE.MeshBasicMaterial({ map: this.ink, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private moving: { mesh: THREE.Mesh; pose: Moving["pose"] }[] = [];
+  private signs: Lettering[] = [];
   private items: THREE.Mesh[] = [];
   private shapes = new Map<string, THREE.BufferGeometry>();
-  private divers: Rig[] = [];
-  private listener!: Rig;
-  private bellboy!: Rig;
-  private double!: Rig;
-  private eel!: EelBody;
+  private divers: DiverBody[] = [];
+  /** One body for each resident met tonight. */
+  private bodies = new Map<number, Body>();
+  private cat!: Cat;
+  private merchant!: Merchant;
+  private barge = new THREE.Group();
+  /** The merchant has come alongside; `pick` leans -1..1 towards what is being looked at. */
+  market = false;
+  pick = 0;
+  fancies: readonly Fancy[] = [];
   private jellies: THREE.Mesh[] = [];
   private jellySkin = new THREE.ShaderMaterial({
     uniforms: { uTime: shared.uTime, uSpark: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -169,7 +201,9 @@ export class Stage {
   private handle!: THREE.Object3D;
   private breakerHandle!: THREE.Object3D;
   private flares: THREE.Mesh[] = [];
-  private past: { players: Past[]; monsters: Map<string, Past>; items: THREE.Vector3[]; doors: number[] } = { players: [], monsters: new Map(), items: [], doors: [] };
+  private toys: THREE.Mesh[] = [];
+  private deck: THREE.Object3D[] = [];
+  private past: { players: Past[]; monsters: Map<number, Past>; items: THREE.Vector3[]; doors: number[] } = { players: [], monsters: new Map(), items: [], doors: [] };
   private size = new THREE.Vector2(1, 1);
   private sets: Set<number>[] = [];
   private glowState = new Float32Array(shared.uGlow.value.length);
@@ -223,9 +257,12 @@ export class Stage {
       scene.add(cone);
     }
     const ghost = new THREE.Mesh(this.cones[0].geometry, glowMaterial("#bfffe6", 0.07, 6));
-    ghost.renderOrder = 9;
-    this.cones.push(ghost);
-    scene.add(ghost);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.1, 9, 28, 1, true).translate(0, -4.5, 0).rotateX(-Math.PI / 2), glowMaterial("#ffc46a", 0.2, 9));
+    for (const c of [ghost, beam]) {
+      c.renderOrder = 9;
+      this.cones.push(c);
+      scene.add(c);
+    }
     for (let i = 0; i < POINTS; i++) {
       const p = new THREE.PointLight("#ffffff", 0, 6, 1.6);
       this.points.push(p);
@@ -238,8 +275,9 @@ export class Stage {
       scene.add(h);
     }
     TINTS.forEach((tint, i) => {
-      const rig = new Rig(this.library, "diver", tint);
+      const body = new DiverBody(this.library, tint, undefined, this.shape("diver")), { rig } = body;
       rig.mesh.layers.set(1 + i);
+      rig.look.rim.value = 0.12;
       const item = new THREE.Mesh(new THREE.BufferGeometry(), this.thing), lamp = new THREE.Mesh(this.shape("lantern"), this.thing);
       item.name = "item";
       item.position.set(-0.05, -0.13, 0.05);
@@ -247,24 +285,18 @@ export class Stage {
       item.layers.set(1 + i);
       lamp.layers.set(1 + i);
       lamp.name = "lamp";
-      rig.bones.get("handL")!.add(item);
-      rig.bones.get("handR")!.add(lamp);
-      this.divers.push(rig);
+      rig.get("handL").add(item);
+      rig.get("handR").add(lamp);
+      this.divers.push(body);
       scene.add(rig.mesh);
     });
-    this.listener = new Rig(this.library, "listener");
-    this.bellboy = new Rig(this.library, "bellboy");
-    this.double = new Rig(this.library, "diver", TINTS[0], "#8dffd6");
-    const fake = new THREE.Mesh(this.shape("lantern"), this.double.material);
-    fake.position.set(0, -0.1, 0.04);
-    this.double.bones.get("handR")!.add(fake);
-    this.eel = new EelBody(this.library);
-    this.listener.look.rim.value = 0.03;
-    this.bellboy.look.rim.value = 0.02;
-    this.eel.rig.look.rim.value = 0.12;
+    this.cat = new Cat(this.library);
+    this.merchant = new Merchant(this.library);
+    const raft = new THREE.Mesh(this.shape("barge"), this.room);
+    raft.castShadow = raft.receiveShadow = true;
+    this.barge.add(raft, this.merchant.rig.mesh);
     this.things.rim.value = 0.05;
     this.hot.rim.value = 0.55;
-    scene.add(this.listener.mesh, this.bellboy.mesh, this.double.mesh, this.eel.rig.mesh);
     TINTS.forEach((tint, i) => this.eyes.push(this.makeEye(tint, i)));
     this.blind.layers.enable(1);
     this.blind.layers.enable(2);
@@ -280,7 +312,7 @@ export class Stage {
     return g;
   }
   private makeEye(tint: string, i: number): Eye {
-    const camera = new THREE.PerspectiveCamera(72, 1, 0.03, 170);
+    const camera = new THREE.PerspectiveCamera(72, 1, 0.03, 430);
     camera.layers.enable(2 - i);
     camera.layers.enable(3 + i);
     // Drawn small and close, so that hands never sink into walls.
@@ -299,7 +331,7 @@ export class Stage {
     hands.traverse((o) => o.layers.set(3 + i));
     camera.add(hands);
     this.scene.add(camera);
-    return { camera, hands, lamp, palm, held, lag: new THREE.Vector2(), bob: 0, sway: 0, lift: 0, shock: 0, dark: 1, grey: 0, spirit: 0, exposure: 1 };
+    return { camera, hands, lamp, palm, held, lag: new THREE.Vector2(), bob: 0, sway: 0, lift: 0, shock: 0, dark: 1, white: 0, grey: 0, spirit: 0, exposure: 1 };
   }
   setQuality(q: number) {
     this.quality = Math.max(0, Math.min(QUALITIES.length - 1, q));
@@ -316,7 +348,7 @@ export class Stage {
     this.renderer.setSize(this.size.x, this.size.y, false);
   }
 
-  /** Builds the hotel of a new night. */
+  /** Builds the place of a new night. */
   enter(w: World) {
     this.clear();
     this.world = w;
@@ -332,24 +364,49 @@ export class Stage {
     this.outside = new THREE.Mesh(this.building.outside, this.room);
     this.outside.receiveShadow = true;
     level.add(this.outside);
+    this.marks = this.building.marks.map((g) => {
+      const m = new THREE.Mesh(g, this.inked);
+      m.renderOrder = 1;
+      m.matrixAutoUpdate = false;
+      level.add(m);
+      return m;
+    });
+    this.moving = this.building.moving.map(({ geometry: g, pose }) => {
+      const mesh = new THREE.Mesh(g, this.room);
+      level.add(mesh);
+      return { mesh, pose };
+    });
+    this.signs = this.building.signs.map((s) => {
+      const l = lettering(s);
+      level.add(l.group);
+      return l;
+    });
+    const [door, casing] = DOORS[w.hotel.place];
     this.doors = w.hotel.doors.map((d) => {
-      const hinge = new THREE.Group(), leaf = new THREE.Mesh(this.shape("door"), this.room);
-      leaf.castShadow = leaf.receiveShadow = true;
+      const hinge = new THREE.Group(), leaf = new THREE.Mesh(this.shape(door), this.room), frame = new THREE.Mesh(this.shape(casing), this.room);
+      leaf.castShadow = leaf.receiveShadow = frame.castShadow = frame.receiveShadow = true;
+      frame.position.set(d.x, d.floor, d.z);
+      // The stop goes on the side the leaf does not open to.
+      frame.rotation.y = d.alongX ? (d.side > 0 ? Math.PI : 0) : d.side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      level.add(frame);
       hinge.position.set(d.x - (d.alongX ? 0.6 : 0), d.floor, d.z + (d.alongX ? 0 : 0.6));
       hinge.rotation.y = d.alongX ? 0 : Math.PI / 2;
       hinge.add(leaf);
       level.add(hinge);
-      return hinge;
+      return { frame, hinge };
     });
     this.items = [];
     this.boat = new THREE.Group();
-    const hull = new THREE.Mesh(this.shape("boat"), this.room), l = leverAt(w);
-    hull.position.set(w.hotel.entrance.x, 0, w.hotel.boat.z0 - 0.1);
+    const hull = new THREE.Mesh(this.shape("boat"), this.room), l = leverAt(w), berth = { x: w.hotel.entrance.x, z: w.hotel.boat.z0 - 0.1 };
+    this.boat.position.set(berth.x, 0, berth.z);
     hull.castShadow = hull.receiveShadow = true;
     this.handle = new THREE.Mesh(this.shape("lever"), this.room);
-    this.handle.position.set(l.x, l.y, l.z);
+    this.handle.position.set(l.x - berth.x, l.y, l.z - berth.z);
     this.boat.add(hull, this.handle);
-    level.add(this.boat);
+    this.dress();
+    level.add(this.boat, this.barge);
+    this.barge.position.set(berth.x + BARGE.x, 0, BARGE.z);
+    this.barge.rotation.y = Math.PI / 2 - 0.35;
     this.breakerHandle = new THREE.Mesh(this.shape("handle"), this.room);
     const panel = w.hotel.props.find((p) => p.kind === "breaker");
     if (panel) {
@@ -378,16 +435,24 @@ export class Stage {
       p.renderOrder = 9;
       level.add(p);
     }
-    this.sea = new Sea(w.hotel.cols * T, w.hotel.rows * T, w.hotel.entrance.x);
+    this.sea = new Sea(w.hotel.cols * T, w.hotel.rows * T);
+    const yard = w.hotel.rooms.find(roofless);
+    shared.uYard.value = yard ? zoneOf(yard) : 0;
+    if (yard) this.rain.uniforms.uYard.value.set(yard.c * T, (yard.c + yard.w) * T, -(yard.r + yard.h) * T, -yard.r * T);
+    else this.rain.uniforms.uYard.value.set(0, 0, 0, 0);
+    for (const s of this.spots) s.angle = w.upgrades.has("lens") ? 0.72 : 0.56;
     this.sky = new Sky(this.shape("lighthouse"), this.room, w.hotel.entrance.x);
     level.add(this.sea.mesh, this.sky.group);
     this.past = { players: [], monsters: new Map(), items: [], doors: [] };
-    this.eel.trail.length = 0;
-    this.eyes.forEach((e) => Object.assign(e, { dark: 1, grey: 0, spirit: 0, shock: 0, lift: 0 }));
+    this.eyes.forEach((e) => Object.assign(e, { dark: 1, white: 0, grey: 0, spirit: 0, shock: 0, lift: 0 }));
     this.keep();
   }
   private clear() {
-    this.roomMeshes.forEach((m) => m.geometry.dispose());
+    [...this.roomMeshes, ...this.marks].forEach((m) => m.geometry.dispose());
+    new Set(this.moving.map((m) => m.mesh.geometry)).forEach((g) => g.dispose());
+    this.signs.forEach((s) => s.dispose());
+    this.bodies.forEach((b) => b.rig.dispose(true));
+    this.bodies.clear();
     this.outside?.geometry.dispose();
     if (this.glints) {
       this.glints.geometry.dispose();
@@ -398,11 +463,41 @@ export class Stage {
     }
     this.level.clear();
     this.flares = [];
+    this.toys = [];
+    this.deck = [];
+  }
+  /** What the crew bought to make the boat theirs. */
+  deal(what: "sold" | "poor") {
+    this.merchant.react(what, this.time);
+  }
+  dress(fancies = this.fancies) {
+    this.fancies = fancies;
+    this.deck.forEach((o) => o.removeFromParent());
+    this.deck = [];
+    const add = (name: string, x: number, y: number, z: number, yaw = 0, scale = 1) => {
+      const m = new THREE.Mesh(this.shape(name), this.room);
+      m.position.set(x, y, z);
+      m.rotation.y = yaw;
+      m.scale.setScalar(scale);
+      m.castShadow = m.receiveShadow = true;
+      this.boat.add(m);
+      this.deck.push(m);
+    };
+    add("shelfrack", SHELF.x, 0, SHELF.z, SHELF.yaw);
+    if (fancies.includes("garland")) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) add("garland", s * 1.05, 2.1, 4.3 + i * 0.42, Math.PI / 2, 0.45);
+    if (fancies.includes("figurehead")) add("figurehead", 0, 0.95, 9.55, 0, 1.15);
+    if (fancies.includes("cat")) {
+      this.cat.rig.mesh.position.set(-0.95, 0.52, 2.5);
+      this.boat.add(this.cat.rig.mesh);
+      this.deck.push(this.cat.rig.mesh);
+    }
   }
   dispose() {
     if (this.world) this.clear();
     this.shapes.forEach((g) => g.dispose());
-    [...this.divers, this.listener, this.bellboy, this.double, this.eel?.rig].forEach((r) => r?.dispose());
+    [...this.divers, this.cat, this.merchant].forEach((b) => b?.rig.dispose(true));
+    this.ink.dispose();
+    this.inked.dispose();
     this.picture.dispose();
     this.mirror.dispose();
     this.scrap.dispose();
@@ -421,7 +516,7 @@ export class Stage {
     const w = this.world!;
     const { players, monsters, items, doors } = this.past;
     w.players.forEach((p, i) => (players[i] = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, stride: p.stats.metres }));
-    w.monsters.forEach((m) => monsters.set(m.kind, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, stride: m.stride }));
+    w.monsters.forEach((m) => monsters.set(m.id, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, stride: m.stride }));
     w.items.forEach((item, i) => (items[i] ??= new THREE.Vector3()).set(item.x, item.y, item.z));
     w.doors.forEach((d, i) => (doors[i] = d.swing));
   }
@@ -433,7 +528,11 @@ export class Stage {
     const { time } = this, s = storm(time);
     this.flash = this.calm ? Math.min(0.25, s.flash) : s.flash;
     shared.uTime.value = time;
-    shared.uWater.value = w.water;
+    // While the merchant is alongside, the sea holds its breath.
+    this.level_ += ((this.market ? 1 : 0) - this.level_) * Math.min(1, dt * 3);
+    if (this.market && this.level_ < 0.5) this.level_ = 1;
+    this.water = lerp(w.water, -0.62, this.level_);
+    shared.uWater.value = this.water;
     this.sail = w.outcome ? this.sail + dt * 0.4 : w.leaving > 0 ? (5 - w.leaving) ** 2 * 0.5 : 0;
     this.renderer.info.reset();
     const eyes = w.players.map((p, i) => this.look(w, p, i, alpha, dt));
@@ -466,22 +565,34 @@ export class Stage {
     let y = lerp(old.y, p.y, alpha) + (EYE - p.low * 0.7), roll = Math.cos(a) * 0.006 * e.bob * k;
     // Climbing aboard follows the boat as it floats up.
     const deck = Math.max(0, Math.min(1, (p.z - w.hotel.boat.z0 + 0.5) / 1.1));
-    e.lift += (deck * (boatLift(w) + this.heave()) - e.lift) * Math.min(1, dt * 7);
+    e.lift += (deck * (this.lift() + this.heave()) - e.lift) * Math.min(1, dt * 7);
     y += e.lift + (Math.abs(Math.sin(a)) * 0.045 - 0.02) * e.bob * (1 + run * 0.7) * k + (p.swim ? Math.sin(this.time * 1.7) * 0.04 : 0);
     const strafe = (p.vx * side.x + p.vz * side.z) / 4.7;
     e.sway += (strafe - e.sway) * Math.min(1, dt * 7);
     roll -= e.sway * 0.035 * k;
-    let fov = 74 + run * 6 * k, pitch = p.pitch;
+    let fov = 74 + run * 6 * k, pitch = p.pitch, yaw = spin(old.yaw, p.yaw, alpha);
     let dark = 0, grey = 0, spirit = 0;
+    e.white = 0;
     if (p.state === "caught") {
-      const t = 1.5 - p.clock, shake = Math.min(1, t * 5) * k;
-      roll += Math.sin(this.time * 47) * 0.045 * shake;
-      pitch += Math.sin(this.time * 39) * 0.03 * shake;
-      y += Math.sin(this.time * 31) * 0.03 * shake;
-      fov -= Math.min(1, t * 6) * 16;
-      dark = Math.max(0, (t - 1.15) / 0.35);
+      const of = SCENE[p.by as MonsterKind] ?? 2, o = ordeal(p.by, of - p.clock, of, k);
+      roll += o.roll;
+      pitch += o.pitch;
+      yaw += o.yaw;
+      y += o.up;
+      fov += o.fov;
+      e.white = o.white * (this.calm ? 0.5 : 1);
+      e.dark = dark = o.dark;
+    } else if (p.state === "held") {
+      // Pulled up by the helmet, feet off the ground.
+      const t = HOLD_FOR - p.clock, up = ramp(0, 0.9, t), fight = this.fight[i] = Math.max(0, (this.fight[i] ?? 0) - dt * 3);
+      y += up * 0.6 + Math.sin(this.time * 2.1) * 0.03 * k;
+      pitch = lerp(pitch, 0.62 + noise(this.time * 0.8, 3) * 0.12, up);
+      roll += (Math.sin(this.time * 1.3) * 0.13 + noise(this.time * 17) * 0.1 * fight) * up * k;
+      yaw += (Math.sin(this.time * 0.9) * 0.18 + noise(this.time * 15, 2) * 0.12 * fight) * up * k;
+      fov -= 10 * up;
+      dark = ramp(4.6, 7.5, t) * 0.75;
     } else if (p.state === "down") {
-      y = Math.max(lerp(old.y, p.y, alpha) + 0.32, Math.min(w.water + 0.08, y - 1.1));
+      y = Math.max(lerp(old.y, p.y, alpha) + 0.32, Math.min(this.water + 0.08, y - 1.1));
       roll = 1.05 + Math.sin(this.time * 0.7) * 0.03;
       pitch = p.pitch * 0.5 + 0.1;
       grey = 0.8;
@@ -495,7 +606,7 @@ export class Stage {
     e.dark += (dark - e.dark) * Math.min(1, dt * (dark > e.dark ? 9 : 2.2));
     e.shock = Math.max(0, e.shock - dt * 1.7);
     cam.position.set(x + side.x * Math.sin(a * 0.5) * 0.018 * e.bob * k, y, z + side.z * Math.sin(a * 0.5) * 0.018 * e.bob * k);
-    cam.rotation.set(pitch, spin(old.yaw, p.yaw, alpha), roll, "YXZ");
+    cam.rotation.set(pitch, yaw, roll, "YXZ");
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 9);
     // The lamp trails behind the look, which gives it weight.
     const turn = Math.atan2(Math.sin(p.yaw - e.lag.x), Math.cos(p.yaw - e.lag.x));
@@ -523,18 +634,93 @@ export class Stage {
     e.held.visible = !!last && !heavy;
     return e;
   }
+  private resident(w: World, m: Monster, alpha: number, air: Air) {
+    let body = this.bodies.get(m.id);
+    const victim = w.players.find((p) => (p.state === "caught" || p.state === "held") && p.foe === m.id && p.by === m.kind);
+    if (!victim && (m.mood === "gone" || m.body <= 0.02)) {
+      if (body) body.rig.mesh.visible = false;
+      return;
+    }
+    if (!body) {
+      body = embody(m.kind, this.library, (name) => this.shape(name));
+      if (m.kind === "double") {
+        const fake = new THREE.Mesh(this.shape("lantern"), body.rig.material);
+        fake.position.set(0, -0.1, 0.04);
+        body.rig.get("handR").add(fake);
+      }
+      this.bodies.set(m.id, body);
+      this.level.add(body.rig.mesh);
+    }
+    const old = this.past.monsters.get(m.id) ?? m, { rig } = body;
+    if (Math.hypot(old.x - m.x, old.z - m.z) > 2) Object.assign(old, { x: m.x, y: m.y, z: m.z, yaw: m.yaw });
+    const at = { x: lerp(old.x, m.x, alpha), y: lerp(old.y, m.y, alpha), z: lerp(old.z, m.z, alpha), yaw: spin(old.yaw, m.yaw, alpha), vx: (m.x - old.x) * 60, vz: (m.z - old.z) * 60 };
+    let hold: Hold | null = null;
+    if (victim) {
+      const cam = this.eyes[victim.id].camera, held = victim.state === "held", of = held ? HOLD_FOR : SCENE[m.kind] ?? 2, t = of - victim.clock;
+      hold = { t, of, cam, victim: { x: victim.x, y: victim.y, z: victim.z, yaw: victim.yaw } };
+      if (!held) {
+        // Face to face, wherever it was standing.
+        const f = facing(victim), d = { listener: 1.35, watcher: 1.4, mask: 1.1, eel: 0.75 }[m.kind as string] ?? 0.6, grab = ramp(0, 0.16, t);
+        at.x = lerp(at.x, victim.x + f.x * d, grab);
+        at.z = lerp(at.z, victim.z + f.z * d, grab);
+        at.y = m.kind === "eel" ? cam.position.y - 0.12 : victim.y;
+        at.yaw = Math.atan2(at.x - victim.x, at.z - victim.z);
+        at.vx = at.vz = 0;
+      }
+    }
+    rig.mesh.visible = true;
+    rig.look.fade.value = victim ? 0 : 1 - m.body;
+    if (m.kind === "double") {
+      const other = w.players.length - 1 - m.prey;
+      rig.look.tint.value.set(TINTS[Math.max(0, Math.min(1, other))]);
+    }
+    body.update({ ...m, stride: lerp(old.stride, m.stride, alpha) }, at, air, hold);
+    if (m.kind === "double") {
+      const c = this.cones[2], a = at.yaw + Math.sin(this.time * 0.8) * 0.12;
+      c.visible = !victim && w.players[m.prey]?.state === "up";
+      c.position.set(at.x + Math.cos(at.yaw) * 0.25, at.y + 1.15, at.z - Math.sin(at.yaw) * 0.25);
+      c.lookAt(c.position.x - Math.sin(a), c.position.y - 0.12, c.position.z - Math.cos(a));
+    }
+    const beam = beamOf(body);
+    if (beam && !victim) {
+      const c = this.cones[3];
+      c.visible = true;
+      c.position.copy(beam.eye);
+      c.lookAt(beam.eye.clone().add(beam.aim));
+      (c.material as THREE.ShaderMaterial).uniforms.uColor.value.set("#ffc46a").lerp(new THREE.Color("#ff3a1c"), Math.max(m.burn, m.mood === "hunt" ? 1 : 0));
+    }
+  }
+  /** Where a banked find ends up on deck. */
+  private stow(mesh: THREE.Mesh, kind: ItemKind, small: number, large: number) {
+    this.boat.add(mesh);
+    if (ITEMS[kind].heavy) mesh.position.set([1.25, -1.35, 0.35, -0.4][large % 4], 0, [2.1, 3.35, 3.5, 0.95][large % 4]);
+    else if (small < 12) {
+      const c = Math.cos(SHELF.yaw), z = Math.sin(SHELF.yaw), along = ((small % 4) - 1.5) * 0.33;
+      mesh.position.set(SHELF.x + along * c, SHELF.boards[Math.floor(small / 4)], SHELF.z - along * z);
+    } else mesh.position.set(1.35 + hash(small) * 0.4 - 0.2, 0.02 + Math.floor((small - 12) / 6) * 0.2, 0.7 + ((small - 12) % 6) * 0.24);
+    mesh.rotation.set(0, SHELF.yaw + (hash(small + 9) - 0.5) * 0.7, 0);
+  }
   private wrapDown = (a: number) => Math.max(-0.4, Math.min(0.4, a));
-  private heave = () => (this.world && boatLift(this.world) > 0 ? Math.sin(this.time * 0.9) * 0.05 : 0);
+  private lift = () => (this.market ? Math.max(0, this.water + 0.7) : boatLift(this.world!));
+  private heave = () => (this.world && this.lift() > 0 ? Math.sin(this.time * 0.9) * 0.05 : 0);
+  /** How hard each diver is fighting the hands, 0..1. */
+  private fight: number[] = [];
+  struggle(player: number) {
+    this.fight[player] = 1;
+  }
 
   // --- Bodies -------------------------------------------------------------------
   private animate(w: World, alpha: number, dt: number) {
-    const { time } = this, ease = Math.min(1, dt * 12);
+    const { time } = this, faces: Spot[] = w.players.map((p, i) => ({ p, cam: this.eyes[i].camera.position })).filter(({ p }) => p.state === "up" && !w.outcome).map(({ cam }) => ({ x: cam.x, y: cam.y, z: cam.z }));
+    const air: Air = { dt: Math.max(dt, 1e-4), time, water: this.water, ground: (x, z) => floorAt(w.hotel, x, z), faces };
     w.players.forEach((p, i) => {
-      const rig = this.divers[i], old = this.past.players[i] ?? p, cam = this.eyes[i].camera;
+      const body = this.divers[i], { rig } = body, old = this.past.players[i] ?? p, cam = this.eyes[i].camera, { lift } = this.eyes[i], slide = p.aboard ? this.sail : 0;
       rig.mesh.visible = p.state !== "wisp" && !(w.outcome && !p.aboard);
-      rig.mesh.position.set(lerp(old.x, p.x, alpha), lerp(old.y, p.y, alpha) + this.eyes[i].lift, lerp(old.z, p.z, alpha) + (p.aboard ? this.sail : 0));
-      rig.mesh.rotation.y = spin(old.yaw, p.yaw, alpha) + Math.PI;
-      poseDiver(rig, poseOf(p, lerp(old.stride, p.stats.metres, alpha) * 2.5, time), ease);
+      if (rig.mesh.visible) {
+        const hung = p.state === "held" ? ramp(0, 0.9, HOLD_FOR - p.clock) * 0.6 : 0;
+        body.update({ x: lerp(old.x, p.x, alpha), y: lerp(old.y, p.y, alpha) + lift + hung, z: lerp(old.z, p.z, alpha), yaw: spin(old.yaw, p.yaw, alpha), vx: p.vx, vz: p.vz }, poseOf(p, lerp(old.stride, p.stats.metres, alpha)), { ...air, ground: (x, z) => floorAt(w.hotel, x, z) + lift });
+        rig.mesh.position.z += slide;
+      }
       rig.look.rim.value = p.state === "down" ? 0.4 : 0.12;
       const hand = rig.bones.get("handL")!.getObjectByName("item") as THREE.Mesh, last = p.bag.length && p.state === "up" && p.heavy < 0 ? w.items[p.bag[p.bag.length - 1]] : null;
       hand.visible = !!last;
@@ -548,12 +734,13 @@ export class Stage {
       // A dying battery stutters.
       const weak = p.battery < 0.12 ? 0.35 + 0.65 * (hash(Math.floor(time * 13)) > 0.45 ? 1 : 0.25) : 1;
       // Something heavy in both arms sits right under the lamp; a capture makes it stutter.
-      const near = p.state === "caught" ? 0.3 + 0.5 * hash(Math.floor(time * 21)) : p.heavy >= 0 ? 0.4 : 1;
-      s.intensity = lampOn(p) || (p.state === "caught" && p.lamp) ? LAMP * weak * near * (0.6 + 0.4 * Math.min(1, p.battery * 3)) : 0;
+      const near = p.state === "caught" || p.state === "held" ? 0.3 + 0.5 * hash(Math.floor(time * 21)) : p.heavy >= 0 ? 0.4 : 1;
+      s.intensity = lampOn(p) || ((p.state === "caught" || p.state === "held") && p.lamp) ? LAMP * weak * near * (0.6 + 0.4 * Math.min(1, p.battery * 3)) : 0;
       const cone = this.cones[i];
       cone.visible = lampOn(p);
       cone.position.copy(s.position);
       cone.lookAt(s.target.position);
+      cone.scale.set(...(w.upgrades.has("lens") ? [1.32, 1.32, 1] : [1, 1, 1]) as [number, number, number]);
       cone.layers.set(1 + i);
       for (const u of [this.sea.uniforms, this.rain.uniforms]) {
         u.uLampAt.value[i].copy(s.position);
@@ -562,61 +749,14 @@ export class Stage {
       }
     });
     if (w.players.length < 2) {
-      this.divers[1].mesh.visible = this.cones[1].visible = false;
+      this.divers[1].rig.mesh.visible = this.cones[1].visible = false;
       this.spots[1].intensity = 0;
       this.sea.uniforms.uLampOn.value[1] = this.rain.uniforms.uLampOn.value[1] = 0;
     }
 
     // Residents.
-    const rigs = { listener: this.listener, bellboy: this.bellboy, double: this.double, eel: this.eel.rig };
-    for (const r of Object.values(rigs)) r.mesh.visible = false;
-    this.cones[2].visible = false;
-    const caught = w.players.find((p) => p.state === "caught");
-    for (const m of w.monsters) {
-      const rig = rigs[m.kind], old = this.past.monsters.get(m.kind) ?? m;
-      const victim = caught?.by === m.kind ? caught : null, grab = victim ? Math.min(1, (1.5 - victim.clock) * 7) : 0;
-      if (m.mood === "gone" && !victim) continue;
-      if (Math.hypot(old.x - m.x, old.z - m.z) > 2) Object.assign(old, { x: m.x, y: m.y, z: m.z });
-      let x = lerp(old.x, m.x, alpha), y = lerp(old.y, m.y, alpha), z = lerp(old.z, m.z, alpha), yaw = spin(old.yaw, m.yaw, alpha);
-      if (victim) {
-        // Face to face, at the distance that suits each face.
-        const f = facing(victim), d = m.kind === "listener" ? 1.45 : m.kind === "eel" ? 0.75 : 0.66;
-        x = lerp(x, victim.x + f.x * d, grab);
-        z = lerp(z, victim.z + f.z * d, grab);
-        y = m.kind === "eel" ? eyeOf(victim) - 0.12 : m.kind === "bellboy" ? victim.y + 0.17 * grab : victim.y;
-        yaw = Math.atan2(-(victim.x - x), -(victim.z - z));
-      }
-      rig.mesh.visible = m.body > 0.02 || !!victim;
-      rig.look.fade.value = 1 - (victim ? 1 : m.body);
-      if (m.kind === "eel") {
-        this.eel.update({ ...m, yaw }, x, y, z, time, grab);
-        rig.mesh.position.set(0, 0, 0);
-        continue;
-      }
-      rig.mesh.position.set(x, y, z);
-      rig.mesh.rotation.y = yaw + Math.PI;
-      if (m.kind === "listener") poseListener(rig, m, time, ease, grab);
-      else if (m.kind === "bellboy") {
-        const near = Math.min(...w.players.map((p) => (p.state === "up" ? Math.hypot(p.x - m.x, p.z - m.z) : 99)));
-        poseBellboy(rig, m, near, grab, time);
-      } else {
-        const prey = w.players[m.prey], other = w.players.length - 1 - m.prey;
-        rig.look.tint.value.set(TINTS[Math.max(0, other)]);
-        poseDouble(rig, { ...m, mood: victim ? "lunge" : m.mood }, time, ease);
-        const c = this.cones[2], a = yaw + Math.sin(time * 0.8) * 0.12;
-        c.visible = !victim && prey?.state === "up";
-        c.position.set(x + Math.cos(yaw) * 0.25, y + 1.15, z - Math.sin(yaw) * 0.25);
-        c.lookAt(c.position.x - Math.sin(a), c.position.y - 0.12, c.position.z - Math.cos(a));
-      }
-      if (victim) {
-        // Whatever it holds instead of a face ends up right before the visor.
-        const cam = this.eyes[victim.id].camera, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), bone = rig.bones.get(m.kind === "listener" ? "horn" : "head")!;
-        rig.mesh.updateMatrixWorld(true);
-        const face = bone.getWorldPosition(new THREE.Vector3()), want = cam.position.clone().addScaledVector(f, m.kind === "listener" ? 1.62 : m.kind === "bellboy" ? 0.62 : 0.8);
-        want.y -= m.kind === "listener" ? 0.05 : m.kind === "bellboy" ? 0.13 : 0.12;
-        rig.mesh.position.addScaledVector(want.sub(face), grab);
-      }
-    }
+    this.cones[2].visible = this.cones[3].visible = false;
+    for (const m of w.monsters) this.resident(w, m, alpha, air);
 
     // Things.
     const bright = this.glints.geometry.getAttribute("bright") as THREE.BufferAttribute, where = this.glints.geometry.getAttribute("position") as THREE.BufferAttribute;
@@ -628,11 +768,21 @@ export class Stage {
         mesh.castShadow = mesh.receiveShadow = true;
         this.level.add(mesh);
       }
-      const loose = item.bag < 0 && !item.banked, old = this.past.items[i] ?? mesh.position.set(item.x, item.y, item.z);
+      if (item.banked && !item.lost) {
+        if (!mesh.userData.stowed) {
+          const heavy = !!ITEMS[item.kind].heavy, n = this.items.filter((o) => o?.userData.stowed && o.userData.heavy === heavy).length;
+          Object.assign(mesh.userData, { stowed: true, heavy, on: true });
+          mesh.material = this.thing;
+          this.stow(mesh, item.kind, n, n);
+        }
+        if (i < bright.count) bright.setX(i, 0);
+        return;
+      }
+      const loose = item.bag < 0 && !item.lost, old = this.past.items[i] ?? mesh.position.set(item.x, item.y, item.z);
       mesh.userData.on = loose;
       mesh.visible = loose;
       mesh.position.set(lerp(old.x, item.x, alpha), lerp(old.y, item.y, alpha), lerp(old.z, item.z, alpha));
-      mesh.rotation.set(item.ring > 0 ? Math.sin(time * 60) * 0.05 : 0, item.yaw, item.held.length ? Math.sin(time * 5) * 0.02 : 0);
+      mesh.rotation.set(item.ring > 0 ? Math.sin(time * 60) * 0.05 : 0, item.yaw, item.thief >= 0 ? Math.sin(time * 19) * 0.12 : item.held.length ? Math.sin(time * 5) * 0.02 : 0);
       mesh.material = wanted.has(item.id) ? this.hotThing : this.thing;
       if (i < bright.count) {
         where.setXYZ(i, item.x, item.y + (ITEMS[item.kind].heavy ? 0.7 : 0.12), item.z);
@@ -642,7 +792,7 @@ export class Stage {
     bright.needsUpdate = where.needsUpdate = true;
     this.hot.rim.value = 0.45 + Math.sin(time * 5) * 0.2;
     w.doors.forEach((d, i) => {
-      const def = w.hotel.doors[i], hinge = this.doors[i], swing = lerp(this.past.doors[i] ?? d.swing, d.swing, alpha), leaf = hinge.children[0];
+      const def = w.hotel.doors[i], { hinge } = this.doors[i], swing = lerp(this.past.doors[i] ?? d.swing, d.swing, alpha), leaf = hinge.children[0];
       // rooms[0] lies to the south for walls along x, to the west otherwise.
       hinge.rotation.y = (def.alongX ? 0 : Math.PI / 2) + (d.broken ? 0 : swing * 1.75 * def.side * (def.alongX ? 1 : -1));
       leaf.rotation.set(d.broken ? 1.42 * def.side : 0, d.broken ? 0.16 : 0, 0);
@@ -654,9 +804,28 @@ export class Stage {
       mesh.scale.setScalar(1 + j.spark * 0.12);
       mesh.rotation.y = j.phase;
     });
-    this.boat.position.y = boatLift(w) + this.heave();
-    this.boat.rotation.set(Math.sin(time * 0.7) * 0.008, 0, Math.sin(time * 0.53) * 0.013);
-    this.boat.position.z = this.sail;
+    const afloat = Math.min(1, this.lift() * 4);
+    this.boat.position.y = this.lift() + this.heave();
+    this.boat.rotation.set(Math.sin(time * 0.7) * 0.012 * afloat, 0, Math.sin(time * 0.53) * 0.022 * afloat);
+    this.boat.position.z = w.hotel.boat.z0 - 0.1 + this.sail;
+    for (const m of this.moving) m.pose(m.mesh, time);
+    this.signs.forEach((s, i) => {
+      // A bad contact somewhere: the dead letters come back for an instant.
+      const t = time + i * 3.7, buzz = hash(Math.floor(t * 17)), spell = hash(Math.floor(t / 2.3) + 40);
+      s.light(0.86 + 0.14 * Math.sin(t * 31) * (buzz > 0.8 ? 1 : 0.2), spell > 0.62 ? (buzz > 0.45 ? 0.85 : 0.04) : spell > 0.5 && buzz > 0.9 ? 0.5 : 0.012);
+    });
+    if (this.fancies.includes("cat")) {
+      const danger = Math.max(0, ...w.monsters.map((m) => (["hunt", "stalk", "breath", "lunge", "beg"].includes(m.mood) ? 1 : 0)));
+      this.cat.update({ ...air, faces: faces.map((f) => ({ x: f.x - this.boat.position.x, y: f.y - this.boat.position.y, z: f.z - this.boat.position.z })) }, danger);
+    }
+    this.barge.visible = this.market;
+    if (this.market) {
+      this.barge.position.y = this.water + 0.32 + Math.sin(time * 0.77 + 1) * 0.045;
+      this.barge.rotation.z = Math.sin(time * 0.61) * 0.014;
+      this.barge.rotation.x = Math.sin(time * 0.83) * 0.01;
+      this.barge.updateMatrixWorld(true);
+      this.merchant.update(air, this.barge.worldToLocal(this.eyes[0].camera.position.clone()), this.pick);
+    }
     this.handle.rotation.x = w.leaving > 0 ? 0.6 : 0;
     this.breakerHandle.rotation.x = w.power > 0 ? -0.9 : 0.7;
     while (this.flares.length < w.flares.length) {
@@ -672,16 +841,37 @@ export class Stage {
         mesh.rotation.set(Math.abs(f.vx) + Math.abs(f.vz) > 0.3 ? time * 14 : Math.PI / 2, i, 0);
       }
     });
+    while (this.toys.length < w.toys.length) {
+      const m = new THREE.Mesh(this.shape("monkey"), this.thing);
+      m.castShadow = true;
+      this.toys.push(m);
+      this.level.add(m);
+    }
+    this.toys.forEach((mesh, i) => {
+      const o = w.toys[i];
+      mesh.visible = !!o;
+      if (!o) return;
+      // Clockwork: it hops at each clap and slowly turns on itself.
+      const clap = Math.abs(Math.sin(time * 9)) * Math.min(1, o.left);
+      mesh.position.set(o.x, o.y + clap * 0.035, o.z);
+      mesh.rotation.set(-0.12 * clap, o.yaw + Math.sin(time * 1.7) * 0.5, Math.sin(time * 9) * 0.1);
+      mesh.scale.set(1 + clap * 0.05, 1 - clap * 0.07, 1);
+    });
     const wakes = [
       ...w.players.filter((p) => p.state === "up" && p.depth > 0.05).map((p) => ({ x: p.x, z: p.z, power: Math.min(1, Math.hypot(p.vx, p.vz) / 3) })),
       ...w.monsters.filter((m) => m.mood !== "gone" && w.water > floorAt(w.hotel, m.x, m.z)).map((m) => ({ x: m.x, z: m.z, power: Math.min(1.2, m.speed / 2.4) })),
     ];
     this.sea.uniforms.uWakes.value.forEach((v, i) => (wakes[i] ? v.set(wakes[i].x, wakes[i].z, wakes[i].power) : v.set(0, 0, 0)));
     this.sky.update(time, this.flash);
+    const weather = SKIES[w.night.weather];
     this.sky.uniforms.uDawn.value = this.dawn;
-    this.sea.uniforms.uSky.value.set("#0a1418").lerp(new THREE.Color("#b8604a"), this.dawn);
+    this.sky.uniforms.uMoon.value = this.sea.uniforms.uMoon.value = weather.moon;
+    this.sky.uniforms.uMist.value = weather.mist;
+    this.sky.beamOn(this.sea.uniforms.uBeam.value);
+    this.sea.uniforms.uSky.value.setRGB(...weather.tint).multiplyScalar(0.5).lerp(new THREE.Color("#b8604a"), this.dawn);
+    this.sea.uniforms.uAlive.value = w.night.weather === "swarm" ? 1 : 0;
     this.rain.uniforms.uFlash.value = this.sea.uniforms.uFlash.value = this.flash;
-    this.sea.uniforms.uSwell.value = 1;
+    this.sea.uniforms.uSwell.value = this.market ? 0.5 : weather.swell;
   }
 
   // --- Light --------------------------------------------------------------------
@@ -697,7 +887,12 @@ export class Stage {
         v = on ? (w.power < 5 && n > 0.5 ? 0.3 : 1) : l.alive ? (steady ? 0.62 + 0.06 * n : slow > 0.72 && n > 0.35 ? 0.08 : 0.4 + 0.2 * n) : 0;
         // Bulbs burst once the water reaches them.
         if (w.water > l.y + 0.1) v = 0;
-      }
+      } else if (l.kind === "tube") {
+        // Hospital tubes: dead, then far too white for a third of a second.
+        const burst = hash(Math.floor(time * 0.9 + l.seed)) > 0.55, tick = hash(Math.floor(time * 23) + l.seed);
+        v = on ? (w.power < 5 && n > 0.5 ? 0.2 : tick > 0.97 ? 0.3 : 1) : l.alive ? (l.seed % 3 < 1.2 ? (tick > 0.9 ? 0.35 : 0.72) : burst ? (tick > 0.5 ? 1 : 0.05) : 0.02) : 0;
+        if (w.water > l.y + 0.3) v = 0;
+      } else if (l.kind === "steady") v = w.water > l.y + 0.2 ? 0 : 0.82 + 0.05 * Math.sin(time * 2.3 + l.seed) + (n > 0.96 ? -0.4 : 0);
       const i = l.lamp || l.seed;
       const was = l.lamp ? this.glowState[l.lamp] : v, now = was + (v - was) * Math.min(1, dt * 18);
       if (l.lamp) {
@@ -720,11 +915,31 @@ export class Stage {
     const add = (x: number, y: number, z: number, color: string, power: number, reach: number, zone = 0) => all.push({ x, y, z, zone, color: new THREE.Color(color), power, reach });
     for (const j of w.jellies) add(j.x, j.y - 0.1, j.z, "#63d8ff", 1.5 + j.spark * 6, 4.5);
     for (const f of w.flares) add(f.x, f.y + 0.25, f.z, "#ff4a26", 13 * (0.75 + 0.25 * hash(Math.floor(this.time * 24))) * Math.min(1, f.left), 11);
-    const mid = w.hotel.entrance.x, bz = w.hotel.boat.z0;
-    add(mid, 2.9 + this.boat.position.y, bz + 4.7 + this.boat.position.z, "#ffbe72", 11, 13);
+    const boat = this.boat.position, lantern = { x: boat.x, y: boat.y + 2.75, z: boat.z + 4.75 };
+    add(lantern.x, lantern.y, lantern.z - 0.35, "#ffbe72", 11, 13);
+    for (const s of this.building.signs) add(s.x, s.y + 0.1, s.z + 0.9, s.color, 7, 9);
+    for (const t of w.toys) add(t.x, t.y + 0.4, t.z, "#ffd28a", 1.1, 3);
+    if (this.market) {
+      const b = this.merchant.bulb;
+      add(b.x, b.y, b.z, "#8ff0d0", 3.2, 5);
+      add(this.barge.position.x + 0.9, this.barge.position.y + 2.1, this.barge.position.z, "#ffb05c", 6, 7);
+    }
     w.players.forEach((p) => {
       if (p.state === "wisp") add(p.x, p.y + 1.25, p.z, "#8fd8ff", 5, 8);
     });
+    // Whatever holds you is lit from below by your own visor: just enough to see its face.
+    w.players.forEach((p, k) => {
+      if (p.state !== "caught" && p.state !== "held") return;
+      const c = this.eyes[k].camera, at = new THREE.Vector3(-0.16, -0.3, -0.12).applyQuaternion(c.quaternion).add(c.position);
+      add(at.x, at.y, at.z, "#cfe6dc", 0.42 + 0.12 * hash(Math.floor(this.time * 19)), 2.6);
+    });
+    for (const m of w.monsters) {
+      const b = m.kind === "watcher" && this.bodies.get(m.id), beam = b && beamOf(b);
+      if (!beam || m.body < 0.1) continue;
+      // Its lantern lights the floor ahead of it, and its own ribs.
+      const hot = m.mood === "hunt" ? "#ff7a3a" : "#ffc880";
+      add(beam.eye.x + beam.aim.x * 1.9, beam.eye.y + beam.aim.y * 1.9 - 0.3, beam.eye.z + beam.aim.z * 1.9, hot, 5, 8);
+    }
     const d = w.monsters.find((m) => m.kind === "double" && m.mood !== "gone");
     if (d) add(d.x - Math.sin(d.yaw) * 0.5, d.y + 1.1, d.z - Math.cos(d.yaw) * 0.5, "#a8ffe0", 1.6 * d.body, 5);
     const eel = w.monsters.find((m) => m.kind === "eel" && m.mood !== "gone");
@@ -732,7 +947,7 @@ export class Stage {
     const reach = (l: (typeof all)[number]) => {
       const dist = Math.hypot(l.x - cam.x, l.y - cam.y, l.z - cam.z), room = tileAt(w.hotel, l.x, l.z);
       if (dist > 26 || (room >= 0 && !rooms.has(room))) return 0;
-      return l.power / (6 + dist * dist);
+      return l.reach < 2.7 ? 1 : l.power / (6 + dist * dist);
     };
     const best = all.map((l) => ({ l, s: reach(l) })).filter((o) => o.s > 0).sort((a, b) => b.s - a.s);
     this.points.forEach((p, k) => {
@@ -755,7 +970,14 @@ export class Stage {
       }
     });
     if (d && d.mood !== "retreat") halo.push({ x: d.x - Math.sin(d.yaw) * 0.45 + Math.cos(d.yaw) * 0.25, y: d.y + 1.15, z: d.z - Math.cos(d.yaw) * 0.45 - Math.sin(d.yaw) * 0.25, color: "#a8ffe0", size: 0.7, power: 0.45 * d.body });
-    halo.push({ x: mid, y: 2.9 + this.boat.position.y, z: bz + 4.7 + this.boat.position.z, color: "#ffc27d", size: 1.7, power: 0.55 });
+    for (const m of w.monsters) {
+      const b = m.kind === "watcher" && this.bodies.get(m.id), beam = b && beamOf(b);
+      if (!beam || m.body < 0.1) continue;
+      const to = cam.clone().sub(beam.eye).normalize().dot(beam.aim);
+      halo.push({ x: beam.eye.x, y: beam.eye.y, z: beam.eye.z, color: m.mood === "hunt" ? "#ff6a30" : "#ffcf86", size: 0.55 + Math.max(0, to) ** 2 * 2.6, power: 0.3 + Math.max(0, to) ** 3 * 0.9 });
+    }
+    if (this.market) halo.push({ x: this.merchant.bulb.x, y: this.merchant.bulb.y, z: this.merchant.bulb.z, color: "#8ff0d0", size: 0.75, power: 0.6 });
+    halo.push({ ...lantern, color: "#ffc27d", size: 1.7, power: 0.55 });
     this.halos.forEach((h, k) => {
       const o = halo[k];
       h.visible = !!o && o.power > 0.02;
@@ -785,15 +1007,18 @@ export class Stage {
     return seen;
   }
   private show(w: World, rooms: Set<number>, cam: THREE.Vector3) {
-    const wide = rooms.has(0) || cam.z > -0.5;
-    this.roomMeshes.forEach((m, i) => (m.visible = rooms.has(i)));
+    const wide = rooms.has(0) || cam.z > -0.5, yard = [...rooms].some((id) => roofless(w.hotel.rooms[id]));
+    [this.roomMeshes, this.marks].forEach((list) => list.forEach((m, i) => (m.visible = rooms.has(i))));
+    this.moving.forEach((m) => (m.mesh.visible = wide));
+    this.signs.forEach((l) => (l.group.visible = wide));
     this.outside.visible = wide;
     this.boat.visible = wide;
     this.sea.show(wide);
-    this.sky.group.visible = wide;
-    this.rain.mesh.visible = wide;
-    w.hotel.doors.forEach((d, i) => (this.doors[i].visible = d.rooms.some((r) => rooms.has(r)) && Math.hypot(d.x - cam.x, d.z - cam.z) < 30));
+    this.sky.group.visible = wide || yard;
+    this.rain.mesh.visible = wide || yard;
+    w.hotel.doors.forEach((d, i) => (this.doors[i].frame.visible = this.doors[i].hinge.visible = d.rooms.some((r) => rooms.has(r)) && Math.hypot(d.x - cam.x, d.z - cam.z) < 30));
     this.items.forEach((m, i) => {
+      if (m.userData.stowed) return;
       const item = w.items[i], room = tileAt(w.hotel, item.x, item.z);
       m.visible = m.userData.on && Math.hypot(item.x - cam.x, item.z - cam.z) < 24 && (room < 0 || rooms.has(room));
     });
@@ -820,19 +1045,21 @@ export class Stage {
     if (cam.aspect > 1.2) cam.fov = fov - Math.min(22, (cam.aspect - 1.2) * 14);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    const rooms = this.sets[i], wide = this.show(w, rooms, cam.position), under = cam.position.y < w.water, out = cam.position.z > -0.5;
+    const rooms = this.sets[i], wide = this.show(w, rooms, cam.position), under = cam.position.y < this.water, here = tileAt(w.hotel, cam.position.x, cam.position.z), yard = here >= 0 && roofless(w.hotel.rooms[here]), out = cam.position.z > -0.5 || yard, weather = SKIES[w.night.weather];
     this.assign(w, i, rooms);
     this.sky.follow(cam.position);
+    this.sea.follow(cam.position);
     shared.uSubmerged.value = under ? 1 : 0;
-    shared.uHaze.value = under ? 0.15 : posed && out ? 0.015 : out ? 0.03 : w.power > 0 ? 0.04 : 0.062;
-    shared.uHazeTint.value.setRGB(...((under ? [0.006, 0.034, 0.034] : out ? [0.012, 0.02, 0.026] : [0.007, 0.011, 0.013]) as [number, number, number]));
+    shared.uHaze.value = under ? 0.15 : out ? weather.haze * (posed ? 0.85 : 1) : w.power > 0 ? 0.04 : 0.062;
+    shared.uHazeTint.value.setRGB(...((under ? [0.006, 0.034, 0.034] : out ? weather.tint : [0.007, 0.011, 0.013]) as [number, number, number]));
     if (wide) shared.uHazeTint.value.multiplyScalar(1 + this.flash * 4);
     if (this.dawn) shared.uHazeTint.value.lerp(new THREE.Color(0.32, 0.17, 0.12), this.dawn * 0.8);
-    const here = tileAt(w.hotel, cam.position.x, cam.position.z), pane = here >= 0 && w.hotel.rooms[here].kind !== "corridor";
-    this.hemi.intensity = 0.56 + (w.power > 0 ? 0.5 : 0) + this.flash * (out ? 2.6 : pane ? 0.9 : 0.1) + (out ? 0.5 + this.sky.sweep(cam.position.x, cam.position.z) * 0.6 : 0) + (p.state === "wisp" ? 0.9 : 0) + this.dawn * 1.6;
+    const pane = here >= 0 && w.hotel.rooms[here].kind !== "corridor";
+    this.hemi.intensity = 0.56 + (w.power > 0 ? 0.5 : 0) + this.flash * (out ? 2.6 : pane ? 0.9 : 0.1) + (out ? 1.6 + this.sky.sweep(cam.position.x, cam.position.z) * 0.6 : 0) + (p.state === "wisp" ? 0.9 : 0) + this.dawn * 1.6;
     this.hemi.color.set("#7fa9b5").lerp(new THREE.Color("#ffb98a"), this.dawn);
     this.scene.environmentIntensity = 0.55 + (out ? 0.3 : 0) + (w.power > 0 ? 0.3 : 0);
-    this.bolt.intensity = out ? this.flash * 3.4 : 0;
+    this.bolt.intensity = wide || yard ? weather.moon * 0.95 * (1 - this.dawn) + this.flash * 3.4 + this.dawn * 1.5 : 0;
+    this.bolt.color.set("#a9cfe0").lerp(new THREE.Color("#ffb07a"), this.dawn);
     this.rain.mesh.visible &&= this.dawn < 0.5;
     const size = vh;
     this.dust.uniforms.uSize.value = this.glintUniforms.uSize.value = size;
@@ -844,14 +1071,14 @@ export class Stage {
     this.picture.resize(vw, vh, q.samples);
     r.autoClear = true;
     // Mirror image in the water.
-    const wet = wide || [...rooms].some((id) => w.hotel.rooms[id].floor < w.water - 0.01);
+    const wet = wide || [...rooms].some((id) => w.hotel.rooms[id].floor < this.water - 0.01);
     this.sea.mesh.visible = wet;
     this.sea.uniforms.uMirrored.value = 0;
     this.sea.uniforms.uMirror.value = null;
     if (q.mirror && wet && !under) {
       const mw = Math.max(2, vw >> 1), mh = Math.max(2, vh >> 1), m = this.mirrorCamera;
       if (this.mirror.width !== mw || this.mirror.height !== mh) this.mirror.setSize(mw, mh);
-      this.reflect(cam, m, w.water);
+      this.reflect(cam, m, this.water);
       this.sea.mesh.visible = false;
       const parts = [this.dust.points, this.rain.mesh, e.hands];
       const shown = parts.map((o) => o.visible);
@@ -878,6 +1105,7 @@ export class Stage {
     g.uDark.value = e.dark;
     g.uGrey.value = e.grey;
     g.uSpirit.value = e.spirit;
+    g.uWhite.value = e.white;
     g.uShock.value = this.calm ? e.shock * 0.3 : e.shock;
     g.uExposure.value = e.exposure * this.gamma;
     g.uCalm.value = this.calm ? 1 : 0;
@@ -900,7 +1128,7 @@ export class Stage {
     to.lookAt(at.clone().add(f));
     to.layers.mask = from.layers.mask;
     to.near = from.near;
-    to.far = 60;
+    to.far = 90;
     to.updateMatrixWorld();
     to.projectionMatrix.copy(from.projectionMatrix);
     this.sea.uniforms.uMirrorMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(to.projectionMatrix).multiply(to.matrixWorldInverse);
@@ -952,10 +1180,15 @@ export class Stage {
       g.putImageData(image, 0, 0);
       out[name] = canvas.toDataURL("image/png");
     };
-    for (const kind of Object.keys(ITEMS) as ItemKind[]) take(kind, modelOf(kind));
+    for (const kind of [...(Object.keys(ITEMS) as ItemKind[]), ...WARES.map((o) => o.id), "garland", "figurehead", "cat", "flare"]) take(kind, kind === "pass" ? "key" : modelOf(kind as ItemKind));
     take("listener", "listener", { y: 1.75, d: 4.6, tall: 2.3, turn: 0.35 });
     take("bellboy", "bellboy", { y: 1.15, d: 1.9, tall: 1.33, turn: 0.3 });
     take("double", "diver", { y: 1.35, d: 2.6, tall: 1.55, turn: -0.35 });
+    take("bride", "bride", { y: 1.35, d: 2.7, tall: 1.5, turn: 0.35 });
+    take("watcher", "watcher", { y: 1.6, d: 4, tall: 2.05, turn: -0.4 });
+    take("mask", "mask", { y: 1.3, d: 4.6, tall: 1.72, turn: 0.3 });
+    take("arms", "arms", { y: -1.7, d: 4.4, tall: -0.95, turn: 0.4 });
+    take("crab", "crab", { y: 0.32, d: 1.75, tall: 0.15, turn: 0.35 });
     take("eel", "eel", { y: 0.12, d: 2.1, tall: 0, turn: 0.75 });
     r.setRenderTarget(null);
     r.setClearColor(0, clear);

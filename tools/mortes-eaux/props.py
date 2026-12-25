@@ -543,16 +543,24 @@ def door(m):
         m.cyl(0.014, 0.1, (0, 0, z), BRASS, seg=8)
 
 
+def jambs(m, tint, dark, surface, bevel=0.015):
+    """Around a 1.25 m opening, walls 0.2 m thick. The stop behind the leaf (+Y) leaves no daylight."""
+    for x in (-1, 1):
+        m.box((0.14, 0.28, 2.26), (x * 0.672, 0, 0), tint, surface, bevel)
+        m.box((0.06, 0.09, 2.24), (x * 0.585, 0.0815, 0), dark, surface, 0.006)
+    m.box((1.48, 0.28, 0.14), (0, 0, 2.216), tint, surface, bevel)
+    m.box((1.2, 0.09, 0.06), (0, 0.0815, 2.165), dark, surface, 0.006)
+    m.box((1.24, 0.2, 0.014), (0, 0.02, 0), dark, surface, 0.004)
+
+
 @make("frame", drown=0.8)
 def frame(m):
-    # Around a 1.25 m opening, walls 0.2 m thick.
-    for x in (-0.665, 0.665):
-        m.box((0.13, 0.27, 2.26), (x, 0, 0), WOOD, "varnish", 0.015)
-        m.box((0.16, 0.3, 0.2), (x, 0, 0), DARK, "varnish", 0.015)
-    m.box((1.46, 0.27, 0.13), (0, 0, 2.24), WOOD, "varnish", 0.015)
-    m.box((1.58, 0.32, 0.06), (0, 0, 2.37), DARK, "varnish", 0.02)
+    jambs(m, WOOD, DARK, "varnish")
+    for x in (-0.672, 0.672):
+        m.box((0.165, 0.31, 0.2), (x, 0, 0), DARK, "varnish", 0.015)
+    m.box((1.6, 0.33, 0.06), (0, 0, 2.35), DARK, "varnish", 0.02)
     for s in (-1, 1):
-        m.ball(0.075, (0, s * 0.14, 2.33), BRASS, "gold", 14, (1.5, 0.35, 0.8))
+        m.ball(0.075, (0, s * 0.145, 2.31), BRASS, "gold", 14, (1.5, 0.35, 0.8))
 
 
 # --- Marine growth -----------------------------------------------------------
@@ -831,74 +839,7 @@ def key(m):
     m.tube([(0.01, 0.075, 0.013), (0.03, 0.08, 0.012)], 0.003, IVORY, "cloth", 5, 1)
 
 
-# --- The boat ----------------------------------------------------------------
-@make("boat", drown=0.45, ground=False)
-def boat(m):
-    # Deck level is z = 0, bow towards +Y (out to sea is +z in the game, so -Y here is... the bow).
-    import bmesh
-    L0, L1 = 0.0, -7.6
-    rows = []
-    bm = bmesh.new()
-    n = 15
-    for i in range(n):
-        t = i / (n - 1)
-        y = L0 + (L1 - L0) * t
-        w = 2.15 * (1 - max(0, (t - 0.62) / 0.38) ** 2.2 * 0.92) * (0.92 + 0.08 * min(1, t * 6))
-        rise = 0.62 + 0.5 * max(0, t - 0.4) ** 2 * 2.6 + 0.12 * (1 - t)
-        ring = [(-w - 0.1, rise), (-w - 0.14, 0.05), (-w * 0.86, -0.75), (-w * 0.35, -1.25), (0, -1.38), (w * 0.35, -1.25), (w * 0.86, -0.75), (w + 0.14, 0.05), (w + 0.1, rise)]
-        rows.append([bm.verts.new((x, y - 0.35 * max(0, z) * t, z)) for x, z in ring])
-    for a, b in zip(rows, rows[1:]):
-        for j in range(8):
-            bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
-    bm.faces.new(rows[0])
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
-    m.add(bm, "#2f5458", "wood", angle=50)
-    # Inside of the bulwark, gunwale, deck planks.
-    for s in (-1, 1):
-        rail = []
-        for i in range(n):
-            t = i / (n - 1)
-            w = 2.15 * (1 - max(0, (t - 0.62) / 0.38) ** 2.2 * 0.92) * (0.92 + 0.08 * min(1, t * 6))
-            rise = 0.62 + 0.5 * max(0, t - 0.4) ** 2 * 2.6 + 0.12 * (1 - t)
-            rail.append((s * (w + 0.08), L0 + (L1 - L0) * t - 0.35 * rise * t, rise + 0.02))
-        m.tube(rail, 0.065, "#8a5a34", "varnish", 10, 2)
-    for i in range(15):
-        x = -2.03 + i * 0.29
-        reach = L1 + 0.35 + 2.4 * (abs(x) / 2.1) ** 3
-        m.box((0.275, abs(reach), 0.05), (x, reach / 2, -0.05), ("#7a5b3c", "#6d5034", "#846445")[i % 3], "wood", 0.008, seg=1)
-    # Wheelhouse at the bow end, open towards the deck.
-    zc = -5.15
-    for x in (-0.95, 0.95):
-        for y in (zc - 0.7, zc + 0.75):
-            m.box((0.09, 0.09, 2.1), (x, y, 0), "#c9bfa6", "wood", 0.012)
-        m.box((0.05, 1.4, 0.85), (x, zc, 0), "#c9bfa6", "wood", 0.01)
-        m.box((0.03, 1.3, 0.8), (x, zc, 1.05), "#20353a", "glass", 0.004, wear=0)
-    m.box((1.9, 0.05, 0.95), (0, zc - 0.7, 0), "#c9bfa6", "wood", 0.01)
-    m.box((1.8, 0.03, 0.9), (0, zc - 0.7, 1.05), "#20353a", "glass", 0.004, wear=0)
-    m.box((2.3, 2.0, 0.1), (0, zc, 2.1), "#a33d2c", "wood", 0.04, seg=3)
-    m.box((1.5, 0.4, 0.1), (0, zc - 0.45, 0.92), WOOD, "varnish", 0.02)
-    m.ring(0.27, 0.022, (-0.35, zc - 0.18, 1.12), "#8a5a34", "varnish", 32, 8, (78, 0, 0))
-    for i in range(6):
-        a = i / 6 * math.tau
-        m.tube([(-0.35, zc - 0.2, 1.12), (-0.35 + math.cos(a) * 0.35, zc - 0.16, 1.12 + math.sin(a) * 0.35)], 0.012, "#8a5a34", "varnish", 7, 1)
-    m.lathe([(0, 0), (0.09, 0), (0.09, 0.05), (0, 0.06)], (0.2, zc - 0.42, 1.02), BRASS, "gold", 24)
-    # Lantern mast and strongbox for the loot.
-    m.tube([(0, zc + 0.6, 2.15), (0, zc + 0.6, 3.6)], [0.05, 0.03], "#8a5a34", "varnish", 10, 1)
-    m.lathe([(0, 0), (0.1, 0), (0.1, 0.02), (0.075, 0.04), (0.085, 0.2), (0.11, 0.22), (0.05, 0.3), (0, 0.32)], (0, zc + 0.35, 2.75), BRASS, "brass", 20)
-    m.lathe([(0.072, 0), (0.088, 0.08), (0.078, 0.16)], (0, zc + 0.35, 2.79), "#ffd08a", "glow", 20)
-    m.tube([(0, zc + 0.6, 3.2), (0, zc + 0.35, 3.25), (0, zc + 0.35, 3.05)], 0.014, "#3a3a38", "iron", 8)
-    m.box((1.5, 0.75, 0.42), (0, -2.35, 0), WOOD, "wood", 0.02)
-    m.cushion((1.5, 0.75, 0.24), (0, -2.35, 0.34), "#5b2f1c", "wood", 0.3)
-    for x in (-0.55, 0, 0.55):
-        m.box((0.07, 0.79, 0.44), (x, -2.35, 0), "#9a7434", "brass", 0.01)
-    for x, y, r in ((-1.55, -1.3, 0.24), (-1.5, -1.35, 0.17)):
-        m.ring(r, 0.035, (x, y, 0.04), "#b39a6c", "cloth", 28, 8)
-    for i in range(4):
-        m.ring(0.27, 0.06, (1.03, zc - 0.05, 0.5), "#d9d2c0", "cloth", 32, 10, (0, 90, 0)) if i == 0 else m.ball(0.075, (1.03, zc - 0.05 + math.cos(i * math.tau / 3) * 0.27, 0.5 + math.sin(i * math.tau / 3) * 0.27), "#b8382c", "cloth", 12, (0.95, 1, 1))
-    m.cyl(0.05, 0.5, (1.6, -0.6, 0), "#4a4a46", "iron", 12)
-    m.cyl(0.05, 0.5, (-1.6, -0.6, 0), "#4a4a46", "iron", 12)
-
-
+# --- Aboard and outside --------------------------------------------------------
 @make("lever", ground=False, drown=0.2)
 def lever(m):
     m.box((0.3, 0.34, 0.95), (0, 0, -1.1), "#3c4442", "iron", 0.02)

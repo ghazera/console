@@ -1,8 +1,9 @@
-// Turns the hotel's plan into meshes: one per room, walls and furniture together.
+// Turns a plan into meshes: one per room, walls and furniture together.
 import * as THREE from "three";
-import { CEILING, DOOR, floorAt, LOW, Rng, T, tileAt, type Hotel, type Room } from "../hotel";
+import { CEILING, DOOR, floorAt, LOW, Rng, roofless, T, tileAt, type Hotel, type PlaceId, type Room } from "../hotel";
 import { LAMPS, LAYERS, type Layer } from "./matter";
 import { Mesher, type Library } from "./models";
+import { outdoors, type Moving, type Sign } from "./outdoors";
 
 export interface Light {
   x: number;
@@ -11,7 +12,7 @@ export interface Light {
   zone: number;
   /** Index in the shader's lamp table, 0 when it has no visible bulb. */
   lamp: number;
-  kind: "sconce" | "chandelier" | "exit" | "breaker" | "boiler" | "boat";
+  kind: "sconce" | "chandelier" | "exit" | "breaker" | "boiler" | "tube" | "steady";
   color: THREE.Color;
   power: number;
   reach: number;
@@ -22,6 +23,11 @@ export interface Light {
 export interface Building {
   rooms: THREE.BufferGeometry[];
   outside: THREE.BufferGeometry;
+  /** Wheels, buoys: whatever turns out there. */
+  moving: Moving[];
+  signs: Sign[];
+  /** What people left on the walls, by room. */
+  marks: THREE.BufferGeometry[];
   lights: Light[];
   /** Lamp index of the windows' sky. */
   sky: number;
@@ -32,8 +38,15 @@ interface Style {
   /** Height of the lower part. */
   dado: number;
   floor: Layer;
+  /** Plaster and paper by default. */
+  top?: Layer;
+  beam?: Layer;
   panels?: boolean;
   tone?: [number, number, number];
+  /** Steel frames of a hull, or the festoons of a tent. */
+  dress?: "ribs" | "festoon";
+  /** No wooden cornice. */
+  plain?: boolean;
 }
 export const zoneOf = (room: Room) => (room.kind === "corridor" ? 1 : room.id + 2);
 const layer = (name: Layer) => LAYERS.indexOf(name) + 1;
@@ -42,7 +55,47 @@ const ramp = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function styleOf(room: Room): Style {
+const HULL: Style = { wall: "steel", low: "steel", dado: 0, floor: "deck", top: "steel", beam: "steel", dress: "ribs", plain: true };
+const CLEAN: Style = { wall: "plaster", low: "ward", dado: 1.5, floor: "lino", tone: [205, 222, 205] };
+const TENT: Style = { wall: "canvas", low: "canvas", dado: 0, floor: "planks", top: "canvas", beam: "wood", dress: "festoon", plain: true };
+const ELSEWHERE: Record<Exclude<PlaceId, "hotel">, (room: Room) => Style | null> = {
+  liner: (room) => {
+    switch (room.kind) {
+      case "corridor": return room.floor === LOW ? HULL : { wall: "wood", low: "wood", dado: 0.95, floor: "carpet", panels: true, top: "steel", beam: "steel" };
+      case "lobby": return { wall: "wood", low: "wood", dado: 0.95, floor: "tiles", panels: true, top: "steel" };
+      case "cabin": return { wall: "wallC", low: "wood", dado: 0.95, floor: "carpet", panels: room.w * room.h > 4, top: "steel" };
+      case "mess": case "bridge": return { wall: "wood", low: "wood", dado: 0.95, floor: "parquet", panels: true, top: "steel" };
+      case "galley": case "bathroom": case "laundry": return { wall: "steel", low: "ward", dado: 1.5, floor: "tiles", top: "steel", plain: true };
+      case "ballroom": return null;
+      default: return HULL;
+    }
+  },
+  clinic: (room) => {
+    switch (room.kind) {
+      case "corridor": case "lobby": case "ward": return room.kind === "ward" ? { ...CLEAN, dado: 1.2, tone: [214, 220, 200] } : CLEAN;
+      case "theatre": case "morgue": case "hydro": return { wall: "ward", low: "ward", dado: 0, floor: room.kind === "theatre" ? "tiles" : "ward", tone: [235, 245, 238] };
+      case "shock": return { wall: "ward", low: "ward", dado: 0, floor: "lino", tone: [225, 215, 170] };
+      case "pharmacy": case "kitchen": return { ...CLEAN, floor: "tiles" };
+      case "office": return { wall: "wallC", low: "wood", dado: 0.95, floor: "parquet", panels: true };
+      case "court": return { wall: "stone", low: "stone", dado: 0, floor: "sand", plain: true };
+      default: return null;
+    }
+  },
+  fair: (room) => {
+    switch (room.kind) {
+      case "corridor": case "midway": case "lobby": return TENT;
+      case "waxworks": return { wall: "wallB", low: "wood", dado: 0.95, floor: "carpet", panels: true };
+      case "mirrors": return { wall: "wallB", low: "wood", dado: 0.95, floor: "tiles", plain: true, tone: [120, 130, 140] };
+      case "train": return { wall: "plaster", low: "plaster", dado: 0, floor: "planks", tone: [92, 78, 96], plain: true };
+      case "dressing": return { wall: "wallA", low: "wood", dado: 0.95, floor: "planks", panels: true };
+      case "backstage": return { wall: "wood", low: "wood", dado: 0, floor: "planks", plain: true, top: "canvas" };
+      default: return null;
+    }
+  },
+};
+export function styleOf(room: Room, place: PlaceId): Style {
+  const other = place !== "hotel" && ELSEWHERE[place](room);
+  if (other) return other;
   const papers: Layer[] = ["wallA", "wallB", "wallC"], own = papers[(room.id * 7 + room.c) % 3];
   switch (room.kind) {
     case "corridor": return { wall: room.floor === LOW ? "wallB" : "wallA", low: "wood", dado: 0.95, floor: "carpet", panels: true };
@@ -55,6 +108,8 @@ function styleOf(room: Room): Style {
     default: return { wall: own, low: "wood", dado: 0.95, floor: "parquet", panels: room.w * room.h > 4 };
   }
 }
+/** Dirty linen shows more: how often somebody wrote on the walls. */
+const MARKS: Record<PlaceId, number> = { hotel: 0.09, liner: 0.1, clinic: 0.17, fair: 0.09 };
 
 export function buildRooms(h: Hotel, library: Library): Building {
   const rng = new Rng(h.seed ^ 0x77), lights: Light[] = [], tall = h.walls.filter((w) => w.tall);
@@ -81,11 +136,12 @@ export function buildRooms(h: Hotel, library: Library): Building {
     m.zone = zoneOf(room);
     return m;
   });
+  const marks = h.rooms.map(() => new Mesher()), scribble = new Rng(h.seed ^ 0x3a7);
 
   for (let r = 0; r < h.rows; r++) for (let c = 0; c < h.cols; c++) {
     const id = at(c, r);
     if (id < 0) continue;
-    const room = h.rooms[id], m = meshes[id], style = styleOf(room), steep = room.kind === "corridor" && r >= h.stairs.from && r < h.stairs.to;
+    const room = h.rooms[id], m = meshes[id], style = styleOf(room, h.place), steep = room.kind === "corridor" && r >= h.stairs.from && r < h.stairs.to;
     const y = (x: number, z: number) => (room.kind === "corridor" ? floorAt(h, x, z) : room.floor);
     const x0 = c * T, z0 = -r * T, n = 5;
     // Floor and ceiling, darker towards the walls.
@@ -93,17 +149,18 @@ export function buildRooms(h: Hotel, library: Library): Building {
       const xa = x0 + (i / n) * T, xb = x0 + ((i + 1) / n) * T, za = z0 - (j / n) * T, zb = z0 - ((j + 1) / n) * T;
       const pts = [[xa, za], [xb, za], [xb, zb], [xa, zb]], shade = pts.map(([x, z]) => 0.34 + 0.66 * ramp(0.02, 0.75, clear(x, z, 0.8)));
       if (!steep) m.quad(pts.map(([x, z]) => [x, y(x, z), z]), [0, 1, 0], pts.map(([x, z]) => [x, z]), shade, layer(style.floor));
+      if (roofless(room)) continue;
       const top = [pts[3], pts[2], pts[1], pts[0]], s = [shade[3], shade[2], shade[1], shade[0]];
-      m.quad(top.map(([x, z]) => [x, y(x, z) + CEILING, z]), [0, -1, 0], top.map(([x, z]) => [x, z]), s.map((k) => k * 0.8), layer(style.wall === "wood" ? "wood" : "plaster"));
+      m.quad(top.map(([x, z]) => [x, y(x, z) + CEILING, z]), [0, -1, 0], top.map(([x, z]) => [x, z]), s.map((k) => k * 0.8), layer(style.top ?? (style.wall === "wood" ? "wood" : "plaster")));
     }
     if (steep) {
       // Fourteen steps over two tiles.
       const steps = 7, depth = T / steps, rise = -LOW / (steps * (h.stairs.to - h.stairs.from));
       for (let i = 0; i < steps; i++) {
         const za = z0 - i * depth, zb = za - depth, top = floorAt(h, x0 + 1, za) - (r === h.stairs.from && !i ? 0 : 0), low = top - rise;
-        m.quad([[x0, low, za], [x0 + T, low, za], [x0 + T, low, zb], [x0, low, zb]], [0, 1, 0], [[x0, za], [x0 + T, za], [x0 + T, zb], [x0, zb]], [0.5, 0.5, 0.95, 0.95], layer("carpet"));
+        m.quad([[x0, low, za], [x0 + T, low, za], [x0 + T, low, zb], [x0, low, zb]], [0, 1, 0], [[x0, za], [x0 + T, za], [x0 + T, zb], [x0, zb]], [0.5, 0.5, 0.95, 0.95], layer(style.floor));
         // The riser faces down the stairs.
-        m.quad([[x0 + T, low, za], [x0, low, za], [x0, top, za], [x0 + T, top, za]], [0, 0, -1], [[x0 + T, low], [x0, low], [x0, top], [x0 + T, top]], [0.4, 0.4, 0.9, 0.9], layer("wood"));
+        m.quad([[x0 + T, low, za], [x0, low, za], [x0, top, za], [x0 + T, top, za]], [0, 0, -1], [[x0 + T, low], [x0, low], [x0, top], [x0 + T, top]], [0.4, 0.4, 0.9, 0.9], layer(style.beam ?? "wood"));
         m.quad([[x0 + T, top - 0.02, za - 0.035], [x0, top - 0.02, za - 0.035], [x0, top + 0.004, za - 0.02], [x0 + T, top + 0.004, za - 0.02]], [0, 0.6, -0.8], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.8, 0.8, 1, 1], 0, [190, 140, 66], [90, 255, 0, 128]);
       }
     }
@@ -114,10 +171,10 @@ export function buildRooms(h: Hotel, library: Library): Building {
       const p = (along: number, side: number, yy: number) => (dc ? [cx + side, yy, cz + along] : [cx + along, yy, cz + side]);
       for (const s of [-1, 1]) {
         const a = [p(-half, s * w, top - d), p(half, s * w, top - d), p(half, s * w, top), p(-half, s * w, top)], flip = dc ? s < 0 : s > 0;
-        m.quad(flip ? a : [a[1], a[0], a[3], a[2]], dc ? [s, 0, 0] : [0, 0, s], [[0, 0], [T, 0], [T, d], [0, d]], [0.9, 0.9, 0.5, 0.5], layer("wood"));
+        m.quad(flip ? a : [a[1], a[0], a[3], a[2]], dc ? [s, 0, 0] : [0, 0, s], [[0, 0], [T, 0], [T, d], [0, d]], [0.9, 0.9, 0.5, 0.5], layer(style.beam ?? "wood"));
       }
       const b = [p(-half, -w, top - d), p(half, -w, top - d), p(half, w, top - d), p(-half, w, top - d)];
-      m.quad(dc ? [b[3], b[2], b[1], b[0]] : b, [0, -1, 0], [[0, 0], [T, 0], [T, 0.2], [0, 0.2]], [0.9, 0.9, 0.9, 0.9], layer("wood"));
+      m.quad(dc ? [b[3], b[2], b[1], b[0]] : b, [0, -1, 0], [[0, 0], [T, 0], [T, 0.2], [0, 0.2]], [0.9, 0.9, 0.9, 0.9], layer(style.beam ?? "wood"));
     }
     // Walls on each closed side.
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -128,8 +185,22 @@ export function buildRooms(h: Hotel, library: Library): Building {
       // Inward normal, and a tangent so that normal × up runs along the wall.
       const nx = -dc, nz = dr, tx = nz, tz = -nx;
       face(m, { cx: cx + nx * 0.1, cz: cz + nz * 0.1, nx, nz, tx, tz, hole: front ? 2.2 : door ? DOOR : 0, top: front ? 2.62 : 2.26, y, style, clear });
-      if (other < 0 && !front && !steep && room.kind !== "corridor" && rng.chance(room.kind === "lobby" ? 0.6 : 0.34)) windowOn(m, cx + nx * 0.1, cz + nz * 0.1, nx, nz, tx, tz, room.floor, sky);
-      if (door && id === door.rooms[0]) m.model(library.get("frame")!, door.x, door.floor, door.z, door.alongX ? 0 : Math.PI / 2);
+      const pane = other < 0 && !front && !steep && room.kind !== "corridor" && rng.chance(room.kind === "lobby" ? 0.6 : 0.34);
+      if (pane && h.place === "liner") {
+        for (const s of [-0.8, 0.8]) m.model(library.get("porthole")!, cx + nx * 0.1 + tx * s, room.floor + 1.65, cz + nz * 0.1 + tz * s, Math.atan2(nx, nz), 0.85, sky);
+      } else if (pane && h.place !== "fair") windowOn(m, cx + nx * 0.1, cz + nz * 0.1, nx, nz, tx, tz, room.floor, sky, h.place === "clinic");
+      if (roofless(room)) {
+        // The other storeys look down on the yard.
+        const wall = { cx: cx + nx * 0.1, cz: cz + nz * 0.1 };
+        for (let k = 0; k < 4; k++) m.quad([[-1.5, 0], [1.5, 0], [1.5, 1.7], [-1.5, 1.7]].map(([s, u]) => [wall.cx + tx * s, CEILING + k * 1.7 + u, wall.cz + tz * s]), [nx, 0, nz], [[-1.5, 0], [1.5, 0], [1.5, 1.7], [-1.5, 1.7]].map(([s, u]) => [(cx + 200) * Math.abs(tx) + (cz + 200) * Math.abs(tz) + s * (tx + tz), CEILING + k * 1.7 + u]), [0.8, 0.8, 0.9, 0.9].map((v) => v * (0.8 + k * 0.07)), layer("stone"));
+        for (const f of [3.5, 6.4]) windowOn(m, wall.cx, wall.cz, nx, nz, tx, tz, f - 0.6, rng.chance(0.1) ? 0 : sky, true);
+      }
+      if (!pane && !front && !steep && !roofless(room) && scribble.chance(MARKS[h.place])) {
+        const s = (door ? 1.05 : scribble.range(-0.7, 0.7)) * (scribble.chance(0.5) || !door ? 1 : -1), size = door ? 0.34 : scribble.range(0.5, 0.95), up = room.floor + (door ? scribble.range(1, 1.5) : scribble.range(1.15, 1.75));
+        const cell = door ? scribble.int(0, 5) : scribble.int(0, 15), u0 = (cell % 4) / 4, v0 = 1 - Math.floor(cell / 4) / 4;
+        const p = (a: number, v: number) => [cx + nx * 0.106 + tx * (s + a * size), up + v * size, cz + nz * 0.106 + tz * (s + a * size)];
+        if (!(room.kind === "corridor" && r === h.stairs.to)) marks[id].quad([p(-0.5, -0.5), p(0.5, -0.5), p(0.5, 0.5), p(-0.5, 0.5)], [nx, 0, nz], [[u0, v0 - 0.25], [u0 + 0.25, v0 - 0.25], [u0 + 0.25, v0], [u0, v0]], [1, 1, 1, 1], 0);
+      }
     }
   }
 
@@ -142,7 +213,15 @@ export function buildRooms(h: Hotel, library: Library): Building {
       lamp = next < sky ? next++ : 0;
       lights.push({ x: x + Math.sin(yaw) * out, y: p.y + dy, z: z + Math.cos(yaw) * out, zone: zoneOf(room), lamp, kind, color: new THREE.Color(color), power, reach, alive, seed: rng.next() * 100 });
     };
-    if (p.kind === "sconce") light("sconce", "#ffb469", 5, 6.5, rng.chance(room.kind === "lobby" ? 1 : 0.36), 0.2, 0.3);
+    if (p.kind === "cagelamp") light("sconce", rng.chance(0.3) ? "#ff5a3c" : "#e8d58a", 4.6, 6.5, rng.chance(0.42), 0.75, 0.3);
+    else if (p.kind === "bulbs") light("sconce", rng.pick(["#ffb060", "#ff7a4a", "#ffd27a"]), 4.4, 6.5, rng.chance(0.42), 0.2, 0.3);
+    else if (p.kind === "tubelight") light("tube", "#c6e6d6", 6, 7.5, rng.chance(0.4), -0.35);
+    else if (p.kind === "oplamp") light("steady", "#e6f4ff", 7, 5.5, true, -1);
+    else if (p.kind === "streetlamp") light("steady", "#ffc67a", 5, 8, true, 3.1, 0.5);
+    else if (p.kind === "engine") light("boiler", "#ff6a24", 2.6, 5, true, 0.6, 1.1);
+    else if (p.kind === "canopy") light("sconce", "#ffb562", 9, 9.5, true, 2.1, 3.4);
+    else if (p.kind === "fortune") light("steady", "#7ae0c0", 1.6, 3.6, true, 1.4, 0.7);
+    else if (p.kind === "sconce") light("sconce", "#ffb469", 5, 6.5, rng.chance(room.kind === "lobby" ? 1 : 0.36), 0.2, 0.3);
     else if (p.kind === "chandelier") light("chandelier", "#ffc27d", 13, 11, false, -0.75);
     else if (p.kind === "breaker") light("breaker", "#ff5a3a", 1.3, 3.5, true, -0.25, 0.35);
     else if (p.kind === "boiler") light("boiler", "#ff7a2c", 2.4, 4.5, true, 0.6, 1);
@@ -162,7 +241,8 @@ export function buildRooms(h: Hotel, library: Library): Building {
     }
     m.model(model, x, p.y, z, yaw, p.scale, lamp);
   }
-  return { rooms: meshes.map((m) => m.build()), outside: outside(h, library, rng, sky), lights, sky };
+  const { mesh, moving, signs } = outdoors(h, library, rng, sky);
+  return { rooms: meshes.map((m) => m.build()), outside: mesh, moving, signs, marks: marks.map((m) => m.build()), lights, sky };
 }
 
 interface Face {
@@ -191,7 +271,7 @@ function face(m: Mesher, f: Face) {
   };
   const shade = (s: number, up: number) => corner(s) * (0.5 + 0.5 * ramp(0, 0.5, up)) * (0.55 + 0.45 * ramp(0, 0.7, CEILING - up));
   const strip = (a: number, b: number, lo: number, hi: number, l: Layer) => {
-    const tone = l === "plaster" || l === "tiles" ? style.tone : undefined;
+    const tone = l === "plaster" || l === "tiles" || l === "ward" || l === "wallB" ? style.tone : undefined;
     const cuts = [lo, ...[0.14, 0.5, 0.95, 1.5, 2.35, 2.8].filter((v) => v > lo + 0.02 && v < hi - 0.02), hi], n = Math.max(1, Math.round((b - a) / 0.55));
     for (let i = 0; i < n; i++) for (let k = 0; k < cuts.length - 1; k++) {
       const s0 = a + ((b - a) * i) / n, s1 = a + ((b - a) * (i + 1)) / n, u0 = cuts[k], u1 = cuts[k + 1];
@@ -212,8 +292,8 @@ function face(m: Mesher, f: Face) {
     if (style.low === "wood") {
       moulding(a, b, [[0.032, 0], [0.032, 0.13], [0.014, 0.165], [0, 0.17]], 0.75);
       moulding(a, b, [[0, 0.915], [0.03, 0.94], [0.042, 0.965], [0.03, 0.985], [0, 0.995]], 1);
-    } else if (style.dado) moulding(a, b, [[0, style.dado - 0.03], [0.025, style.dado - 0.02], [0.025, style.dado + 0.01], [0, style.dado + 0.02]], 0.9);
-    if (style.floor !== "planks") moulding(a, b, [[0, 2.74], [0.025, 2.78], [0.045, 2.86], [0.1, 2.94], [0.12, 3]], 0.8);
+    } else if (style.dado && !style.plain) moulding(a, b, [[0, style.dado - 0.03], [0.025, style.dado - 0.02], [0.025, style.dado + 0.01], [0, style.dado + 0.02]], 0.9);
+    if (style.floor !== "planks" && !style.plain) moulding(a, b, [[0, 2.74], [0.025, 2.78], [0.045, 2.86], [0.1, 2.94], [0.12, 3]], 0.8);
     if (style.panels) {
       const count = Math.max(1, Math.round((b - a) / 0.8)), w = (b - a) / count;
       if (w > 0.4) for (let i = 0; i < count; i++) {
@@ -230,10 +310,31 @@ function face(m: Mesher, f: Face) {
     }
   }
   if (g) strip(-g, g, f.top, CEILING, style.wall);
+  const box = (a: number, b: number, lo: number, hi: number, out: number, l: Layer, tone?: number[]) => {
+    const k = corner((a + b) / 2);
+    m.quad([point(a, lo, out), point(b, lo, out), point(b, hi, out), point(a, hi, out)], [nx, 0, nz], [uvAt(a, lo), uvAt(b, lo), uvAt(b, hi), uvAt(a, hi)], [k, k, k, k], layer(l), tone);
+    m.quad([point(a, lo, 0), point(a, lo, out), point(a, hi, out), point(a, hi, 0)], [-tx, 0, -tz], [[0, lo], [out, lo], [out, hi], [0, hi]], [k * 0.5, k * 0.75, k * 0.75, k * 0.5], layer(l), tone);
+    m.quad([point(b, lo, out), point(b, lo, 0), point(b, hi, 0), point(b, hi, out)], [tx, 0, tz], [[0, lo], [out, lo], [out, hi], [0, hi]], [k * 0.75, k * 0.5, k * 0.5, k * 0.75], layer(l), tone);
+  };
+  if (style.dress === "ribs") {
+    // Frames of the hull every metre and a half, with a stringer at knee height.
+    for (const s of g ? [-1.42, 1.42] : [-0.75, 0.75]) {
+      box(s - 0.05, s + 0.05, 0, CEILING, 0.13, "steel", [150, 150, 145]);
+      box(s - 0.11, s + 0.11, 0, CEILING, 0.02, "steel", [175, 170, 160]);
+    }
+    for (const [a, b] of runs) box(a, b, 0.42, 0.5, 0.05, "steel", [140, 135, 130]);
+  } else if (style.dress === "festoon") {
+    // Pennants sewn along the ceiling, and a rope where the canvas is laced.
+    for (let i = 0; i < 6; i++) {
+      const a = -half + (i * 2 * half) / 6, b = a + (2 * half) / 6, mid = (a + b) / 2, red = i % 2, k = corner(mid);
+      m.quad([point(mid, 2.5, 0.05), point(mid, 2.5, 0.05), point(b, 2.96, 0.03), point(a, 2.96, 0.03)], [nx, 0, nz], [[0.5, 0], [0.5, 0], [1, 1], [0, 1]], [k, k, k * 0.6, k * 0.6], 0, red ? [150, 34, 28] : [206, 176, 104], [230, 0, 0, 64]);
+    }
+    moulding(-half, half, [[0.03, 2.9], [0.06, 2.93], [0.03, 2.97]], 0.9);
+  }
 }
 
 /** A tall sash window: the pane glows with the storm. */
-function windowOn(m: Mesher, x: number, z: number, nx: number, nz: number, tx: number, tz: number, floor: number, sky: number) {
+export function windowOn(m: Mesher, x: number, z: number, nx: number, nz: number, tx: number, tz: number, floor: number, sky: number, bars = false) {
   const p = (s: number, u: number, o: number) => [x + tx * s + nx * o, floor + u, z + tz * s + nz * o];
   const slab = (a: number, b: number, lo: number, hi: number, o: number) => {
     const uv = [[a, lo], [b, lo], [b, hi], [a, hi]], w: [number, number, number] = [222, 214, 196], fx = [150, 0, 0, 32];
@@ -251,81 +352,8 @@ function windowOn(m: Mesher, x: number, z: number, nx: number, nz: number, tx: n
   slab(-w - 0.14, w + 0.14, lo - 0.1, lo, 0.13);
   slab(-0.025, 0.025, lo, hi, 0.04);
   slab(-w, w, (lo + hi) / 2 - 0.03, (lo + hi) / 2 + 0.03, 0.045);
-}
-
-/** Pier, facade and the rocks the hotel stands on. */
-function outside(h: Hotel, library: Library, rng: Rng, sky: number) {
-  const m = new Mesher(), wide = h.cols * T, { pier, boat } = h, mid = h.entrance.x;
-  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, l: Layer | null, tone: [number, number, number], fx = [128, 0, 0, 0]) => {
-    const n = l ? layer(l) : 0, sides: [number[][], number[]][] = [
-      [[[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]], [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]],
-      [[[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1]], [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]],
-      [[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]], [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]]];
-    sides.forEach(([p, q], i) => m.quad(p, q, p.map(([x, y, z]) => (q[1] ? [z, x] : q[0] ? [z, y] : [x, y])), i === 0 ? [1, 1, 1, 1] : [0.45, 0.45, 0.85, 0.85], n, tone, fx));
-  };
-  // Pier: planks, beams, piles and rope.
-  for (let z = 0.1, i = 0; z < boat.z0 - 0.1; z += 0.3, i++) slab(pier.x0 - 0.12 - (i % 3) * 0.02, pier.x1 + 0.12 + ((i * 7) % 4) * 0.02, -0.07 - (i % 5) * 0.004, -0.004 * (i % 3), z, z + 0.285, "planks", [200 - (i % 4) * 18, 196 - (i % 4) * 18, 190 - (i % 4) * 18]);
-  for (const x of [pier.x0, pier.x1]) {
-    slab(x - 0.07, x + 0.07, -0.26, -0.07, 0, boat.z0, "wood", [170, 160, 150]);
-    for (let z = 0.8; z < boat.z0; z += 1.9) {
-      slab(x - 0.09, x + 0.09, -6, 1.02, z - 0.09, z + 0.09, "wood", [165, 155, 140]);
-      slab(x - 0.11, x + 0.11, 1.02, 1.08, z - 0.11, z + 0.11, "wood", [200, 190, 175]);
-    }
-    for (let z = 0.8; z + 1.9 < boat.z0 + 0.2; z += 1.9) for (let k = 0; k < 8; k++) {
-      const sag = (t: number) => 0.92 - Math.sin(t * Math.PI) * 0.16, a = k / 8, b = (k + 1) / 8, za = z + a * 1.9, zb = z + b * 1.9;
-      for (const [ox, oy, n] of [[0.02, 0, [1, 0, 0]], [-0.02, 0, [-1, 0, 0]], [0, 0.02, [0, 1, 0]]] as [number, number, number[]][]) {
-        const s = 0.02, lat = n[1] ? [s, 0] : [0, s], pts = [[x + ox - lat[0], sag(a) + oy - lat[1], za], [x + ox + lat[0], sag(a) + oy + lat[1], za], [x + ox + lat[0], sag(b) + oy + lat[1], zb], [x + ox - lat[0], sag(b) + oy - lat[1], zb]];
-        m.quad(n[0] < 0 || n[1] > 0 ? [pts[3], pts[2], pts[1], pts[0]].reverse() : [pts[3], pts[2], pts[1], pts[0]], n, [[0, 0], [0.04, 0], [0.04, 0.3], [0, 0.3]], [0.8, 0.8, 0.8, 0.8], 0, [196, 178, 140], [235, 0, 0, 64]);
-      }
-    }
+  if (bars) for (const s of [-0.38, -0.19, 0.19, 0.38]) {
+    const uv = [[0, 0], [0.02, 0], [0.02, 1], [0, 1]], fx = [120, 200, 0, 128], c = [66, 60, 54];
+    m.quad([p(s - 0.012, lo, 0.09), p(s + 0.012, lo, 0.09), p(s + 0.012, hi, 0.09), p(s - 0.012, hi, 0.09)], [nx, 0, nz], uv, [0.8, 0.8, 0.8, 0.8], 0, c, fx);
   }
-  // Facade: three floors of blind windows above the door.
-  const stone: [number, number, number] = [168, 178, 180], g = 1.1, far = 11.6;
-  const panel = (x0: number, x1: number, y0: number, y1: number) => {
-    const nx = Math.max(1, Math.round((x1 - x0) / 1.5)), ny = Math.max(1, Math.round((y1 - y0) / 1.5));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-      const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, lo = y0 + ((y1 - y0) * j) / ny, hi = y0 + ((y1 - y0) * (j + 1)) / ny, k = (y: number) => (y < 0 ? 0.35 : 0.62 + 0.03 * y);
-      m.quad([[a, lo, 0.1], [b, lo, 0.1], [b, hi, 0.1], [a, hi, 0.1]], [0, 0, 1], [[a, lo], [b, lo], [b, hi], [a, hi]], [k(lo), k(lo), k(hi), k(hi)], layer("plaster"), stone);
-    }
-  };
-  panel(-0.1, mid - g, -6, far);
-  panel(mid + g, wide + 0.1, -6, far);
-  panel(mid - g, mid + g, 2.62, far);
-  panel(mid - g, mid + g, -6, -0.02);
-  for (const [y0, y1, d] of [[3.25, 3.5, 0.34], [6.6, 6.75, 0.24], [9.9, 10, 0.24], [far - 0.3, far + 0.1, 0.55]]) slab(-0.2, wide + 0.2, y0, y1, 0.1, 0.1 + d, "plaster", [196, 200, 196]);
-  for (let c = 0; c < h.cols; c++) for (let f = 0; f < 3; f++) {
-    const x = (c + 0.5) * T;
-    if (f === 0 && Math.abs(x - mid) < 3.2) continue;
-    windowOn(m, x, 0.1, 0, 1, 1, 0, [0.05, 3.6, 6.95][f], rng.chance(0.07) ? 0 : sky);
-  }
-  // Roof line.
-  for (let i = 0; i < 5; i++) slab(1 + i * 0.4, wide - 1 - i * 0.4, far + 0.1 + i * 0.7, far + 0.8 + i * 0.7, -4 + i * 0.3, 0.2 - i * 0.34, null, [38, 48, 54], [150, 40, 0, 96]);
-  // Porch.
-  const column = library.get("column")!;
-  for (const s of [-1, 1]) m.model(column, mid + s * 1.85, 0, 0.75, 0, 1);
-  slab(mid - 2.4, mid + 2.4, 3, 3.24, 0.1, 1.35, "plaster", [200, 204, 198]);
-  slab(mid - 2.6, mid + 2.6, -0.35, -0.01, 0.1, 1.3, "plaster", [150, 156, 156]);
-  for (const s of [-1, 1]) {
-    slab(mid + s * 1.18 - 0.09, mid + s * 1.18 + 0.09, 0, 2.62, -0.13, 0.15, "wood", [215, 200, 185]);
-    m.model(library.get("weed")!, mid + s * 2.2, -0.02, 1.0, s, 1.3);
-    m.model(library.get("coral")!, mid + s * 1.5, 0, 0.45, s * 2, 0.8);
-  }
-  slab(mid - 1.27, mid + 1.27, 2.55, 2.75, -0.13, 0.17, "wood", [215, 200, 185]);
-  // Rocks at the foot of the walls and around the pier.
-  const rock = library.get("rocks")!;
-  for (let i = 0; i < 26; i++) {
-    const x = rng.range(-6, wide + 6), z = rng.range(0.5, 24);
-    if (Math.abs(x - mid) < 4.6 && z < 17) continue;
-    m.model(rock, x, rng.range(-4.6, -3.1), z, rng.range(0, 6), rng.range(1, 2.3));
-  }
-  // The slipway where the boat waits for the sea.
-  slab(mid - 3.4, mid + 3.4, -6, -1.45, 5.4, 17, "plaster", [120, 124, 120]);
-  for (const z of [7.6, 10, 12]) slab(mid - 1.9, mid + 1.9, -1.45, -1.2, z - 0.14, z + 0.14, "wood", [150, 140, 125]);
-  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) m.model(rock, mid + s * rng.range(3.4, 4.6), rng.range(-2.4, -1.9), 5.5 + i * 1.35, rng.range(0, 6), rng.range(0.5, 0.9));
-  const sand = 12;
-  for (let i = -3; i < 9; i++) for (let j = 0; j < 5; j++) {
-    const xa = i * sand - 24 + mid - 24, za = j * sand;
-    m.quad([[xa, -4.6, za + sand], [xa + sand, -4.6, za + sand], [xa + sand, -4.6, za], [xa, -4.6, za]], [0, 1, 0], [[xa, za + sand], [xa + sand, za + sand], [xa + sand, za], [xa, za]], [0.5, 0.5, 0.5, 0.5], layer("plaster"), [120, 118, 100]);
-  }
-  return m.build();
 }

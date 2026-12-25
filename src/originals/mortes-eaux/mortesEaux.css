@@ -38,7 +38,9 @@
 .eaux-crew dl { margin: 0; display: flex; flex-wrap: wrap; gap: .45rem 1.05rem; }
 .eaux-crew dl div { display: flex; align-items: center; gap: .4rem; font-size: .95rem; color: #d2d4c8; }
 .eaux-crew dt, .eaux-crew dd { margin: 0; }
-.eaux kbd { display: inline-block; font: inherit; font-weight: 700; font-size: .9em; min-width: 1.75em; text-align: center; padding: .12em .45em; border-radius: .4em; background: #efe9da; color: #10201f; }
+.eaux-key { display: inline-flex; vertical-align: middle; }
+.eaux-key svg { height: 1.9em; display: block; overflow: visible; font-family: system-ui, "Segoe UI", sans-serif; filter: none; }
+.eaux-crew .eaux-key { font-size: .92em; }
 
 .eaux-goal { display: flex; align-items: center; gap: .7rem; font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .eaux-goal small { font-size: 1.3rem; font-weight: 500; color: #cfd3c6; }
@@ -60,15 +62,88 @@
 .eaux-options button { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding: .5rem 1.2rem; }
 .eaux-options button b { color: var(--brass); }
 .eaux-options button:focus { background: #21413f; }
-.eaux-panel .eaux-shop { display: grid; grid-template-columns: repeat(2, minmax(17rem, 24rem)); gap: .6rem; }
-.eaux-shop button { display: flex; align-items: center; gap: 1rem; text-align: left; padding: .7rem 1.1rem; }
-.eaux-shop button svg:not(.eaux-coin) { width: 2rem; height: 2rem; color: var(--brass); }
-.eaux-shop button span { flex: 1; font-weight: 500; font-size: .98rem; color: #cfd3c6; }
-.eaux-shop button strong { display: block; font-size: 1.12rem; color: #efe9da; }
-.eaux-shop button em { font-style: normal; display: inline-flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
-.eaux-shop button[aria-disabled="true"]:not([data-owned]) { color: #9fa89f; background: #0e1d1d; }
-.eaux-shop button[aria-disabled="true"]:not([data-owned]) strong { color: #b9beb3; }
-.eaux-shop button[data-owned] { background: #274b3e; }
+
+/* The barge: goods on the left, whoever sells them on the right. */
+.eaux-panel.eaux-shop { gap: 1rem; padding-block: 3vh; }
+.eaux-panel.eaux-shop h1 { white-space: nowrap; }
+.eaux-panel .eaux-shop { width: min(50rem, 58vw); display: grid; gap: .9rem; }
+.eaux-shop h2 { margin: 0 0 .4rem; font-size: 1.05rem; font-weight: 600; color: #cfd3c6; }
+.eaux-shop section > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.eaux-shop section button { display: grid; grid-template-columns: 2.1rem 1fr; grid-template-rows: auto auto; align-items: center; justify-content: stretch; column-gap: .7rem; row-gap: .1rem; min-height: 3.7rem; padding: .45rem .7rem; text-align: left; background: #122725; }
+.eaux-shop section button > :is(svg, img) { grid-row: 1 / 3; width: 2.1rem; height: 2.1rem; }
+.eaux-shop section button > img { transform: scale(1.35); object-fit: contain; }
+.eaux-shop section button > svg { color: var(--brass); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.eaux-shop section button strong { font-size: .98rem; line-height: 1.15; font-weight: 600; }
+.eaux-shop section button em { font-style: normal; font-size: .95rem; font-weight: 600; display: inline-flex; align-items: center; gap: .35rem; color: var(--brass); font-variant-numeric: tabular-nums; }
+.eaux-shop section button em i { font-style: normal; color: #cfd3c6; margin-left: .3rem; }
+.eaux-shop section button:focus { background: #21413f; }
+.eaux-shop section button[aria-disabled="true"]:not([data-owned]) { background: #0c1919; }
+.eaux-shop section button[aria-disabled="true"]:not([data-owned]) :is(strong, em) { color: #a3aaa0; }
+.eaux-shop section button[data-owned] { background: #1f4437; }
+.eaux-shop section button[data-owned] em { color: #bfe3cf; }
+.eaux-gain { font-size: 1.35rem; min-height: 1.5em; color: #efe9da; }
+
+/* The chart lies on the wheelhouse table, under the lamp. */
+.eaux-panel.eaux-chart { flex-direction: row; align-items: center; justify-content: space-between; gap: 2.5vw; padding: 3vh 3vw 3vh 4.5vw; background: radial-gradient(ellipse at 66% 46%, #03090b66, #03090bf2 78%); }
+.eaux-bound { display: flex; flex-direction: column; gap: 1.15rem; width: min(27rem, 32vw); }
+.eaux-panel.eaux-chart .eaux-bound { flex: none; }
+.eaux-chart h1 { white-space: nowrap; font-size: clamp(2.4rem, 4.2vw, 5rem); animation: eaux-ink .45s ease-out; }
+@keyframes eaux-ink { from { opacity: .2; translate: -.12em 0; } }
+.eaux-when { display: flex; align-items: center; gap: 1.4rem; font-size: 1.15rem; color: #cfd3c6; }
+.eaux-purse { display: inline-flex; align-items: center; gap: .4rem; color: var(--brass); font-weight: 600; font-variant-numeric: tabular-nums; }
+.eaux-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; font-size: 1.1rem; }
+.eaux-facts li { display: flex; align-items: center; gap: .6rem; color: #dcdccf; }
+.eaux-facts b { display: inline-flex; align-items: center; gap: .35rem; color: var(--brass); font-variant-numeric: tabular-nums; }
+.eaux-facts svg:not(.eaux-coin) { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.eaux-facts .skulls { gap: .2rem; }
+.eaux-facts .skulls svg { width: 1.9rem; height: 1.9rem; opacity: .22; }
+.eaux-facts .skulls svg[data-on] { opacity: 1; color: #ff8168; }
+.eaux-facts [data-poor] b { color: #ff8d73; }
+.eaux-facts [data-poor] { animation: eaux-shake .3s; }
+.eaux-faces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.eaux-faces li { width: 4rem; height: 4rem; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #1d4441, #050d0e 72%); }
+.eaux-faces img { width: 100%; height: 100%; object-fit: cover; }
+.eaux [data-unknown] img { filter: brightness(0); }
+.eaux-faces [data-unknown], .eaux-warned [data-unknown] img { background: radial-gradient(circle at 50% 42%, #7d2a22, #1a0707 74%); }
+.eaux-warned [data-unknown] img { filter: none; }
+.eaux-map { position: relative; flex: 1 1 auto; max-width: calc(94vh * 1000 / 720); aspect-ratio: 1000 / 720; filter: drop-shadow(0 2.2vh 4vh #000); rotate: -.7deg; }
+.eaux-sheet { position: absolute; inset: 0; width: 100%; height: 100%; }
+.eaux-sheet :is(path, circle, ellipse, text) { vector-effect: none; }
+.eaux-sheet .rhumb path { stroke: #6b5a34; stroke-width: .5; opacity: .32; fill: none; }
+.eaux-sheet .depth path { stroke: #2f5058; stroke-width: 1; opacity: .42; fill: none; }
+.eaux-sheet .sound text { font: italic 11px Georgia, serif; fill: #35474b; opacity: .72; }
+.eaux-sheet .coast { fill: #a88d57; stroke: #2a2415; stroke-width: 2; }
+.eaux-sheet .rose { fill: none; stroke: #4a3c1e; stroke-width: 1.2; }
+.eaux-sheet .rose .ink { fill: #4a3c1e; }
+.eaux-sheet .hand text { font: italic 21px "Segoe Script", "Bradley Hand", "Comic Sans MS", cursive; fill: #7a1d14; opacity: .8; }
+.eaux-sheet .eye { fill: none; stroke: #0b1417; stroke-width: 2.4; opacity: .7; }
+.eaux-sheet .eye .pupil { fill: #05090a; animation: eaux-watch 9s ease-in-out infinite; }
+@keyframes eaux-watch { 0%, 40% { transform: translateX(0) scaleX(1); } 46%, 70% { transform: translateX(13px) scaleX(1.5); } 76%, 100% { transform: translateX(0) scaleX(1); } }
+.eaux-sheet .route { fill: none; stroke: #b3271b22; stroke-width: 9; }
+.eaux-sheet .route-dash { fill: none; stroke: #a8261a; stroke-width: 3.4; stroke-dasharray: 11 8; stroke-linecap: round; animation: eaux-sail 1.6s linear infinite; }
+@keyframes eaux-sail { to { stroke-dashoffset: -38; } }
+.eaux-sheet .port { fill: #a8261a; }
+.eaux-sheet .ferry path { fill: #1f1a10; stroke: #e2d2a6; stroke-width: 1.4; }
+.eaux-stop { position: absolute; translate: -50% -56%; width: 19%; display: grid; justify-items: center; gap: .1rem; padding: .3rem; background: none; border: 0; border-radius: .8rem; color: #1d2a2c; cursor: pointer; transition: scale .22s ease-out; }
+.eaux-stop svg { width: 100%; fill: none; stroke: #1d2a2c; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
+.eaux-stop .fill { fill: #dccb9c; }
+.eaux-stop .ink { fill: #1d2a2c; stroke-width: .6; }
+.eaux-stop strong { font-family: var(--deco); font-weight: 600; font-size: clamp(.95rem, 1.45vw, 1.6rem); line-height: 1; white-space: nowrap; }
+.eaux-stop[data-here] { scale: 1.22; color: #7a1d14; }
+.eaux-stop[data-here] svg { stroke: #7a1d14; }
+.eaux-stop[data-here] .ink { fill: #7a1d14; }
+.eaux-stop[aria-disabled] { opacity: .62; }
+.eaux .eaux-stop:is(:focus, :focus-visible) { outline: 3px solid #7a1d14; outline-offset: 2px; }
+
+/* Before going in: what is said of whoever lives there. */
+.eaux-warned { display: grid; grid-template-columns: repeat(2, minmax(16rem, 25rem)); gap: .9rem 2rem; justify-content: start; }
+.eaux-warned figure { margin: 0; gap: 1rem; }
+.eaux-warned figure:only-child { grid-column: 1 / 3; }
+.eaux-warned figure img { width: 5.6rem; height: 5.6rem; flex: none; }
+.eaux-warned figure:only-child img { width: 8.5rem; height: 8.5rem; }
+.eaux-warned figcaption { font-size: 1.12rem; }
+.eaux-warned figcaption strong { font-size: 1.5rem; }
+.eaux-warned figure[data-unknown] figcaption { font-family: var(--deco); font-size: 1.35rem; color: #f1d9cd; }
 
 /* In the dark: only what the moment needs. */
 .eaux-hud { position: absolute; inset: 0; pointer-events: none; font-weight: 600; text-shadow: 0 1px 6px #000c; }
@@ -104,7 +179,27 @@
 .eaux-gauge.air b { background: var(--sea); }
 .eaux-gauge.low { color: #ff8d73; }
 .eaux-gauge.low b { background: #ff6a4d; }
-.eaux-flares { display: flex; color: #ff8b63; }
+.eaux-gauge.serum b { background: #b7f06a; }
+.eaux-luck { opacity: 0; color: #8fc7ff; transition: opacity .5s; }
+.eaux-luck.on { opacity: .9; }
+.eaux-belt { position: absolute; right: 1.4em; bottom: 2.2em; display: flex; align-items: center; gap: .5em; font-variant-numeric: tabular-nums; }
+.p2 .eaux-belt { right: auto; left: 1.4em; }
+.eaux-belt img { width: 2.6em; height: 2.6em; object-fit: contain; filter: drop-shadow(0 1px 4px #000); }
+.eaux-belt .eaux-key { font-size: .8em; }
+.eaux-eyes { position: absolute; left: 50%; bottom: 6.4em; translate: -50% 0; display: flex; gap: .9em; opacity: 0; transition: opacity .5s; }
+.eaux-eyes.on { opacity: 1; }
+.eaux-eyes i { width: 1.35em; height: .95em; border-radius: 90% 10% 90% 10%; background: radial-gradient(ellipse 14% 62% at 50% 50%, #0b0a04 0 96%, transparent), #f0c93c; box-shadow: 0 0 .8em #f0c93c80; animation: eaux-blink 3.1s infinite; }
+.eaux-eyes i:last-child { transform: scaleX(-1); }
+@keyframes eaux-blink { 0%, 93%, 100% { scale: 1 1; } 96% { scale: 1 .08; } }
+.eaux-grip { position: absolute; left: 50%; top: 66%; translate: -50% -50%; display: none; place-items: center; }
+.eaux-half[data-state="held"] .eaux-grip { display: grid; }
+.eaux-grip > * { grid-area: 1 / 1; }
+.eaux-grip > svg { width: 8em; height: 8em; transform: rotate(-90deg); }
+.eaux-grip circle { fill: none; stroke-width: 4; }
+.eaux-grip > svg .track { stroke: #ffffff26; }
+.eaux-grip > svg .free { stroke: #fff; stroke-linecap: round; }
+.eaux-mash { font-size: 1.9em; animation: eaux-mash .2s steps(2) infinite; }
+@keyframes eaux-mash { to { scale: .8; translate: 0 .12em; } }
 .eaux-noise { transition: opacity .15s; }
 .eaux-mark { position: absolute; translate: -50% -50%; display: grid; justify-items: center; opacity: 0; color: #fff; transition: opacity .2s; }
 .eaux-mark.on { opacity: .9; }
@@ -144,6 +239,28 @@
 .eaux-quota.done strong { color: var(--brass); }
 .eaux-quota img { width: 1.6em; height: 1.6em; align-self: center; }
 
-html[data-motion="reduced"] .eaux :is(button, canvas), html[data-motion="reduced"] .eaux-loading h1, html[data-motion="reduced"] .eaux-tide.late b { transition: none; animation: none; }
-@media (max-width: 900px) { .eaux-panel { background: #03090bc9; justify-content: flex-start; } .eaux-panel .eaux-shop { grid-template-columns: 1fr; } }
-@media (max-height: 760px) { .eaux h1 { font-size: 3.4rem; } .eaux-panel { gap: 1rem; } .eaux-actions button { min-height: 2.8rem; } .eaux figure img { width: 6rem; height: 6rem; } }
+html[data-motion="reduced"] .eaux :is(button, canvas, h1, .pupil, .route-dash, .eaux-eyes i, .eaux-mash), html[data-motion="reduced"] .eaux-loading h1, html[data-motion="reduced"] .eaux-tide.late b { transition: none; animation: none; }
+@media (max-width: 900px) {
+  .eaux-panel { background: #03090bc9; justify-content: flex-start; }
+  .eaux-panel .eaux-shop { width: 100%; }
+  .eaux-shop section > div { grid-template-columns: repeat(2, 1fr); }
+  .eaux-panel.eaux-chart { flex-direction: column; }
+  .eaux-bound { width: 100%; }
+  .eaux-panel.eaux-chart .eaux-map { flex: none; width: 100%; }
+  .eaux-warned { grid-template-columns: 1fr; }
+  .eaux-warned figure:only-child { grid-column: auto; }
+}
+@media (max-height: 820px) {
+  .eaux h1 { font-size: 3.4rem; }
+  .eaux-panel { gap: 1rem; }
+  .eaux-panel.eaux-shop { gap: .6rem; }
+  .eaux-shop h1 { font-size: 2.4rem; }
+  .eaux-shop .eaux-goal { font-size: 1.7rem; }
+  .eaux-panel .eaux-shop { gap: .5rem; }
+  .eaux-shop section > div { gap: .35rem; }
+  .eaux-shop section button { min-height: 3.1rem; padding: .3rem .6rem; }
+  .eaux-actions button { min-height: 2.8rem; }
+  .eaux-bound { gap: .8rem; }
+  .eaux-faces li { width: 3.2rem; height: 3.2rem; }
+  .eaux-warned figure img, .eaux-warned figure:only-child img { width: 4.6rem; height: 4.6rem; }
+}

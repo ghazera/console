@@ -1,36 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ITEMS, nightAt, STORY } from "../src/originals/mortes-eaux/defs";
-import { buildHotel, cellCenter, findPath, freeCell, T } from "../src/originals/mortes-eaux/hotel";
-import { wake, type Monster } from "../src/originals/mortes-eaux/monsters";
-import { capture, createWorld, DT, idle, seaLevel, step, type Intent, type World } from "../src/originals/mortes-eaux/sim";
+import { buildHotel, cellCenter, findPath, freeCell } from "../src/originals/mortes-eaux/hotel";
+import type { Monster } from "../src/originals/mortes-eaux/monsters";
+import { capture, createWorld, DT, SCENE, seaLevel } from "../src/originals/mortes-eaux/sim";
 import { playNight } from "./support/divers";
-
-type Orders = Partial<Intent> | ((w: World, t: number) => Partial<Intent>);
-/** Runs the night, returns the cues heard. */
-function run(w: World, seconds: number, ...orders: Orders[]) {
-  const cues: string[] = [];
-  for (let t = 0; t < seconds; t += DT) {
-    step(w, w.players.map((_, i) => ({ ...idle(), ...(typeof orders[i] === "function" ? orders[i](w, t) : orders[i]) })));
-    cues.push(...w.events.map((e) => e.cue));
-    w.events.length = 0;
-  }
-  return cues;
-}
-/** A long straight corridor of the ground floor, with nobody in it yet. */
-function corridor(number = 1, count = 2, seed = 303) {
-  const w = createWorld(seed, number, count), room = w.hotel.rooms.find((r) => r.kind === "corridor" && r.floor === 0 && r.w > 5)!;
-  Object.assign(w, { night: { ...w.night, monsters: [] }, jellies: [] });
-  const z = -(room.r + 0.5) * T;
-  w.items.forEach((i) => Math.abs(i.z - z) < 2.5 && (i.x = -50));
-  // Heading east: yaw is measured from the hotel's far end.
-  w.players.forEach((p, i) => Object.assign(p, { x: 4 + i, y: 0, z, yaw: -Math.PI / 2, aboard: false }));
-  return { w, z };
-}
-const place = (w: World, kind: Monster["kind"], at: Partial<Monster>) => {
-  wake(w, kind);
-  const m = w.monsters.find((o) => o.kind === kind)!;
-  return Object.assign(m, { y: 0, body: 1, path: [], goal: null, think: 0, wait: 30 }, at);
-};
+import { corridor, place, run } from "./support/shift";
 
 for (let n = 1; n <= STORY; n++)
   test(`Mortes-Eaux : les hôtels de la nuit ${n} s’explorent en entier`, () => {
@@ -162,7 +136,7 @@ test("Mortes-Eaux : la lampe chasse le Double, l’approcher réveille son élan
 test("Mortes-Eaux : tomber, être relevé, devenir feu follet et revenir par le casque", () => {
   const { w } = corridor(), [a, b] = w.players;
   capture(w, a, { kind: "listener", x: 3, z: a.z } as Monster);
-  expect(run(w, 1.7)).toContain("down");
+  expect(run(w, SCENE.listener! + 0.2)).toContain("down");
   expect(a.state).toBe("down");
   Object.assign(b, { x: a.x - 1, yaw: -Math.PI / 2, pitch: -0.6 });
   expect(run(w, 3.4, {}, { use: true })).toContain("revive");
@@ -171,7 +145,7 @@ test("Mortes-Eaux : tomber, être relevé, devenir feu follet et revenir par le 
   // Left alone, a diver becomes a light and keeps playing.
   capture(w, a, { kind: "eel", x: 3, z: a.z } as Monster);
   b.x += 6;
-  run(w, 1.7);
+  run(w, SCENE.eel! + 0.2);
   a.bleed = 0.02;
   expect(run(w, 3)).toContain("wisp");
   const from = { x: a.x, z: a.z };
@@ -253,6 +227,12 @@ test.describe("Mortes-Eaux dans la console", () => {
     await expect(entry).toBeFocused();
     return entry;
   };
+  /** The chart lies open: pick a place. */
+  const sail = async (page: Page, to = "Mortes-Eaux") => {
+    await phase(page, "chart");
+    await page.locator(".eaux-stop", { hasText: to }).click();
+    await phase(page, "brief");
+  };
   const divers = (page: Page) => page.evaluate(() => (window as any).mortesEaux.world.players.map((p: any) => ({ x: p.x, z: p.z, yaw: p.yaw, crouch: p.crouch, lamp: p.lamp, whistle: p.whistle })));
 
   test("deux manettes plongent, regardent, sentent et mettent en pause", async ({ page }) => {
@@ -268,9 +248,18 @@ test.describe("Mortes-Eaux dans la console", () => {
     const game = page.getByRole("dialog", { name: "Mortes-Eaux" });
     await expect(game.getByRole("region", { name: /8BitDo/ })).toBeVisible();
     await expect(game.getByRole("button", { name: "À deux" })).toBeFocused();
+    // Each half of the screen speaks the language of its own pad.
+    const first = game.getByRole("region", { name: /DualShock/ }), second = game.getByRole("region", { name: /8BitDo/ });
+    for (const key of ["Croix", "R2", "L1", "Carré"]) await expect(first.getByRole("img", { name: key, exact: true })).toBeVisible();
+    for (const key of ["A", "RT", "LB", "X"]) await expect(second.getByRole("img", { name: key, exact: true })).toBeVisible();
+    await tap(page, 0, 0);
+    await phase(page, "chart");
+    await expect(page.locator(".eaux-stop", { hasText: "Mortes-Eaux" })).toBeFocused();
     await tap(page, 0, 0);
     await phase(page, "brief");
-    await expect(game.getByText("L’Écouteur")).toBeVisible();
+    // Not met yet: a rule, no name.
+    await expect(game.getByText("Il entend tout. Baissez-vous.")).toBeVisible();
+    await expect(game.getByText("L’Écouteur")).toHaveCount(0);
     await tap(page, 0, 0);
     await phase(page, "play");
     const before = await divers(page);
@@ -316,6 +305,7 @@ test.describe("Mortes-Eaux dans la console", () => {
     await game.getByRole("button", { name: "Retour" }).click();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.options.v1")!))).toMatchObject({ tide: 2, split: "stack" });
     await game.getByRole("button", { name: "Seul" }).click();
+    await sail(page);
     await game.getByRole("button", { name: "Entrer" }).click();
     await phase(page, "play");
     const [before] = await divers(page);
@@ -341,6 +331,7 @@ test.describe("Mortes-Eaux dans la console", () => {
     const game = page.getByRole("dialog", { name: "Mortes-Eaux" }), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.v1")!));
     await expect(game.getByText("Nuit 2 sur 5")).toBeVisible();
     const leave = async (haul: number) => {
+      await sail(page);
       await game.getByRole("button", { name: "Entrer" }).click();
       await phase(page, "play");
       await page.evaluate((haul) => Object.assign((window as any).mortesEaux.world, { haul, leaving: 0.2 }), haul);
@@ -352,20 +343,112 @@ test.describe("Mortes-Eaux dans la console", () => {
     expect(await page.evaluate(() => localStorage.getItem("xeeron.mortes-eaux.v1"))).toContain('"night":2');
     await game.getByRole("button", { name: "Réessayer" }).click();
     await leave(400);
-    expect(await saved()).toMatchObject({ night: 3, coins: 160, best: 2, done: false });
+    expect(await saved()).toMatchObject({ night: 3, coins: 160, best: 2, done: false, met: expect.any(Array) });
     await game.getByRole("button", { name: "Continuer" }).click();
     await game.getByRole("button", { name: /Longue pile/ }).click();
     await expect(game.getByRole("button", { name: /Longue pile.*À bord/ })).toBeVisible();
     // Too dear, or already owned: nothing is spent.
     for (const name of [/Sonar/, /Grand sac/]) await game.getByRole("button", { name }).click({ force: true });
     expect(await saved()).toMatchObject({ coins: 80, owned: ["bag", "battery"] });
-    await game.getByRole("button", { name: "Nuit suivante" }).click();
-    await expect(game.getByRole("heading", { name: "Troisième nuit" })).toBeVisible();
-    await expect(game.getByText("Le Double")).toBeVisible();
+    // One ware, one trinket for the boat, and the merchant keeps the change.
+    await game.getByRole("button", { name: /Sérum/ }).click();
+    await game.getByRole("button", { name: /Guirlande/ }).click();
+    expect(await saved()).toMatchObject({ coins: 5, wares: { serum: 1, monkey: 0, pass: 0 }, fancies: ["garland"] });
+    await game.getByRole("button", { name: "Prendre la mer" }).click();
+    await phase(page, "chart");
+    await expect(game.getByText("Nuit 3 sur 5")).toBeVisible();
     await page.keyboard.press("Escape");
     await phase(page, "title");
     await game.getByRole("button", { name: "Nouvelle partie" }).click();
     await game.getByRole("button", { name: "Tout effacer ?" }).click();
-    expect(await saved()).toMatchObject({ night: 1, coins: 0, owned: [], best: 2 });
+    expect(await saved()).toMatchObject({ night: 1, coins: 0, owned: [], fancies: [], best: 2 });
+  });
+
+  test("la carte se lit au stick, un lieu trop cher est refusé", async ({ page }) => {
+    // A save from before the chart: whatever it lacks is simply empty.
+    await home(page, 2, { night: 3, coins: 60, owned: ["bag", "rien"], best: 2 });
+    await (await play(page)).click();
+    await phase(page, "title");
+    const game = page.getByRole("dialog", { name: "Mortes-Eaux" }), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.v1")!)), stop = (name: string) => page.locator(".eaux-stop", { hasText: name });
+    await game.getByRole("button", { name: "À deux" }).click();
+    await phase(page, "chart");
+    for (const name of ["Mortes-Eaux", "Le Sirénia", "Saint-Elme", "Luna-Marée"]) {
+      await stop(name).focus();
+      await expect(game.getByRole("heading", { name })).toBeVisible();
+      await expect(game.getByRole("list", { name: "Qui s’y trouve" }).getByRole("img", { name: "Inconnu" }).first()).toBeVisible();
+    }
+    await stop("Luna-Marée").click({ force: true }); // 70 coins, and only 60 in the purse.
+    await phase(page, "chart");
+    // The stick alone reaches every place.
+    await stop("Mortes-Eaux").focus();
+    const reached = new Set<string>();
+    for (const [index, value] of [[0, 1], [1, -1], [0, 1], [0, -1], [1, 1], [0, 1], [1, -1]] as const) {
+      await axis(page, 0, index, value);
+      await frames(page);
+      await axis(page, 0, index, 0);
+      await frames(page);
+      reached.add(await page.evaluate(() => document.activeElement?.textContent ?? ""));
+    }
+    expect([...reached].filter((name) => /Sirénia|Saint-Elme|Luna/.test(name)).length).toBeGreaterThan(1);
+    await sail(page, "Saint-Elme");
+    expect(await saved()).toMatchObject({ coins: 60, place: "clinic", owned: ["bag"], wares: { monkey: 0, serum: 0, pass: 0 } });
+  });
+
+  test("la traversée ne se paie qu’une fois par nuit", async ({ page }) => {
+    await home(page, 0, { night: 3, coins: 60, owned: ["bag"], best: 2 });
+    await (await play(page)).click();
+    await phase(page, "title");
+    const game = page.getByRole("dialog", { name: "Mortes-Eaux" }), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.v1")!));
+    await game.getByRole("button", { name: "Seul" }).click();
+    await sail(page, "Saint-Elme");
+    await game.getByRole("button", { name: "Entrer" }).click();
+    await phase(page, "play");
+    expect(await saved()).toMatchObject({ coins: 20, paid: "clinic", owned: ["bag"] });
+    expect(await page.evaluate(() => (window as any).mortesEaux.world.night.plan.place)).toBe("clinic");
+    await page.evaluate(() => Object.assign((window as any).mortesEaux.world, { haul: 5, leaving: 0.2 }));
+    await phase(page, "result");
+    await game.getByRole("button", { name: "Réessayer" }).click();
+    await phase(page, "chart");
+    await expect(game.getByText("payée")).toBeVisible();
+    await sail(page, "Saint-Elme");
+    await game.getByRole("button", { name: "Entrer" }).click();
+    await phase(page, "play");
+    expect(await saved()).toMatchObject({ coins: 20 });
+  });
+
+  test("chacun ses boutons en jeu, et l’on se débat avec le sien", async ({ page }) => {
+    await home(page, 2, { night: 2, coins: 0, owned: [], best: 1 });
+    await (await play(page)).click();
+    await phase(page, "title");
+    const game = page.getByRole("dialog", { name: "Mortes-Eaux" });
+    await game.getByRole("button", { name: "À deux" }).click();
+    await sail(page);
+    await game.getByRole("button", { name: "Entrer" }).click();
+    await phase(page, "play");
+    await expect(page.locator(".eaux-half.p1 .eaux-belt .eaux-key[aria-label=R2]")).toBeVisible();
+    await expect(page.locator(".eaux-half.p2 .eaux-belt .eaux-key[aria-label=RT]")).toBeVisible();
+    // Seized: the ring fills with the player's own button.
+    await page.evaluate(() => {
+      const w = (window as any).mortesEaux.world;
+      w.night.monsters = [];
+      w.monsters = [];
+      Object.assign(w.players[1], { state: "held", clock: 7, helped: 0.93, foe: -1, spent: false });
+    });
+    await expect(page.locator('.eaux-half.p2[data-state="held"] .eaux-mash .eaux-key[aria-label="A"]')).toBeVisible();
+    for (let i = 0; i < 2; i++) await tap(page, 1, 0);
+    await expect.poll(() => page.evaluate(() => (window as any).mortesEaux.world.players[1].state)).toBe("up");
+  });
+
+  test("chacun peut choisir ses icônes", async ({ page }) => {
+    await home(page, 2);
+    await (await play(page)).click();
+    await phase(page, "title");
+    const game = page.getByRole("dialog", { name: "Mortes-Eaux" });
+    await game.getByRole("button", { name: "Réglages" }).click();
+    await game.getByRole("button", { name: /Touches 1/ }).click();
+    await game.getByRole("button", { name: /Touches 1/ }).click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.mortes-eaux.options.v1")!))).toMatchObject({ icons: ["xbox", "auto"] });
+    await game.getByRole("button", { name: "Retour" }).click();
+    await expect(game.getByRole("region", { name: /DualShock/ }).getByRole("img", { name: "A", exact: true })).toBeVisible();
   });
 });

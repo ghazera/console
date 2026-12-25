@@ -1,4 +1,4 @@
-// Procedural drowned hotel: corridors first, then rooms cut between them, on two
+// Procedural drowned places: corridors first, then rooms cut between them, on two
 // levels joined by stairs. Everything is deterministic for a given seed.
 export const T = 3; // metres per tile
 export const LOW = -2.4; // floor of the lower level
@@ -39,9 +39,13 @@ export class Rng {
   }
 }
 
+export type PlaceId = "hotel" | "liner" | "clinic" | "fair";
 export type RoomKind =
   | "lobby" | "corridor" | "bedroom" | "bathroom" | "suite" | "dining" | "kitchen" | "library"
-  | "music" | "laundry" | "storage" | "boiler" | "ballroom" | "spa";
+  | "music" | "laundry" | "storage" | "boiler" | "ballroom" | "spa"
+  | "cabin" | "berths" | "mess" | "galley" | "bridge" | "hold" | "engine"
+  | "ward" | "theatre" | "morgue" | "hydro" | "shock" | "pharmacy" | "office" | "court"
+  | "midway" | "waxworks" | "mirrors" | "train" | "dressing" | "backstage";
 export interface Room {
   id: number;
   kind: RoomKind;
@@ -53,6 +57,8 @@ export interface Room {
   floor: number;
   locked: boolean;
 }
+/** Nothing above but the storm. */
+export const roofless = (room: Room) => room.kind === "court";
 export interface Box {
   x0: number;
   z0: number;
@@ -77,7 +83,11 @@ export type PropKind =
   | "bed" | "nightstand" | "wardrobe" | "armchair" | "sofa" | "table" | "roundtable" | "chair" | "desk" | "piano"
   | "bathtub" | "sink" | "counter" | "stove" | "shelf" | "boiler" | "pipes" | "barrel" | "crate" | "trolley"
   | "plant" | "radiator" | "mirror" | "painting" | "sconce" | "chandelier" | "statue" | "column" | "clock"
-  | "suitcase" | "washer" | "debris" | "coral" | "weed" | "shells" | "exit" | "keyboard" | "breaker" | "billiard" | "lounger" | "bar" | "rug";
+  | "suitcase" | "washer" | "debris" | "coral" | "weed" | "shells" | "exit" | "keyboard" | "breaker" | "billiard" | "lounger" | "bar" | "rug"
+  | "bunk" | "locker" | "porthole" | "engine" | "valve" | "lifebuoy" | "cagelamp" | "chains" | "telegraph"
+  | "wardbed" | "drip" | "wheelchair" | "gurney" | "optable" | "oplamp" | "cabinet" | "screen" | "morgue" | "tub" | "shockchair" | "tubelight" | "wallcross"
+  | "pony" | "platform" | "canopy" | "clownhead" | "booth" | "fortune" | "waxA" | "waxB" | "waxC" | "balloons" | "cart" | "mirrorpane" | "bulbs"
+  | "streetlamp" | "deadtree" | "grave";
 export interface Prop {
   kind: PropKind;
   x: number;
@@ -95,6 +105,7 @@ export interface Spot {
 }
 export interface Hotel {
   seed: number;
+  place: PlaceId;
   cols: number;
   rows: number;
   rooms: Room[];
@@ -114,6 +125,8 @@ export interface Hotel {
   pier: Box;
   breaker: Spot;
   nav: Nav;
+  /** Where small thieves pile up what they take. */
+  nest: Spot;
   /** Colliders by tile, for quick lookups. */
   buckets: Map<number, Box[]>;
 }
@@ -133,6 +146,7 @@ export interface Plan {
   verticals: number;
   lowBlocks: number;
   locked: number;
+  place?: PlaceId;
 }
 
 const SOUTH = 14; // metres of pier and deck south of the entrance
@@ -164,8 +178,14 @@ export function buildHotel(seed: number, plan: Plan): Hotel {
 }
 
 function attempt(seed: number, plan: Plan): Hotel | null {
-  const rng = new Rng(seed), { cols } = plan;
-  const lobbyRows = 4, upperRows = rng.int(3, 4), midRows = rng.int(5, 6), lastRows = plan.lowBlocks > 1 ? 3 : 0;
+  const place = plan.place ?? "hotel", rng = new Rng(seed), size = Math.max(0, plan.cols - 12);
+  // Every place shares one skeleton: a hall at sea level, three cross corridors, stairs
+  // down to the north. Proportions, passages and what fills the gaps tell them apart.
+  const cols = place === "liner" ? 9 + (size > 2 ? 1 : 0) : place === "clinic" ? 13 + Math.min(4, Math.floor(size * 0.7)) : place === "fair" ? plan.cols + 1 : plan.cols;
+  const [lobbyW, lobbyRows] = place === "liner" ? [5, 3] : place === "clinic" ? [5, 3] : place === "fair" ? [7, 5] : [5, 4];
+  const upperRows = place === "liner" ? rng.int(5, 6) + (size >> 1) : place === "clinic" ? rng.int(4, 5) : rng.int(3, 4);
+  const midRows = place === "liner" ? rng.int(5, 6) + (size >> 1) : rng.int(5, 6);
+  const lastRows = place === "liner" || place === "fair" ? 4 : place === "clinic" ? 3 : plan.lowBlocks > 1 ? 3 : 0;
   const rowA = lobbyRows, rowB = rowA + upperRows + 1, rowC = rowB + midRows + 1;
   const rows = rowC + 1 + lastRows;
   const stairs = { from: rowB + 1, to: rowB + 3 };
@@ -179,21 +199,25 @@ function attempt(seed: number, plan: Plan): Hotel | null {
     return id;
   };
 
-  // Corridor columns, with gaps wide enough for rooms.
-  const gaps = Array.from({ length: plan.verticals + 1 }, () => 2);
-  for (let left = cols - plan.verticals - gaps.length * 2; left > 0; left--) {
-    const open = gaps.map((g, i) => [g, i]).filter(([g]) => g < 5);
-    if (!open.length) return null;
-    gaps[rng.pick(open)[1]]++;
-  }
   const verticals: number[] = [];
-  let cursor = 0;
-  for (let i = 0; i < plan.verticals; i++) {
-    cursor += gaps[i];
-    verticals.push(cursor++);
+  if (place === "liner") verticals.push(2, cols - 3);
+  else if (place === "clinic") verticals.push(3, cols - 4);
+  else {
+    // Corridor columns, with gaps wide enough for rooms.
+    const gaps = Array.from({ length: plan.verticals + 1 }, () => 2);
+    for (let left = cols - plan.verticals - gaps.length * 2; left > 0; left--) {
+      const open = gaps.map((g, i) => [g, i]).filter(([g]) => g < (place === "fair" ? 6 : 5));
+      if (!open.length) return null;
+      gaps[rng.pick(open)[1]]++;
+    }
+    let cursor = 0;
+    for (let i = 0; i < plan.verticals; i++) {
+      cursor += gaps[i];
+      verticals.push(cursor++);
+    }
   }
   // Lobby, centred on the entrance.
-  const lobbyW = 5, lobbyC = Math.max(2, Math.min(cols - lobbyW - 2, Math.floor((cols - lobbyW) / 2)));
+  const lobbyC = Math.max(2, Math.min(cols - lobbyW - 2, Math.floor((cols - lobbyW) / 2)));
   add("lobby", lobbyC, 0, lobbyW, lobbyRows, 0);
   const hall = [add("corridor", 0, rowA, cols, 1, 0), add("corridor", 0, rowB, cols, 1, 0), add("corridor", 0, rowC, cols, 1, LOW)];
   // Three ways through at most: one may be walled up on the upper level.
@@ -203,9 +227,10 @@ function attempt(seed: number, plan: Plan): Hotel | null {
   for (const v of down) add("corridor", v, rowB + 1, 1, midRows, LOW);
 
   // Rooms fill what is left, cut in two until they have a sensible size.
+  const large = place === "fair" ? 1.4 : place === "clinic" ? 1.1 : 1, rest = [[6, 1], [12, 0.45], [20, 0.18]].map(([n, p]) => [n * large, Math.min(1, p * large)]);
   const cut = (c: number, r: number, w: number, h: number, floor: number) => {
     if (w < 2 || h < 2) return;
-    const big = w * h, stop = big <= 6 || (big <= 12 && rng.chance(0.45)) || (big <= 20 && rng.chance(0.18));
+    const big = w * h, stop = big <= rest[0][0] || (big <= rest[1][0] && rng.chance(rest[1][1])) || (big <= rest[2][0] && rng.chance(rest[2][1]));
     const byWidth = w >= 4 && (w >= h || h < 4);
     if (!stop && byWidth) {
       const k = rng.int(2, w - 2);
@@ -226,9 +251,18 @@ function attempt(seed: number, plan: Plan): Hotel | null {
   };
   cut(0, 0, lobbyC, lobbyRows, 0);
   cut(lobbyC + lobbyW, 0, cols - lobbyC - lobbyW, lobbyRows, 0);
-  band(rowA + 1, upperRows, 0, upper);
+  if (place === "clinic") {
+    // The wards run around a courtyard open to the rain.
+    cut(0, rowA + 1, 3, upperRows, 0);
+    add("court", 4, rowA + 1, cols - 8, upperRows, 0);
+    cut(cols - 3, rowA + 1, 3, upperRows, 0);
+  } else band(rowA + 1, upperRows, 0, upper);
   band(rowB + 1, midRows, LOW, down);
-  if (lastRows) band(rowC + 1, lastRows, LOW, []);
+  if (place === "liner") {
+    cut(0, rowC + 1, 2, lastRows, LOW);
+    add("engine", 2, rowC + 1, cols - 4, lastRows, LOW);
+    cut(cols - 2, rowC + 1, 2, lastRows, LOW);
+  } else if (lastRows) band(rowC + 1, lastRows, LOW, []);
 
   // Doors. Everything must be reachable from the lobby.
   const doors: Door[] = [];
@@ -278,12 +312,13 @@ function attempt(seed: number, plan: Plan): Hotel | null {
     const [e] = edges;
     if (doors.some((d) => d.rooms.includes(e.a) && d.rooms.includes(e.b)) || e.a === 0 || e.b === 0) continue;
     const hallway = isHall(e.a) || isHall(e.b);
-    if (rng.chance(hallway ? 0.16 : 0.34)) open(rng.pick(edges));
+    if (rng.chance([e.a, e.b].some((id) => rooms[id].kind === "court" || rooms[id].kind === "engine") ? 0.7 : hallway ? 0.16 : 0.34)) open(rng.pick(edges));
   }
 
-  nameRooms(rooms, doors, rng);
+  if (place === "hotel") nameRooms(rooms, doors, rng);
+  else nameElsewhere(place, rooms, doors, rng);
   // Locked rooms: single door, worth the detour.
-  const candidates = rooms.filter((o) => !["corridor", "lobby", "boiler"].includes(o.kind) && doors.filter((d) => d.rooms.includes(o.id)).length === 1);
+  const candidates = rooms.filter((o) => !["corridor", "lobby", "boiler", "engine", "court", "mirrors"].includes(o.kind) && doors.filter((d) => d.rooms.includes(o.id)).length === 1);
   for (const room of rng.shuffle(candidates).sort((p, q) => p.floor - q.floor).slice(0, plan.locked)) {
     room.locked = true;
     doors.find((d) => d.rooms.includes(room.id))!.locked = true;
@@ -291,11 +326,11 @@ function attempt(seed: number, plan: Plan): Hotel | null {
 
   const mid = (lobbyC + lobbyW / 2) * T;
   const hotel: Hotel = {
-    seed, cols, rows, rooms, tiles, stairs, doors, walls: [], blocks: [], props: [], spots: [],
+    seed, place, cols, rows, rooms, tiles, stairs, doors, walls: [], blocks: [], props: [], spots: [],
     entrance: { x: mid, z: 0 },
     pier: { x0: mid - 1.4, x1: mid + 1.4, z0: 0, z1: 7, tall: false },
     boat: { x0: mid - 2.1, x1: mid + 2.1, z0: 6.6, z1: 13.4, tall: false },
-    breaker: { x: 0, y: 0, z: 0, room: 0 },
+    breaker: { x: 0, y: 0, z: 0, room: 0 }, nest: { x: 0, y: 0, z: 0, room: 0 },
     nav: null as unknown as Nav, buckets: new Map(),
   };
   buildWalls(hotel, at);
@@ -331,6 +366,28 @@ function nameRooms(rooms: Room[], doors: Door[], rng: Rng) {
     if (area(o) === 4 && rng.chance(single ? 0.34 : 0.15)) o.kind = "bathroom";
     else if (area(o) <= 6 && rng.chance(0.2)) o.kind = "storage";
     else if (area(o) >= 9) o.kind = "suite";
+  }
+}
+
+/** What the other places are made of: rooms that must exist, then fillers. */
+type Need = [kind: RoomKind, level: "high" | "low" | "any", area: number, side: number];
+const NEEDS: Record<Exclude<PlaceId, "hotel">, Need[]> = {
+  liner: [["hold", "low", 8, 2], ["ballroom", "low", 9, 3], ["bridge", "high", 6, 2], ["mess", "high", 6, 2], ["galley", "high", 4, 2], ["berths", "low", 4, 2], ["laundry", "low", 4, 2]],
+  clinic: [["theatre", "low", 6, 2], ["morgue", "low", 6, 2], ["hydro", "low", 6, 2], ["shock", "low", 4, 2], ["pharmacy", "high", 4, 2], ["office", "high", 4, 2], ["boiler", "low", 4, 2], ["kitchen", "any", 4, 2]],
+  fair: [["mirrors", "low", 9, 3], ["train", "low", 9, 3], ["midway", "high", 9, 3], ["waxworks", "high", 6, 2], ["boiler", "low", 4, 2], ["dressing", "high", 4, 2], ["waxworks", "low", 6, 2]],
+};
+function nameElsewhere(place: Exclude<PlaceId, "hotel">, rooms: Room[], doors: Door[], rng: Rng) {
+  const area = (o: Room) => o.w * o.h, side = (o: Room) => Math.min(o.w, o.h);
+  for (const [kind, level, least, narrow] of NEEDS[place]) {
+    const found = rng.shuffle(rooms.filter((o) => o.kind === "bedroom" && (level === "any" || (level === "low") === (o.floor === LOW)) && area(o) >= least && side(o) >= narrow)).sort((a, b) => (kind === "mirrors" ? Math.abs(area(a) - 12) - Math.abs(area(b) - 12) : area(b) - area(a)))[0];
+    if (found) found.kind = kind;
+  }
+  for (const o of rooms) {
+    if (o.kind !== "bedroom") continue;
+    const single = doors.filter((d) => d.rooms.includes(o.id)).length === 1, low = o.floor === LOW, roll = rng.next();
+    if (place === "liner") o.kind = area(o) === 4 && roll < 0.16 ? "bathroom" : low ? (roll < 0.5 ? "berths" : roll < 0.8 || area(o) > 8 ? "hold" : "storage") : roll > 0.88 ? "storage" : "cabin";
+    else if (place === "clinic") o.kind = area(o) === 4 && roll < (single ? 0.35 : 0.2) ? "bathroom" : area(o) < 6 && roll < 0.55 ? "storage" : low && roll > 0.8 ? "hydro" : "ward";
+    else o.kind = area(o) >= 9 ? (roll < 0.5 ? "midway" : "waxworks") : roll < 0.3 ? "dressing" : roll < 0.75 ? "backstage" : "storage";
   }
 }
 
@@ -381,7 +438,17 @@ const SIZE: Partial<Record<PropKind, [number, number, boolean?]>> = {
   table: [1.1, 0.55], roundtable: [0.62, 0.62], chair: [0.26, 0.26], desk: [1.6, 0.42], piano: [0.8, 0.95], bathtub: [0.85, 0.42],
   sink: [0.35, 0.26], counter: [0.95, 0.34], stove: [0.55, 0.38], shelf: [0.75, 0.2, true], boiler: [0.85, 0.85, true], barrel: [0.32, 0.32],
   crate: [0.4, 0.4], trolley: [0.55, 0.36], plant: [0.26, 0.26], statue: [0.36, 0.36], column: [0.3, 0.3, true], clock: [0.3, 0.24, true],
+  bunk: [1, 0.44], locker: [0.64, 0.3, true], engine: [1.32, 0.78, true], chains: [0.6, 0.42], telegraph: [0.24, 0.2],
+  wardbed: [0.5, 1.04], drip: [0.2, 0.2], wheelchair: [0.36, 0.45], gurney: [0.4, 0.94], optable: [0.45, 1.02], cabinet: [0.5, 0.22, true], screen: [0.92, 0.12], morgue: [1.12, 0.5, true], tub: [0.5, 0.98], shockchair: [0.5, 0.42],
+  clownhead: [0.8, 0.62, true], booth: [1.06, 0.55, true], fortune: [0.46, 0.43, true], waxA: [0.26, 0.24], waxB: [0.36, 0.32], waxC: [0.36, 0.32], cart: [0.52, 0.85], deadtree: [0.22, 0.22], grave: [0.4, 0.14], streetlamp: [0.18, 0.18],
   suitcase: [0.36, 0.16], washer: [0.36, 0.36], billiard: [1.35, 0.78], lounger: [0.36, 0.95], bar: [1.5, 0.36], debris: [0.5, 0.4],
+};
+/** What hangs and stands along the corridors of each place. */
+const HALLS: Record<PlaceId, { lamp: PropKind; hung: PropKind[]; stray: PropKind[] }> = {
+  hotel: { lamp: "sconce", hung: ["painting"], stray: ["plant", "chair", "suitcase", "trolley", "radiator"] },
+  liner: { lamp: "cagelamp", hung: ["porthole", "porthole", "valve", "lifebuoy"], stray: ["suitcase", "barrel", "chains", "crate"] },
+  clinic: { lamp: "tubelight", hung: ["wallcross", "painting", "radiator"], stray: ["wheelchair", "gurney", "drip", "chair", "trolley"] },
+  fair: { lamp: "bulbs", hung: ["mirror", "painting", "bulbs"], stray: ["waxA", "waxC", "barrel", "crate", "waxB"] },
 };
 function furnish(h: Hotel, rng: Rng) {
   const put = (room: Room, kind: PropKind, x: number, z: number, yaw: number, y = 0, scale = 1, force = false) => {
@@ -426,7 +493,7 @@ function furnish(h: Hotel, rng: Rng) {
       const along = wall % 2 ? rng.range(z0 + wide, z1 - wide) : rng.range(x0 + wide, x1 - wide);
       const [x, z, yaw] = wall === 0 ? [along, z0 + d, 0] : wall === 2 ? [along, z1 - d, Math.PI] : wall === 1 ? [x0 + d, along, Math.PI / 2] : [x1 - d, along, -Math.PI / 2];
       if (h.doors.some((o) => Math.abs(o.x - x) < 0.8 + wide && Math.abs(o.z - z) < 0.8 + wide)) continue;
-      if (h.props.some((o) => o.room === room.id && ["painting", "mirror", "sconce", "shelf", "wardrobe", "clock", "exit"].includes(o.kind) && Math.hypot(o.x - x, o.z - z) < wide + 0.85)) continue;
+      if (h.props.some((o) => o.room === room.id && ["painting", "mirror", "sconce", "shelf", "wardrobe", "clock", "exit", "cagelamp", "bulbs", "porthole", "valve", "lifebuoy", "cabinet", "locker", "morgue", "booth"].includes(o.kind) && Math.hypot(o.x - x, o.z - z) < wide + 0.85)) continue;
       h.props.push({ kind, x, y: room.floor + y, z, yaw, scale: 1, room: room.id });
       return { x, z, yaw };
     }
@@ -441,6 +508,273 @@ function furnish(h: Hotel, rng: Rng) {
     if (!p) return;
     const q = front(p, 0, side);
     spot(room, q.x, height, q.z);
+  };
+
+  const long = (room: Room) => (room.w > room.h ? 0 : Math.PI / 2);
+  /** Halls people walk into first. */
+  const hallOf = (place: PlaceId, room: Room, x: number, z: number) => {
+    const south = -room.r * T, north = south - room.h * T;
+    if (place === "liner") {
+      // The hull was torn open here: what is left of the grand staircase hall.
+      put(room, "bar", x - 5.2, z - 0.6, Math.PI / 2, 0, 1, true);
+      put(room, "telegraph", x + 6.4, z + 2.6, -Math.PI / 2, 0, 1, true);
+      put(room, "sofa", x + 6.6, z - 1.2, -Math.PI / 2, 0, 1, true);
+      put(room, "roundtable", x + 5, z - 1.4, 0, 0, 1, true);
+      for (const s of [-1, 1]) put(room, "column", x + s * 3, z - 0.4, 0, 0, 1, true);
+      put(room, "chains", x - 6, z + 3, 0.4, 0, 1, true);
+      h.props.push({ kind: "chandelier", x, y: CEILING, z: z - 0.4, yaw: 0.4, scale: 1.2, room: room.id }, { kind: "rug", x, y: 0.012, z: z - 0.4, yaw: Math.PI / 2, scale: 1.4, room: room.id });
+      for (const s of [-1, 1]) h.props.push({ kind: "lifebuoy", x: x + s * (T * 2.5 - 0.11), y: 1.6, z: z + 1.6, yaw: (-s * Math.PI) / 2, scale: 1, room: room.id }, { kind: "cagelamp", x: x + s * (T * 2.5 - 0.11), y: 1.85, z: z - 2.8, yaw: (-s * Math.PI) / 2, scale: 1, room: room.id });
+      spot(room, x + 5, 0.76, z - 1.4);
+      spot(room, x - 5.2, 1.16, z);
+    } else if (place === "clinic") {
+      put(room, "desk", x - 3.6, z - 2.6, 0, 0, 1, true);
+      for (const [dx, yaw] of [[4.4, 0], [5.4, 0.12], [6.4, -0.1]]) put(room, "chair", x + dx, z - 3.9, yaw, 0, 1, true);
+      put(room, "wheelchair", x + 2.6, z + 1.9, 2.6, 0, 1, true);
+      put(room, "gurney", x - 6.5, z + 1.4, 0, 0, 1, true);
+      put(room, "drip", x - 5.6, z + 2.3, 0, 0, 1, true);
+      put(room, "cabinet", x + 7, z + 0.4, -Math.PI / 2, 0, 1, true);
+      for (const s of [-1, 1]) h.props.push({ kind: "tubelight", x: x + s * 3.4, y: CEILING, z, yaw: 0, scale: 1, room: room.id });
+      h.props.push({ kind: "wallcross", x: x + 1.2, y: 2.3, z: north + WALL / 2 + 0.01, yaw: 0, scale: 1.4, room: room.id });
+      spot(room, x - 3.2, 1.1, z - 2.6);
+      spot(room, x + 5.4, 0.48, z - 3.9);
+    } else {
+      // The merry-go-round still has its horses. A round deck, as boxes.
+      const cz = z - 0.6;
+      for (const [w, d] of [[3.75, 1.5], [2.95, 2.75], [1.5, 3.75]]) h.blocks.push({ x0: x - w, x1: x + w, z0: cz - d, z1: cz + d, tall: false });
+      h.blocks.push({ x0: x - 0.95, x1: x + 0.95, z0: cz - 0.95, z1: cz + 0.95, tall: true });
+      h.props.push({ kind: "platform", x, y: 0, z: cz, yaw: 0, scale: 1, room: room.id }, { kind: "canopy", x, y: 0, z: cz, yaw: 0, scale: 1, room: room.id });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2, r = i % 2 ? 2.2 : 3.1;
+        h.props.push({ kind: "pony", x: x + Math.sin(a) * r, y: 0.24 + (i % 3) * 0.12, z: cz + Math.cos(a) * r, yaw: a + Math.PI / 2, scale: 0.9, room: room.id });
+      }
+      put(room, "booth", x - 8.6, z + 3.2, Math.PI / 2, 0, 1, true);
+      put(room, "fortune", x + 9.4, z - 4.6, -Math.PI / 4, 0, 1, true);
+      put(room, "clownhead", x + 9, z + 4.6, -2.3, 0, 1, true);
+      put(room, "waxA", x - 9.4, z - 5.4, 0.7, 0, 1, true);
+      h.props.push({ kind: "balloons", x: x - 7.6, y: 0, z: z + 5.6, yaw: 0, scale: 1, room: room.id });
+      for (const s of [-1, 1]) for (const dz of [-3, 2]) h.props.push({ kind: "bulbs", x: x + s * (T * 3.5 - 0.11), y: 1.9, z: z + dz, yaw: (-s * Math.PI) / 2, scale: 1.3, room: room.id });
+      spot(room, x - 8.45, 0.98, z + 3.6);
+      spot(room, x + 8.4, 0, z + 1);
+    }
+  };
+  /** Rain, dead grass, and those who were never collected. */
+  const courtyard = (room: Room, x: number, z: number) => {
+    const w = room.w * T, d = room.h * T;
+    put(room, "deadtree", x + 0.4, z, 0.6, 0, 1, true);
+    put(room, "statue", x - w * 0.24, z + d * 0.16, 0.8);
+    for (let i = 0; i < 9; i++) if (put(room, "grave", x + (i % 3 - 1) * 1.5 + w * 0.22, z - d * 0.3 + Math.floor(i / 3) * 1.7, (i * 7 % 3 - 1) * 0.12) && rng.chance(0.3)) spot(room, x + (i % 3 - 1) * 1.5 + w * 0.22, 0, z - d * 0.3 + Math.floor(i / 3) * 1.7 + 0.5);
+    put(room, "streetlamp", x - w * 0.36, z - d * 0.3, 0.6);
+    put(room, "wheelchair", x - w * 0.3, z - d * 0.05, 1.3);
+    against(room, "lounger");
+    for (let i = 0; i < 16; i++) h.props.push({ kind: "weed", x: x + rng.range(-0.47, 0.47) * w, y: room.floor, z: z + rng.range(-0.47, 0.47) * d, yaw: rng.range(0, 6), scale: rng.range(0.5, 1.1), room: room.id });
+    spot(room, x + 1.2, 0, z + 0.8);
+  };
+  /** Rows of the same thing, with an aisle in the middle. */
+  const rows = (room: Room, kind: PropKind, pitch: number, each: (x: number, z: number, yaw: number, i: number) => void) => {
+    const { x, z } = roomCenter(room), along = room.w >= room.h, length = (along ? room.w : room.h) * T, breadth = (along ? room.h : room.w) * T, deep = SIZE[kind]![1];
+    const n = Math.floor((length - 0.8) / pitch);
+    let i = 0;
+    for (const side of breadth > 5 ? [-1, 1] : [rng.chance(0.5) ? 1 : -1]) for (let k = 0; k < n; k++) {
+      const a = (k - (n - 1) / 2) * pitch, b = side * (breadth / 2 - deep - WALL / 2 - 0.05);
+      const px = along ? x + a : x + b, pz = along ? z + b : z + a, yaw = along ? (side > 0 ? Math.PI : 0) : side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      if (rng.chance(0.14) || !put(room, kind, px, pz, yaw)) continue;
+      each(px, pz, yaw, i++);
+    }
+  };
+  const elsewhere = (room: Room, x: number, z: number, area: number) => {
+    const w = room.w * T, d = room.h * T;
+    switch (room.kind) {
+      case "cabin": {
+        const bed = against(room, "bunk", 24);
+        on(room, bed, 0.52, 0.2);
+        if (area > 5) on(room, against(room, "bunk"), 0.52, -0.3);
+        against(room, "locker");
+        on(room, against(room, "nightstand"), 0.6);
+        if (rng.chance(0.5)) against(room, "suitcase");
+        if (rng.chance(0.4)) hang(room, "lifebuoy", 1.6, 0.4);
+        return true;
+      }
+      case "berths":
+        rows(room, "bunk", 2.25, (px, pz, _, i) => i % 2 || spot(room, px, 0.52, pz));
+        against(room, "locker");
+        against(room, "locker");
+        spot(room, x, 0, z);
+        return true;
+      case "mess":
+        for (const s of w > 7 || d > 7 ? [-1, 1] : [0]) {
+          const px = room.w > room.h ? x + s * w * 0.24 : x, pz = room.w > room.h ? z : z + s * d * 0.24;
+          if (!put(room, "table", px, pz, Math.PI / 2 - long(room))) continue;
+          spot(room, px, 0.8, pz);
+          for (const k of [-1, 1]) put(room, "chair", px + k * (room.w > room.h ? 0.9 : 0.5), pz + k * (room.w > room.h ? 0.4 : 0.9), room.w > room.h ? (-k * Math.PI) / 2 : k > 0 ? Math.PI : 0);
+        }
+        on(room, against(room, "bar", 16), 1.16, 0.4);
+        against(room, "crate");
+        return true;
+      case "galley":
+        on(room, against(room, "stove", 16), 0.95);
+        for (let i = 0; i < 3; i++) on(room, against(room, "counter"), 0.94, rng.range(-0.5, 0.5));
+        against(room, "barrel");
+        return true;
+      case "bridge":
+        // The wheel faces a wall of portholes that show nothing.
+        if (put(room, "telegraph", x - 0.9, z - d * 0.2, 0)) spot(room, x - 0.2, 0, z - d * 0.12);
+        on(room, against(room, "desk", 16), 1.1, 0.6);
+        on(room, against(room, "nightstand"), 0.6);
+        against(room, "shelf");
+        for (let i = 0; i < 3; i++) hang(room, "porthole", 1.6, 0.45);
+        return true;
+      case "hold":
+        for (let i = 0; i < 2 + area / 2; i++) {
+          const p = against(room, rng.pick(["crate", "crate", "barrel"] as const));
+          if (p) {
+            if (i % 2) on(room, p, 0.83);
+            else if (rng.chance(0.4)) h.props.push({ kind: "crate", ...p, yaw: p.yaw + rng.range(-0.3, 0.3), y: room.floor + 0.8, scale: 0.9, room: room.id });
+          }
+        }
+        put(room, "chains", x + rng.range(-1, 1), z + rng.range(-1, 1), 0);
+        spot(room, x + w * 0.2, 0, z + d * 0.2);
+        return true;
+      case "engine":
+        for (const s of w > 11 ? [-1, 0, 1] : [-1, 1]) put(room, "engine", x + s * 4.1, z + 0.4, 0);
+        for (let i = 0; i < 4; i++) hang(room, "valve", 1.35, 0.7);
+        for (let i = 0; i < 3; i++) hang(room, "pipes", 2.3, 0.9);
+        on(room, against(room, "crate"), 0.82);
+        on(room, against(room, "barrel"), 0.86);
+        against(room, "locker");
+        spot(room, x + 2, 0, z - d * 0.32);
+        spot(room, x - 2, 0, z - d * 0.34);
+        return true;
+      case "ward":
+        rows(room, "wardbed", 1.9, (px, pz, yaw, i) => {
+          const q = front({ x: px, z: pz, yaw }, -0.7, 0.8);
+          if (i % 2 ? put(room, "drip", q.x, q.z, yaw) : put(room, "nightstand", q.x, q.z, yaw) && rng.chance(0.6)) {
+            if (!(i % 2)) spot(room, q.x, 0.6, q.z);
+          }
+          if (i % 3 === 1) spot(room, px, 0.6, pz);
+        });
+        if (area >= 6) put(room, "screen", x, z, long(room) + 0.1 > 1 ? 0 : Math.PI / 2);
+        if (rng.chance(0.5)) against(room, "wheelchair");
+        hang(room, "wallcross", 2.2, 0.3);
+        return true;
+      case "theatre":
+        if (put(room, "optable", x, z, 0, 0, 1, true)) spot(room, x, 0.84, z + 0.5);
+        h.props.push({ kind: "oplamp", x, y: room.floor + CEILING, z, yaw: 0, scale: 1.1, room: room.id });
+        on(room, against(room, "cabinet"), 1.52);
+        on(room, against(room, "trolley"), 0.78);
+        against(room, "drip");
+        if (area > 5) against(room, "gurney");
+        on(room, against(room, "sink"), 0.92);
+        return true;
+      case "morgue":
+        on(room, against(room, "morgue", 30), 0, 1.4);
+        if (area > 5) against(room, "morgue", 20);
+        put(room, "gurney", x + rng.range(-0.8, 0.8), z + rng.range(-0.8, 0.8), rng.pick([0, Math.PI / 2]));
+        on(room, against(room, "gurney"), 0, 0.6);
+        on(room, against(room, "sink"), 0.92);
+        spot(room, x + 1.2, 0, z + 1.2);
+        return true;
+      case "hydro":
+        rows(room, "tub", 1.75, (px, pz, _, i) => i % 2 || spot(room, px, 0.84, pz));
+        hang(room, "pipes", 2.3, 0.9);
+        on(room, against(room, "chair"), 0.48);
+        return true;
+      case "shock":
+        put(room, "shockchair", x, z - 0.2, rng.pick([0, Math.PI / 2, Math.PI]));
+        on(room, against(room, "cabinet"), 1.16);
+        on(room, against(room, "nightstand"), 0.6);
+        against(room, "screen");
+        return true;
+      case "pharmacy":
+        for (let i = 0; i < 3; i++) on(room, against(room, "cabinet"), [1.52, 1.16, 0.8][i]);
+        on(room, against(room, "counter"), 0.94);
+        against(room, "drip");
+        return true;
+      case "office":
+        on(room, against(room, "desk", 16), 1.1, 0.7);
+        on(room, against(room, "armchair"), 0.5);
+        against(room, "cabinet");
+        against(room, "shelf");
+        h.props.push({ kind: "rug", x, y: 0.012, z, yaw: 0, scale: 0.9, room: room.id });
+        spot(room, x, 0, z + 1);
+        return true;
+      case "midway":
+        for (let i = 0; i < area / 4; i++) on(room, against(room, "booth", 10), 0.98, rng.range(-0.6, 0.6));
+        if (area > 9 && put(room, "clownhead", x, z, rng.range(0, 6))) spot(room, x + 1.3, 0, z + 0.4);
+        on(room, against(room, "fortune"), 0, 0.8);
+        h.props.push({ kind: "balloons", x: x + w * 0.3, y: room.floor, z: z - d * 0.3, yaw: 1, scale: 1, room: room.id });
+        spot(room, x - w * 0.2, 0, z + d * 0.2);
+        return true;
+      case "waxworks":
+        // They stand around, and all of them look at the door.
+        for (let i = 0; i < 2 + area / 1.7; i++) {
+          const px = x + rng.range(-0.5, 0.5) * (w - 1.4), pz = z + rng.range(-0.5, 0.5) * (d - 1.4), door = h.doors.find((o) => o.rooms.includes(room.id))!;
+          put(room, rng.pick(["waxA", "waxB", "waxC"] as const), px, pz, Math.atan2(door.x - px, door.z - pz));
+        }
+        on(room, against(room, "sofa"), 0.48, 0.3);
+        on(room, against(room, "roundtable", 14, 0, 0.4), 0.76);
+        spot(room, x, 0, z);
+        spot(room, x + w * 0.25, 0, z - d * 0.2);
+        return true;
+      case "train":
+        put(room, "cart", x - w * 0.18, z, Math.PI / 2);
+        put(room, "cart", x + w * 0.2, z + 0.1, Math.PI / 2);
+        on(room, against(room, "clownhead", 16), 0, 1.2);
+        for (let i = 0; i < 3; i++) against(room, rng.pick(["waxA", "waxB", "waxC"] as const), 10, 0, 0.1);
+        spot(room, x + w * 0.2, 0.52, z + 0.1);
+        spot(room, x - w * 0.3, 0, z - d * 0.3);
+        return true;
+      case "dressing":
+        hang(room, "mirror", 1.5, 0.4);
+        hang(room, "mirror", 1.5, 0.4);
+        on(room, against(room, "nightstand"), 0.6);
+        on(room, against(room, "desk"), 1.1, -0.6);
+        against(room, "wardrobe");
+        against(room, rng.pick(["waxB", "waxC"] as const), 12, 0, 0.1);
+        spot(room, x, 0, z);
+        return true;
+      case "backstage":
+        for (let i = 0; i < 2; i++) on(room, against(room, "crate"), 0.82);
+        against(room, "cart", 12);
+        against(room, "clownhead");
+        against(room, "barrel");
+        spot(room, x + 0.4, 0, z);
+        return true;
+      case "mirrors":
+        maze(room);
+        return true;
+      default: return false;
+    }
+  };
+  /** Glass walls on a 1.5 m grid: a perfect maze, then a few shortcuts. */
+  const maze = (room: Room) => {
+    const g = T / 2, gw = room.w * 2, gh = room.h * 2, x0 = room.c * T, z1 = -room.r * T, open = new Set<string>(), seen = new Set<number>([0]), stack = [0];
+    const key = (a: number, b: number) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+    const near = (k: number) => {
+      const c = k % gw, r = Math.floor(k / gw);
+      return [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < gw && b < gh).map(([a, b]) => b * gw + a);
+    };
+    while (stack.length) {
+      const k = stack.at(-1)!, free = near(k).filter((n) => !seen.has(n));
+      if (!free.length) stack.pop();
+      else {
+        const n = rng.pick(free);
+        seen.add(n);
+        open.add(key(k, n));
+        stack.push(n);
+      }
+    }
+    // A door opens between two cells: nothing may stand right behind it.
+    for (const d of h.doors.filter((o) => o.rooms.includes(room.id))) {
+      const c = (d.x - x0) / g, r = (z1 - d.z) / g, pair = d.alongX ? [Math.round(c) - 1, Math.round(c)].map((k) => (r < 0.5 ? 0 : gh - 1) * gw + k) : [Math.round(r) - 1, Math.round(r)].map((k) => k * gw + (c < 0.5 ? 0 : gw - 1));
+      open.add(key(pair[0], pair[1]));
+    }
+    for (let k = 0; k < gw * gh; k++) for (const n of near(k)) {
+      if (n < k || open.has(key(k, n)) || rng.chance(0.24)) continue;
+      const c = k % gw, r = Math.floor(k / gw), side = n === k + 1, px = x0 + (c + (side ? 1 : 0.5)) * g, pz = z1 - (r + (side ? 0.5 : 1)) * g;
+      h.blocks.push(side ? { x0: px - 0.06, x1: px + 0.06, z0: pz - g / 2, z1: pz + g / 2, tall: true } : { x0: px - g / 2, x1: px + g / 2, z0: pz - 0.06, z1: pz + 0.06, tall: true });
+      h.props.push({ kind: "mirrorpane", x: px, y: room.floor, z: pz, yaw: side ? Math.PI / 2 : 0, scale: 1, room: room.id });
+    }
+    for (let i = 0; i < 2 + room.w * room.h * 0.3; i++) spot(room, x0 + (rng.int(0, gw - 1) + 0.5) * g, 0, z1 - (rng.int(0, gh - 1) + 0.5) * g);
   };
 
   for (const room of h.rooms) {
@@ -458,12 +792,17 @@ function furnish(h: Hotel, rng: Rng) {
         if (!solid.length) continue;
         const [dc, dr, yaw] = rng.pick(solid), wx = cx + dc * (T / 2 - 0.11), wz = cz - dr * (T / 2 - 0.11);
         const roll = rng.next();
-        if (roll < 0.3) h.props.push({ kind: "sconce", x: wx, y: tile.floor + 1.85, z: wz, yaw, scale: 1, room: room.id });
-        else if (roll < 0.48) h.props.push({ kind: "painting", x: wx, y: tile.floor + 1.65, z: wz, yaw, scale: 1, room: room.id });
-        else if (roll < 0.6) put(tile, rng.pick(["plant", "chair", "suitcase", "trolley", "radiator"] as const), cx + dc * (T / 2 - 0.5), cz - dr * (T / 2 - 0.5), yaw);
+        const { lamp, hung, stray } = HALLS[h.place];
+        if (roll < 0.3) h.props.push(lamp === "tubelight" ? { kind: lamp, x: cx, y: tile.floor + CEILING, z: cz, yaw: h.tiles[r * h.cols + c + 1] === room.id && c + 1 < h.cols ? Math.PI / 2 : 0, scale: 1, room: room.id } : { kind: lamp, x: wx, y: tile.floor + 1.85, z: wz, yaw, scale: 1, room: room.id });
+        else if (roll < 0.48) h.props.push({ kind: hung.length > 1 ? rng.pick(hung) : hung[0], x: wx, y: tile.floor + 1.65, z: wz, yaw, scale: 1, room: room.id });
+        else if (roll < 0.6) put(tile, rng.pick(stray), cx + dc * (T / 2 - 0.5), cz - dr * (T / 2 - 0.5), yaw);
         else if (roll < 0.72) h.props.push({ kind: rng.pick(["coral", "weed", "shells"] as const), x: wx - dc * 0.25, y: tile.floor, z: wz + dr * 0.25, yaw, scale: rng.range(0.7, 1.2), room: room.id });
         if (rng.chance(0.05)) spot(tile, cx + dc * 0.9, 0, cz - dr * 0.9);
       }
+      continue;
+    }
+    if (room.kind === "lobby" && h.place !== "hotel") {
+      hallOf(h.place, room, x, z);
       continue;
     }
     if (room.kind === "lobby") {
@@ -486,11 +825,21 @@ function furnish(h: Hotel, rng: Rng) {
       spot(room, x - 4.6, 1.08, z - 1.3);
       continue;
     }
+    if (room.kind === "court") {
+      courtyard(room, x, z);
+      continue;
+    }
     // A few rooms keep a working lamp; every room keeps traces of the sea.
-    if (rng.chance(0.55)) hang(room, "sconce", 1.85, 0.3);
-    for (let i = 0; i < area / 7; i++) hang(room, rng.chance(0.25) ? "mirror" : "painting", 1.62, 0.5);
+    const { lamp, hung } = HALLS[h.place];
+    if (rng.chance(0.55)) {
+      if (lamp === "tubelight" && room.kind !== "theatre") h.props.push({ kind: lamp, x: x + rng.range(-0.5, 0.5), y: room.floor + CEILING, z, yaw: room.w > room.h ? Math.PI / 2 : 0, scale: 1, room: room.id });
+      else hang(room, lamp, 1.85, 0.3);
+    }
+    if (room.kind !== "mirrors" && room.kind !== "train") for (let i = 0; i < area / 7; i++) hang(room, rng.chance(0.25) ? "mirror" : hung.length > 1 ? rng.pick(hung) : hung[0], 1.62, 0.5);
     const kind = room.kind;
-    if (kind === "bedroom" || kind === "suite") {
+    if (elsewhere(room, x, z, area)) {
+      // Furnished by its own hand.
+    } else if (kind === "bedroom" || kind === "suite") {
       const bed = against(room, "bed", 24);
       if (bed) for (const s of [-1, 1]) {
         const q = front(bed, -0.78, s * 1.2);
@@ -577,9 +926,11 @@ function furnish(h: Hotel, rng: Rng) {
   }
 
   // The breaker sits in the boiler room, or the deepest room there is.
-  const deep = h.rooms.find((o) => o.kind === "boiler" && !o.locked) ?? h.rooms.filter((o) => !o.locked && !["corridor", "lobby"].includes(o.kind)).sort((a, b) => a.floor - b.floor || b.r - a.r)[0];
+  const deep = h.rooms.find((o) => ["boiler", "engine"].includes(o.kind) && !o.locked) ?? h.rooms.filter((o) => !o.locked && !["corridor", "lobby"].includes(o.kind)).sort((a, b) => a.floor - b.floor || b.r - a.r)[0];
   const place = hang(deep, "breaker", 1.4, 0.45, 60);
   if (place) h.breaker = { ...front(place, 0.35), y: deep.floor + 1.4, room: deep.id };
+  const den = h.rooms.find((o) => ["backstage", "storage", "laundry"].includes(o.kind) && !o.locked) ?? deep, heart = roomCenter(den);
+  h.nest = { x: heart.x, y: den.floor, z: heart.z, room: den.id };
 
   // Exit signs point the shortest way back at every corridor crossing.
   const toward = exitField(h);

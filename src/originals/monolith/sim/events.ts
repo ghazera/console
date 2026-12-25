@@ -5,6 +5,7 @@ import { clamp, cos, hypot, min, PI, sin } from "../world/noise";
 import { make, spill } from "./bag";
 import { homeFor, spawn } from "./beasts";
 import { hurtHero } from "./harm";
+import { vowed } from "./story";
 import { emit, isNight, type EventKind, type World } from "./state";
 
 const LONG: Record<EventKind, number> = { migration: 60, raid: 150, titan: 150, outage: 240, debris: 14, tremor: 9, signal: 300 };
@@ -33,6 +34,7 @@ export function start(w: World, kind: EventKind) {
     case "raid": {
       const base = camp(w);
       if (!base) return;
+      w.story.raids++;
       t.x = base.x;
       t.z = base.z;
       t.data = 1;
@@ -81,8 +83,8 @@ export function tickEvents(w: World, dt: number) {
     if (w.stag.engaged) return;
     w.quiet -= dt;
     if (w.quiet > 0) return;
-    w.quiet = w.dice.between(200, 420);
-    const night = isNight(w), odds: [EventKind, number][] = [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? 2.2 : 0]];
+    w.quiet = w.dice.between(200, 420) * (vowed(w, "garden", "no") ? 0.55 : 1);
+    const night = isNight(w), odds: [EventKind, number][] = [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 && !vowed(w, "garden", "hand") ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? (vowed(w, "garden", "out") ? 5.5 : 2.2) : 0]];
     let r = w.dice.roll() * odds.reduce((n, [, k]) => n + k, 0);
     for (const [k, n] of odds) if ((r -= n) <= 0 && n) return start(w, k);
     return;
@@ -128,7 +130,10 @@ export function tickEvents(w: World, dt: number) {
       }
       break;
     case "outage":
-      if (at(0.1)) emit(w, "outage", { x: 0, z: 0 });
+      if (at(0.1)) {
+        w.story.outages++;
+        emit(w, "outage", { x: 0, z: 0 });
+      }
       if (at(t.long - 6)) emit(w, "sunback", { x: 0, z: 0 });
       break;
   }

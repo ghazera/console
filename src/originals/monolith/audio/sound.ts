@@ -11,7 +11,7 @@ const { cos, sin, max } = Math;
 /** Metres at which a sound is half as loud. The rest is 7. */
 const REACH: Partial<Record<Cue, number>> = {
   step: 3, swim: 4, land: 4, wing: 5, growl: 9, cry: 12, warn: 12, die: 11, howl: 60, alarm: 26, crash: 22, collapse: 16, thunder: 90, siren: 160, tornado: 120, debris: 80, titan: 40, event: 60, place: 9, chop: 11, mine: 12, crack: 14, door: 7, gate: 90, vault: 30, ping: 40,
-  stagwake: 60, stagstep: 16, stagroar: 60, stagcharge: 30, stagram: 40, stagswipe: 16, stagstomp: 28, stagbolt: 24, stagroot: 20, stagphase: 60, stagdead: 80, stagbeat: 12, column: 40, power: 60, lift: 14,
+  echo: 14, stagwake: 60, stagstep: 16, stagroar: 60, stagcharge: 30, stagram: 40, stagswipe: 16, stagstomp: 28, stagbolt: 24, stagroot: 20, stagphase: 60, stagdead: 80, stagbeat: 12, column: 40, power: 60, lift: 14,
 };
 /** The least time between two of the same, so that a crowd does not become a wall. */
 const GAP: Partial<Record<Cue, number>> = { wing: 0.3, growl: 0.12, collapse: 0.05, stagbeat: 0.1, step: 0.04, crash: 0.07 };

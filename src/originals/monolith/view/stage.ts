@@ -16,6 +16,7 @@ import { scape } from "./scape";
 import type { Shelf } from "./shelf";
 import { Sites } from "./sites";
 import { MIRROR, Suns } from "./suns";
+import { Tales } from "./tales";
 import { Traces } from "./traces";
 import { Water } from "./water";
 import { Weather } from "./weather";
@@ -91,6 +92,7 @@ export class Stage {
   sway = 1;
   private ground: Ground;
   private sites: Sites;
+  private tales: Tales;
   private waters: [Water, Water];
   private picture = new Picture();
   private hemi = new THREE.HemisphereLight();
@@ -120,12 +122,13 @@ export class Stage {
     this.plants = new Plants(shelf, world, this.ground);
     this.grass = new Grass(world, this.ground);
     this.sites = new Sites(world, shelf, this.lamps);
+    this.tales = new Tales(world, shelf, this.lamps, this.sites);
     this.halls = [new Hall(0, world, shelf, quality.detail), new Hall(1, world, shelf, quality.detail)];
     this.waters = [new Water(this.ground.reliefs[0], 0), new Water(this.ground.reliefs[1], 1)];
     this.works = new Works(world, shelf, this.lamps);
     this.actors = new Actors(world, shelf, this.lamps, this.traces);
     this.effects = new Effects(world, this.lamps, { reliefs: this.ground.reliefs, works: this.works, actors: this.actors, falls: [...this.halls[0].falls, ...this.halls[1].falls] });
-    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.halls[0].group, this.halls[1].group, this.waters[0].mesh, this.waters[1].mesh, this.works.group, this.actors.group, this.effects.group);
+    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.tales.group, this.halls[0].group, this.halls[1].group, this.waters[0].mesh, this.waters[1].mesh, this.works.group, this.actors.group, this.effects.group);
     for (let i = 0; i < 2; i++) this.views.push({ hero: i, camera: new THREE.PerspectiveCamera(60, 1, 0.12, 1400), canvas: new Canvas(), suns: new Suns(scene, quality.shadows), mood: mood(), pivot: new THREE.Vector3(), back: 3.6, side: 0.5, lift: 0, shake: 0, fresh: true, under: false });
     this.adopt(quality);
   }
@@ -220,6 +223,7 @@ export class Stage {
       this.works.changed.length = 0;
     }
     this.actors.update(dt);
+    this.tales.update(dt, (x, z, y) => max(w.space.floorAt(x, z, y + 0.55).y, w.land.soil(x, z)));
     this.effects.update(dt);
     const feet = scape.uFeet.value;
     feet.forEach((f) => f.set(0, -999, 0, 1));
@@ -302,6 +306,7 @@ export class Stage {
     this.plants.show(i, eye);
     this.grass.show(eye);
     this.sites.show(eye);
+    this.tales.show(eye, q);
     this.works.show(eye);
     this.works.ghost(h.id);
     this.actors.show(eye, h.id);
@@ -393,7 +398,7 @@ export class Stage {
     return out.set(out.x * 0.5 + 0.5, 0.5 - out.y * 0.5, ahead);
   }
   dispose() {
-    [this.ground, this.plants, this.grass, this.sites, ...this.halls, ...this.waters, this.works, this.actors, this.effects, this.picture].forEach((o) => o.dispose());
+    [this.ground, this.plants, this.grass, this.sites, this.tales, ...this.halls, ...this.waters, this.works, this.actors, this.effects, this.picture].forEach((o) => o.dispose());
     this.views.forEach((v) => {
       v.canvas.dispose();
       v.suns.dispose();

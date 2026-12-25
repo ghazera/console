@@ -14,6 +14,7 @@ import { NODES } from "../data/nodes";
 import { core } from "./stag";
 import { eat, most, survive } from "./survival";
 import { operate, targetFixture, HOLDS } from "./works";
+import { takeGift } from "./story";
 import { BAG, emit, flair, held, newBody, train, zeroSkills, type Act, type ActKind, type Hero, type Intent, type Look, type Target, type World } from "./state";
 
 const G = 18;
@@ -24,7 +25,7 @@ export function newHero(id: number, look: Look, at: { x: number; y: number; z: n
   const h: Hero = {
     ...newBody(at.x, at.y, at.z, 0.34, 1.75), id, look, here: true, yaw: at.yaw, eyeYaw: at.yaw, eyePitch: -0.08, state: "up", since: 0, act: null, crouch: false, running: false, guarding: false, guardFor: 0, aiming: false, charge: 0, combo: 0, comboFor: 0, queued: false,
     coyote: 0, airFrom: at.y, safe: 1, health: 50, stamina: 75, tired: 0, meals: [], thirst: 0.85, rest: 1, heat: 0, wet: 0, air: 1, poison: 0, bleed: 0, infect: 0, sprain: 0, stun: 0, cosy: 0, comfort: 0, cover: 0, roof: false, warmth: 0, noise: 0,
-    bag: empty(BAG), gear: { body: null, head: null, back: null }, held: 0, target: null, holding: 0, lock: -1, build: { piece: "floor", turn: 0, ghost: null }, busy: false, at: -1, home: null, zip: null, revive: 0,
+    bag: empty(BAG), gear: { body: null, head: null, back: null }, held: 0, target: null, holding: 0, lock: -1, build: { piece: "floor", turn: 0, ghost: null }, busy: false, at: -1, reading: null, lexicon: {}, home: null, zip: null, revive: 0,
     skills: zeroSkills(), stats: { felled: 0, mined: 0, kills: 0, built: 0, deaths: 0, saves: 0, metres: 0 }, stride: 0,
   };
   return h;
@@ -483,9 +484,15 @@ export function choosePiece(h: Hero, id: Hero["build"]["piece"]) {
 }
 
 // --- Reaching for things -------------------------------------------------------------
-export const holdTime = (w: World, t: Target): number => (t.kind === "ally" ? 3 : t.kind === "grave" ? 0.4 : t.kind === "fixture" ? (HOLDS[w.land.kit.fixtures[t.id].kind] ?? 0) : 0);
+export const holdTime = (w: World, t: Target): number => (t.kind === "ally" ? 3 : t.kind === "grave" || t.kind === "gift" ? 0.4 : t.kind === "fixture" ? (HOLDS[w.land.kit.fixtures[t.id].kind] ?? 0) : 0);
 function seek(w: World, h: Hero): Target | null {
-  if (h.state !== "up" || h.busy) return null;
+  if (h.busy) return null;
+  if (h.state === "swim") {
+    // Under water, only what lies at the bottom can be picked up.
+    const f = w.land.kit.fixtures.find((o) => o.kind === "relic" && targetFixture(w, o) && hypot(o.x - h.x, o.y - h.y - 0.6, o.z - h.z) < 2.6);
+    return f ? { kind: "fixture", id: f.id } : null;
+  }
+  if (h.state !== "up") return null;
   let found: Target | null = null, score = 2.1;
   const ex = sin(h.eyeYaw), ez = cos(h.eyeYaw), rate = (x: number, y: number, z: number, reach: number, weight = 1) => {
     const dx = x - h.x, dz = z - h.z, d = hypot(dx, dz);
@@ -502,6 +509,7 @@ function seek(w: World, h: Hero): Target | null {
     const { role } = piece(p.piece);
     if (role && role !== "ladder" && role !== "beacon") offer({ kind: "piece", id: p.id }, rate(p.x, p.y + 0.6, p.z, role === "bed" ? 2.4 : 2.2, 1.02));
   }
+  if (w.story.gift) offer({ kind: "gift" }, rate(w.story.gift.x, w.story.gift.y + 0.5, w.story.gift.z, 2.8, 0.7));
   for (const g of w.graves) offer({ kind: "grave", id: g.id }, rate(g.x, g.y + 0.5, g.z, 2.4, 0.5));
   for (const f of w.land.kit.fixtures) if (abs(f.x - h.x) < 5 && abs(f.z - h.z) < 5 && targetFixture(w, f)) offer({ kind: "fixture", id: f.id }, rate(f.x, f.kind === "lift" ? h.y + 0.7 : f.y + 0.8, f.z, f.kind === "lift" ? 2.3 : 3, 0.8));
   if (!found) {
@@ -513,7 +521,7 @@ function seek(w: World, h: Hero): Target | null {
 }
 /** Does the target of `use` still exist? */
 const valid = (w: World, h: Hero, t: Target) =>
-  t.kind === "piece" ? w.pieces.has(t.id) : t.kind === "ally" ? w.heroes[t.id]?.state === "down" : t.kind === "grave" ? w.graves.some((g) => g.id === t.id) : t.kind === "growth" ? w.marks.get(t.growth.id)?.health !== 0 : h.state === "up";
+  t.kind === "piece" ? w.pieces.has(t.id) : t.kind === "ally" ? w.heroes[t.id]?.state === "down" : t.kind === "grave" ? w.graves.some((g) => g.id === t.id) : t.kind === "growth" ? w.marks.get(t.growth.id)?.health !== 0 : t.kind === "gift" ? !!w.story.gift : t.kind === "fixture" ? h.state === "up" || h.state === "swim" : h.state === "up";
 function reach(w: World, h: Hero, i: Intent, dt: number) {
   const t = h.target;
   if (!i.use) {
@@ -550,7 +558,8 @@ function reach(w: World, h: Hero, i: Intent, dt: number) {
     gather(w, h, t.growth);
     act(h, "gather", 0.3, 9, { done: true });
     h.yaw = atan2(t.growth.x - h.x, t.growth.z - h.z);
-  } else if (t.kind === "fixture") operate(w, h, w.land.kit.fixtures[t.id]);
+  } else if (t.kind === "gift") takeGift(w, h);
+  else if (t.kind === "fixture") operate(w, h, w.land.kit.fixtures[t.id]);
   else if (t.kind === "grave") {
     const g = w.graves.find((o) => o.id === t.id)!;
     g.store.forEach((s, k) => {

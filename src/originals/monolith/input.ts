@@ -237,10 +237,14 @@ export function glyph(seat: Seat, part: Part, binds: Binds, icons: Icons = "auto
     if (part === "look") return seat.hand === "mouse" ? mouse : cap("← →");
     if (part === "belt") return seat.hand === "mouse" ? cap("1–8") : cap("1 2");
     if (part === "zoom") return `${keyGlyph(PANEL_KEYS[seat.hand].less!)}${keyGlyph(PANEL_KEYS[seat.hand].more!)}`;
+    if (part === "left" || part === "right") return cap("← →");
+    if (part === "up" || part === "down") return cap("↑ ↓");
     if (panel || !(part in ACTIONS)) return keyGlyph(PANEL_KEYS[seat.hand][part as Press] ?? (seat.hand === "mouse" ? binds.keys[part as Action] : ARROWS[part as Action]?.[0]) ?? "Enter");
     return keyGlyph(seat.hand === "mouse" ? binds.keys[part as Action] : ARROWS[part as Action][0]);
   }
   const family = familyOf(seat, icons), b = menuButtons(seat);
+  if (part === "left" || part === "right") return cross(SIDES);
+  if (part === "up" || part === "down") return cross("m16 4.500-3.600 5h7.200zM16 27.500l-3.600-5h7.200z");
   if (part === "move" || part === "look") return stick(part === "move" ? "L" : "R");
   if (part === "belt") return cross(SIDES);
   if (part === "zoom") return button(6, family) + button(7, family);

@@ -32,6 +32,8 @@ export class Sites {
   private own: THREE.BufferGeometry[] = [];
   private cable: THREE.Mesh | null = null;
   private leaves: THREE.Object3D[] = [];
+  /** Terminals with something they have not said yet. */
+  news = new Set<string>();
   private world: World;
   constructor(world: World, shelf: Shelf, lamps: Lamps) {
     this.world = world;
@@ -78,7 +80,7 @@ export class Sites {
     for (const f of kit.fixtures) this.machine(f, shelf, lamps);
   }
   private machine(f: Fixture, shelf: Shelf, lamps: Lamps) {
-    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { terminal: "terminal", crate: "crate", lever: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar" }[f.kind];
+    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { terminal: "terminal", crate: "crate", lever: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar", plate: "", relic: "", asker: "asker" }[f.kind];
     root.position.set(f.x, f.y, f.z);
     root.rotation.y = f.yaw;
     const add = (model: string, x = 0, y = 0, z = 0, yaw = 0) => {
@@ -109,7 +111,7 @@ export class Sites {
         lamps.fixed({ x: f.x, y: f.y + 1.3, z: f.z, color: "#7fe8ff", power: 5, reach: 9, on: () => (parts[1].visible ? 1 : 0) });
         break;
       case "terminal":
-        lamps.fixed({ x: f.x + sin(f.yaw) * 0.7, y: f.y + 1.5, z: f.z + cos(f.yaw) * 0.7, color: "#a9ffd0", power: 1.6, reach: 5, on: () => 1 });
+        lamps.fixed({ x: f.x + sin(f.yaw) * 0.7, y: f.y + 1.5, z: f.z + cos(f.yaw) * 0.7, color: "#a9ffd0", power: 1.6, reach: 5, on: () => (this.news.has(f.trace!) ? 0.35 + 1.1 * Math.max(0, sin(this.world.time * 2.3)) ** 3 : 1) });
         break;
       case "lamp":
         lamps.fixed({ x: f.x, y: f.y - 0.75, z: f.z, color: "#ffc27a", power: 13, reach: 15, on: (n) => mix(0.45, 1, n) });

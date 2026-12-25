@@ -1,4 +1,5 @@
 // People, tools, matter and buildings: the sounds of doing things.
+import { TRACES, type TraceId } from "../data/lore";
 import { piece, type PieceId } from "../data/pieces";
 import type { Cue, Happening, World } from "../sim/state";
 import { hz, type Place, type Synth } from "./synth";
@@ -205,9 +206,37 @@ export const FOLEY: Partial<Record<Cue, Give>> = {
     s.burst({ place: own, gain: 0.2, wet: 0.2 }, "bandpass", 1500, 3200, 1.6, 5, 0.3);
   },
   read: (s, e, own) => {
+    if (e.note?.startsWith("gift:") || TRACES[e.note as TraceId]?.kind === "relic") {
+      // Something light, picked up from where it lay for a very long time.
+      s.burst({ place: own, gain: 0.12, wet: 0.12 }, "highpass", 2600, 4200, 0.16, 0.5, 0.05);
+      s.grains({ place: own, gain: 0.08, wet: 0.2, at: 0.1 }, 6, 0.3, 2400, 5200, 0.03);
+      return [62, 69, 71].forEach((m, i) => s.strike({ place: own, gain: 0.07, wet: 0.95, at: 0.18 + i * 0.24 }, hz(m), [[1, 1, 1.9], [2.01, 0.25, 0.9]]));
+    }
     s.tone({ place: own, gain: 0.05, wet: 0.2 }, 880, 880, 0.05, "square", 0.004, 2600);
     s.tone({ place: own, gain: 0.05, wet: 0.2, at: 0.08 }, 1320, 1320, 0.09, "square", 0.004, 2600);
     if (e.amount) chime(s, own, [66, 73], 0.06, 0.2, 0.8);
+  },
+  plate: (s, e, own) => {
+    // Stone that hums back.
+    s.tone({ place: own, gain: 0.12, wet: 0.7 }, hz(38), hz(38), 1.4, "triangle", 0.3, 500);
+    s.burst({ place: own, gain: 0.1, wet: 0.4 }, "bandpass", 300, 900, 0.7, 1.4, 0.25);
+    if (e.note) [74, 81, 86].forEach((m, i) => s.strike({ place: own, gain: 0.05, wet: 1, at: 0.25 + i * 0.13 }, hz(m), [[1, 1, 1.6], [2.76, 0.2, 0.5]]));
+  },
+  dry: (s) => {
+    [50, 57, 62, 66, 69, 74].forEach((m, i) => s.tone({ gain: 0.05, wet: 0.9, at: i * 0.07 }, hz(m), hz(m), 3, "triangle", 0.5, 1800));
+    [86, 81, 93].forEach((m, i) => s.strike({ gain: 0.07, wet: 1, at: 0.5 + i * 0.22 }, hz(m), [[1, 1, 2], [2.01, 0.3, 1]]));
+  },
+  echo: (s, _, __, place) => {
+    // A breath drawn backwards, then a room that is not this one.
+    const o = { ...place, gain: max(0.5, place.gain), clear: 1 };
+    s.burst({ place: o, gain: 0.22, wet: 0.9 }, "bandpass", 380, 1900, 1.5, 1.1, 1.25);
+    [57, 58, 64].forEach((m, i) => s.tone({ place: o, gain: 0.045, wet: 1, at: 1.1 + i * 0.12 }, hz(m), hz(m - 0.15), 5, "sine", 1.4));
+    for (let i = 0; i < 5; i++) s.throat({ place: o, gain: 0.03, wet: 1, at: 2 + i * 0.75 + random() * 0.4 }, [[0, 130 + random() * 60, 110, 0.3, 0.5]], [420 + random() * 200, 1200, 2400], { air: 0.9, shake: 3 });
+  },
+  vow: (s) => {
+    s.thud({ gain: 0.8, wet: 1 }, 41, 1.6);
+    s.strike({ gain: 0.24, wet: 1 }, hz(38), [[1, 1, 5], [1.5, 0.5, 4], [2.76, 0.35, 2.6], [5.4, 0.16, 1.2]]);
+    [50, 57, 62, 64].forEach((m, i) => s.tone({ gain: 0.06, wet: 1, at: 0.9 + i * 0.3 }, hz(m), hz(m), 4.5, "triangle", 1.1, 1500));
   },
   crate: (s, e, own) => {
     s.creak({ place: own, gain: 0.2, wet: 0.3 }, 60, 0.35, 0.7);

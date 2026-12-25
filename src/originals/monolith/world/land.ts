@@ -3,6 +3,7 @@
 import { NODES, type NodeKind } from "../data/nodes";
 import { Kit, type Site, type SiteId } from "./kit";
 import { abs, atan2, clamp, cos, Dice, floor, hash, hypot, max, min, mix, Noise, PI, sin, smooth } from "./noise";
+import { engrave } from "./chapters";
 import { CLIMB, far, MINORS, raise } from "./ruins";
 import { post, Space, type Solid } from "./space";
 
@@ -187,6 +188,8 @@ export class Land {
       const dx = foot.x - s.x, dz = foot.z - s.z, c = cos(s.yaw), n0 = sin(s.yaw);
       raise(this.kit, { away: twin.away, rise: pillar.level - spire.level, cable: { x: dx * c - dz * n0, z: dx * n0 + dz * c, y: this.height(foot.x, foot.z) + 1.6 - s.level } });
     }
+    // What came later is added afterwards: older worlds keep their places and numbers.
+    engrave(this);
     this.kit.solids.forEach((s) => this.space.add(s));
   }
   site(id: SiteId) {

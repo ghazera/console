@@ -302,6 +302,35 @@
   & .blank { background: repeating-linear-gradient(-45deg, #1b2422 0 .5em, #171f1d 0 1em); }
   & .on { background: #46544f; box-shadow: inset 0 0 0 .14em var(--signal); }
 }
+/* --- Signs ------------------------------------------------------------------------------------------- */
+.mono-sign { width: 2.6em; height: 2.6em; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; display: block; &.big { width: 7em; height: 7em; } }
+.mono-said { display: flex; justify-content: center; gap: .3em;
+  & > div { display: grid; justify-items: center; gap: .55em; min-width: 6.6em; padding: 1em .4em .8em; border-radius: .3em; color: #b9c4bb; cursor: pointer; }
+  & span { min-height: 1.4em; font-weight: 650; border-bottom: .12em solid #46544f; min-width: 4em; text-align: center; padding: 0 .3em .1em; }
+  & .mono-sign { width: 4.6em; height: 4.6em; }
+  & .on { background: #26312e; color: var(--chalk); & .mono-sign { color: var(--signal); } }
+  & .dry { color: #8fe0d2; & span { border-color: transparent; } }
+}
+.mono-panel.plate, .mono-panel.ask { width: auto; max-width: 98cqw; height: auto; min-width: min(30em, 96cqw); }
+.mono-panel.plate > nav, .mono-panel.ask > nav { display: none; }
+.mono-plate { display: grid; gap: 1em; padding: 1.4em 1.2em 1.2em; justify-items: center; }
+.mono-plate.ask { & .blank { background: #101716; box-shadow: inset 0 0 0 .12em #46544f; } & .on { box-shadow: inset 0 0 0 .16em var(--signal); } & .sure { background: var(--chalk); color: var(--ink); & .mono-sign { color: var(--ink); } } }
+.mono-senses { display: flex; flex-wrap: wrap; justify-content: center; gap: .35em; margin: 0 !important;
+  & li { padding: .35em .85em; border-radius: .25em; background: var(--slab-2); color: var(--dust); font-weight: 600; cursor: pointer; }
+  & .on { background: var(--chalk); color: var(--ink); }
+  &.dry .on { background: #17403a; color: #a8f0e2; }
+}
+.mono-detail .mono-senses { flex-direction: column; justify-content: flex-start; width: 100%; }
+.mono-words { padding: 1em 1.1em 1.4em; overflow: hidden auto; scrollbar-width: none; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .3em; align-content: start;
+  & > div { display: grid; justify-items: center; gap: .2em; padding: .5em .1em .35em; background: #1b2422; border-radius: .3em; cursor: pointer; color: #b9c4bb; }
+  & span { font-size: .82em; min-height: 1.3em; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  & .on { background: #46544f; box-shadow: inset 0 0 0 .14em var(--signal); }
+  & .dry { color: #8fe0d2; }
+}
+.mono-detail.tall:not(:has(> .mono-pic)) { display: flex; }
+.mono-traces li[data-kind="terminal"] { font-family: ui-monospace, Consolas, monospace; color: #8fe0d2; font-size: .92em; }
+.mono-traces li[data-kind="echo"] { color: #a9c4e6; }
+.mono-trace .mono-said { color: #8fe0d2; & .mono-sign { width: 3.4em; height: 3.4em; } }
 /* A narrow half stacks what a wide one lays side by side. */
 @container (max-aspect-ratio: 5 / 4) {
   .mono-panel { height: min(50em, 82cqh); }

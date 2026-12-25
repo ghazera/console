@@ -5,6 +5,7 @@ import { type Growth, TILE } from "../world/land";
 import { cos, exp, floor, hypot, max, min, sin } from "../world/noise";
 import { put, spill, give, make, learn } from "./bag";
 import { CREATURES } from "../data/creatures";
+import { vowed } from "./story";
 import { emit, train, type Beast, type Hero, type World } from "./state";
 
 export const healthOf = (w: World, g: Growth) => w.marks.get(g.id)?.health ?? NODES[g.kind].health * (NODES[g.kind].tree ? g.scale : 1);
@@ -17,7 +18,7 @@ export function growthNear(w: World, x: number, z: number, r: number, visit: (g:
 }
 function exhaust(w: World, g: Growth) {
   const { back } = NODES[g.kind];
-  w.marks.set(g.id, { health: 0, back: back ? w.day + back * (0.85 + 0.3 * w.dice.roll()) : Infinity });
+  w.marks.set(g.id, { health: 0, back: back ? w.day + back * (0.85 + 0.3 * w.dice.roll()) * (vowed(w, "garden", "tree") ? 0.5 : 1) : Infinity });
   if (g.solid) g.solid.off = true;
   w.revision++;
 }

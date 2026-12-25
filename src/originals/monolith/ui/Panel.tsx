@@ -4,7 +4,8 @@ import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type React
 import type { Icons, Seat } from "../../common/pads";
 import { CREATURES, type Species } from "../data/creatures";
 import { item, ITEMS, type Harm, type ItemId } from "../data/items";
-import { TRACES, type TraceId } from "../data/lore";
+import { plateOf, sign, type SignId, wordOf } from "../data/signs";
+import { metOn } from "../sim/story";
 import { piece } from "../data/pieces";
 import { RECIPES, type Recipe } from "../data/recipes";
 import { progressOf, SKILL_IDS, SKILLS } from "../data/skills";
@@ -17,6 +18,8 @@ import { most } from "../sim/survival";
 import type { Chart } from "./chart";
 import { Desk, SECTIONS, TAB_NAMES, TILES, type Cell, type Group, type Where } from "./desk";
 import { cut, type Picture } from "./icons";
+import { PLACES_OF } from "../world/chapters";
+import { passage } from "./glyphs";
 import { burdens, feltText, goal, hourText, seasonName } from "./text";
 
 const Pic = ({ of, cls = "" }: { of: Picture; cls?: string }) => <i className={`mono-pic ${cls}`} style={cut(of)} />;
@@ -150,29 +153,75 @@ const from = (id: ItemId) => {
   return [...nodes, ...beasts, ...made, ...(r ? [BENCH_NAME[r.at]] : [])].slice(0, 5).join(", ");
 };
 function Journal({ desk }: { desk: Desk }) {
-  const { world: w, hero: h, section, inside } = desk, g = goal(w);
-  const e = section >= 3 ? desk.entry() : null, [key, cells] = desk.entries();
-  const beast = e?.known && section === 3 && e.key !== "stag" ? CREATURES[e.key as Species] : null, trace = e?.known && section === 4 ? TRACES[e.key as TraceId] : null, thing = e?.known && section === 5 ? item(e.key as ItemId) : null;
+  const { world: w, hero: h, section, page, inside } = desk, g = goal(w);
+  const e = desk.deep ? desk.entry() : undefined, [key, cells] = desk.entries();
+  const beast = e?.known && page === "Bestiaire" && e.key !== "stag" ? CREATURES[e.key as Species] : null, trace = e && page === "Traces" ? passage(w, e.key) : null, thing = e?.known && page === "Ressources" ? item(e.key as ItemId) : null, word = e && page === "Signes" ? (e.key as SignId) : null;
   return (
     <div className="mono-journal">
       <ul className="mono-rail">{SECTIONS.map((s, i) => <li key={s} className={i === section ? (inside ? "in" : "on") : ""} onClick={() => desk.turnTo(i)}>{s}</li>)}</ul>
-      {section === 0 && <div className="mono-goal"><h3>{g.title}</h3><p>{g.note}</p><dl className="mono-facts"><div><dt>Jour</dt><dd>{Math.floor(w.day) + 1}, {hourText(w)}</dd></div><div><dt>Saison</dt><dd>{seasonName(w)}</dd></div><div><dt>Lieux</dt><dd>{w.sites.size}/{w.land.sites.filter((s) => s.major).length}</dd></div><div><dt>Marché</dt><dd>{(h.stats.metres / 1000).toFixed(1).replace(".", ",")} km</dd></div><div><dt>Bêtes</dt><dd>{h.stats.kills}</dd></div><div><dt>Posé</dt><dd>{h.stats.built}</dd></div><div><dt>Relevés</dt><dd>{h.stats.saves}</dd></div><div><dt>Morts</dt><dd>{h.stats.deaths}</dd></div></dl></div>}
-      {section === 1 && <ul className="mono-skills">{SKILL_IDS.map((s) => <li key={s}><span>{SKILLS[s]}</span><b>{level(h, s)}</b><u style={{ "--k": progressOf(h.skills[s]) * 100 } as CSSProperties} /></li>)}</ul>}
-      {section === 2 && <div className="mono-eras">{([[1, "Bois et pierre"], [2, "Fer"], [3, "Alliage"]] as const).map(([era, name]) => <section key={era}><h3>{name}</h3><div>{RECIPES.filter((r) => r.era === era).map((r) => <div key={r.out} className={`mono-tile${w.known.has(r.out) ? "" : " blank"}`} title={w.known.has(r.out) ? item(r.out).name : ""}><Pic of={`i-${r.out}`} /></div>)}</div></section>)}</div>}
-      {section >= 3 && (
+      {page === "Objectif" && <div className="mono-goal"><h3>{g.title}</h3><p>{g.note}</p><dl className="mono-facts"><div><dt>Jour</dt><dd>{Math.floor(w.day) + 1}, {hourText(w)}</dd></div><div><dt>Saison</dt><dd>{seasonName(w)}</dd></div><div><dt>Lieux</dt><dd>{w.sites.size}/{w.land.sites.filter((s) => s.major).length}</dd></div><div><dt>Marché</dt><dd>{(h.stats.metres / 1000).toFixed(1).replace(".", ",")} km</dd></div><div><dt>Bêtes</dt><dd>{h.stats.kills}</dd></div><div><dt>Posé</dt><dd>{h.stats.built}</dd></div><div><dt>Relevés</dt><dd>{h.stats.saves}</dd></div><div><dt>Morts</dt><dd>{h.stats.deaths}</dd></div></dl></div>}
+      {page === "Savoir" && <ul className="mono-skills">{SKILL_IDS.map((s) => <li key={s}><span>{SKILLS[s]}</span><b>{level(h, s)}</b><u style={{ "--k": progressOf(h.skills[s]) * 100 } as CSSProperties} /></li>)}</ul>}
+      {page === "Époques" && <div className="mono-eras">{([[1, "Bois et pierre"], [2, "Fer"], [3, "Alliage"]] as const).map(([era, name]) => <section key={era}><h3>{name}</h3><div>{RECIPES.filter((r) => r.era === era).map((r) => <div key={r.out} className={`mono-tile${w.known.has(r.out) ? "" : " blank"}`} title={w.known.has(r.out) ? item(r.out).name : ""}><Pic of={`i-${r.out}`} /></div>)}</div></section>)}</div>}
+      {desk.deep && (
         <div className="mono-split">
-          {section === 4
-            ? <ul className="mono-traces">{cells.map((c, i) => <li key={c.key} className={`${inside && i === desk.spot[key] ? "on" : ""}${c.known ? "" : " blank"}`} onClick={() => desk.aim(key, i)}>{c.known ? TRACES[c.key as TraceId].title : ""}</li>)}</ul>
+          {page === "Traces"
+            ? <Found desk={desk} cells={cells} at={inside ? desk.spot[key] : -1} />
+            : page === "Signes" ? <Words desk={desk} cells={cells} at={inside ? desk.spot[key] : -1} />
             : <Tiles groups={[{ title: "", cells }]} at={inside ? desk.spot[key] : -1} point={(i) => desk.aim(key, i)} pick={() => {}} />}
           <div className="mono-detail tall">
             {e && !e.known && <p>Inconnu</p>}
+            {!e && <p>{page === "Signes" ? "Des murs portent des signes." : ""}</p>}
             {beast && <><Pic of={e!.picture} cls="big" /><strong>{beast.name}</strong><p>{beast.note}</p><dl className="mono-facts"><div><dt>Vie</dt><dd>{beast.health}</dd></div><div><dt>Éveil</dt><dd>{{ day: "Le jour", night: "La nuit", both: "Toujours" }[beast.awake]}</dd></div><div><dt>Craint</dt><dd>{(Object.entries(beast.weak) as [Harm, number][]).filter((o) => o[1] > 1).map((o) => HARMS[o[0]]).join(", ") || "Rien"}</dd></div></dl></>}
             {e?.known && e.key === "stag" && <><Pic of="c-stag" cls="big" /><strong>Le Cerf de Fer</strong><p>Ses plaques cèdent quand il heurte la pierre.</p></>}
-            {trace && <><strong>{trace.title}</strong><blockquote data-kind={trace.kind}>{trace.text}</blockquote></>}
+            {trace && <><strong>{trace.title || "Terminal"}</strong><blockquote data-kind={trace.kind}>{trace.text}</blockquote></>}
+            {word && <><Glyph id={word} big /><Senses desk={desk} id={word} />{metOn(w, word).length > 0 && <p>{[...new Set(metOn(w, word).map((p) => PLACES_OF[p]))].join(", ")}</p>}</>}
             {thing && <><Pic of={e!.picture} cls="big" /><strong>{thing.name}</strong><p>{thing.note}</p><Facts id={e!.key as ItemId} />{from(e!.key as ItemId) && <p>{from(e!.key as ItemId)}</p>}</>}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+const Glyph = ({ id, big, cls = "" }: { id: SignId; big?: boolean; cls?: string }) => <svg className={`mono-sign${big ? " big" : ""} ${cls}`} viewBox="0 0 24 24" aria-hidden="true"><path d={sign(id).path} /></svg>;
+/** What a sign could mean, and what this player decided. */
+function Senses({ desk, id, onPick }: { desk: Desk; id: SignId; onPick?: (i: number) => void }) {
+  const dry = desk.world.story.dried.has(id), mine = desk.hero.lexicon[id];
+  return <ul className={`mono-senses${dry ? " dry" : ""}`}>{sign(id).senses.map((s, i) => (!dry || i === mine) && <li key={s} className={i === mine ? "on" : ""} onClick={() => onPick?.(i)}>{s}</li>)}</ul>;
+}
+function Found({ desk, cells, at }: { desk: Desk; cells: Cell[]; at: number }) {
+  const box = useRef<HTMLUListElement>(null);
+  useEffect(() => void box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [at]);
+  return <ul className="mono-traces" ref={box}>{cells.map((c, i) => <li key={c.key} data-kind={passage(desk.world, c.key).kind} className={i === at ? "on" : ""} onClick={() => desk.aim("traces", i)}>{passage(desk.world, c.key).title || "Terminal"}</li>)}</ul>;
+}
+function Words({ desk, cells, at }: { desk: Desk; cells: Cell[]; at: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => void box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [at]);
+  return <div className="mono-words" ref={box} style={{ "--n": TILES } as CSSProperties}>{cells.map((c, i) => {
+    const id = c.key as SignId;
+    return <div key={id} className={`${i === at ? "on" : ""}${desk.world.story.dried.has(id) ? " dry" : ""}`} onPointerMove={() => i !== at && desk.aim("signs", i)} onClick={() => desk.press("ok")}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>;
+  })}</div>;
+}
+/** A wall, read by one player with the words of that player. */
+function PlatePage({ desk }: { desk: Desk }) {
+  const list = plateOf(desk.plate!), { story } = desk.world;
+  return (
+    <div className="mono-plate">
+      <div className="mono-said">{list.map((id, i) => <div key={i} className={`${i === desk.sign ? "on" : ""}${story.dried.has(id) ? " dry" : ""}`} onPointerMove={() => i !== desk.sign && ((desk.sign = i), desk.touch())}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>)}</div>
+      <Senses desk={desk} id={list[desk.sign]} onPick={(i) => desk.mean(desk.sign, i)} />
+    </div>
+  );
+}
+/** A question, answered by two hands. */
+function AskPage({ desk }: { desk: Desk }) {
+  const a = desk.asking;
+  if (!a) return null;
+  let k = -1;
+  return (
+    <div className="mono-plate ask">
+      <div className="mono-said">{a.say.map((s, i) => {
+        const blank = s === "_" ? ++k : -1, id = blank < 0 ? (s as SignId) : a.rings[blank][a.picks[blank]], mine = blank === desk.blank;
+        return <div key={i} className={`${blank >= 0 ? "blank" : ""}${mine ? " on" : ""}${blank >= 0 && a.sure[blank] ? " sure" : ""}`} onClick={() => mine && desk.press("right")}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>;
+      })}</div>
     </div>
   );
 }
@@ -182,9 +231,11 @@ export function Panel({ desk, seat, binds, icons, chart }: Props) {
   const key = (part: Part) => <span dangerouslySetInnerHTML={{ __html: glyph(seat, part, binds, icons, true) }} />;
   return (
     <div className={`mono-panel ${desk.tab}`} data-tab={desk.tab} role="group" aria-label={`${TAB_NAMES[desk.tab]}, ${desk.hero.look.name}`}>
-      <nav role="tablist">
+      <nav role="tablist" hidden={desk.tab === "plate" || desk.tab === "ask"}>
         {desk.tabs.length > 1 ? <>{key("prev")}{desk.tabs.map((t) => <span key={t} role="tab" aria-selected={t === desk.tab} className={t === desk.tab ? "on" : ""} onClick={() => desk.show(t)}>{TAB_NAMES[t]}</span>)}{key("next")}</> : <span role="tab" aria-selected className="on">Coffre et sac</span>}
       </nav>
+      {desk.tab === "plate" && desk.plate && <PlatePage desk={desk} />}
+      {desk.tab === "ask" && <AskPage desk={desk} />}
       {desk.tab === "bag" && <Bag desk={desk} />}
       {desk.tab === "craft" && <Craft desk={desk} />}
       {desk.tab === "build" && <Plans desk={desk} />}

@@ -7,6 +7,7 @@ import { batter } from "./build";
 import { hurtBeast, hurtHero } from "./harm";
 import { NODES } from "../data/nodes";
 import { growthNear, seasonOf } from "./nature";
+import { vowed } from "./story";
 import { clock, emit, type Air, type World } from "./state";
 
 export const newAir = (sky: Sky, next: Sky, left: number): Air => ({ sky, next, left, rain: SKIES[sky].rain, wind: SKIES[sky].wind, fog: SKIES[sky].fog, cloud: SKIES[sky].cloud, heat: SKIES[sky].heat, bolts: 0, dir: 0.7, bolt: 8, siren: false });
@@ -31,8 +32,9 @@ export function tickSky(w: World, dt: number) {
     h.state = "up";
     h.since = 0;
     h.rest = 1;
-    h.cosy = max(h.cosy, 300 + h.comfort * 80);
+    h.cosy = max(h.cosy, (300 + h.comfort * 80) * (vowed(w, "garden", "we") ? 1.6 : 1));
     emit(w, "wakeup", h, h.id);
+    if (h === asleep[0]) w.story.nights++;
   }
   w.air.forEach((a, r) => {
     const region = r as Region, s = SKIES[a.sky], ease = min(1, dt / 9);

@@ -5,10 +5,11 @@ import type { ItemId } from "../data/items";
 import { hypot, max, min } from "../world/noise";
 import { count, give, take } from "./bag";
 import { wake } from "./stag";
+import { newsAt, openAsk, readPlate } from "./story";
 import { CHART, emit, train, type Hero, type World } from "./state";
 
 /** Seconds the button is held. */
-export const HOLDS: Partial<Record<FixtureKind, number>> = { crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6 };
+export const HOLDS: Partial<Record<FixtureKind, number>> = { relic: 0.3, crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6 };
 export const REPAIR: [ItemId, number][] = [["ingot", 6], ["wire", 6]];
 /** Is there anything left to do with it? */
 export function targetFixture(w: World, f: Fixture): boolean {
@@ -21,6 +22,8 @@ export function targetFixture(w: World, f: Fixture): boolean {
     case "lift": return true;
     case "terminal": case "forecast": case "zip": case "spring": return true;
     case "socket": return !w.unlocks.has("filter");
+    case "plate": case "asker": return true;
+    case "relic": return !w.opened.has(f.id);
     default: return false;
   }
 }
@@ -32,7 +35,22 @@ const LOOT: [ItemId, number, number, number][][] = [
 ];
 export function operate(w: World, h: Hero, f: Fixture) {
   switch (f.kind) {
-    case "terminal":
+    case "plate":
+      return readPlate(w, h, f);
+    case "asker":
+      return openAsk(w, h, f);
+    case "relic":
+      w.opened.add(f.id);
+      w.traces.add(f.trace!);
+      train(w, h, "explore", 30);
+      return emit(w, "read", f, h.id, 1, f.trace);
+    case "terminal": {
+      const line = newsAt(w, f.trace!);
+      if (line) {
+        w.story.heard.add(line.id);
+        train(w, h, "explore", 10);
+        return emit(w, "read", f, h.id, 1, `line:${line.id}`);
+      }
       emit(w, "read", f, h.id, w.traces.has(f.trace!) ? 0 : 1, f.trace);
       if (!w.traces.has(f.trace!)) {
         w.traces.add(f.trace!);
@@ -40,6 +58,7 @@ export function operate(w: World, h: Hero, f: Fixture) {
       }
       if (f.trace === "lift" && !w.unlocks.has("glider")) unlock(w, h, "glider");
       return;
+    }
     case "forecast": {
       const a = w.air[0], b = w.air[1];
       return emit(w, "read", f, h.id, 0, `sky:${SKIES[a.sky].name}, puis ${SKIES[a.next].name.toLowerCase()} dans ${Math.max(1, Math.round(a.left / 60))} min. En bas : ${SKIES[b.sky].name.toLowerCase()}.`);

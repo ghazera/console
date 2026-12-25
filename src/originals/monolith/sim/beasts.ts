@@ -8,6 +8,7 @@ import { HALLS, SAS } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
 import { batter } from "./build";
 import { hurtBeast, hurtHero, meet, stagger } from "./harm";
+import { vowed } from "./story";
 import { airAt, defOf, emit, held, lightOf, newBody, type Beast, type Herd, type Hero, type Mood, type World } from "./state";
 
 const mood = (b: Beast, m: Mood) => {
@@ -113,7 +114,7 @@ function sense(w: World, b: Beast, c: Creature, dt: number, day: number): Hero |
     const dx = h.x - b.x, dz = h.z - b.z, d = hypot(dx, dz);
     if (d > 60 || abs(h.y - b.y) > 14) continue;
     let k = 0;
-    const reach = c.sight * dim * clear * (h.crouch ? 0.5 : 1) * (holdsFire(h) && day < 0.4 ? 1.4 : 1), front = abs(wrap(atan2(dx, dz) - b.yaw)) < (b.aware > 0.5 ? 2.6 : 1.15);
+    const reach = c.sight * dim * clear * (h.z > -522 && vowed(w, "garden", "beast") ? 0.55 : 1) * (h.crouch ? 0.5 : 1) * (holdsFire(h) && day < 0.4 ? 1.4 : 1), front = abs(wrap(atan2(dx, dz) - b.yaw)) < (b.aware > 0.5 ? 2.6 : 1.15);
     if (front && d < reach && (d < 4 || w.space.clear(b.x, b.y + b.height * 0.85, b.z, h.x, h.y + (h.crouch ? 0.8 : 1.5), h.z))) k = 1.2 + 1.4 * (1 - d / reach);
     if (d < c.hearing * h.noise * (1 - air.rain * 0.4)) k = max(k, 1.3);
     // The wind carries a scent.

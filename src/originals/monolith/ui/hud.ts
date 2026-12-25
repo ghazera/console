@@ -6,7 +6,6 @@ import { CREATURES } from "../data/creatures";
 import { item, type ItemId } from "../data/items";
 import { TINTS } from "../data/looks";
 import { piece } from "../data/pieces";
-import { TRACES, type TraceId } from "../data/lore";
 import { glyph, type Binds, type Part } from "../input";
 import { costText } from "../sim/build";
 import { holdTime, lockPoint } from "../sim/hero";
@@ -17,6 +16,7 @@ import type { Box, Stage } from "../view/stage";
 import { hintFor, type Hint } from "./hints";
 import { cutText, type Picture } from "./icons";
 import { isMark, mark, type Mark } from "./marks";
+import { glyphSvg, passage } from "./glyphs";
 import { burdens, feltText, hourText, near, promptOf, skyName, toast, verbsOf } from "./text";
 
 const { min, max, round, PI, abs, atan2 } = Math;
@@ -140,14 +140,14 @@ export class Half {
     } else if (e.cue === "pick" && own && e.amount > 0) this.got(e.note as ItemId, e.amount);
     else if (e.cue === "craft" && own) this.got(e.note as ItemId, e.amount);
     else if (e.cue === "read" && own && e.note) {
-      const sky = e.note.startsWith("sky:"), t = sky ? null : TRACES[e.note as TraceId];
-      html(this.trace, sky ? `<h4>Station du relais</h4><p>${safe(e.note.slice(4))}</p>` : `<h4>${safe(t!.title)}</h4><p>${safe(t!.text)}</p>`);
-      this.trace.dataset.kind = t?.kind ?? "terminal";
+      const t = passage(w, e.note);
+      html(this.trace, `${t.title ? `<h4>${safe(t.title)}</h4>` : ""}${t.signs ? `<div class="mono-said">${t.signs.map((s) => glyphSvg(s)).join("")}</div>` : `<p>${safe(t.text)}</p>`}`);
+      this.trace.dataset.kind = t.kind;
       this.trace.classList.add("on");
-      this.traceUntil = w.time + 4 + (t?.text.length ?? 60) * 0.06;
+      this.traceUntil = w.time + 4 + t.text.length * 0.06;
     }
     const n = toast(w, e);
-    if (n && (e.who < 0 || own || ["death", "gate", "vault", "power", "unlock", "stagdead"].includes(e.cue)) && !(e.cue === "site" && !own && near(h, e) > 80)) {
+    if (n && (e.who < 0 || own || ["death", "gate", "vault", "power", "unlock", "stagdead", "dry", "vow"].includes(e.cue)) && !(e.cue === "site" && !own && near(h, e) > 80)) {
       if (e.cue === "level" && !own) return;
       if (e.cue === "learn" && near(h, e) > 40) return;
       this.queue.push(n);

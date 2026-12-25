@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 
 def load():
     import kit
-    for module in ("places", "home", "things", "people", "fauna"):
+    for module in ("places", "home", "things", "people", "fauna", "relics"):
         if os.path.exists(os.path.join(HERE, module + ".py")):
             __import__(module)
     return kit

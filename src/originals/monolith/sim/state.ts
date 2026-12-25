@@ -6,6 +6,9 @@ import type { Sky } from "../data/climate";
 import type { ItemId, Slot } from "../data/items";
 import type { TraceId } from "../data/lore";
 import type { PieceId } from "../data/pieces";
+import type { Lexicon, PlateId } from "../data/signs";
+import type { AskId } from "../data/asks";
+import type { Story } from "./story";
 import type { Unlock } from "../data/recipes";
 import type { Rules } from "../data/rules";
 import { levelOf, SKILL_IDS, type Skill } from "../data/skills";
@@ -83,6 +86,7 @@ export type Target =
   | { kind: "fixture"; id: number }
   | { kind: "ally"; id: number }
   | { kind: "grave"; id: number }
+  | { kind: "gift" }
   | { kind: "water"; clean: boolean };
 export interface Ghost {
   piece: PieceId;
@@ -158,6 +162,10 @@ export interface Hero extends Body {
   busy: boolean;
   /** The chest, bed or fire that the panel shows. */
   at: number;
+  /** A wall or a question in front of this player. */
+  reading: { kind: "plate"; id: PlateId } | { kind: "ask"; id: AskId } | null;
+  /** The sense this player gives to each sign. */
+  lexicon: Lexicon;
   home: { x: number; y: number; z: number } | null;
   zip: { fixture: number; t: number } | null;
   /** Whoever is bringing this one back, 0..1. */
@@ -350,7 +358,7 @@ export interface Stag extends Body {
 export type Cue =
   | "step" | "jump" | "land" | "roll" | "swing" | "heavy" | "hit" | "crit" | "clang" | "chop" | "mine" | "dull" | "crack" | "fall" | "crash" | "pick" | "gather" | "give" | "craft" | "break" | "eat" | "drink" | "bandage"
   | "hurt" | "block" | "parry" | "down" | "revived" | "death" | "respawn" | "bow" | "arrow" | "place" | "remove" | "repair" | "collapse" | "door" | "chest" | "ignite" | "cooked" | "smelted" | "sleep" | "wakeup" | "level" | "learn" | "unlock"
-  | "growl" | "cry" | "howl" | "warn" | "alarm" | "zap" | "die" | "wing" | "splash" | "swim" | "glide" | "zip" | "read" | "crate" | "lever" | "power" | "lift" | "cell" | "gate" | "vault" | "site" | "ping"
+  | "growl" | "cry" | "howl" | "warn" | "alarm" | "zap" | "die" | "wing" | "splash" | "swim" | "glide" | "zip" | "read" | "crate" | "lever" | "power" | "lift" | "cell" | "gate" | "vault" | "site" | "ping" | "plate" | "dry" | "echo" | "vow"
   | "thunder" | "siren" | "tornado" | "quake" | "debris" | "titan" | "event" | "outage" | "sunback" | "dawn" | "dusk" | "save" | "nope" | "harvest" | "plant"
   | "stagwake" | "stagstep" | "stagroar" | "stagstomp" | "stagcharge" | "stagram" | "stagswipe" | "stagbolt" | "stagroot" | "stagphase" | "stagdead" | "stagbeat" | "column";
 export interface Happening {
@@ -394,6 +402,7 @@ export interface World {
   known: Set<ItemId>;
   unlocks: Set<Unlock>;
   traces: Set<TraceId>;
+  story: Story;
   met: Set<Species>;
   sites: Set<number>;
   opened: Set<number>;

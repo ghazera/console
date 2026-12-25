@@ -215,8 +215,10 @@ export interface Costume {
   /** Share of the glowing parts that still shines. */
   spark: { value: number };
   fade: { value: number };
+  /** More than 0: not a body, only what remains of one. */
+  ghost: { value: number };
 }
-export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 } });
+export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 }, ghost: { value: 0 } });
 /** Distances at which a crowd of plants appears and leaves, for this set. */
 export interface Band {
   value: THREE.Vector4;
@@ -428,6 +430,13 @@ const LEAF_LIGHT = /* glsl */ `
     reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (.12 + back * .75) * vec3(.9, 1., .35) * .32;
   }`;
 
+const GHOST = /* glsl */ `
+  if (uGhost > 0.) {
+    // Dust held by light: dense at the rim, thinner within, combed by slow lines.
+    float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 1.5), comb = .5 + .5 * sin(vWorld.y * 58. - uTime * 2.2), grit = texture2D(uGrain, vMetres * 1.3 + uTime * .03).b;
+    if (dither(gl_FragCoord.xy) > uGhost * (.32 + .95 * rim) * (.6 + .4 * comb) * (.55 + .9 * grit)) discard;
+    gl_FragColor.rgb = mix(vec3(.12, .42, .5), vec3(.75, 1.25, 1.2), rim) * (.35 + .9 * uLight) * (.7 + .5 * uGhost);
+  }`;
 /** A lit material. `kind` says which attributes the geometry carries. */
 export function matter(kind: Kind, options: MatterOptions = {}) {
   const { look, band, supple = 0.0016, ...rest } = options, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...(kind === "flora" || kind === "grass" ? { side: THREE.DoubleSide } : {}), ...rest });
@@ -435,7 +444,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
   m.userData.reach = uReach;
   m.customProgramCacheKey = () => `mono-${kind}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uBand, uSupple, uReach });
+    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uGhost: own.ghost, uBand, uSupple, uReach });
     const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "flora";
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `${modelled ? "attribute vec4 tint; attribute vec4 fx; varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""} varying vec3 vWorld; ${head}\n#include <common>`)
@@ -455,8 +464,8 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         varying vec3 vWorld;
         uniform mediump sampler2DArray uAlbedo, uRelief;
         uniform sampler2D uGrain, uRipple, uLeaves, uMist;
-        uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason;
-        uniform float uSore, uSpark, uFade, uWet, uLamps, uSeasonal;
+        uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason, uLight;
+        uniform float uSore, uSpark, uFade, uGhost, uWet, uLamps, uSeasonal;
         ${kind === "flora" ? "uniform vec4 uBand; varying float vSeen; varying float vWhim;" : ""}
         ${kind === "block" ? "varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;" : ""}
         ${kind === "ground" ? "varying vec4 vMixA; varying vec4 vMixB;" : ""}
@@ -489,7 +498,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
           reflectedLight.indirectDiffuse *= ambient;
           reflectedLight.indirectSpecular *= ambient * ambient;
         #endif`)
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.rgb = min(haze(gl_FragColor.rgb, vWorld), vec3(48.));")
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>${kind === "body" ? GHOST : ""}\ngl_FragColor.rgb = min(haze(gl_FragColor.rgb, vWorld), vec3(48.));`)
       .replace("#include <fog_fragment>", "");
   };
   return m;

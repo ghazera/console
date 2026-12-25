@@ -2,7 +2,10 @@
 // does there. No drawing here, and no knowledge of the other half.
 import { CREATURES, SPECIES, type Species } from "../data/creatures";
 import { item, ITEM_IDS, type ItemId, type Slot } from "../data/items";
-import { TRACE_IDS, type TraceId } from "../data/lore";
+import { GIFTS, LINES, type TraceId } from "../data/lore";
+import { ASKS } from "../data/asks";
+import { plateOf, sign, type PlateId, type SignId } from "../data/signs";
+import { blankOf, choose as sense, metSigns, sureAsk, turnAsk } from "../sim/story";
 import { piece, PIECES, PIECE_IDS, TABS, type PieceId } from "../data/pieces";
 import { RECIPES, type Bench, type Cost, type Recipe } from "../data/recipes";
 import type { Press } from "../input";
@@ -14,9 +17,12 @@ import { eat } from "../sim/survival";
 import { hypot } from "../world/noise";
 import type { Picture } from "./icons";
 
-export type Tab = "build" | "bag" | "craft" | "map" | "journal";
-export const TAB_NAMES: Record<Tab, string> = { build: "Plans", bag: "Sac", craft: "Fabriquer", map: "Carte", journal: "Journal" };
-export const SECTIONS = ["Objectif", "Savoir", "Époques", "Bestiaire", "Traces", "Ressources"] as const;
+export type Tab = "build" | "bag" | "craft" | "map" | "journal" | "plate" | "ask";
+export const TAB_NAMES: Record<Tab, string> = { build: "Plans", bag: "Sac", craft: "Fabriquer", map: "Carte", journal: "Journal", plate: "Inscription", ask: "" };
+export const SECTIONS = ["Objectif", "Signes", "Traces", "Savoir", "Époques", "Bestiaire", "Ressources"] as const;
+export type Section = (typeof SECTIONS)[number];
+/** Pages with something to walk through. */
+const DEEP: Section[] = ["Signes", "Traces", "Bestiaire", "Ressources"];
 export type Where = "chest" | "bag" | "body" | "head" | "back";
 export interface Cell {
   key: string;
@@ -38,13 +44,18 @@ export class Desk {
   tab: Tab = "bag";
   /** Page of the journal, and whether the cursor went in. */
   section = 0;
+  /** The wall being read, and the sign under the cursor. */
+  plate: PlateId | null = null;
+  sign = 0;
   inside = false;
   chest: Built | null = null;
   bench: Built | null = null;
   /** The stack in the air. */
   lifted: { where: Where; i: number } | null = null;
   at: { where: Where; i: number } = { where: "bag", i: 0 };
-  readonly spot: Record<string, number> = { craft: 0, build: 0, bestiary: 0, traces: 0, items: 0 };
+  readonly spot: Record<string, number> = { craft: 0, build: 0, bestiary: 0, traces: 0, items: 0, signs: 0 };
+  /** Traces are kept in the order they were found; the page opens on the last. */
+  private count = 0;
   readonly map = { x: 0, z: 0, zoom: 1.2 };
   readonly hero: Hero;
   readonly world: World;
@@ -69,7 +80,7 @@ export class Desk {
     this.listeners.forEach((fn) => fn());
   }
   get tabs(): Tab[] {
-    return this.chest ? ["bag"] : ["bag", "craft", "build", "map", "journal"];
+    return this.tab === "plate" || this.tab === "ask" ? [this.tab] : this.chest ? ["bag"] : ["bag", "craft", "build", "map", "journal"];
   }
   show(tab: Tab) {
     const { hero: h } = this;
@@ -91,6 +102,8 @@ export class Desk {
     this.open = false;
     if (this.at.where === "chest") this.at = { where: "bag", i: 0 };
     this.chest = this.bench = this.lifted = null;
+    if (this.tab === "plate" || this.tab === "ask") this.tab = "bag";
+    h.reading = null;
     h.busy = false;
     h.at = -1;
     this.sound("close");
@@ -99,7 +112,14 @@ export class Desk {
   /** Follows what the world asks for: a chest opened, a bench used, a hero knocked down. */
   tick(dt: number, drift: { x: number; y: number; zoom: number }) {
     const { hero: h, world: w } = this;
-    if (h.busy && !this.open && h.at >= 0) {
+    if (h.reading && !this.open) {
+      if (h.reading.kind === "plate") {
+        this.plate = h.reading.id;
+        // Straight to the first word without a sense.
+        this.sign = Math.max(0, plateOf(this.plate).findIndex((id) => h.lexicon[id] === undefined));
+      }
+      this.show(h.reading.kind);
+    } else if (h.busy && !this.open && h.at >= 0) {
       const p = w.pieces.get(h.at);
       if (p?.store) {
         this.chest = p;
@@ -112,6 +132,7 @@ export class Desk {
       }
     }
     if (!this.open) return;
+    if ((this.tab === "plate" || this.tab === "ask") && !h.reading) return this.close();
     const p = this.chest ?? this.bench;
     if (["down", "dead"].includes(h.state) || (p && (!w.pieces.has(p.id) || hypot(p.x - h.x, p.z - h.z) > 5))) return this.close();
     if (this.tab === "map") {
@@ -137,6 +158,7 @@ export class Desk {
       }
       return this.close();
     }
+    if (p === "map" && (this.tab === "plate" || this.tab === "ask")) return;
     if (p === "map") return this.tab === "map" ? this.close() : this.chest ? undefined : this.show("map");
     if (p === "prev" || p === "next") {
       const { tabs } = this, i = tabs.indexOf(this.tab) + (p === "next" ? 1 : -1);
@@ -147,6 +169,8 @@ export class Desk {
     if (this.tab === "bag") this.inBag(p);
     else if (this.tab === "map") this.onMap(p);
     else if (this.tab === "journal") this.inJournal(p);
+    else if (this.tab === "plate") this.onPlate(p);
+    else if (this.tab === "ask") this.onAsk(p);
     else {
       const craftable = this.tab === "craft", groups = craftable ? this.crafts() : this.plans(), key = craftable ? "craft" : "build";
       if (p === "ok" || (p === "use" && craftable)) {
@@ -187,7 +211,7 @@ export class Desk {
   }
   turnTo(section: number) {
     this.section = section;
-    this.inside = section >= 3;
+    this.inside = this.deep;
     this.touch();
   }
   slide(dx: number, dy: number) {
@@ -355,28 +379,93 @@ export class Desk {
     }
   }
 
+  // --- Words ---------------------------------------------------------------------------------------
+  /** Goes to the next sense of a sign; past the last one, back to none. */
+  private turn(id: SignId, by: number) {
+    const { hero: h, world: w } = this, n = sign(id).senses.length + 1, now = (h.lexicon[id] ?? -1) + 1, to = (now + by + n) % n;
+    if (w.story.dried.has(id)) return this.sound("no");
+    sense(w, h, id, to ? to - 1 : null);
+    this.sound("move");
+  }
+  private onPlate(p: Press) {
+    const list = plateOf(this.plate!);
+    if (p === "left" || p === "right") {
+      this.sign = (this.sign + (p === "right" ? 1 : list.length - 1)) % list.length;
+      this.sound("move");
+    } else if (p === "up" || p === "down") this.turn(list[this.sign], p === "down" ? 1 : -1);
+    else if (p === "ok") this.turn(list[this.sign], 1);
+  }
+  mean(i: number, to: number) {
+    const id = plateOf(this.plate!)[i];
+    this.sign = i;
+    sense(this.world, this.hero, id, this.hero.lexicon[id] === to ? null : to);
+    this.touch();
+  }
+  private onAsk(p: Press) {
+    const { world: w, hero: h } = this;
+    if (!w.story.ask) return;
+    if (p === "left" || p === "right" || p === "up" || p === "down") {
+      turnAsk(w, h, p === "right" || p === "down" ? 1 : -1);
+      this.sound("move");
+    } else if (p === "ok") {
+      this.sound("pick");
+      sureAsk(w, h);
+    }
+  }
+  /** The blank in this player's hands. */
+  get blank() {
+    return blankOf(this.world, this.hero);
+  }
+  get asking() {
+    const a = this.world.story.ask;
+    return a && { ...a, say: ASKS[a.id].say, rings: ASKS[a.id].rings };
+  }
+
   // --- The journal ---------------------------------------------------------------------------------
+  get page(): Section {
+    return SECTIONS[this.section];
+  }
+  get deep() {
+    return DEEP.includes(this.page);
+  }
   private inJournal(p: Press) {
     if (!this.inside) {
       if (p === "up" || p === "down") {
         this.section = (this.section + (p === "down" ? 1 : SECTIONS.length - 1)) % SECTIONS.length;
         this.sound("move");
-      } else if ((p === "right" || p === "ok") && this.section >= 3) this.inside = true;
+      } else if ((p === "right" || p === "ok") && this.deep) {
+        this.inside = true;
+        const n = this.entries()[1].length;
+        if (this.page === "Traces" && n !== this.count) this.spot.traces = Math.max(0, (this.count = n) - 1);
+      }
       return;
     }
     const [key, cells] = this.entries();
-    if (p === "left" && this.spot[key] % TILES === 0) this.inside = false;
+    if (this.page === "Signes" && (p === "ok" || p === "use")) {
+      const c = cells[this.spot.signs];
+      return c && this.turn(c.key as SignId, p === "ok" ? 1 : -1);
+    }
+    if (this.page === "Traces") {
+      if (p === "left") this.inside = false;
+      else if (p === "up" || p === "down") {
+        this.spot.traces = Math.max(0, Math.min(cells.length - 1, this.spot.traces + (p === "down" ? 1 : -1)));
+        this.sound("move");
+      }
+    } else if (p === "left" && this.spot[key] % TILES === 0) this.inside = false;
     else this.walk([{ title: "", cells }], key, p);
   }
   entries(): [string, Cell[]] {
-    const { world: w } = this;
-    if (this.section === 3) return ["bestiary", [...SPECIES.map((id): Cell => ({ key: id, picture: `c-${id}`, name: CREATURES[id].name, dim: false, known: w.met.has(id) })), { key: "stag", picture: "c-stag", name: "Le Cerf de Fer", dim: false, known: w.flags.altar > 2 || w.flags.slain > 0 }]];
-    if (this.section === 4) return ["traces", TRACE_IDS.map((id): Cell => ({ key: id, picture: "i-cell", name: id, dim: false, known: w.traces.has(id) }))];
-    return ["items", ITEM_IDS.map((id): Cell => ({ key: id, picture: `i-${id}`, name: item(id).name, dim: false, known: w.known.has(id) }))];
+    const { world: w } = this, plain = (key: string, name: string): Cell => ({ key, name, picture: "i-cell", dim: false, known: true });
+    switch (this.page) {
+      case "Bestiaire": return ["bestiary", [...SPECIES.map((id): Cell => ({ key: id, picture: `c-${id}`, name: CREATURES[id].name, dim: false, known: w.met.has(id) })), { key: "stag", picture: "c-stag", name: "Le Cerf de Fer", dim: false, known: w.flags.altar > 2 || w.flags.slain > 0 }]];
+      case "Traces": return ["traces", [...[...w.traces].map((id) => plain(id, "")), ...LINES.filter((l) => w.story.heard.has(l.id)).map((l) => plain(`line:${l.id}`, "")), ...GIFTS.filter((g) => w.story.gifts.includes(g.id)).map((g) => plain(`gift:${g.id}`, ""))]];
+      case "Signes": return ["signs", metSigns(w).map((id) => plain(id, ""))];
+      default: return ["items", ITEM_IDS.map((id): Cell => ({ key: id, picture: `i-${id}`, name: item(id).name, dim: false, known: w.known.has(id) }))];
+    }
   }
   entry() {
     const [key, cells] = this.entries(), c = cells[Math.min(this.spot[key], cells.length - 1)];
-    return c as Cell & { key: Species | TraceId | ItemId | "stag" };
+    return c as (Cell & { key: Species | TraceId | ItemId | SignId | "stag" }) | undefined;
   }
   /** What the buttons do right here, for the foot of the panel. */
   legend(): [Press | "move" | "zoom", string][] {
@@ -384,7 +473,9 @@ export class Desk {
     if (this.tab === "map") return [["move", "Se déplacer"], ["zoom", "Zoom"], ["ok", "Marquer"], ["alt", "Moi"], ...(this.world.heroes.filter((o) => o.here).length > 1 ? ([["use", "L’autre"]] as [Press, string][]) : []), ...tail];
     if (this.tab === "craft") return [["ok", "Fabriquer"], ["use", "Par 5"], ...tail];
     if (this.tab === "build") return [["ok", "Choisir"], ...tail];
-    if (this.tab === "journal") return this.section >= 3 && !this.inside ? [["ok", "Parcourir"], ...tail] : tail;
+    if (this.tab === "plate") return [["left", "Signe"], ["down", "Sens"], ...tail];
+    if (this.tab === "ask") return [["right", "Tourner"], ["ok", "C’est dit"], ...tail];
+    if (this.tab === "journal") return this.deep && !this.inside ? [["ok", "Parcourir"], ...tail] : this.page === "Signes" && this.inside ? [["ok", "Changer le sens"], ...tail] : tail;
     if (this.lifted) return [["ok", "Poser"], ...tail];
     const s = this.stackAt(at), d = s && item(s.id);
     if (this.chest) return [...(s ? ([["ok", at.where === "chest" ? "Prendre" : "Ranger"], ["alt", "Déplacer"]] as [Press, string][]) : []), ["use", at.where === "chest" ? "Tout prendre" : "Compléter les piles"], ...tail];

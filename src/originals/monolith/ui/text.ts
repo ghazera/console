@@ -37,9 +37,13 @@ export function promptOf(w: World, h: Hero): { text: string; note?: string } | n
         case "zip": return { text: "S’accrocher" };
         case "spring": return { text: "Boire" };
         case "socket": return { text: "Démonter le filtre" };
+        case "plate": return { text: "Lire" };
+        case "relic": return { text: "Prendre" };
+        case "asker": return { text: w.story.vows[f.ask!] ? "Écouter" : "Répondre", note: w.story.vows[f.ask!] || w.heroes.filter((o) => o.here).length < 2 ? undefined : "À deux" };
         default: return null;
       }
     }
+    case "gift": return { text: "Prendre" };
     case "piece": {
       const p = w.pieces.get(t.id);
       if (!p) return null;
@@ -97,6 +101,8 @@ export function toast(w: World, e: Happening): { title: string; note?: string; b
     case "break": return e.note ? { title: `${item(e.note as ItemId).name} : cassé`, icon: `i-${e.note}` } : null;
     case "death": return { title: `${w.heroes[e.who]?.look.name} est tombé·e`, note: w.rules.death ? "Son sac est resté là-bas" : undefined };
     case "save": return { title: "Partie enregistrée" };
+    case "dry": return { title: "L’encre sèche", note: "Trois signes ne changeront plus" };
+    case "vow": return { title: "C’est dit", big: true };
     default: return null;
   }
 }

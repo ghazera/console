@@ -41,6 +41,7 @@ const LIST: Hint[] = [
   { id: "map", text: [["map", "Carte"], ["ping", "Montrer un lieu"]], when: (w, h) => w.sites.size > 1 && h.stats.metres > 260, done: (w) => w.pins.length > 0 },
   { id: "glide", text: [["jump", "En l’air, maintenir : planer"]], when: (w, h) => glides(h) && h.y - w.land.soil(h.x, h.z) > 4, done: (_, h) => h.state === "glide" },
   { id: "stag", text: [[null, "Il charge droit devant lui. Mettez un pilier entre vous."]], when: (w, h) => w.stag.engaged && near(w.stag, h) < 45 && w.stag.shell > 0, done: (w) => w.stag.mood === "stunned" },
+  { id: "signs", text: [["map", "Vos signes sont dans le journal"]], when: (w, h) => w.story.plates.size > 1 && !h.reading && Object.keys(h.lexicon).length < 2, done: (_, h) => Object.keys(h.lexicon).length > 1 },
   { id: "lock", text: [["lock", "Fixer une cible"]], when: (w, h) => h.lock === -1 && ((w.stag.engaged && near(w.stag, h) < 40) || (h.stats.kills > 1 && stalked(w, h, 10))), done: (_, h) => h.lock !== -1 },
   { id: "mate", text: [["use", "Maintenir près de l’autre pour le relever"]], when: (w, h) => w.heroes.some((o) => o.here && o !== h && o.state === "down"), done: (w, h) => !w.heroes.some((o) => o.here && o !== h && o.state === "down") },
   { id: "marsh", text: [[null, "L’air ronge. Il faut un masque pour rester."]], when: (_, h) => h.z < -640 && h.poison > 0.12, done: (_, h) => h.gear.head?.id === "mask" },

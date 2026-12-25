@@ -3,6 +3,7 @@
 import { ITEMS, isItem, type ItemId } from "../data/items";
 import { PIECES, type PieceId } from "../data/pieces";
 import type { Rules } from "../data/rules";
+import { packStory, type SavedStory } from "./story";
 import { zeroSkills, type Hero, type Look, type Slots, type Stack, type World } from "./state";
 
 export const VERSION = 1;
@@ -18,6 +19,8 @@ export interface SavedHero {
   home: [number, number, number] | null;
   skills: Record<string, number>;
   stats: Hero["stats"];
+  /** Senses given to the signs. */
+  words?: Hero["lexicon"];
 }
 export interface SavedWorld {
   version: number;
@@ -48,6 +51,7 @@ export interface SavedWorld {
   quiet: number;
   /** The explored map, eight squares to a byte. */
   seen?: string;
+  story?: SavedStory;
 }
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const pack = (s: Stack | null): PackedStack => (s ? (s.wear === undefined ? [s.id, s.n] : [s.id, s.n, r2(s.wear)]) : 0);
@@ -73,7 +77,7 @@ export function packHero(h: Hero): SavedHero {
   return {
     look: h.look, at: [r2(h.x), r2(h.y), r2(h.z), r2(h.yaw)], body: [h.health, h.stamina, h.thirst, h.rest, h.heat, h.wet, h.poison, h.bleed, h.infect, h.sprain, h.cosy].map(r2),
     meals: h.meals.map((m) => [m.id, Math.round(m.left)]), bag: h.bag.map(pack), gear: [h.gear.body, h.gear.head, h.gear.back].map(pack), held: h.held, home: h.home && [r2(h.home.x), r2(h.home.y), r2(h.home.z)],
-    skills: Object.fromEntries(Object.entries(h.skills).map(([k, v]) => [k, r2(v)])), stats: { ...h.stats, metres: Math.round(h.stats.metres) },
+    skills: Object.fromEntries(Object.entries(h.skills).map(([k, v]) => [k, r2(v)])), stats: { ...h.stats, metres: Math.round(h.stats.metres) }, words: h.lexicon,
   };
 }
 export function unpackHero(h: Hero, s: SavedHero) {
@@ -90,6 +94,7 @@ export function unpackHero(h: Hero, s: SavedHero) {
   h.home = s.home && { x: s.home[0], y: s.home[1], z: s.home[2] };
   h.skills = { ...zeroSkills(), ...s.skills } as Hero["skills"];
   h.stats = { ...h.stats, ...s.stats };
+  h.lexicon = { ...s.words };
 }
 export function packWorld(w: World, away: SavedHero[]): SavedWorld {
   return {
@@ -102,7 +107,7 @@ export function packWorld(w: World, away: SavedHero[]): SavedWorld {
     herds: w.herds.map((h) => [h.id, r2(h.x), r2(h.z), r2(h.next)]),
     beasts: w.beasts.filter((b) => b.mood !== "dead" && b.herd >= 0).map((b) => [b.kind, b.herd, r2(b.x), r2(b.z), r2(b.yaw), r2(b.health), r2(b.age)]),
     air: w.air.map((a) => ({ sky: a.sky, next: a.next, left: r2(a.left) })), known: [...w.known], unlocks: [...w.unlocks], traces: [...w.traces], met: [...w.met], sites: [...w.sites], opened: [...w.opened], pins: w.pins, flags: w.flags,
-    columns: w.stag.columns, quiet: r2(w.quiet), seen: packSeen(w.seen),
+    columns: w.stag.columns, quiet: r2(w.quiet), seen: packSeen(w.seen), story: packStory(w.story),
   };
 }
 export const restoreSlots = unpackAll;

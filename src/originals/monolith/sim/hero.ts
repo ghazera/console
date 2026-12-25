@@ -17,6 +17,8 @@ import { operate, targetFixture, HOLDS } from "./works";
 import { BAG, emit, flair, held, newBody, train, zeroSkills, type Act, type ActKind, type Hero, type Intent, type Look, type Target, type World } from "./state";
 
 const G = 18;
+/** What help loses every second once nobody helps. */
+const SLIP = 0.2;
 export const PULL = { walk: 2.3, run: 4.7, sprint: 7.4, crouch: 2, guard: 2.2, swim: 2.9 };
 export function newHero(id: number, look: Look, at: { x: number; y: number; z: number; yaw: number }): Hero {
   const h: Hero = {
@@ -57,7 +59,7 @@ export function tickHero(w: World, h: Hero, i: Intent, dt: number) {
     h.vy -= G * dt;
     w.space.move(h, dt);
     h.health = 0;
-    h.revive = max(0, h.revive - dt * 0.2);
+    h.revive = max(0, h.revive - dt * SLIP);
     const alone = !w.heroes.some((o) => o !== h && o.here && o.state !== "dead" && o.state !== "down");
     if (h.since > 60 || (alone && h.since > 1.5)) die(w, h);
     return;
@@ -528,7 +530,7 @@ function reach(w: World, h: Hero, i: Intent, dt: number) {
   const need = holdTime(w, t);
   if (t.kind === "ally") {
     const o = w.heroes[t.id];
-    o.revive = min(1, o.revive + dt / (need * (1 - 0.4 * flair(h, "heal"))));
+    o.revive = min(1, o.revive + dt * (SLIP + 1 / (need * (1 - 0.4 * flair(h, "heal")))));
     if (o.revive >= 1) {
       o.state = "up";
       o.health = most(o).health * 0.4;

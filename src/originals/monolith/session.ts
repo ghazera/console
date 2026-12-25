@@ -64,7 +64,9 @@ export class Session {
   private want: Exclude<Grade, "auto">;
   private pace = { t: 0, n: 0, calm: 0, top: 1, worst: 0 };
   private observer: ResizeObserver;
-  private knocked = 0;
+  /** Pressed since the last frame, and among them already let go. */
+  private unseen = new Set<string>();
+  private brief = new Set<string>();
   private busyUntil = [0, 0];
   private locked = false;
 
@@ -198,23 +200,30 @@ export class Session {
       if (!document.pointerLockElement) void Promise.resolve(this.host.canvas.requestPointerLock?.()).catch(() => {});
     } else if (document.pointerLockElement) document.exitPointerLock();
   }
+  /** A tap shorter than a frame still counts: it is let go once it was read. */
+  private letGo(code: string) {
+    if (this.unseen.has(code)) this.brief.add(code);
+    else this.held.delete(code);
+  }
   key(e: KeyboardEvent, down: boolean) {
-    if (!down) return void this.held.delete(e.code);
+    if (!down) return this.letGo(e.code);
     if (e.altKey || e.metaKey) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
     this.held.add(e.code);
+    this.unseen.add(e.code);
     const m = this.mouse();
     if (m && !m.desk.open) m.hand.type(e.code);
   }
   click(e: MouseEvent, down: boolean) {
-    if (!down) return void this.held.delete(`Mouse${e.button}`);
+    if (!down) return this.letGo(`Mouse${e.button}`);
     const m = this.mouse();
     if (!m || m.desk.open) return;
     e.preventDefault();
     if (!document.pointerLockElement) this.lock();
     this.held.add(`Mouse${e.button}`);
+    this.unseen.add(`Mouse${e.button}`);
   }
   moved(e: MouseEvent) {
     const m = this.mouse();
@@ -238,6 +247,9 @@ export class Session {
     const dt = Math.min(0.1, gap / 1000);
     this.last = now;
     if (!this.listen(dt)) return;
+    this.brief.forEach((c) => this.held.delete(c));
+    this.brief.clear();
+    this.unseen.clear();
     this.advance(dt);
     this.measure(gap / 1000);
   };
@@ -284,7 +296,8 @@ export class Session {
       hand.steady = h.aiming || (h.charge > 0 && !!heldBy(h) && !!item(heldBy(h)!.id).bow);
       const was = desk.open;
       for (const p of hand.presses()) {
-        if (p === "pause" && !(desk.open && hand.seat.kind === "keys")) {
+        // On a keyboard one key closes the panel or pauses, never both.
+        if (p === "pause" && !((was || desk.open) && hand.seat.kind === "keys")) {
           this.host.pause();
           return false;
         }
@@ -292,7 +305,7 @@ export class Session {
           // One button both opens the bag and acts inside it.
           if (p === "bag" && hand.seat.kind === "pad") continue;
           if (p !== "pause") desk.press(p);
-        } else this.open(desk, p);
+        } else if (!was) this.open(desk, p);
       }
       // The press that closed a panel must not also roll or jump.
       if (desk.open || was) hand.hush();
@@ -301,8 +314,7 @@ export class Session {
         if (hand.seat.hand === "mouse") this.lock();
       }
     }
-    if (this.hands.length < 2 && (this.knocked -= dt) <= 0) {
-      this.knocked = 0.1;
+    if (this.hands.length < 2) {
       const seat = knocking(this.hands.map((h) => h.seat));
       if (seat) {
         this.host.knock(seat);

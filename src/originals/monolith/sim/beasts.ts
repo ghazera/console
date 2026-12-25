@@ -67,6 +67,8 @@ function breed(w: World) {
   }
 }
 /** Fog hides less from machines, and nothing from what lives in it. */
+/** Until then, night hunters keep their distance. */
+const FIRST_DUSK = 0.8;
 const seesThrough = (c: Creature) => (c.name === "Voile" ? 0 : c.machine ? 0.35 : 0.6);
 const awakeNow = (c: Creature, day: number) => c.awake === "both" || (c.awake === "day") === day > 0.35;
 const holdsFire = (h: Hero) => held(h)?.id === "torch";
@@ -239,6 +241,12 @@ function think(w: World, b: Beast, dt: number, day: number, far: number) {
             o.foe = foe.id;
             if (o.mood !== "chase") mood(o, "stalk");
           }
+        }
+        // Before the first dusk they only follow and watch: nobody arrives knowing how to fight.
+        if (c.awake === "night" && w.day < FIRST_DUSK && b.health >= c.health * k) {
+          if (d < 11) return run(foe, 0.6);
+          if (b.since > 9) b.since = 0;
+          return d > 17 ? void to(foe.x, foe.z, c.walk) : (turnTo(b, atan2(foe.x - b.x, foe.z - b.z), c.turn * dt), slide(w, b, 0, 0, dt));
         }
         if (d < 9 || b.since > 3.5 || b.health < c.health * k) {
           mood(b, "chase");

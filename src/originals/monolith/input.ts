@@ -64,7 +64,7 @@ export class Hand {
     this.latched.clear();
     this.pressed = [];
     this.now = idle();
-    for (const k of [...EDGES, ...ONCE.map((p) => `p-${p}`)]) this.was.add(k);
+    for (const k of [...EDGES, ...ONCE.map((p) => `p-${p}`), "g-bag", "g-map", "g-pause"]) this.was.add(k);
     this.pointer = { x: 0, y: 0 };
     this.wheel = 0;
     this.digit = -1;

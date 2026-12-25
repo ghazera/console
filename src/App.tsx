@@ -38,6 +38,8 @@ import {guest,verify} from "./profileAccess";
 import {Pulse,PadStatus} from "./components/Pulse";
 import {book,useSystem,localTimes,rememberTotal} from "./journal";
 import {Display} from "./pages/Customize";
+import { useOriginalOpen } from "./originals";
+const LeFil=lazy(()=>import("./originals/lefil/LeFil"));
 const Atlas=lazy(()=>import("./pages/Atlas"));
 const GameControls = lazy(() => import("./components/GameInputSettings").then(m => ({ default: m.GameControls })));
 
@@ -116,6 +118,7 @@ export default function App() {
     });
     return () => { live = false; void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten());void closing.then(fn=>fn()); void overlay.then(unlisten=>unlisten()); };
   }, []);
+  const originalOpen = useOriginalOpen();
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
   const sessionWasActive = useRef(false);
@@ -484,13 +487,13 @@ export default function App() {
           soundEnabled={lib.settings.sound_enabled}
         />
       )}
-      <Music ready={booted && ready && !loadError} blocked={launchPending || externalMedia || running.size > 0} />
-      <Screensaver blocked={launchPending || externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
+      <Music ready={booted && ready && !loadError} blocked={originalOpen || launchPending || externalMedia || running.size > 0} />
+      <Screensaver blocked={originalOpen || launchPending || externalMedia || !booted || loadError || profileOverlay !== null || running.size > 0} />
       <PinDialog/><Pulse games={lib.games} active={booted&&!restricted&&!running.size}/><Display/>
       <div className="backdrop">
         <div className="backdrop-default" />
         <div className="ambient-orbit" />
-        <LivingBackdrop page={page} paused={externalMedia || !booted || loadError || profileOverlay !== null || quick || running.size > 0} />
+        <LivingBackdrop page={page} paused={originalOpen || externalMedia || !booted || loadError || profileOverlay !== null || quick || running.size > 0} />
       </div>
       <header className="topbar" data-global-nav>
         <button
@@ -573,6 +576,7 @@ export default function App() {
           )
         )}</Suspense>
       </main>
+      {originalOpen && <Suspense fallback={null}><LeFil soundEnabled={lib.settings.sound_enabled}/></Suspense>}
       <LaunchTransition/>
       <SessionControls ctx={ctx}/>
       <footer className="hints">

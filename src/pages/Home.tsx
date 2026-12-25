@@ -20,6 +20,7 @@ import {
 } from "../icons";
 import { FocusScope } from "../navigation/FocusScope";
 import { launchGame } from "../gameActions";
+import { OriginalEntry } from "../originals/OriginalEntry";
 
 import {
   nextTrophy,
@@ -226,6 +227,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
                 >
                   <IconInfo size={20} /> Détails
                 </button>
+                <OriginalEntry disabled={!!ctx.running.size} down={cardId(0, 0)} />
               </div>
               <p className="hero-playtime">
                 {active.playtime_secs > 0 && <IconClock size={16} />}
@@ -369,6 +371,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
           <button className="btn accent" onClick={() => ctx.setPage("library")}>
             Bibliothèque
           </button>
+          <OriginalEntry />
         </div>
       ) : (
         <div className="empty">
@@ -378,6 +381,7 @@ export function Home({ ctx }: { ctx: AppCtx }) {
           <button className="btn accent" onClick={() => ctx.setPage("add")}>
             Ajouter un jeu
           </button>
+          <OriginalEntry />
         </div>
       )}
     </FocusScope>

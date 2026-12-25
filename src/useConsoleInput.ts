@@ -7,6 +7,7 @@ import { clearPadEvents, inputPads, receivePadEvent } from "./inputPads";
 import { browserMotor, motorSource, playRumble } from "./rumble";
 import { sonyPlayer } from "./gameControllerRoutes";
 import { controllerTest } from "./controllerTest";
+import { originals } from "./originals";
 import { idle } from "./idle";
 import { useEffect, useState } from "react";
 import { isTauri, onGamepad } from "./api";
@@ -245,7 +246,7 @@ export function useConsoleInput() {
         signature = nextSignature;
         setGamepads(list);
       }
-      if (controllerTest.capture(pads)) {
+      if (controllerTest.capture(pads) || originals.capture(pads)) {
         held = null; eraseSince = 0; lastPad = -1;
         for (const candidate of pads) previousButtons.set(candidate.index, new Set(candidate.buttons.flatMap((b,i)=>b.pressed ? [i] : [])));
         frame = requestAnimationFrame(poll);

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from "react";
 import { controllers, correctedAxis } from "./controllers";
 import type { InputPad } from "./inputPads";
+import { originals } from "./originals";
 
 // Bluetooth may connect a new controller before Windows finishes pairing.
 // Let the open hardware dialogs finish before handing input to that player.
@@ -24,8 +25,10 @@ export function menuInput(pads: InputPad[]) {
   const editor = document.activeElement?.closest<HTMLElement>(
     "[data-controller-editor]",
   );
-  if (!editor) return host;
-  const selected = Number(editor.dataset.controllerEditor);
+  // The menus of a built-in game belong to everyone who plays it.
+  const crew = !editor && originals.get() !== null;
+  if (!editor && !crew) return host;
+  const selected = editor ? Number(editor.dataset.controllerEditor) : null;
   if (selected === host) return host;
 
   function active(index: number | null) {
@@ -56,5 +59,7 @@ export function menuInput(pads: InputPad[]) {
       Math.abs(pad.axes[scrollAxis] ?? 0) > deadzone
     );
   }
-  return active(selected) && !active(host) ? selected : host;
+  if (active(host)) return host;
+  if (crew) return pads.find((p) => p.index !== host && active(p.index))?.index ?? host;
+  return active(selected) ? selected : host;
 }

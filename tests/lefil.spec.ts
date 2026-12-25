@@ -189,7 +189,7 @@ test("Le Fil : deux manettes jouent, sentent le fil et mettent en pause", async 
   await tap(page, 1, 9);
   await expect(game.getByRole("button", { name: "Reprendre" })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(1);
-  await tap(page, 0, 0);
+  await tap(page, 1, 0); // Whoever paused may resume.
   await expect(game.locator("canvas")).toHaveAttribute("data-phase", "play");
   await page.evaluate(() => { (window as any).pads[1] = null; });
   await expect(game.getByRole("heading", { name: "Pause" })).toBeVisible();

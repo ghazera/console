@@ -3,7 +3,8 @@ import type { InputPad } from "./inputPads";
 
 // Games built into the console. While one is being played it reads the
 // controllers itself, so menus must not react to the same buttons.
-let open = false;
+export type Original = "lefil" | "mortes-eaux";
+let open: Original | null = null;
 let playing = false;
 let draining = false;
 const listeners = new Set<() => void>();
@@ -15,7 +16,7 @@ export const originals = {
       listeners.delete(fn);
     };
   },
-  show(value: boolean) {
+  show(value: Original | null) {
     open = value;
     listeners.forEach((fn) => fn());
   },

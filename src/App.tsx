@@ -40,6 +40,7 @@ import {book,useSystem,localTimes,rememberTotal} from "./journal";
 import {Display} from "./pages/Customize";
 import { useOriginalOpen } from "./originals";
 const LeFil=lazy(()=>import("./originals/lefil/LeFil"));
+const MortesEaux=lazy(()=>import("./originals/mortes-eaux/MortesEaux"));
 const Atlas=lazy(()=>import("./pages/Atlas"));
 const GameControls = lazy(() => import("./components/GameInputSettings").then(m => ({ default: m.GameControls })));
 
@@ -118,7 +119,7 @@ export default function App() {
     });
     return () => { live = false; void subscription.then(unlisten => unlisten()); void waiting.then(unlisten=>unlisten());void closing.then(fn=>fn()); void overlay.then(unlisten=>unlisten()); };
   }, []);
-  const originalOpen = useOriginalOpen();
+  const original = useOriginalOpen(), originalOpen = original !== null;
   const lastRunning = useRef("[]");
   const launchPending = useLaunchPending();
   const sessionWasActive = useRef(false);
@@ -576,7 +577,8 @@ export default function App() {
           )
         )}</Suspense>
       </main>
-      {originalOpen && <Suspense fallback={null}><LeFil soundEnabled={lib.settings.sound_enabled}/></Suspense>}
+      {original === "lefil" && <Suspense fallback={null}><LeFil soundEnabled={lib.settings.sound_enabled}/></Suspense>}
+      {original === "mortes-eaux" && <Suspense fallback={null}><MortesEaux soundEnabled={lib.settings.sound_enabled}/></Suspense>}
       <LaunchTransition/>
       <SessionControls ctx={ctx}/>
       <footer className="hints">

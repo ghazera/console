@@ -144,7 +144,7 @@ export default function LeFil({ soundEnabled }: { soundEnabled: boolean }) {
     setChapter(id);
     enter("title");
   };
-  const quit = () => originals.show(false);
+  const quit = () => originals.show(null);
   const store = (next: Save) => {
     setSave(next);
     try {

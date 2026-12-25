@@ -10,7 +10,9 @@ Décompressez le ZIP puis lancez **Xeeron.exe** avec WebView2 installé. En jeu 
 
 [Écouter un extrait des sons de navigation](docs/media/xeeron-sons.mp3) · [Voir le panneau d’écoute](docs/media/xeeron-sons.png). Retrouvez les 15 sons dans **Réglages → Interface & son → Musique & audio → Écouter les sons**. Les niveaux par action se règlent dans **Accessibilité**.
 
-**Le Fil**, le premier jeu original Xeeron, se lance depuis l’accueil. Deux lumières reliées par un fil, six chapitres et trois gardiens, à deux manettes, au clavier ou seul avec deux sticks. [Voir le jeu](docs/media/le-fil.jpg)
+**Le Fil**, un jeu original Xeeron, se lance depuis l’accueil. Deux lumières reliées par un fil, six chapitres et trois gardiens, à deux manettes, au clavier ou seul avec deux sticks. [Voir le jeu](docs/media/le-fil.jpg)
+
+**Mortes-Eaux**, le second, est un jeu d’horreur en 3D et en écran partagé. À marée basse, un grand hôtel englouti refait surface : deux scaphandriers le pillent dans le noir et doivent rejoindre le bateau avant que la mer ne le reprenne. Hôtels générés, quatre habitants, cinq nuits puis des nuits sans fin, à deux manettes, au clavier ou seul. Les modèles se reconstruisent avec `tools/mortes-eaux`. [Voir le jeu](docs/media/mortes-eaux.jpg)
 
 Pour [associer une manette ou un autre appareil](docs/lancement-jeux.md#associer-un-appareil-bluetooth), ouvrez [Réglages → Manettes & navigation → Bluetooth](docs/media/xeeron-bluetooth.png). Vous pouvez y activer le Bluetooth, rechercher un appareil et confirmer l’association.
 

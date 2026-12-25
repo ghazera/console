@@ -1,0 +1,149 @@
+.eaux { position: fixed; inset: 0; z-index: 900; background: #03090b; color: #efe9da; overflow: hidden; --brass: #e2b45c; --sea: #57d3c0; --deco: "Sitka Display", "Bodoni MT", Didot, "Playfair Display", Georgia, serif; }
+.eaux canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.eaux canvas[data-phase="loading"], .eaux canvas[data-phase="failed"] { opacity: 0; }
+.eaux canvas { transition: opacity 1.4s ease-out; }
+.eaux canvas[data-phase="pause"] { filter: brightness(.45) blur(3px); }
+.eaux canvas[data-phase="options"] { filter: brightness(.7); }
+
+.eaux-panel {
+  position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 1.5rem;
+  padding: 5vh clamp(1.5rem, 6vw, 8rem); background: linear-gradient(90deg, #03090bdd 0%, #03090b8c 34%, #03090b00 62%);
+}
+.eaux-panel > * { margin: 0; flex: none; }
+.eaux h1 { font-family: var(--deco); font-weight: 500; font-size: clamp(3.4rem, 7.4vw, 8.2rem); line-height: .98; letter-spacing: -.015em; text-wrap: balance; max-width: 11ch; }
+.eaux-pause h1, .eaux-options-title, .eaux-options h1, .eaux-shop h1 { font-size: clamp(2.6rem, 4.8vw, 5rem); }
+.eaux-loading h1 { animation: eaux-tide 2.6s ease-in-out infinite alternate; }
+@keyframes eaux-tide { from { opacity: .35; } to { opacity: 1; } }
+.eaux-lead { font-size: 1.35rem; color: #cfd3c6; }
+.eaux p { margin: 0; }
+
+.eaux-actions { display: flex; flex-wrap: wrap; gap: .8rem; }
+.eaux-actions.column { flex-direction: column; align-items: flex-start; }
+.eaux-actions.column button { min-width: 19rem; justify-content: flex-start; }
+.eaux-actions button, .eaux-options button, .eaux-shop button {
+  font: inherit; font-weight: 600; font-size: 1.12rem; color: #efe9da; background: #17302f; border: 0; border-radius: .55rem; min-height: 3.4rem; padding: .7rem 1.7rem; cursor: pointer;
+  transition: background .16s ease-out, transform .16s ease-out; display: inline-flex; align-items: center; justify-content: center;
+}
+.eaux-actions .main { background: var(--brass); color: #221505; min-width: 11rem; }
+.eaux-actions button:hover { background: #21413f; }
+.eaux-actions .main:hover { background: #efc777; }
+.eaux-actions .danger { background: #a63c2e; }
+.eaux-actions.small button { min-height: 2.8rem; padding: .45rem 1.2rem; font-size: 1rem; }
+.eaux button:focus, .eaux button:focus-visible { outline: 3px solid #fff8e4; outline-offset: 4px; }
+
+.eaux-crew { display: flex; flex-wrap: wrap; gap: 1rem 2.6rem; }
+.eaux-crew section { border-left: 4px solid var(--tint); padding-left: 1rem; max-width: 25rem; transition: background .15s; }
+.eaux-crew section[data-busy] { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 40%, transparent), transparent 70%); }
+.eaux-crew h3 { margin: 0 0 .5rem; font-size: 1.02rem; font-weight: 600; }
+.eaux-crew dl { margin: 0; display: flex; flex-wrap: wrap; gap: .45rem 1.05rem; }
+.eaux-crew dl div { display: flex; align-items: center; gap: .4rem; font-size: .95rem; color: #d2d4c8; }
+.eaux-crew dt, .eaux-crew dd { margin: 0; }
+.eaux kbd { display: inline-block; font: inherit; font-weight: 700; font-size: .9em; min-width: 1.75em; text-align: center; padding: .12em .45em; border-radius: .4em; background: #efe9da; color: #10201f; }
+
+.eaux-goal { display: flex; align-items: center; gap: .7rem; font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.eaux-goal small { font-size: 1.3rem; font-weight: 500; color: #cfd3c6; }
+.eaux-goal[data-won="false"] { color: #f09a84; }
+.eaux-coin { width: 1em; height: 1em; flex: none; }
+.eaux figure { display: flex; align-items: center; gap: 1.4rem; }
+.eaux figure img { width: 8.5rem; height: 8.5rem; object-fit: cover; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #1d4441, #050d0e 72%); }
+.eaux figcaption { font-size: 1.25rem; max-width: 22rem; line-height: 1.35; color: #dcdccf; }
+.eaux figcaption strong { display: block; font-family: var(--deco); font-weight: 500; font-size: 2rem; line-height: 1.1; color: #efe9da; }
+
+.eaux-tally { list-style: none; padding: 0; display: grid; gap: .7rem; }
+.eaux-tally li { display: flex; align-items: center; gap: 1.6rem; border-left: 4px solid var(--tint); padding: .3rem 0 .3rem 1.1rem; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.eaux-tally strong { min-width: 14rem; font-family: var(--deco); font-weight: 500; font-size: 1.75rem; }
+.eaux-tally span { display: inline-flex; align-items: center; gap: .45rem; }
+.eaux-tally svg:not(.eaux-coin), .eaux-shop svg:not(.eaux-coin) { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.eaux-tally li[data-lost] { opacity: .6; }
+
+.eaux-panel .eaux-options { display: grid; gap: .5rem; width: min(30rem, 100%); }
+.eaux-options button { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding: .5rem 1.2rem; }
+.eaux-options button b { color: var(--brass); }
+.eaux-options button:focus { background: #21413f; }
+.eaux-panel .eaux-shop { display: grid; grid-template-columns: repeat(2, minmax(17rem, 24rem)); gap: .6rem; }
+.eaux-shop button { display: flex; align-items: center; gap: 1rem; text-align: left; padding: .7rem 1.1rem; }
+.eaux-shop button svg:not(.eaux-coin) { width: 2rem; height: 2rem; color: var(--brass); }
+.eaux-shop button span { flex: 1; font-weight: 500; font-size: .98rem; color: #cfd3c6; }
+.eaux-shop button strong { display: block; font-size: 1.12rem; color: #efe9da; }
+.eaux-shop button em { font-style: normal; display: inline-flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
+.eaux-shop button[aria-disabled="true"]:not([data-owned]) { color: #9fa89f; background: #0e1d1d; }
+.eaux-shop button[aria-disabled="true"]:not([data-owned]) strong { color: #b9beb3; }
+.eaux-shop button[data-owned] { background: #274b3e; }
+
+/* In the dark: only what the moment needs. */
+.eaux-hud { position: absolute; inset: 0; pointer-events: none; font-weight: 600; text-shadow: 0 1px 6px #000c; }
+.eaux-hud[hidden] { display: none; }
+.eaux-half { position: absolute; overflow: hidden; font-size: clamp(.9rem, 1.05vw, 1.35rem); }
+.eaux-half.p1 { --tint: #e8a93a; }
+.eaux-half.p2 { --tint: #d8503c; }
+.eaux-ring { position: absolute; left: 50%; top: 50%; width: 4.6em; height: 4.6em; translate: -50% -50%; transform: rotate(-90deg); }
+.eaux-ring circle { fill: none; stroke-width: 2.4; stroke: #fff; }
+.eaux-ring .dot { fill: #fff; stroke: none; opacity: .38; transition: opacity .12s; }
+.eaux-ring.on .dot { opacity: 1; }
+.eaux-ring .hold { stroke: var(--brass); stroke-width: 4; }
+.eaux-ring .breath { stroke: #ffffff8c; }
+.eaux-ring.winded .breath { stroke: #f0705a; }
+.eaux-prompt { position: absolute; left: 50%; top: calc(50% + 2.9em); translate: -50% 0; display: flex; align-items: center; gap: .55em; white-space: nowrap; opacity: 0; transition: opacity .12s; }
+.eaux-prompt.on { opacity: 1; }
+.eaux-prompt b { color: var(--brass); font-variant-numeric: tabular-nums; }
+.eaux-foot { position: absolute; left: 0; right: 0; bottom: 2.2em; display: flex; align-items: center; justify-content: center; gap: .8em; }
+.eaux-bag { display: flex; gap: .3em; }
+.eaux-bag .slot { width: 2.9em; height: 2.9em; border-radius: .5em; background: #0a181899 center / contain no-repeat; box-shadow: inset 0 0 0 1.5px #ffffff2b; }
+.eaux-bag .slot.full { width: calc(2.9em * var(--span) + .3em * (var(--span) - 1)); background-color: #142a2ac4; background-size: auto 118%; box-shadow: inset 0 0 0 1.5px var(--tint); }
+.eaux-bag.full-shake { animation: eaux-shake .3s; }
+@keyframes eaux-shake { 25% { transform: translateX(-.4em); } 60% { transform: translateX(.35em); } }
+.eaux-worth { color: var(--brass); font-variant-numeric: tabular-nums; min-width: 2.4em; }
+.eaux-worth:empty { display: none; }
+.eaux-gear { position: absolute; left: 1.4em; bottom: 2.2em; display: grid; gap: .55em; justify-items: start; }
+.p2 .eaux-gear { left: auto; right: 1.4em; justify-items: end; }
+.eaux-gear svg { width: 1.45em; height: 1.45em; flex: none; filter: drop-shadow(0 1px 3px #000); }
+.eaux-gauge { display: flex; align-items: center; gap: .45em; opacity: 0; transition: opacity .3s; }
+.eaux-gauge.on { opacity: .92; }
+.eaux-gauge i { width: 5em; height: .42em; border-radius: .2em; background: #00000080; overflow: hidden; }
+.eaux-gauge b { display: block; height: 100%; width: calc(var(--v) * 100%); background: #f4e3b8; }
+.eaux-gauge.air b { background: var(--sea); }
+.eaux-gauge.low { color: #ff8d73; }
+.eaux-gauge.low b { background: #ff6a4d; }
+.eaux-flares { display: flex; color: #ff8b63; }
+.eaux-noise { transition: opacity .15s; }
+.eaux-mark { position: absolute; translate: -50% -50%; display: grid; justify-items: center; opacity: 0; color: #fff; transition: opacity .2s; }
+.eaux-mark.on { opacity: .9; }
+.eaux-mark svg { width: 2em; height: 2em; filter: drop-shadow(0 1px 4px #000); }
+.eaux-mark::after { content: attr(data-far); font-size: .85em; font-variant-numeric: tabular-nums; }
+.eaux-mark.urgent { color: #ff9b80; }
+.eaux-hint { position: absolute; left: 50%; top: 17%; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1.4em; opacity: 0; transition: opacity .4s; white-space: nowrap; font-size: 1.15em; }
+.eaux-hint.on { opacity: 1; }
+.eaux-hint span { display: inline-flex; align-items: center; gap: .5em; }
+.eaux-down { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: none; justify-items: center; gap: .9em; }
+.eaux-half[data-state="down"] .eaux-down { display: grid; }
+.eaux-half:not([data-state="up"]) :is(.eaux-ring, .eaux-prompt, .eaux-foot, .eaux-gear) { opacity: 0; }
+.eaux-down svg { width: 7em; height: 7em; transform: rotate(-90deg); }
+.eaux-down circle { fill: none; stroke-width: 4; }
+.eaux-down .track { stroke: #ffffff26; }
+.eaux-down .bleed { stroke: #ff7a5e; stroke-linecap: round; }
+
+/* The line between the two is the sea itself. */
+.eaux-tide { position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #020506; }
+.eaux-tide b { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tide) * 100%); background: linear-gradient(0deg, #1d6f6b, var(--sea)); }
+.eaux-tide b::before { content: ""; position: absolute; top: -5px; left: 50%; width: 16px; height: 10px; margin-left: -8px; border-radius: 50%; background: #c9fff3; }
+.eaux-tide i { position: absolute; left: -7px; right: -7px; height: 2px; background: #fff9; }
+.eaux-tide .low { bottom: calc(var(--low) * 100%); }
+.eaux-tide .high { bottom: calc(var(--high) * 100%); background: #ff9b80; }
+.eaux-tide.late b { animation: eaux-late 1.1s ease-in-out infinite alternate; }
+@keyframes eaux-late { to { background: #ff8d73; } }
+.eaux-tide.solo { left: auto; right: 14px; top: 12%; bottom: 12%; border-radius: 3px; background: #0008; }
+.eaux-tide.flat { left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 6px; margin: -3px 0 0; }
+.eaux-tide.flat b { right: auto; top: 0; height: auto; width: calc(var(--tide) * 100%); background: linear-gradient(90deg, #1d6f6b, var(--sea)); }
+.eaux-tide.flat b::before { top: 50%; left: auto; right: -5px; width: 10px; height: 16px; margin: -8px 0 0; }
+.eaux-tide.flat i { top: -7px; bottom: -7px; right: auto; height: auto; width: 2px; }
+.eaux-tide.flat .low { left: calc(var(--low) * 100%); }
+.eaux-tide.flat .high { left: calc(var(--high) * 100%); }
+.eaux-quota { position: absolute; left: 50%; top: 1.1rem; translate: -50% 0; display: flex; align-items: baseline; gap: .45rem; padding: .35rem 1.1rem .4rem; border-radius: .6rem; background: #050d0ed9; font-size: clamp(1.2rem, 1.6vw, 2rem); font-variant-numeric: tabular-nums; }
+.eaux-quota small { font-size: .62em; color: #c5cabc; }
+.eaux-quota small::before { content: "/ "; }
+.eaux-quota.done strong { color: var(--brass); }
+.eaux-quota img { width: 1.6em; height: 1.6em; align-self: center; }
+
+html[data-motion="reduced"] .eaux :is(button, canvas), html[data-motion="reduced"] .eaux-loading h1, html[data-motion="reduced"] .eaux-tide.late b { transition: none; animation: none; }
+@media (max-width: 900px) { .eaux-panel { background: #03090bc9; justify-content: flex-start; } .eaux-panel .eaux-shop { grid-template-columns: 1fr; } }
+@media (max-height: 760px) { .eaux h1 { font-size: 3.4rem; } .eaux-panel { gap: 1rem; } .eaux-actions button { min-height: 2.8rem; } .eaux figure img { width: 6rem; height: 6rem; } }

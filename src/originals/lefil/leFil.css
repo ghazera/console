@@ -75,11 +75,3 @@ html[data-motion="reduced"] .fil-card { animation-name: fil-card-still; }
 html[data-motion="reduced"] .fil button { transition: none; }
 @media (max-width: 760px) { .fil-panel { justify-content: flex-start; background: #070820d9; } .fil-chapter { width: 2.9rem; height: 2.9rem; } .fil-chapter.boss { width: 3.3rem; height: 3.3rem; } }
 @media (max-height: 760px) { .fil h1 { font-size: 3.4rem; } .fil-panel { gap: 1.1rem; } .fil-actions button { min-height: 2.9rem; } }
-
-/* Entry on the home screen: two lights and their thread. */
-.home .home-actions .original-entry, .original-entry {
-  display: inline-flex; align-items: center; gap: .8rem; color: #f2f4ff; border: 1px solid #ffffff2e; border-radius: 2rem;
-  background: linear-gradient(100deg, #6b3c46, #2b3a72 55%, #1f5f7c); font: inherit; font-weight: 600; font-size: 1rem; min-height: 3.26rem; padding: .7rem 1.5rem; cursor: pointer;
-}
-.original-entry svg { width: 2.5rem; height: 1.3rem; }
-.original-entry small { font-weight: 500; font-size: .85rem; color: #d3dbfa; }

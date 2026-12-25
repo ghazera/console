@@ -28,3 +28,5 @@ playwright-report/
 test-results/
 
 /native-tests/target/
+
+__pycache__/

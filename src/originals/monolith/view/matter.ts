@@ -1,0 +1,444 @@
+// The surfaces of the world. One lit shader with a few dialects: objects, bodies,
+// plants, built blocks and ground. They share light, shadows, rain and haze.
+import * as THREE from "three";
+import grainUrl from "../../mortes-eaux/assets/grain.webp?url";
+import rippleUrl from "../../mortes-eaux/assets/water-relief.webp?url";
+import leavesUrl from "../assets/leaves.webp?url";
+import { HAZE, scape } from "./scape";
+
+const files = import.meta.glob("../assets/*.webp", { query: "?url", import: "default", eager: true }) as Record<string, string>;
+/** Painted surfaces, in the order of the texture array, and the metres one repeat covers. */
+export const SURFACES = { grass: 3.2, soil: 3, rock: 5, gravel: 4.2, mud: 4.5, moss: 2.2, concrete: 5, slab: 4.5, metal: 3, rust: 3.4, bark: 1.6 } as const;
+export type Surface = keyof typeof SURFACES;
+const NAMES = Object.keys(SURFACES) as Surface[];
+export const layerOf = (s: Surface) => NAMES.indexOf(s);
+
+const image = async (url: string) => {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+};
+const pixels = (img: HTMLImageElement, size: number) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, size, size);
+  return g.getImageData(0, 0, size, size);
+};
+const finish = <T extends THREE.Texture>(t: T, anisotropy = 4) => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = anisotropy;
+  t.needsUpdate = true;
+  return t;
+};
+async function layers(suffix: string, srgb: boolean, size: number) {
+  const data = new Uint8Array(size * size * 4 * NAMES.length);
+  await Promise.all(NAMES.map(async (n, i) => data.set(pixels(await image(files[`../assets/${n}${suffix}.webp`]), size).data, i * size * size * 4)));
+  const t = new THREE.DataArrayTexture(data, size, size, NAMES.length);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return finish(t, 8);
+}
+/** Leaves keep their density when they shrink: each mip is made by hand. */
+function foliage(img: HTMLImageElement) {
+  const size = 1024, mips: { data: Uint8Array; width: number; height: number }[] = [];
+  let from = new Uint8Array(pixels(img, size).data);
+  for (let n = size; n >= 1; n >>= 1) {
+    mips.push({ data: from, width: n, height: n });
+    if (n === 1) break;
+    const h = n >> 1, to = new Uint8Array(h * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (const k of [0, 4, n * 4, n * 4 + 4]) {
+        const o = (y * 2 * n + x * 2) * 4 + k, w = from[o + 3] + 4;
+        r += from[o] * w;
+        g += from[o + 1] * w;
+        b += from[o + 2] * w;
+        a += w;
+      }
+      const o = (y * h + x) * 4;
+      to[o] = r / a;
+      to[o + 1] = g / a;
+      to[o + 2] = b / a;
+      to[o + 3] = Math.min(255, ((a - 16) / 4) * (n > 32 ? 1.12 : 1));
+    }
+    from = to;
+  }
+  const t = new THREE.DataTexture(mips[0].data, size, size, THREE.RGBAFormat);
+  t.mipmaps = mips;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.anisotropy = 4;
+  // Rows are stored from the top: the shader turns v around.
+  t.needsUpdate = true;
+  return t;
+}
+let loaded = 0;
+/** Loads every surface once; `size` drops to 512 on modest machines. */
+export async function loadSurfaces(size: number) {
+  if (loaded === size) return;
+  const [albedo, relief, grain, ripple, leaves] = await Promise.all([layers("", true, size), layers("-relief", false, size), image(grainUrl), image(rippleUrl), image(leavesUrl)]);
+  // The grain image holds four grey tiles: one per channel.
+  const n = 512, sheet = pixels(grain, n * 2).data, packed = new Uint8Array(n * n * 4);
+  for (let c = 0; c < 4; c++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) packed[(y * n + x) * 4 + c] = sheet[((y + (c >> 1) * n) * n * 2 + x + (c % 2) * n) * 4];
+  scape.uAlbedo.value?.dispose();
+  scape.uRelief.value?.dispose();
+  scape.uAlbedo.value = albedo;
+  scape.uRelief.value = relief;
+  scape.uGrain.value ??= finish(new THREE.DataTexture(packed, n, n, THREE.RGBAFormat));
+  scape.uRipple.value ??= finish(new THREE.Texture(ripple));
+  scape.uLeaves.value ??= foliage(leaves);
+  loaded = size;
+}
+
+/** Three suns per view: close shadows, far shadows, and the sky seen from above. */
+const SUNS = /* glsl */ `
+#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+  vec3 shade = suns();
+  directLight.direction = directionalLights[0].direction;
+  directLight.color = directionalLights[0].color * shade.x * cloudShade(vWorld);
+  directLight.visible = true;
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  THROUGH
+#endif
+`;
+const FROM = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )", UNTIL = "#if ( NUM_RECT_AREA_LIGHTS > 0 )";
+function lights(through: string) {
+  const chunk = THREE.ShaderChunk.lights_fragment_begin, a = chunk.indexOf(FROM), b = chunk.indexOf(UNTIL);
+  return chunk.slice(0, a) + SUNS.replace("THROUGH", through) + chunk.slice(b);
+}
+const SHADE = /* glsl */ `
+float tapDepth(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
+/** Nine taps weighted like a tent. */
+float softShade(sampler2D m, vec3 c, float n) {
+  vec2 p = c.xy * n - .5, f = fract(p), b = (floor(p) + .5) / n;
+  float e = 1. / n;
+  vec3 wx = vec3(1. - f.x, 1., f.x), wy = vec3(1. - f.y, 1., f.y);
+  float s = 0.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += tapDepth(m, b + vec2(float(i) + step(.5, f.x) * 0., float(j)) * e + e * 0., c.z) * wx[i + 1] * wy[j + 1];
+  return s * .25;
+}
+vec3 suns() {
+  #if NUM_DIR_LIGHT_SHADOWS > 2
+    vec3 c0 = vDirectionalShadowCoord[0].xyz, c1 = vDirectionalShadowCoord[1].xyz, c2 = vDirectionalShadowCoord[2].xyz;
+    vec2 e0 = abs(c0.xy - .5), e1 = abs(c1.xy - .5), e2 = abs(c2.xy - .5);
+    float m0 = max(e0.x, e0.y), m1 = max(e1.x, e1.y), m2 = max(e2.x, e2.y);
+    float far = m1 < .495 && c1.z < 1. ? softShade(directionalShadowMap[1], c1 - vec3(0., 0., directionalLightShadows[1].shadowBias), directionalLightShadows[1].shadowMapSize.x) : 1.;
+    float near = m0 < .495 && c0.z < 1. ? softShade(directionalShadowMap[0], c0 - vec3(0., 0., directionalLightShadows[0].shadowBias), directionalLightShadows[0].shadowMapSize.x) : far;
+    float sun = mix(near, far, smoothstep(.4, .49, m0));
+    // Open sky overhead: ambient light and rain both ask.
+    float sky = 1.;
+    if (m2 < .49 && c2.z < 1.) {
+      sky = 0.;
+      float a = vWorld.x * 3.1 + vWorld.z * 1.7;
+      for (int i = 0; i < 8; i++) { float t = float(i) * .785 + a * 0., q = (float(i % 2) * .62 + .5) * .018; sky += tapDepth(directionalShadowMap[2], c2.xy + vec2(cos(t), sin(t)) * q, c2.z - directionalLightShadows[2].shadowBias); }
+      sky = mix(sky / 8., 1., smoothstep(.4, .49, m2));
+    }
+    return vec3(sun, sky, 1.);
+  #else
+    return vec3(1.);
+  #endif
+}
+uniform float uClouds;
+/** Clouds pass between the lamp and the ground. */
+float cloudShade(vec3 w) {
+  vec2 p = w.xz - uSun.xz / max(.3, uSun.y) * w.y;
+  float n = texture2D(uRipple, p * .0021 + uTime * .0011).r * .6 + texture2D(uRipple, p * .0053 - uTime * .0014).g * .4;
+  return mix(1., .28, smoothstep(.62 - uClouds * .3, .74 - uClouds * .22, n) * min(1., uClouds * 1.6));
+}`;
+const BEND = /* glsl */ `
+vec3 bend(vec3 n, vec2 slope, vec2 uv) {
+  vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+  vec2 ux = dFdx(uv), uy = dFdy(uv);
+  vec3 a = cross(py, n), b = cross(n, px), t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
+  float m = inversesqrt(max(1e-12, max(dot(t, t), dot(s, s))));
+  return normalize(t * m * slope.x + s * m * slope.y + n);
+}`;
+/** The wind bends what is thin and high; feet push the grass aside. */
+export const SWAY = /* glsl */ `
+uniform float uTime; uniform vec3 uWind;
+vec3 sway(vec3 root, vec3 p, float supple, float flutter) {
+  float speed = length(uWind.xy);
+  vec2 d = speed > .001 ? uWind.xy / speed : vec2(1., 0.);
+  float at = dot(root.xz, d) * .06 - uTime * (.7 + speed * 1.6), g = .55 + .45 * sin(at) + .3 * sin(at * 2.7 + root.x * .1);
+  float lean = supple * p.y * p.y * (speed * (.35 + g) + .05 * sin(uTime * 1.1 + root.x));
+  vec3 o = vec3(d.x * lean, -lean * lean * .5 / max(1., p.y), d.y * lean);
+  o += flutter * vec3(sin(uTime * 3.1 + p.x * 4. + root.z), sin(uTime * 2.7 + p.z * 5. + root.x) * .6, cos(uTime * 3.4 + p.y * 4.)) * (.25 + speed * 1.3);
+  return o;
+}`;
+
+type Kind = "thing" | "body" | "flora" | "block" | "ground";
+export interface Costume {
+  suit: { value: THREE.Color };
+  skin: { value: THREE.Color };
+  hair: { value: THREE.Color };
+  /** A flash when hurt, and the red of a machine that woke up. */
+  sore: { value: number };
+  alarm: { value: THREE.Color };
+  /** Share of the glowing parts that still shines. */
+  spark: { value: number };
+  fade: { value: number };
+}
+export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 } });
+/** Distances at which a crowd of plants appears and leaves, for this set. */
+export interface Band {
+  value: THREE.Vector4;
+}
+export interface MatterOptions extends THREE.MeshStandardMaterialParameters {
+  look?: Costume;
+  band?: Band;
+  supple?: number;
+}
+
+const PLANT = /* glsl */ `
+  vec3 root = vec3(0.), offset = vec3(0.);
+  mat3 turned = mat3(modelMatrix);
+  #ifdef USE_INSTANCING
+    root = (modelMatrix * instanceMatrix[3]).xyz;
+    turned = turned * mat3(instanceMatrix);
+  #else
+    root = modelMatrix[3].xyz;
+  #endif
+  float scaled = dot(turned[0], turned[0]);
+  offset = sway(root, turned * position, uSupple, fx.w > .8 ? (1. - uv.y * 0.) * .035 : 0.);
+  transformed += transpose(turned) * offset / scaled;`;
+const FADE = /* glsl */ `
+float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
+
+const VERTEX: Record<Kind, [head: string, body: string]> = {
+  thing: ["", ""],
+  body: ["", ""],
+  flora: [`${SWAY}\nuniform float uSupple; uniform vec4 uBand; varying float vSeen; varying float vWhim;`, `${PLANT}
+    float away = distance(root.xz, cameraPosition.xz);
+    vSeen = smoothstep(uBand.x, uBand.y, away) * (1. - smoothstep(uBand.z, uBand.w, away));
+    vWhim = fract(sin(dot(root.xz, vec2(12.9, 78.2))) * 437.5);`],
+  block: ["attribute vec3 cube; attribute vec4 size; varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;", "vCube = cube; vSize = size; vFace = normal;"],
+  ground: ["attribute vec4 mixA; attribute vec4 mixB; varying vec4 vMixA; varying vec4 vMixB;", "vMixA = mixA; vMixB = mixB;"],
+};
+const GRAIN = /* glsl */ `
+  float rough = vFx.x, metal = vFx.y, glow = vFx.z, code = floor(vFx.w * 8. + .5);
+  vec2 slope = vec2(0.), at = vMetres;
+  vec3 base = vTint.rgb;
+  if (code > .5 && code < 5.5 && glow < .3) {
+    vec4 mask = code < 1.5 ? vec4(1., 0., 0., 0.) : code < 2.5 || code > 4.5 ? vec4(0., 1., 0., 0.) : code < 3.5 ? vec4(0., 0., 1., 0.) : vec4(0., 0., 0., 1.);
+    vec2 k = vMetres * (mask.y > .5 ? 1.9 : 1.1);
+    float h = dot(texture2D(uGrain, k), mask), e = 1.6 / 512.;
+    slope = vec2(h - dot(texture2D(uGrain, k + vec2(e, 0.)), mask), h - dot(texture2D(uGrain, k + vec2(0., e)), mask)) * (mask.y > .5 ? 1.1 : mask.w > .5 ? .4 : mask.x > .5 ? .8 : 1.4);
+    base *= mix(1., .4 + 1.2 * h, mask.w > .5 ? .45 : .7);
+    rough = clamp(rough + (h - .5) * .3, .05, 1.);
+  }`;
+const RAINED = /* glsl */ `
+  float open = suns().y, wet = uWet * open * (.35 + .65 * smoothstep(-.2, .7, inverseTransformDirection(normal, viewMatrix).y));
+  base *= mix(1., .58, wet * (1. - metal * .7));
+  rough = mix(rough, min(rough, .2 + rough * .3), wet);`;
+const SURFACE: Record<Kind, string> = {
+  thing: GRAIN,
+  body: `${GRAIN}
+    if (uFade > 0. && texture2D(uGrain, vMetres * 1.7).b < uFade * 1.1) discard;
+    if (code > 4.5 && code < 5.5) base *= uSuit;
+    else if (code > 5.5 && code < 6.5) base *= uSkin;
+    else if (code > 6.5) base *= uHair;`,
+  flora: /* glsl */ `
+    if (vSeen < 1. && dither(gl_FragCoord.xy) > vSeen) discard;
+    float rough = vFx.x, metal = 0., glow = 0., code = floor(vFx.w * 8. + .5);
+    vec2 slope = vec2(0.), at = vMetres;
+    vec3 base = vTint.rgb;
+    bool leafy = code > 6.5;
+    if (leafy) {
+      vec4 leaf = texture2D(uLeaves, vec2(vMetres.x, 1. - vMetres.y));
+      if (leaf.a < .42) discard;
+      base *= leaf.rgb * mix(vec3(.82, .92, .8), vec3(1.2, 1.06, .82), vWhim);
+      base = mix(base, vec3(dot(base, vec3(.4, .5, .1))) * uSeason, uSeasonal);
+      glow = vFx.z;
+    } else if (code > .5 && code < 1.5) {
+      at = vMetres / 1.6;
+      base *= texture(uAlbedo, vec3(at, ${layerOf("bark")}.)).rgb * 6.;
+      vec3 r = texture(uRelief, vec3(at, ${layerOf("bark")}.)).rgb;
+      slope = (r.xy * 2. - 1.) * 1.1;
+      rough = r.z;
+    }`,
+  block: /* glsl */ `
+    vec3 half3 = vSize.xyz;
+    int layer = int(vSize.w + .5);
+    float glow = 0., metal = 0., rough = .9;
+    vec3 face = abs(vFace);
+    // Every side has its own metres; planks always lie flat.
+    vec2 metres = face.y > .5 ? vCube.xz : face.x > .5 ? vec2(vCube.z, vCube.y) : vec2(vCube.x, vCube.y), reach = face.y > .5 ? half3.xz : face.x > .5 ? vec2(half3.z, half3.y) : half3.xy;
+    vec2 seed = fract(half3.xy * 3.17 + half3.zx * 1.31);
+    int shown = layer > 6 ? ${layerOf("metal")} : ${layerOf("concrete")} + layer;
+    vec2 at = metres / SPANS[shown] + seed;
+    vec4 tex = texture(uAlbedo, vec3(at, float(shown)));
+    vec3 rel = texture(uRelief, vec3(at, float(shown))).rgb;
+    vec3 base = tex.rgb;
+    vec2 slope = (rel.xy * 2. - 1.) * .9;
+    rough = rel.z;
+    float far = length(vViewPosition);
+    vec2 world = face.y > .5 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y);
+    float broad = texture2D(uRipple, world * .013).b, mid = texture2D(uRipple, world * vec2(.09, .06)).r;
+    vec2 rim = reach - abs(metres);
+    float edge = min(rim.x, rim.y), chip = texture2D(uGrain, metres * .7 + seed).b;
+    if (layer < 2) {
+      base *= .72 + .5 * broad;
+      if (layer == 0) {
+        // Shuttering: panels, and the four holes that held each one.
+        vec2 panel = vec2(2.4, 1.2), cell = fract(metres / panel + seed) * panel, side = min(cell, panel - cell);
+        float line = 1. - smoothstep(0., .012 + far * .0008, min(side.x, side.y));
+        float hole = 1. - smoothstep(.028, .04 + far * .001, length(side - vec2(.42, .3)));
+        float seen = smoothstep(70., 20., far) * step(face.y, .5);
+        base *= 1. - (line * .4 + hole * .6) * seen;
+      }
+      // What a thousand years of water draws under every ledge.
+      float drop = (half3.y - vCube.y), streak = texture2D(uRipple, vec2(metres.x * .19 + seed.x, metres.y * .012)).b * texture2D(uGrain, vec2(metres.x * .6, metres.y * .05)).b;
+      base *= mix(1., .42, smoothstep(.2, .55, streak) * exp(-drop * .16) * step(face.y, .5));
+      base = mix(base, vec3(.34, .19, .1) * (.6 + tex.r), smoothstep(.62, .8, mid) * smoothstep(.5, .75, broad) * .35 * step(face.y, .5));
+    } else metal = layer == 2 || layer == 3 ? .35 : 0.;
+    // Edges wear bright, then break.
+    float worn = 1. - smoothstep(.0, .05 + chip * .09, edge);
+    base = mix(base, base * 1.35 + .03, worn * .55 * smoothstep(120., 10., far));
+    vec2 round2 = vec2(rim.x < .07 ? sign(metres.x) * (1. - rim.x / .07) : 0., rim.y < .07 ? sign(metres.y) * (1. - rim.y / .07) : 0.);
+    slope += round2 * vec2(1., 1.) * .8;
+    // Moss sits on what is flat, damp or close to the ground.
+    float up = inverseTransformDirection(normal, viewMatrix).y;
+    float damp = smoothstep(.36, .74, mid * .6 + broad * .55 + max(0., up) * .22 - max(0., -up) * .5 + smoothstep(3., 0., half3.y + vCube.y) * .1 * step(face.y, .5) - (layer > 1 ? .2 : 0.));
+    if (damp > .02 && layer < 4) {
+      vec4 moss = texture(uAlbedo, vec3(world * .45, ${layerOf("moss")}.));
+      float cover = smoothstep(.0, .35, damp * 1.5 - (1. - moss.a) * .55);
+      base = mix(base, moss.rgb * .8, cover);
+      rough = mix(rough, .95, cover);
+      metal *= 1. - cover;
+      slope = mix(slope, (texture(uRelief, vec3(world * .45, ${layerOf("moss")}.)).xy * 2. - 1.), cover);
+    }
+    if (layer == 5) { base = vec3(.02); rough = .6; }
+    if (layer == 6) { glow = .5; base = vec3(1., .72, .4); }`,
+  ground: /* glsl */ `
+    float glow = 0., metal = 0., rough = 0.;
+    vec3 base = vec3(0.);
+    vec2 slope = vec2(0.), at = vWorld.xz;
+    float weights[6] = float[6](vMixA.x, vMixA.y, vMixA.z, vMixA.w, vMixB.x, vMixB.y);
+    float far = length(vViewPosition), top = 0., heights[6];
+    vec4 seen[6]; vec2 where[6];
+    vec3 facing = abs(inverseTransformDirection(normal, viewMatrix));
+    vec2 wall = facing.x > facing.z ? vWorld.zy : vWorld.xy;
+    for (int i = 0; i < 6; i++) {
+      heights[i] = -9.;
+      if (weights[i] < .012) continue;
+      where[i] = (i == 2 && facing.y < .72 ? wall : vWorld.xz) / SPANS[i];
+      seen[i] = texture(uAlbedo, vec3(where[i], float(i)));
+      // A second look, wider, so that repeats do not show from a hilltop.
+      vec4 wide = texture(uAlbedo, vec3(where[i] * .137 + .3, float(i)));
+      seen[i].rgb = mix(seen[i].rgb, seen[i].rgb * .45 + wide.rgb * .62, smoothstep(6., 60., far) * .85 + .1);
+      heights[i] = weights[i] + seen[i].a * .45;
+      top = max(top, heights[i]);
+    }
+    float sum = 0.;
+    for (int i = 0; i < 6; i++) {
+      float w = max(0., heights[i] - top + .16);
+      if (w <= 0.) continue;
+      vec3 r = texture(uRelief, vec3(where[i], float(i))).rgb;
+      base += seen[i].rgb * w;
+      slope += (r.xy * 2. - 1.) * w;
+      rough += r.z * w;
+      sum += w;
+    }
+    base /= sum; slope /= sum; rough /= sum;
+    float broad = texture2D(uRipple, vWorld.xz * .006).b, patch2 = texture2D(uRipple, vWorld.xz * .021).r;
+    base *= mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4) * vMixB.w;
+    base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * weights[0] * .8);
+    // Close to the water everything is dark and shines.
+    float soaked = smoothstep(.55, -.05, vWorld.y - uWater);
+    base *= mix(1., .45, soaked);
+    rough = mix(rough, .3, soaked);
+    float puddle = uWet * smoothstep(.55, .7, texture2D(uRipple, vWorld.xz * .07).g + (.93 - heights[0] * .0 - top * .28) * .25) * smoothstep(.93, .985, inverseTransformDirection(normal, viewMatrix).y) * (1. - weights[0] * .75);
+    base *= mix(1., .4, puddle);
+    slope *= 1. - puddle * .93;`,
+};
+const AFTER: Record<Kind, string> = { thing: "", body: "", flora: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
+const LEAF_LIGHT = /* glsl */ `
+  if (vFx.w > .8) {
+    // Light comes through leaves when the sun is behind them.
+    float back = pow(max(0., dot(geometryViewDir, -directLight.direction)), 3.);
+    reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (.12 + back * .75) * vec3(.9, 1., .35) * .32;
+  }`;
+
+/** A lit material. `kind` says which attributes the geometry carries. */
+export function matter(kind: Kind, options: MatterOptions = {}) {
+  const { look, band, supple = 0.0016, ...rest } = options, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...(kind === "flora" ? { side: THREE.DoubleSide } : {}), ...rest });
+  const own = look ?? costume(), uBand = band ?? { value: new THREE.Vector4(-2, -1, 9998, 9999) }, uSupple = { value: supple };
+  m.customProgramCacheKey = () => `mono-${kind}`;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uBand, uSupple });
+    const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "flora";
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `${modelled ? "attribute vec4 tint; attribute vec4 fx; varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""} varying vec3 vWorld; ${head}\n#include <common>`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${body}`)
+      .replace("#include <project_vertex>", /* glsl */ `#include <project_vertex>
+        vec4 worldAt = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+          worldAt = instanceMatrix * worldAt;
+        #endif
+        vWorld = (modelMatrix * worldAt).xyz;
+        ${modelled ? "vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); vFx = fx; vMetres = uv;" : ""}
+        ${modelled ? "#ifdef USE_INSTANCING_COLOR\n vTint.rgb *= instanceColor;\n#endif" : ""}`);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", /* glsl */ `
+        ${modelled ? "varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""}
+        varying vec3 vWorld;
+        uniform mediump sampler2DArray uAlbedo, uRelief;
+        uniform sampler2D uGrain, uRipple, uLeaves;
+        uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason;
+        uniform float uSore, uSpark, uFade, uWet, uLamps, uSeasonal;
+        ${kind === "flora" ? "varying float vSeen; varying float vWhim;" : ""}
+        ${kind === "block" ? "varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;" : ""}
+        ${kind === "ground" ? "varying vec4 vMixA; varying vec4 vMixB;" : ""}
+        const float SPANS[${NAMES.length}] = float[${NAMES.length}](${NAMES.map((n) => SURFACES[n].toFixed(2)).join(",")});
+        ${HAZE}
+        #include <common>`)
+      .replace("#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${SHADE}\n${BEND}\n${FADE}`)
+      .replace("#include <map_fragment>", "")
+      .replace("#include <color_fragment>", "")
+      .replace("#include <roughnessmap_fragment>", "")
+      .replace("#include <metalnessmap_fragment>", "")
+      .replace("#include <normal_fragment_maps>", /* glsl */ `
+        ${SURFACE[kind]}
+        ${RAINED}
+        ${AFTER[kind]}
+        diffuseColor.rgb = base;
+        float roughnessFactor = max(.05, rough), metalnessFactor = metal;
+        ${kind === "block" ? `if (far < 160.) {
+          vec3 nx = face.y > .5 || face.z > .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.), ny = face.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
+          normal = bend(normal, slope, metres);
+        }` : kind === "flora" ? "if (!leafy) normal = bend(normal, slope, at); else normal = normalize(mix(normal, normalize(vNormal), .85));" : "normal = bend(normal, slope, at);"}`)
+      .replace("#include <emissivemap_fragment>", kind === "thing" || kind === "body"
+        ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));"
+        : kind === "block" ? "totalEmissiveRadiance = base * glow * 3. * uLamps;" : kind === "flora" ? "totalEmissiveRadiance = base * glow * 2.4 * (.35 + .65 * uLamps);" : "")
+      .replace("#include <lights_fragment_begin>", lights(kind === "flora" ? LEAF_LIGHT : ""))
+      .replace("#include <aomap_fragment>", /* glsl */ `
+        #if ( NUM_DIR_LIGHTS > 0 )
+          float ambient = mix(.16, 1., shade.y);
+          reflectedLight.indirectDiffuse *= ambient;
+          reflectedLight.indirectSpecular *= ambient * ambient;
+        #endif`)
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.rgb = min(haze(gl_FragColor.rgb, vWorld), vec3(48.));")
+      .replace("#include <fog_fragment>", "");
+  };
+  return m;
+}
+/** The colour leaves turn to, and how far they have gone. */
+export const season = { uSeason: { value: new THREE.Color(1, 1, 1) }, uSeasonal: { value: 0 } };
+
+/** Shadows of plants: same wind, same holes between the leaves. */
+export function plantDepth(supple = 0.0016) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => "mono-plant-depth";
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, scape, { uSupple: { value: supple } });
+    s.vertexShader = s.vertexShader.replace("#include <common>", `attribute vec4 fx; varying float vCode; varying vec2 vCell; ${SWAY}\nuniform float uSupple;\n#include <common>`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${PLANT}\nvCode = fx.w; vCell = uv;`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "varying float vCode; varying vec2 vCell; uniform sampler2D uLeaves;\n#include <common>").replace("#include <map_fragment>", "if (vCode > .8 && texture2D(uLeaves, vec2(vCell.x, 1. - vCell.y)).a < .42) discard;");
+  };
+  return m;
+}

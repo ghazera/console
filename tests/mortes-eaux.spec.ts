@@ -425,8 +425,8 @@ test.describe("Mortes-Eaux dans la console", () => {
     await sail(page);
     await game.getByRole("button", { name: "Entrer" }).click();
     await phase(page, "play");
-    await expect(page.locator(".eaux-half.p1 .eaux-belt .eaux-key[aria-label=R2]")).toBeVisible();
-    await expect(page.locator(".eaux-half.p2 .eaux-belt .eaux-key[aria-label=RT]")).toBeVisible();
+    await expect(page.locator(".eaux-half.p1 .eaux-belt .pad-key[aria-label=R2]")).toBeVisible();
+    await expect(page.locator(".eaux-half.p2 .eaux-belt .pad-key[aria-label=RT]")).toBeVisible();
     // Seized: the ring fills with the player's own button.
     await page.evaluate(() => {
       const w = (window as any).mortesEaux.world;
@@ -434,7 +434,7 @@ test.describe("Mortes-Eaux dans la console", () => {
       w.monsters = [];
       Object.assign(w.players[1], { state: "held", clock: 7, helped: 0.93, foe: -1, spent: false });
     });
-    await expect(page.locator('.eaux-half.p2[data-state="held"] .eaux-mash .eaux-key[aria-label="A"]')).toBeVisible();
+    await expect(page.locator('.eaux-half.p2[data-state="held"] .eaux-mash .pad-key[aria-label="A"]')).toBeVisible();
     for (let i = 0; i < 2; i++) await tap(page, 1, 0);
     await expect.poll(() => page.evaluate(() => (window as any).mortesEaux.world.players[1].state)).toBe("up");
   });

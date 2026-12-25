@@ -20,10 +20,11 @@ test("les jeux Xeeron ont leur carte, leur jaquette et leur grande image", async
   await home(page);
   const games = shelf(page, "Mes jeux");
   // Never opened yet: they lead the shelf.
-  await expect(games.nth(0)).toHaveAccessibleName("Ouvrir Mortes-Eaux");
-  await expect(games.nth(1)).toHaveAccessibleName("Ouvrir Le Fil");
-  await expect(games.nth(1)).toContainText("Original Xeeron · 2P");
-  for (const i of [0, 1]) {
+  await expect(games.nth(0)).toHaveAccessibleName("Ouvrir Monolith");
+  await expect(games.nth(1)).toHaveAccessibleName("Ouvrir Mortes-Eaux");
+  await expect(games.nth(2)).toHaveAccessibleName("Ouvrir Le Fil");
+  await expect(games.nth(2)).toContainText("Original Xeeron · 2P");
+  for (const i of [0, 1, 2]) {
     await games.nth(i).focus();
     await expect.poll(() => games.nth(i).locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(600);
     await expect(page.locator(".home .art-current")).toHaveJSProperty("naturalWidth", 1920);
@@ -34,7 +35,7 @@ test("les jeux Xeeron ont leur carte, leur jaquette et leur grande image", async
 
 test("un jeu Xeeron se joue comme les autres : fiche, favori, temps de jeu et récents", async ({ page }) => {
   await home(page);
-  await shelf(page, "Mes jeux").nth(1).click();
+  await shelf(page, "Mes jeux").nth(2).click();
   await expect(page.locator(".detail-title")).toHaveText("Le Fil");
   // Nothing to locate, map or repair.
   for (const name of ["Options du jeu", "Commandes"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -55,7 +56,7 @@ test("un jeu Xeeron se joue comme les autres : fiche, favori, temps de jeu et r�
   await page.keyboard.press("Escape");
   await expect(shelf(page, "Lancés récemment").first()).toHaveAccessibleName("Ouvrir Le Fil");
   await expect(shelf(page, "Favoris").first()).toHaveAccessibleName("Ouvrir Le Fil");
-  await expect(shelf(page, "Mes jeux").nth(0)).toHaveAccessibleName("Ouvrir Mortes-Eaux");
+  await expect(shelf(page, "Mes jeux").nth(0)).toHaveAccessibleName("Ouvrir Monolith");
   // The console's own games never enter the saved library.
   expect(await page.evaluate((key) => localStorage.getItem(key), LIBRARY)).not.toContain("original-");
   await shelf(page, "Lancés récemment").first().focus();
@@ -67,8 +68,9 @@ test("un jeu Xeeron se joue comme les autres : fiche, favori, temps de jeu et r�
 
 test("sans autre jeu, l’accueil propose les jeux Xeeron et l’ajout", async ({ page }) => {
   await home(page, true);
-  await expect(page.locator(".card-slot")).toHaveCount(2);
-  await expect(page.locator(".home-title")).toHaveText("Mortes-Eaux");
+  await expect(page.locator(".card-slot")).toHaveCount(3);
+  await expect(page.locator(".home-title")).toHaveText("Monolith");
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('[data-nav-id="home-add"]')).toBeFocused();

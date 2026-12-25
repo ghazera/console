@@ -41,6 +41,7 @@ import {Display} from "./pages/Customize";
 import { originalGames, originalOf, useOriginalOpen } from "./originals";
 const LeFil=lazy(()=>import("./originals/lefil/LeFil"));
 const MortesEaux=lazy(()=>import("./originals/mortes-eaux/MortesEaux"));
+const Monolith=lazy(()=>import("./originals/monolith/Monolith"));
 const Atlas=lazy(()=>import("./pages/Atlas"));
 const GameControls = lazy(() => import("./components/GameInputSettings").then(m => ({ default: m.GameControls })));
 
@@ -586,6 +587,7 @@ export default function App() {
       </main>
       {original === "lefil" && <Suspense fallback={null}><LeFil soundEnabled={lib.settings.sound_enabled}/></Suspense>}
       {original === "mortes-eaux" && <Suspense fallback={null}><MortesEaux soundEnabled={lib.settings.sound_enabled}/></Suspense>}
+      {original === "monolith" && <Suspense fallback={null}><Monolith soundEnabled={lib.settings.sound_enabled}/></Suspense>}
       <LaunchTransition/>
       <SessionControls ctx={ctx}/>
       <footer className="hints">

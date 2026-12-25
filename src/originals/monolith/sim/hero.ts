@@ -518,6 +518,11 @@ function reach(w: World, h: Hero, i: Intent, dt: number) {
     h.holding = 0;
     return;
   }
+  if (!t && !h.holding && !h.act && held(h) && item(held(h)!.id).build && mend(w, h)) {
+    h.holding = -1;
+    act(h, "gather", 0.3, 9, { done: true });
+    return;
+  }
   if (h.holding < 0 || !t || !valid(w, h, t) || (h.act && h.act.kind !== "gather")) return;
   h.holding += dt;
   const need = holdTime(w, t);
@@ -633,12 +638,12 @@ function touch(w: World, h: Hero, id: number) {
   }
 }
 /** The hammer mends what it points at. */
-export function mend(w: World, h: Hero) {
+function mend(w: World, h: Hero) {
   const p = w.pieces.get(h.build.ghost?.aim ?? -1);
   return !!p && repair(w, h, p);
 }
 function respawn(w: World, h: Hero) {
-  const c = w.land.site("cradle"), at = h.home && [...w.pieces.values()].some((p) => p.piece === "bed" && hypot(p.x - h.home!.x, p.z - h.home!.z) < 1) ? h.home : { x: c.x + sin(c.yaw) * 1, y: c.level + 0.1, z: c.z + cos(c.yaw) * 1 };
+  const c = w.land.site("cradle"), at = h.home && [...w.pieces.values()].some((p) => p.piece === "bed" && hypot(p.x - h.home!.x, p.z - h.home!.z) < 1) ? h.home : { x: c.x + sin(c.yaw) * 8, y: c.level + 0.1, z: c.z + cos(c.yaw) * 8 };
   Object.assign(h, { x: at.x + (h.id ? 0.7 : 0), y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, state: "up", since: 0, act: null, safe: 4, health: 40, stamina: 60, poison: 0, bleed: 0, infect: h.infect * 0.5, sprain: 0, stun: 0, heat: 0, wet: 0, air: 1, thirst: max(h.thirst, 0.5), airFrom: at.y, crouch: false, lock: -1, busy: false, charge: 0, zip: null });
   h.meals.forEach((m) => (m.left *= 0.5));
   emit(w, "respawn", h, h.id);

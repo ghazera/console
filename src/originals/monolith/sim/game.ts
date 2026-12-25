@@ -15,10 +15,10 @@ import { tickEvents } from "./events";
 import { hurtBeast } from "./harm";
 import { newHero, tickHero } from "./hero";
 import { seasonOf, tickNature } from "./nature";
-import { knownPiece, packHero, packWorld, restoreSlots, unpackHero, type SavedHero, type SavedWorld } from "./save";
+import { knownPiece, packHero, packWorld, restoreSlots, unpackHero, unpackSeen, type SavedHero, type SavedWorld } from "./save";
 import { newAir, tickSky } from "./sky";
 import { newStag, tickStag } from "./stag";
-import { DT, idle, type Built, type Happening, type Hero, type Intent, type Look, type World } from "./state";
+import { CHART, DT, idle, type Built, type Happening, type Hero, type Intent, type Look, type World } from "./state";
 import { tickWorksites } from "./works";
 import { SEASONS } from "../data/climate";
 import { most } from "./survival";
@@ -76,6 +76,7 @@ export class Game {
     w.pins = s.pins;
     w.flags = { ...w.flags, ...s.flags };
     w.quiet = s.quiet;
+    if (s.seen) w.seen = unpackSeen(s.seen, w.seen.length);
     s.columns.forEach((up, i) => {
       const f = w.land.kit.fixtures.find((o) => o.kind === "column" && o.rank === i);
       w.stag.columns[i] = up;
@@ -93,14 +94,15 @@ export class Game {
   /** A player takes a place, at any moment. A new face starts beside the other one. */
   join(i: number, look: Look): Hero {
     const w = this.world, c = w.land.site("cradle"), kept = this.away[i], mate = w.heroes.find((h) => h.here && h.id !== i && h.state !== "dead");
-    const side = i ? 1.6 : -1.6, at = { x: c.x + side * cos(c.yaw) + 2 * sin(c.yaw), y: c.level + 0.1, z: c.z - side * sin(c.yaw) + 2 * cos(c.yaw), yaw: c.yaw };
+    const side = i ? 1.3 : -1.3, at = { x: c.x + side * cos(c.yaw) + 8.6 * sin(c.yaw), y: c.level + 0.1, z: c.z - side * sin(c.yaw) + 8.6 * cos(c.yaw), yaw: c.yaw };
     const h = newHero(i, look, at);
     if (kept) {
       unpackHero(h, kept);
       h.look = { ...look, name: look.name || kept.look.name };
     } else {
       h.bag = empty(h.bag.length);
-      for (const [id, n] of [["hammer", 1], ["berry", 4], ["flask", 1]] as const) put(h.bag, make(id, n));
+      // Hands stay free: what gets made goes to the first places of the belt.
+      for (const [i, id, n] of [[5, "berry", 4], [6, "flask", 1], [7, "hammer", 1]] as const) h.bag[i] = make(id, n);
       if (w.rules.mode === "creative") for (const id of ["ironaxe", "ironpick", "sword", "bow", "ironarrow", "torch"] as const) put(h.bag, make(id, id === "ironarrow" ? 60 : 1));
       if (mate && hypot(mate.x - c.x, mate.z - c.z) > 40) Object.assign(h, { x: mate.x - sin(mate.yaw) * 1.4, y: mate.y + 0.1, z: mate.z - cos(mate.yaw) * 1.4, yaw: mate.yaw, eyeYaw: mate.yaw });
       h.health = most(h).health;
@@ -163,7 +165,7 @@ function blank(name: string, seed: number, rules: Rules): World {
   const w = {
     seed, name, rules: { ...rules }, land, space: land.space, dice: new Dice(seed ^ 0x2f6b), tick: 0, time: 0, day: 0.3, heroes: [], beasts: [], herds: [], pieces: new Map(), drops: [], graves: [], shots: [], falling: [], marks: new Map(),
     air: [newAir("clear", "cloudy", 330), newAir("mist", "cloudy", 260)], twister: null, sun: 1, trouble: null, quiet: 260, happenings: [], known: new Set(rules.mode === "creative" ? ITEM_IDS : ["berry", "flask", "hammer"]), unlocks: new Set(rules.mode === "creative" ? ["glider", "stag", "filter"] : []), traces: new Set(), met: new Set(), sites: new Set(), opened: new Set(), pins: [],
-    flags: { power: false, vault: false, altar: 0, gate: false, gateAt: 0, slain: 0, purge: false }, lift: { y: lift.y, to: lift.y, solid: lift.solid ?? null }, levers: [0, 0], serial: 0, revision: 0, capsule: null,
+    flags: { power: false, vault: false, altar: 0, gate: false, gateAt: 0, slain: 0, purge: false }, lift: { y: lift.y, to: lift.y, solid: lift.solid ?? null }, levers: [0, 0], serial: 0, revision: 0, capsule: null, seen: new Uint8Array(CHART.w * CHART.h).fill(rules.mode === "creative" ? 1 : 0),
   } as unknown as World;
   w.air[1].dir = 2.4;
   w.stag = newStag(w);

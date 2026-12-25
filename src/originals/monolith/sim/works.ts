@@ -5,7 +5,7 @@ import type { ItemId } from "../data/items";
 import { hypot, max, min } from "../world/noise";
 import { count, give, take } from "./bag";
 import { wake } from "./stag";
-import { emit, train, type Hero, type World } from "./state";
+import { CHART, emit, train, type Hero, type World } from "./state";
 
 /** Seconds the button is held. */
 export const HOLDS: Partial<Record<FixtureKind, number>> = { crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6 };
@@ -140,11 +140,17 @@ export function tickWorksites(w: World, dt: number) {
     const who = w.heroes.find((h) => h.here && hypot(h.x - s.x, h.z - s.z) < s.r + 8);
     if (!who) continue;
     w.sites.add(s.index);
-    train(w, who, "explore", 40);
+    if (s.id !== "cradle") train(w, who, "explore", 40);
     emit(w, "site", s, who.id, 1, s.name);
   }
+  if (w.tick % 30 === 15) for (const h of w.heroes) if (h.here) survey(w, h.x, h.z, h.y - (h.z < -522 ? -16 : 0) > 26 ? 130 : 62);
   if (w.capsule) {
     w.capsule.left -= dt;
     if (w.capsule.left <= 0) w.capsule = null;
   }
+}
+/** Draws a round of ground onto the map; from high up one sees further. */
+export function survey(w: World, x: number, z: number, r: number) {
+  const { cell, w: wide, h: tall } = CHART, u = (x - CHART.x) / cell - 0.5, v = (z - CHART.z) / cell - 0.5, k = r / cell;
+  for (let j = max(0, Math.ceil(v - k)); j <= min(tall - 1, v + k); j++) for (let i = max(0, Math.ceil(u - k)); i <= min(wide - 1, u + k); i++) if (hypot(i - u, j - v) <= k) w.seen[j * wide + i] = 1;
 }

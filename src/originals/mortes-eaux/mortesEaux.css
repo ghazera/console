@@ -38,9 +38,9 @@
 .eaux-crew dl { margin: 0; display: flex; flex-wrap: wrap; gap: .45rem 1.05rem; }
 .eaux-crew dl div { display: flex; align-items: center; gap: .4rem; font-size: .95rem; color: #d2d4c8; }
 .eaux-crew dt, .eaux-crew dd { margin: 0; }
-.eaux-key { display: inline-flex; vertical-align: middle; }
-.eaux-key svg { height: 1.9em; display: block; overflow: visible; font-family: system-ui, "Segoe UI", sans-serif; filter: none; }
-.eaux-crew .eaux-key { font-size: .92em; }
+.pad-key { display: inline-flex; vertical-align: middle; }
+.pad-key svg { height: 1.9em; display: block; overflow: visible; font-family: system-ui, "Segoe UI", sans-serif; filter: none; }
+.eaux-crew .pad-key { font-size: .92em; }
 
 .eaux-goal { display: flex; align-items: center; gap: .7rem; font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .eaux-goal small { font-size: 1.3rem; font-weight: 500; color: #cfd3c6; }
@@ -185,7 +185,7 @@
 .eaux-belt { position: absolute; right: 1.4em; bottom: 2.2em; display: flex; align-items: center; gap: .5em; font-variant-numeric: tabular-nums; }
 .p2 .eaux-belt { right: auto; left: 1.4em; }
 .eaux-belt img { width: 2.6em; height: 2.6em; object-fit: contain; filter: drop-shadow(0 1px 4px #000); }
-.eaux-belt .eaux-key { font-size: .8em; }
+.eaux-belt .pad-key { font-size: .8em; }
 .eaux-eyes { position: absolute; left: 50%; bottom: 6.4em; translate: -50% 0; display: flex; gap: .9em; opacity: 0; transition: opacity .5s; }
 .eaux-eyes.on { opacity: 1; }
 .eaux-eyes i { width: 1.35em; height: .95em; border-radius: 90% 10% 90% 10%; background: radial-gradient(ellipse 14% 62% at 50% 50%, #0b0a04 0 96%, transparent), #f0c93c; box-shadow: 0 0 .8em #f0c93c80; animation: eaux-blink 3.1s infinite; }

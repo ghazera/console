@@ -1,10 +1,10 @@
-import { controllers, correctedAxis, type Controller } from "../../controllers";
-import { inputPads, type InputPad } from "../../inputPads";
+import { correctedAxis } from "../../controllers";
+import { seatPad, seatsFor, type Seat } from "../common/pads";
 import { buttonsOf } from "./glyphs";
 import { DT, idle, type Intent } from "./sim";
 
-/** Where a diver takes orders from. */
-export type Seat = { kind: "pad"; index: number; name: string } | { kind: "keys"; hand: "mouse" | "arrows" };
+export { seatPad, seatsFor };
+export type { Seat };
 export type Action = "use" | "drop" | "crouch" | "run" | "lamp" | "call" | "tool" | "swap";
 type Edge = Exclude<Action, "use" | "run">;
 const EDGES: Edge[] = ["drop", "crouch", "lamp", "call", "tool", "swap"];
@@ -12,19 +12,6 @@ const KEYS: Record<"mouse" | "arrows", Record<Action, string[]>> = {
   mouse: { use: ["KeyE", "Mouse0"], drop: ["KeyG", "Mouse2"], crouch: ["KeyC", "ControlLeft"], run: ["ShiftLeft"], lamp: ["KeyF"], call: ["Space"], tool: ["KeyR", "Mouse1"], swap: ["KeyQ"] },
   arrows: { use: ["Enter", "NumpadEnter"], drop: ["Backspace"], crouch: ["ControlRight"], run: ["ShiftRight"], lamp: ["KeyL"], call: ["KeyM", "Semicolon"], tool: ["KeyK"], swap: ["KeyJ"] },
 };
-export function seatsFor(count: number, swapped = false): Seat[] {
-  const pads: Seat[] = controllers.get().pads.filter((p) => p.connected).sort((a, b) => a.player - b.player).map((p) => ({ kind: "pad", index: p.index, name: p.name }));
-  const spare: Seat[] = [{ kind: "keys", hand: "mouse" }, { kind: "keys", hand: "arrows" }];
-  const seats = [...pads, ...spare].slice(0, count);
-  return swapped ? seats.reverse() : seats;
-}
-export function seatPad(seat: Seat): { pad?: InputPad; device?: Controller } {
-  if (seat.kind !== "pad") return {};
-  return {
-    pad: inputPads().find((p) => p.connected && p.index === seat.index && p.id === seat.name),
-    device: controllers.get().pads.find((c) => c.connected && c.index === seat.index && c.name === seat.name),
-  };
-}
 /** Turns buttons and sticks into intentions, one diver each. */
 export class Hand {
   seat: Seat;

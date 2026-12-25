@@ -46,12 +46,28 @@ export interface SavedWorld {
   flags: World["flags"];
   columns: boolean[];
   quiet: number;
+  /** The explored map, eight squares to a byte. */
+  seen?: string;
 }
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const pack = (s: Stack | null): PackedStack => (s ? (s.wear === undefined ? [s.id, s.n] : [s.id, s.n, r2(s.wear)]) : 0);
 const unpack = (s: PackedStack): Stack | null => (s && isItem(s[0]) && s[1] > 0 ? { id: s[0], n: Math.min(s[1], ITEMS[s[0]].stack), ...(s[2] === undefined ? {} : { wear: s[2] }) } : null);
 const unpackAll = (list: PackedStack[], n: number): Slots => Array.from({ length: n }, (_, i) => unpack(list[i] ?? 0));
 
+function packSeen(cells: Uint8Array) {
+  let text = "";
+  for (let i = 0; i < cells.length; i += 8) {
+    let byte = 0;
+    for (let k = 0; k < 8; k++) byte |= (cells[i + k] ? 1 : 0) << k;
+    text += String.fromCharCode(byte);
+  }
+  return btoa(text);
+}
+export function unpackSeen(packed: string, n: number) {
+  const text = atob(packed), cells = new Uint8Array(n);
+  for (let i = 0; i < n; i++) cells[i] = (text.charCodeAt(i >> 3) >> (i & 7)) & 1;
+  return cells;
+}
 export function packHero(h: Hero): SavedHero {
   // Somebody saved while down or gliding comes back on their feet.
   return {
@@ -86,7 +102,7 @@ export function packWorld(w: World, away: SavedHero[]): SavedWorld {
     herds: w.herds.map((h) => [h.id, r2(h.x), r2(h.z), r2(h.next)]),
     beasts: w.beasts.filter((b) => b.mood !== "dead" && b.herd >= 0).map((b) => [b.kind, b.herd, r2(b.x), r2(b.z), r2(b.yaw), r2(b.health), r2(b.age)]),
     air: w.air.map((a) => ({ sky: a.sky, next: a.next, left: r2(a.left) })), known: [...w.known], unlocks: [...w.unlocks], traces: [...w.traces], met: [...w.met], sites: [...w.sites], opened: [...w.opened], pins: w.pins, flags: w.flags,
-    columns: w.stag.columns, quiet: r2(w.quiet),
+    columns: w.stag.columns, quiet: r2(w.quiet), seen: packSeen(w.seen),
   };
 }
 export const restoreSlots = unpackAll;

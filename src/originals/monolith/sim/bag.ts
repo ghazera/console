@@ -123,3 +123,48 @@ export function sort(h: Hero) {
   for (const s of ids) put(packed, s);
   packed.forEach((s, i) => (h.bag[i + 8] = s));
 }
+/** Puts a stack down in front of the hero, for whoever wants it. */
+export function toss(w: World, h: Hero, from: Slots, i: number): boolean {
+  const s = from[i];
+  if (!s) return false;
+  if (item(s.id).key) return emit(w, "nope", h, h.id, 1, "Trop précieux"), false;
+  from[i] = null;
+  const x = h.x + sin(h.yaw) * 0.7, z = h.z + cos(h.yaw) * 0.7;
+  w.drops.push({ id: ++w.serial, stack: s, x, y: h.y + 1, z, vx: sin(h.yaw) * 2.4, vy: 1.6, vz: cos(h.yaw) * 2.4, t: 0, by: h.id });
+  emit(w, "give", h, h.id, 0.5, s.id);
+  return true;
+}
+/** The other one, when within reach of a hand. */
+export const besideOf = (w: World, h: Hero) => w.heroes.find((o) => o !== h && o.here && o.state !== "dead" && Math.hypot(o.x - h.x, o.y - h.y, o.z - h.z) < 4.5) ?? null;
+/** Straight into the other one's bag. What does not fit stays. */
+export function hand(w: World, h: Hero, i: number): boolean {
+  const s = h.bag[i], o = besideOf(w, h);
+  if (!s || !o) return false;
+  const left = put(o.bag, s, true);
+  if (left === s.n) return emit(w, "nope", h, h.id, 1, "Son sac est plein"), false;
+  h.bag[i] = left ? { ...s, n: left } : null;
+  learn(w, s.id);
+  emit(w, "give", h, h.id, 1, s.id);
+  emit(w, "pick", o, o.id, s.n - left, s.id);
+  return true;
+}
+/** Half of a stack, into the first free place. */
+export function split(h: Hero, i: number): boolean {
+  const s = h.bag[i], free = h.bag.findIndex((o, k) => !o && k >= 8), at = free < 0 ? h.bag.indexOf(null) : free;
+  if (!s || s.n < 2 || at < 0) return false;
+  const k = Math.floor(s.n / 2);
+  s.n -= k;
+  h.bag[at] = { ...s, n: k };
+  return true;
+}
+/** Moves stacks across. By itself only onto stacks of the same kind; `any` also takes free places. Returns what is left of the first. */
+export function moveSame(from: Slots, to: Slots, any = false, skip = 0): number {
+  let left = 0;
+  from.forEach((s, i) => {
+    if (!s || i < skip || item(s.id).key || (!any && !to.some((o) => o?.id === s.id))) return;
+    const n = any || s.wear === undefined ? put(to, s) : s.n;
+    from[i] = n ? { ...s, n } : null;
+    if (!i) left = n;
+  });
+  return left;
+}

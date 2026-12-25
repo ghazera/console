@@ -405,7 +405,11 @@ export interface World {
   /** Changes whenever pieces do, so that the view rebuilds. */
   revision: number;
   capsule: { x: number; y: number; z: number; left: number } | null;
+  /** What somebody has seen of the map, in squares of 20 metres. */
+  seen: Uint8Array;
 }
+/** The grid behind `seen`: columns, rows, and the corner it starts from. */
+export const CHART = { cell: 20, w: 45, h: 92, x: -450, z: -1380 };
 
 export const emit = (w: World, cue: Cue, at: { x: number; y?: number; z: number }, who = -1, amount = 1, note?: string) => {
   w.happenings.push({ cue, x: at.x, y: at.y ?? 0, z: at.z, who, amount, note });

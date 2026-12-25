@@ -9,7 +9,7 @@ import type { Ground } from "./ground";
 import { hidden } from "./ground";
 import { matter, type Band } from "./matter";
 import { placed, shades, type Shelf } from "./shelf";
-import { SHADOW } from "./suns";
+import { MIRROR, SHADOW } from "./suns";
 
 const TREES: NodeKind[] = ["oak", "filin", "pine", "elder", "deadwood", "mangrove"];
 export const isTree = (k: NodeKind) => TREES.includes(k);
@@ -19,6 +19,8 @@ export function modelOf(g: Growth) {
   return g.kind;
 }
 const MODELS: [string, number][] = [["oak", 160], ["filin", 160], ["pine", 160], ["elder", 12], ["deadwood", 120], ["mangrove", 120], ["bush", 140], ["rock-0", 90], ["rock-1", 90], ["rock-2", 90], ["boulder-0", 24], ["boulder-1", 24], ["heap", 60], ["crystal", 40], ["stick", 200], ["pebble", 160], ["cap", 140], ["flax", 240], ["bulb", 80], ["crust", 60], ["peat", 60], ["reed", 260], ["lume", 160], ["stump", 60], ["fern", 420]];
+/** Metres beyond which a tile of trees shows its lightest version. */
+const LEAN = 130;
 interface Tilt {
   growth: Growth;
   t: number;
@@ -52,7 +54,7 @@ export class Plants {
   private smallBand: Band = { value: new THREE.Vector4(-2, -1, 46, 60) };
   private farBand: Band = { value: new THREE.Vector4(50, 60, 9998, 9999) };
   private near: Near[] = [];
-  private far = new Map<string, THREE.InstancedMesh>();
+  private far: [full: THREE.InstancedMesh, light: THREE.InstancedMesh][] = [];
   private farAt = new Map<number, [THREE.InstancedMesh, number, Growth]>();
   private down = new Set<number>();
   private falls = new Map<number, THREE.Mesh>();
@@ -97,20 +99,24 @@ export class Plants {
         for (const g of this.world.land.tile(i, j).growth) if (isTree(g.kind)) lists.set(g.kind, [...(lists.get(g.kind) ?? []), g]);
       }
       for (const [kind, list] of lists) {
-        const m = new THREE.InstancedMesh(this.shelf.shape(`${kind}-far`), this.material, list.length);
+        const m = new THREE.InstancedMesh(this.shelf.shape(`${kind}-far`), this.material, list.length), light = new THREE.InstancedMesh(this.shelf.shape(`${kind}-far-lean`), this.material, list.length);
         list.forEach((g, n) => {
           const gone = (this.world.marks.get(g.id)?.health ?? 1) <= 0;
           m.setMatrixAt(n, placed(g.x, g.y, g.z, g.yaw, gone ? 0 : g.scale));
           this.farAt.set(g.id, [m, n, g]);
           if (gone) this.down.add(g.id);
         });
-        m.customDepthMaterial = this.shelf.plantShade;
-        m.castShadow = m.receiveShadow = true;
-        m.layers.enable(SHADOW.far);
-        m.layers.enable(4);
+        // Two versions of the same tile share their places: the light one is for the
+        // shadows, the mirror, and eyes that are far enough.
+        light.instanceMatrix = m.instanceMatrix;
+        light.customDepthMaterial = this.shelf.plantShade;
+        light.castShadow = light.receiveShadow = m.receiveShadow = true;
+        light.layers.enable(SHADOW.far);
+        light.layers.enable(MIRROR);
         m.computeBoundingSphere();
-        this.far.set(`${kind}:${bi}:${bj}`, m);
-        this.group.add(m);
+        light.boundingSphere = m.boundingSphere;
+        this.far.push([m, light]);
+        this.group.add(m, light);
       }
     }
     this.sown[region] = !q.length;
@@ -225,12 +231,17 @@ export class Plants {
     m.setMatrixAt(n, placed(g.x, g.y, g.z, g.yaw, gone ? 0 : g.scale));
     m.instanceMatrix.needsUpdate = true;
   }
-  show(view: number) {
+  show(view: number, eye: THREE.Vector3) {
     this.near.forEach((n, i) => n.show(i === view));
+    for (const [full, light] of this.far) {
+      const s = full.boundingSphere!, close = s.center.distanceTo(eye) - s.radius < LEAN;
+      full.visible = close;
+      light.layers[close ? "disable" : "enable"](0);
+    }
   }
   dispose() {
     for (const n of this.near) n.sets.forEach((m) => m.dispose());
-    this.far.forEach((m) => m.dispose());
+    this.far.flat().forEach((m) => m.dispose());
     this.material.dispose();
   }
 }

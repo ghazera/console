@@ -206,8 +206,10 @@ export class Synth {
       if (air) this.burst({ ...v, at: (v.at ?? 0) + at, gain: (v.gain ?? 1) * level * air }, "bandpass", mouth[1], mouth[1] * 1.2, hold, 1.5, hold * 0.2);
     }
   }
-  /** A plucked string, computed once per note: warm, a little worn. */
-  pluck(midi: number, bright = 0.5): AudioBuffer {
+  /** A plucked string, computed once per note: warm, a little worn. Brightness goes by
+   *  tenths, so that there are only so many of them to keep. */
+  pluck(midi: number, wanted = 0.5): AudioBuffer {
+    const bright = Math.round(wanted * 10) / 10;
     const key = `${midi}:${bright}`;
     let b = this.strings.get(key);
     if (!b) {

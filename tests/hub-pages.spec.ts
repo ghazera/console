@@ -33,16 +33,16 @@ test("Hub · le tirage parcourt chaque sélection sans répétition", async ({
     /Halo Infinite|Cyberpunk 2077|Super Smash Bros Melee/,
   );
   await nav(page, "pool-Jamais lancés").click();
-  await expect(title).toHaveText(/Mortes-Eaux|Le Fil/);
+  await expect(title).toHaveText(/Monolith|Mortes-Eaux|Le Fil/);
   await nav(page, "pool-Tous les jeux").click();
   const names = [first, await title.innerText()];
-  for (let i = 2; i < 10; i++) {
+  for (let i = 2; i < 11; i++) {
     await button(page, "Relancer le tirage").click();
     names.push(await title.innerText());
   }
-  expect(new Set(names).size).toBe(10);
+  expect(new Set(names).size).toBe(11);
   await button(page, "Relancer le tirage").click();
-  await expect(title).not.toHaveText(names[9]);
+  await expect(title).not.toHaveText(names[10]);
   await expect(page.locator(".draw-stage")).toHaveAttribute(
     "data-rolling",
     "false",
@@ -81,7 +81,7 @@ test("Hub · les collections conservent leur couverture et le retour quitte chaq
   await button(page, "Supprimer le dossier").click();
   await button(page, "Confirmer la suppression du dossier").click();
   await expect(page.locator(".collection-card")).toHaveCount(0);
-  await expect(page.locator(".template-list")).toContainText("8 jeux");
+  await expect(page.locator(".template-list")).toContainText("9 jeux");
 });
 
 test("Hub · les notifications peuvent être filtrées et retirées individuellement", async ({

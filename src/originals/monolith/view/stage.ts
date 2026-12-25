@@ -299,7 +299,7 @@ export class Stage {
     this.halls[0].group.visible = this.waters[0].mesh.visible = r0;
     this.halls[1].group.visible = this.waters[1].mesh.visible = r1;
     const i = this.views.indexOf(v);
-    this.plants.show(i);
+    this.plants.show(i, eye);
     this.grass.show(eye);
     this.sites.show(eye);
     this.works.show(eye);

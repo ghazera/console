@@ -75,7 +75,15 @@ export class Suns {
       this.dummy.layers.set([SHADOW.near, SHADOW.far, SHADOW.roof][i]);
       const old = renderer.getRenderTarget();
       renderer.setRenderTarget(this.speck);
+      // The shadow is drawn from inside an ordinary render, whose own picture nobody
+      // wants: once the shadow is done, there is nothing left to see.
+      const { shadowMap } = renderer, draw = shadowMap.render;
+      shadowMap.render = (...all) => {
+        draw.apply(shadowMap, all);
+        this.dummy.layers.disableAll();
+      };
       renderer.render(scene, this.dummy);
+      shadowMap.render = draw;
       renderer.setRenderTarget(old);
       l.shadow.needsUpdate = false;
     });

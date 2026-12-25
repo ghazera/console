@@ -38,13 +38,13 @@ test.beforeEach(async ({ page }) => {
 test("tous les jeux à l’accueil, puis jeux avant les applications", async ({ page }) => {
   await expect(page.locator(".shelf h2")).toHaveText(["Lancés récemment", "Favoris", "Mes jeux"]);
   const games = page.getByRole("region", {name:"Mes jeux", exact:true}).locator(".card-slot");
-  // The two Xeeron games open the shelf until they have been played.
-  await expect(games).toHaveCount(fixtureLibrary.games.length + 2);
-  await expect(games.nth(2)).toHaveAttribute("data-nav-id", "collection-demo-0");
+  // The three Xeeron games open the shelf until they have been played.
+  await expect(games).toHaveCount(fixtureLibrary.games.length + 3);
+  await expect(games.nth(3)).toHaveAttribute("data-nav-id", "collection-demo-0");
   await page.getByRole("button", {name:"Bibliothèque",exact:true}).click();
   const tiles = page.locator(".library-grid > *");
   await expect(tiles.first()).toHaveClass(/card-slot/);
-  await expect(tiles.nth(fixtureLibrary.games.length + 2)).toHaveAttribute("data-nav-id","library-youtube");
+  await expect(tiles.nth(fixtureLibrary.games.length + 3)).toHaveAttribute("data-nav-id","library-youtube");
   await page.getByRole("button",{name:"Applications",exact:true}).click();
   await expect(tiles.first()).toHaveAttribute("data-nav-id","library-youtube");
 });

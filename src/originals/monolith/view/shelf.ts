@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { geometry, readModels, type Library, type Model } from "../../common/models";
 import url from "../assets/models.bin?url";
+import { lean } from "./lean";
 import { matter, plantDepth, type Band } from "./matter";
 import { SHADOW } from "./suns";
 
@@ -27,9 +28,10 @@ export class Shelf {
   has(name: string) {
     return this.library.has(name);
   }
-  shape(name: string) {
+  /** "-lean" after a name asks for its lightest version. */
+  shape(name: string): THREE.BufferGeometry {
     let g = this.made.get(name);
-    if (!g) this.made.set(name, (g = geometry(this.model(name))));
+    if (!g) this.made.set(name, (g = name.endsWith("-lean") ? lean(this.shape(name.slice(0, -5))) : geometry(this.model(name))));
     return g;
   }
   mesh(name: string, material?: THREE.Material, far = false) {

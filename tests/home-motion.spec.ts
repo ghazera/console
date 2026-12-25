@@ -70,11 +70,11 @@ test("at 720p the first favorite and its title stay visible after resizing", asy
 test("without recent games or favorites the full collection is the first and only shelf", async ({ page }) => {
   await openHome(page, false);
   await expect(page.locator(".shelf h2")).toHaveText(["Mes jeux"]);
-  await expect(page.locator(".card-slot")).toHaveCount(fixtureLibrary.games.length + 2); // and the two Xeeron games
+  await expect(page.locator(".card-slot")).toHaveCount(fixtureLibrary.games.length + 3); // and the three Xeeron games
   await page.keyboard.press("ArrowUp");
   await expect(page.locator('[data-nav-id="hero-play"]')).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator('[data-nav-id="collection-original-mortes-eaux"]')).toBeFocused();
+  await expect(page.locator('[data-nav-id="collection-original-monolith"]')).toBeFocused();
 });
 
 test("icon motion follows focus and hover and respects both motion preferences", async ({ page }) => {
@@ -146,6 +146,6 @@ test("eight latest launches lead straight to the collection if favorites are emp
   await page.keyboard.press("ArrowDown");
   const collection = page.getByRole("region", {name:"Mes jeux"}).locator(".card-slot");
   await expect(collection.first()).toBeFocused();
-  await expect(collection).toHaveCount(14);
-  await expect(collection.nth(2)).toHaveAttribute("data-nav-id", "collection-game-11");
+  await expect(collection).toHaveCount(15);
+  await expect(collection.nth(3)).toHaveAttribute("data-nav-id", "collection-game-11");
 });

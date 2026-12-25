@@ -10,7 +10,9 @@ Décompressez le ZIP puis lancez **Xeeron.exe** avec WebView2 installé. En jeu 
 
 [Écouter un extrait des sons de navigation](docs/media/xeeron-sons.mp3) · [Voir le panneau d’écoute](docs/media/xeeron-sons.png). Retrouvez les 15 sons dans **Réglages → Interface & son → Musique & audio → Écouter les sons**. Les niveaux par action se règlent dans **Accessibilité**.
 
-Deux jeux originaux Xeeron sont dans la bibliothèque dès l’installation, avec leur carte, leur fiche, leurs favoris et leur temps de jeu comme les autres. Tant qu’ils n’ont pas été lancés, ils ouvrent la rangée « Mes jeux ».
+Trois jeux originaux Xeeron sont dans la bibliothèque dès l’installation, avec leur carte, leur fiche, leurs favoris et leur temps de jeu comme les autres. Tant qu’ils n’ont pas été lancés, ils ouvrent la rangée « Mes jeux ».
+
+**Monolith — Beyond the Structure** : survivre, explorer et bâtir à deux dans une mégastructure abandonnée que la nature a reprise. Écran partagé côte à côte ou superposé, chacun libre d’aller où il veut, le second joueur entre et sort en appuyant sur Start. Premier prototype complet : deux régions sur les douze prévues (Jardins oubliés, Marais de corrosion), récolte, fabrication, construction avec stabilité, faim, froid, météo, saisons, douze créatures, un premier gardien, le Cerf de Fer, dont la défaite ouvre la région suivante, sauvegardes à plusieurs emplacements et six modes de jeu. Les modèles et les textures se reconstruisent avec `tools/monolith`. [Voir le jeu](docs/media/monolith.jpg)
 
 **Le Fil** : deux lumières reliées par un fil, six chapitres et trois gardiens, à deux manettes, au clavier ou seul avec deux sticks. [Voir le jeu](docs/media/le-fil.jpg)
 

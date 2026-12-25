@@ -178,11 +178,13 @@ export class Folk {
     let snap = 12, feet = up && rolling < 0 ? 1 - this.air : 0, gaze = 1;
     if (id && d?.weapon) {
       goal.r.set(-0.24, -0.36 + bent * 0.4 + breath * 0.004, 0.2 + z * 0.4);
-      goal.tilt = h.running ? 0.5 : 0.85;
-      goal.turn = 0.12;
+      // Out to the side, where the one behind the camera can see it.
+      goal.tilt = h.running ? 0.55 : 0.8;
+      goal.turn = h.guarding ? 0.12 : -0.85;
       if (d.weapon.two) {
         goal.r.set(-0.2, -0.38, 0.2);
         goal.tilt = 0.25;
+        goal.turn = 0.12;
       }
     } else if (id === "torch" || d?.bow) goal.r.set(-0.24, -0.2, 0.3);
     else if (id) goal.r.set(-0.2, -0.3, 0.3);
@@ -467,7 +469,7 @@ export class Folk {
     this.wing.visible = s === "glide";
     this.pack.visible = true;
     // --- What others need to know ----------------------------------------------------------------------
-    const long = d?.weapon ? min(1.1, d.weapon.reach * 0.42) : 0.5;
+    const long = id && this.shelf.has(`i-${id}`) ? this.shelf.model(`i-${id}`).high.y * 0.94 : 0.5;
     this.root.updateMatrixWorld();
     this.grip.localToWorld(this.tip.set(0, long, 0));
     this.grip.getWorldPosition(this.hand);

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { LEVELS } from "../src/originals/lefil/levels";
 import { STEP, createWorld, idleInput, retreat, step, type Input, type World } from "../src/originals/lefil/engine";
 
 const run = (w: World, seconds: number, a: Partial<Input> = {}, b: Partial<Input> = {}) => {
@@ -11,15 +12,57 @@ const run = (w: World, seconds: number, a: Partial<Input> = {}, b: Partial<Input
   return seen;
 };
 
-test("Le Fil : le niveau se termine à deux", () => {
-  // Recorded by an automatic search. Record it again after changing the level or physics.
-  const replay: number[][] = JSON.parse(readFileSync("tests/fixtures/lefil-replay.json", "utf8"));
-  const w = createWorld();
-  for (const [n, ax, ay, aj, ag, bx, by, bj, bg] of replay)
-    for (let i = 0; i < n && !w.won; i++)
-      step(w, [{ x: ax, y: ay, jump: !!aj, grip: !!ag }, { x: bx, y: by, jump: !!bj, grip: !!bg }]);
-  expect(w.won).toBe(true);
-  expect(w.lamps.every(Boolean)).toBe(true);
+const replays: number[][][] = JSON.parse(readFileSync("tests/fixtures/lefil-replays.json", "utf8"));
+LEVELS.forEach((level, id) =>
+  test(`Le Fil : « ${level.name} » se termine à deux`, () => {
+    // Recorded by an automatic player. Record it again after changing the level or physics.
+    const w = createWorld(id);
+    const seen = new Set<string>();
+    for (const [n, ax, ay, aj, ag, bx, by, bj, bg] of replays[id])
+      for (let i = 0; i < n && !w.won; i++) {
+        step(w, [{ x: ax, y: ay, jump: !!aj, grip: !!ag }, { x: bx, y: by, jump: !!bj, grip: !!bg }]);
+        w.events.forEach((e) => seen.add(e.type));
+      }
+    expect(w.won).toBe(true);
+    if (level.boss) expect([...seen]).toEqual(expect.arrayContaining(["hurt", "calm"]));
+  }));
+
+test("Le Fil : un gardien ne se bat pas tout seul", () => {
+  for (const id of [1, 3, 5]) {
+    const w = createWorld(id);
+    const seen = run(w, 40);
+    expect(seen).toContain("hit");
+    expect(w.boss!.hp).toBe(w.boss!.max);
+    expect(w.won).toBe(false);
+  }
+});
+
+test("Le Fil : plaque, courant, balance et lame", () => {
+  const w = createWorld(2);
+  const put = (a: [number, number], b: [number, number]) => w.lights.forEach((l, i) => {
+    Object.assign(l, { x: [a, b][i][0], y: [a, b][i][1], vx: 0, vy: 0, hold: null, solid: -1, wall: 0 });
+  });
+  const solid = (x: number) => LEVELS[2].solids.findIndex((s) => s.x === x);
+  // The door follows the plate.
+  put([670, 679], [560, 679]);
+  run(w, 0.8);
+  expect(w.solids[solid(900)].shift).toBe(1);
+  put([500, 679], [560, 679]);
+  run(w, 1);
+  expect(w.solids[solid(900)].shift).toBe(0);
+  // Light runs through a stretched thread and the door stays open.
+  put([2700, 679], [2480, 679]);
+  expect(run(w, 0.6, { grip: true }, { grip: true })).toContain("crystal");
+  put([2500, 679], [2560, 679]);
+  run(w, 1.5);
+  expect(w.solids[solid(2860)].shift).toBe(1);
+  // Holding on makes a light heavier than the other.
+  put([3810, 619], [3970, 619]);
+  run(w, 1.2, { grip: true });
+  expect(w.solids[solid(3740)].y).toBeGreaterThan(740);
+  expect(w.solids[solid(3900)].y).toBeLessThan(540);
+  put([4600, 379], [4520, 379]);
+  expect(run(w, 0.1)).toContain("snap");
 });
 
 test("Le Fil : le fil retient, casse, se renoue et ramène à la lampe", () => {
@@ -96,7 +139,7 @@ test("Le Fil : clavier, pause isolée des menus et retour à l’accueil", async
   await expect(entry).toBeFocused();
   await page.keyboard.press("Enter");
   const game = page.getByRole("dialog", { name: "Le Fil" });
-  await expect(game.getByRole("button", { name: "Jouer à deux" })).toBeFocused();
+  await expect(game.getByRole("button", { name: "À deux" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(game.locator("canvas")).toHaveAttribute("data-phase", "play");
   await page.keyboard.down("KeyD");
@@ -129,7 +172,7 @@ test("Le Fil : deux manettes jouent, sentent le fil et mettent en pause", async 
   }).toPass();
   await tap(page, 0, 0);
   const game = page.getByRole("dialog", { name: "Le Fil" });
-  await expect(game.getByRole("region", { name: "Brume" })).toContainText("8BitDo");
+  await expect(game.getByRole("region", { name: /^Brume, .*8BitDo/ })).toBeVisible();
   await tap(page, 0, 0);
   await expect(game.locator("canvas")).toHaveAttribute("data-phase", "play");
   await page.waitForTimeout(500);
@@ -156,9 +199,42 @@ test("Le Fil : une seule manette tient les deux lumières", async ({ page }) => 
   await home(page, 1);
   await page.locator('[data-nav-id="original-lefil"]').click();
   const game = page.getByRole("dialog", { name: "Le Fil" });
-  await game.getByRole("button", { name: "Seul, deux sticks" }).focus();
-  await expect(game.getByRole("region", { name: "Brume" })).toContainText("Stick droit");
-  await expect(game.getByRole("region", { name: "Brume" })).toContainText("R1");
+  await game.getByRole("button", { name: "Seul" }).focus();
+  await expect(game.getByRole("region", { name: /^Brume/ })).toContainText("Stick droit");
+  await expect(game.getByRole("region", { name: /^Brume/ })).toContainText("R1");
   await tap(page, 0, 0);
   await expect(game.locator("canvas")).toHaveAttribute("data-phase", "play");
+});
+
+test("Le Fil : finir un chapitre ouvre le suivant et garde la progression", async ({ page }) => {
+  await home(page);
+  await page.locator('[data-nav-id="original-lefil"]').click();
+  const game = page.getByRole("dialog", { name: "Le Fil" });
+  await expect(game.getByRole("button", { name: "La Phalène" })).toBeDisabled();
+  // Handles next to the start: the ending is what is tested here.
+  await page.evaluate(async () => {
+    const path = performance.getEntriesByType("resource").find((r) => r.name.includes("/lefil/levels.ts"))!.name;
+    const { LEVELS } = await import(path);
+    LEVELS[0].handles = [{ x: 310, y: 650 }, { x: 220, y: 650 }];
+  });
+  await game.getByRole("button", { name: "À deux" }).click();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Enter");
+  const next = game.getByRole("button", { name: "Suite" });
+  await expect(next).toBeFocused({ timeout: 15000 });
+  await page.keyboard.up("Space");
+  await page.keyboard.up("Enter");
+  await next.click();
+  await expect(game.locator("canvas")).toHaveAttribute("data-chapter", "1");
+  await expect(game.locator("canvas")).toHaveAttribute("data-phase", "play");
+  await page.keyboard.press("Escape");
+  await game.getByRole("button", { name: "Chapitres" }).click();
+  await expect(game.getByRole("button", { name: "La Phalène" })).toBeEnabled();
+  await expect(game.getByRole("button", { name: "La Serre" })).toBeDisabled();
+  // The first chapter is chosen by focus and shows its best run.
+  await game.getByRole("button", { name: "Le Jardin" }).focus();
+  await expect(game.getByRole("heading", { name: "Le Jardin" })).toBeVisible();
+  await expect(game.getByLabel(/étoiles sur 28/)).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("xeeron.lefil.v2")!));
+  expect(saved.open).toBe(1);
 });

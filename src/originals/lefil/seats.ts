@@ -1,5 +1,6 @@
 import { controllers, correctedAxis, type Controller } from "../../controllers";
 import { inputPads, type InputPad } from "../../inputPads";
+import { detectPadKind } from "../../useConsoleInput";
 import { idleInput, type Input } from "./engine";
 
 export type Mode = "duo" | "solo";
@@ -30,6 +31,19 @@ export function seatPad(seat: Seat): { pad?: InputPad; device?: Controller } {
     pad: inputPads().find((p) => p.connected && p.index === seat.index && p.id === seat.name),
     device: controllers.get().pads.find((c) => c.connected && c.index === seat.index && c.name === seat.name),
   };
+}
+/** Short labels of the commands, as printed on the keyboard or controller. */
+export function seatKeys(seat: Seat): { move: string; jump: string; grip: string } {
+  if (seat.kind === "keys") {
+    if (seat.keys === "both") return { move: "QD ou ← →", jump: "Z ou ↑", grip: "Espace" };
+    return seat.keys === "left" ? { move: "Q D", jump: "Z", grip: "Espace" } : { move: "← →", jump: "↑", grip: "Entrée" };
+  }
+  const kind = detectPadKind(seat.name), sony = kind === "playstation";
+  if (seat.half) {
+    const [jump, grip] = (sony ? [["L1", "L2"], ["R1", "R2"]] : [["LB", "LT"], ["RB", "RT"]])[seat.half === "right" ? 1 : 0];
+    return { move: seat.half === "right" ? "Stick droit" : "Stick gauche", jump, grip };
+  }
+  return { move: "Stick", jump: sony ? "✕" : kind === "switch" ? "B" : "A", grip: sony ? "R1" : kind === "switch" ? "R" : "RB" };
 }
 export function readSeat(seat: Seat, held: ReadonlySet<string>): Input {
   const input = idleInput();

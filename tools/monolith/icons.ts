@@ -8,6 +8,10 @@ import { costume, matter, plantDepth } from "../../src/originals/monolith/view/m
 import { COLUMNS, SHEET } from "../../src/originals/monolith/ui/icons";
 
 const CELL = 144, FLORA = new Set(["bush", "flax", "reed", "bulb", "cap", "lume"]);
+/** Moving parts, put back where the game puts them. */
+const PARTS: Record<string, [string, number, number, number]> = {
+  windmill: ["windmill-rotor", 0, 5.6, 0.42], wheel: ["wheel-rotor", 0, 1.2, 0], drill: ["drill-bit", 0, 0, 0], turret: ["turret-head", 0, 1.32, 0], pump: ["pump-arm", 0, 1.02, 0], generator: ["generator-wheel", 0.72, 0.62, 0], keeper: ["keeper-arm", 0, 0.86, 0], sensor: ["sensor-eye", 0, 2.42, 0],
+};
 /** Seen from: yaw, pitch, roll. */
 const POSES: Record<string, [number, number, number]> = {
   "i-arrow": [0.5, 0.1, -0.78], "i-emberarrow": [0.5, 0.1, -0.78], "i-ironarrow": [0.5, 0.1, -0.78], "i-buckler": [0.35, 0.15, 0], "i-targe": [0.35, 0.15, 0], "i-glider": [0.5, 0.5, 0],
@@ -26,7 +30,15 @@ export function drawSheet(r: THREE.WebGLRenderer, library: Library) {
     s.environmentIntensity = 0.5;
     o.castShadow = o.receiveShadow = true;
     if (flora) o.customDepthMaterial = plantDepth();
-    const spin = new THREE.Group(), size = m.high.clone().sub(m.low), c = m.low.clone().add(m.high).multiplyScalar(0.5);
+    const spin = new THREE.Group(), part = PARTS[name], extra = part && library.get(part[0]), low = m.low.clone(), high = m.high.clone();
+    if (extra) {
+      const at = new THREE.Vector3(part[1], part[2], part[3]), q = new THREE.Mesh(geometry(extra), matter("thing"));
+      q.position.copy(at);
+      o.add(q);
+      low.min(extra.low.clone().add(at));
+      high.max(extra.high.clone().add(at));
+    }
+    const size = high.clone().sub(low), c = low.clone().add(high).multiplyScalar(0.5);
     o.position.copy(c).negate();
     spin.add(o);
     s.add(spin);
@@ -38,9 +50,9 @@ export function drawSheet(r: THREE.WebGLRenderer, library: Library) {
     cam.rotateZ(roll);
     cam.updateMatrixWorld();
     // Fill the cell exactly, whatever the shape.
-    const p = o.geometry.getAttribute("position"), v = new THREE.Vector3(), lo = new THREE.Vector2(9, 9), hi = new THREE.Vector2(-9, -9);
-    for (let k = 0; k < p.count; k += Math.max(1, Math.floor(p.count / 1500))) {
-      v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).project(cam);
+    const v = new THREE.Vector3(), lo = new THREE.Vector2(9, 9), hi = new THREE.Vector2(-9, -9);
+    for (const mesh of [o, ...(o.children as THREE.Mesh[])]) for (let k = 0, p = mesh.geometry.getAttribute("position"); k < p.count; k += Math.max(1, Math.floor(p.count / 1500))) {
+      v.fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld).project(cam);
       lo.min(new THREE.Vector2(v.x, v.y));
       hi.max(new THREE.Vector2(v.x, v.y));
     }

@@ -4,11 +4,13 @@ import { CREATURES } from "../data/creatures";
 import { clamp, cos, hypot, min, PI, sin } from "../world/noise";
 import { make, spill } from "./bag";
 import { homeFor, spawn } from "./beasts";
+import { ember } from "./sky";
+import { regionAt } from "../world/land";
 import { hurtHero } from "./harm";
 import { vowed } from "./story";
 import { emit, isNight, type EventKind, type World } from "./state";
 
-const LONG: Record<EventKind, number> = { migration: 60, raid: 150, titan: 150, outage: 240, debris: 14, tremor: 9, signal: 300 };
+const LONG: Record<EventKind, number> = { migration: 60, raid: 150, titan: 150, outage: 240, debris: 14, tremor: 9, signal: 300, casting: 60, bloom: 95, hush: 55 };
 /** Somewhere worth attacking: where most pieces are. */
 export function camp(w: World) {
   let x = 0, z = 0, n = 0;
@@ -58,6 +60,17 @@ export function start(w: World, kind: EventKind) {
       t.z = clamp(about.z + cos(a) * d, -330, 330);
       break;
     }
+    case "casting": {
+      const at = dice.pick(w.land.sites.filter((s) => s.id === "moulds" || s.id === "mill" || s.id === "scrap"));
+      Object.assign(t, { x: at.x, z: at.z });
+      break;
+    }
+    case "bloom": case "hush": {
+      const who = w.heroes.find((h) => h.here && regionAt(h.z) === 3);
+      if (!who) return;
+      Object.assign(t, { x: who.x, z: who.z });
+      break;
+    }
     case "signal": {
       const at = homeFor(w, "ramelin", 0);
       t.x = at.x;
@@ -80,11 +93,12 @@ export function tickEvents(w: World, dt: number) {
   const out = t?.kind === "outage" && t.t < t.long - 6;
   w.sun += ((out ? 0.04 : 1) - w.sun) * min(1, dt * (out ? 0.7 : 0.35));
   if (!t) {
-    if (w.stag.engaged) return;
+    if (w.stag.engaged || w.heroes.some((h) => h.here && Object.values(w.wardens).some((b) => b.engaged && hypot(b.x - h.x, b.z - h.z) < 90))) return;
     w.quiet -= dt;
     if (w.quiet > 0) return;
-    w.quiet = w.dice.between(200, 420) * (vowed(w, "garden", "no") ? 0.55 : 1);
-    const night = isNight(w), odds: [EventKind, number][] = [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 && !vowed(w, "garden", "hand") ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? (vowed(w, "garden", "out") ? 5.5 : 2.2) : 0]];
+    w.quiet = w.dice.between(200, 420) * (vowed(w, "garden", "no") || vowed(w, "marsh", "no") ? 0.55 : 1);
+    const here = w.heroes.filter((h) => h.here && h.state !== "dead").map((h) => regionAt(h.z)), low = here.length ? w.dice.pick(here) : 0;
+    const night = isNight(w), odds: [EventKind, number][] = low === 2 ? [["casting", 3], ["tremor", 1]] : low === 3 ? [["bloom", 3], ["hush", vowed(w, "deep", "out") ? 0.5 : 2], ["tremor", 0.6]] : [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 && !vowed(w, "garden", "hand") ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? (vowed(w, "garden", "out") || vowed(w, "deep", "out") ? 5.5 : 2.2) : 0]];
     let r = w.dice.roll() * odds.reduce((n, [, k]) => n + k, 0);
     for (const [k, n] of odds) if ((r -= n) <= 0 && n) return start(w, k);
     return;
@@ -129,6 +143,29 @@ export function tickEvents(w: World, dt: number) {
         }
       }
       break;
+    case "casting": {
+      // For a minute the line works again. Something comes out of it, and somebody to fetch it.
+      if (t.t > 4 && t.t < 36 && w.tick % 26 === 0) ember(w, t.x + w.dice.between(-15, 15), t.z + w.dice.between(-15, 15));
+      if (at(38)) {
+        const y = w.space.floorAt(t.x, t.z, w.land.soil(t.x, t.z) + 6).y;
+        emit(w, "wpour", { x: t.x, y, z: t.z }, -1, 0.7, "casting");
+        for (const [id, n] of [["steel", 8], ["gear", 2], ["cinder", 2]] as const) spill(w, { ...make(id), n }, t.x, y + 1.4, t.z, -1, 2.4);
+        const h = w.heroes.find((o) => o.here && hypot(o.x - t.x, o.z - t.z) < 70);
+        if (h) Object.assign(spawn(w, "fondeur", t.x + 13, t.z + 9), { foe: h.id, aware: 2, mood: "chase", mark: 1 });
+      }
+      break;
+    }
+    case "bloom":
+      // Everything opens at once, around whoever is there to see it.
+      if (t.t > 5 && w.tick % 420 === 0) {
+        const h = w.heroes.find((o) => o.here && regionAt(o.z) === 3);
+        if (h) {
+          const a = w.dice.between(0, PI * 2), d = w.dice.between(6, 22), x = h.x + sin(a) * d, z = h.z + cos(a) * d;
+          spill(w, make(w.dice.roll() < 0.12 ? "pearl" : w.dice.roll() < 0.4 ? "spore" : "bloom"), x, w.land.soil(x, z) + 1, z, -1, 0.6);
+          emit(w, "spore", { x, y: w.land.soil(x, z), z }, -1, 1);
+        }
+      }
+      break;
     case "outage":
       if (at(0.1)) {
         w.story.outages++;
@@ -140,7 +177,7 @@ export function tickEvents(w: World, dt: number) {
   if (t.t >= t.long) {
     w.trouble = null;
     // Raiders without a herd leave with the event.
-    if (t.kind === "raid" || t.kind === "signal") for (const b of w.beasts) if (b.mark === 1 && b.mood !== "dead") {
+    if (t.kind === "raid" || t.kind === "signal" || t.kind === "casting") for (const b of w.beasts) if (b.mark === 1 && b.mood !== "dead") {
       const near = w.heroes.some((h) => h.here && hypot(h.x - b.x, h.z - b.z) < 40);
       if (!near) b.mood = "dead";
     }

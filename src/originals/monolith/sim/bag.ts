@@ -110,6 +110,8 @@ export function strip(w: World, h: Hero, slot: Slot) {
 export const armourOf = (h: Hero) => (["body", "head", "back"] as Slot[]).reduce((n, k) => n + (h.gear[k] ? (item(h.gear[k]!.id).gear?.armour ?? 0) : 0), 0);
 export const warmOf = (h: Hero) => (["body", "head", "back"] as Slot[]).reduce((n, k) => n + (h.gear[k] ? (item(h.gear[k]!.id).gear?.warm ?? 0) : 0), 0);
 export const filterOf = (h: Hero) => 1 - (["body", "head", "back"] as Slot[]).reduce((n, k) => n * (1 - (h.gear[k] ? (item(h.gear[k]!.id).gear?.filter ?? 0) : 0)), 1);
+export const coolOf = (h: Hero) => (["body", "head", "back"] as Slot[]).reduce((n, k) => n + (h.gear[k] ? (item(h.gear[k]!.id).gear?.cool ?? 0) : 0), 0);
+export const lampOn = (h: Hero) => !!h.gear.head && !!item(h.gear.head.id).gear?.lamp;
 export const glides = (h: Hero) => !!h.gear.back && !!item(h.gear.back.id).gear?.glide;
 /** The shield does not need to be in hand: having one on the belt is enough with a one-handed weapon. */
 export const shieldOf = (h: Hero) => {

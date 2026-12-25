@@ -8,6 +8,7 @@ import { growthNear, strike } from "./nature";
 import { NODES } from "../data/nodes";
 import { CREATURES } from "../data/creatures";
 import { hitStag } from "./stag";
+import { hitWarden } from "./wardens";
 import { emit, flair, held, train, type Hero, type World } from "./state";
 
 const FIST: Weapon = { damage: 6, harm: "blunt", reach: 1.6, arc: 0.7, swing: "slash", windup: 0.14, recover: 0.24, cost: 5, push: 1 };
@@ -23,11 +24,12 @@ export function sweep(w: World, h: Hero, power: number, wide = 1) {
   const facing = (x: number, z: number) => abs(wrap(atan2(x - h.x, z - h.z) - h.yaw)) < arc;
   for (const b of w.beasts) {
     const d = hypot(b.x - h.x, b.z - h.z);
-    if (b.mood === "dead" || d > reach + b.radius || (d > b.radius + 0.4 && !facing(b.x, b.z)) || b.y > chest + 1.4 || b.y + b.height < h.y - 0.6) continue;
+    if (b.mood === "dead" || b.pet || d > reach + b.radius || (d > b.radius + 0.4 && !facing(b.x, b.z)) || b.y > chest + 1.4 || b.y + b.height < h.y - 0.6) continue;
     hurtBeast(w, b, damage, arm.harm, h.id, h, arm.push * power, { x: b.x - fx * b.radius, y: max(b.y + 0.2, min(b.y + b.height, chest)), z: b.z - fz * b.radius });
     touched = true;
   }
   if (hitStag(w, damage, arm.harm, h.id, { x: h.x + fx * reach * 0.8, y: chest, z: h.z + fz * reach * 0.8 }, 1.1)) touched = true;
+  if (hitWarden(w, damage, arm.harm, h.id, { x: h.x + fx * reach * 0.8, y: chest, z: h.z + fz * reach * 0.8 }, 1.1)) touched = true;
   // Tools bite into the closest trunk or rock.
   if (!touched) {
     let best: { g: Parameters<typeof strike>[2]; d: number } | null = null;
@@ -57,7 +59,7 @@ export function sweep(w: World, h: Hero, power: number, wide = 1) {
   return touched;
 }
 const QUIVER: ItemId[] = ["ironarrow", "emberarrow", "arrow"];
-export const nockable = (h: Hero) => QUIVER.find((id) => count(h.bag, id) > 0) ?? null;
+export const nockable = (h: Hero) => (held(h)?.id === "nailer" && count(h.bag, "nail") > 0 ? "nail" : (QUIVER.find((id) => count(h.bag, id) > 0) ?? null));
 export function loose(w: World, h: Hero) {
   const s = held(h), bow = s && item(s.id).bow, arrow = nockable(h);
   if (!bow || !arrow) return;
@@ -89,7 +91,7 @@ export function tickShots(w: World, dt: number) {
     };
     let gone = false;
     if (s.by >= 0) {
-      for (const b of w.beasts) if (b.mood !== "dead" && near(b.x, b.y, b.z, b.radius + 0.12, b.height)) {
+      for (const b of w.beasts) if (b.mood !== "dead" && !b.pet && near(b.x, b.y, b.z, b.radius + 0.12, b.height)) {
         const head = s.y > b.y + b.height * 0.72;
         hurtBeast(w, b, s.damage * (head ? 1.5 : 1), "pierce", s.by, { x: s.x - dx, z: s.z - dz }, 2, { x: s.x, y: s.y, z: s.z });
         if (s.fire && !CREATURES[b.kind].machine) b.burn = max(b.burn, 5);
@@ -101,9 +103,13 @@ export function tickShots(w: World, dt: number) {
         train(w, w.heroes[s.by], "aim", 12);
         gone = true;
       }
+      if (!gone && hitWarden(w, s.damage, "pierce", s.by, { x: s.x + dx * step, y: s.y + dy * step, z: s.z + dz * step }, 0.35, true)) {
+        train(w, w.heroes[s.by], "aim", 12);
+        gone = true;
+      }
     } else for (const h of w.heroes) if (h.here && h.state !== "dead" && h.state !== "down" && near(h.x, h.y, h.z, h.radius + 0.15, h.height)) {
-      hurtHero(w, h, s.damage, "shock", { x: s.x - dx * 2, z: s.z - dz * 2 }, 2, "shock");
-      emit(w, "zap", s, h.id);
+      hurtHero(w, h, s.damage, s.harm ?? "shock", { x: s.x - dx * 2, z: s.z - dz * 2 }, s.harm === "blunt" ? 6 : 2, s.harm ? s.gives : "shock");
+      emit(w, s.harm === "blunt" ? "slagfall" : s.harm === "pierce" ? "arrow" : "zap", s, h.id, 0.5);
       gone = true;
       break;
     }
@@ -116,7 +122,7 @@ export function tickShots(w: World, dt: number) {
       s.x = hit.x;
       s.y = hit.y;
       s.z = hit.z;
-      emit(w, s.spark ? "zap" : "arrow", hit, s.by);
+      emit(w, s.spark && (s.harm ?? "shock") === "shock" ? "zap" : s.harm === "blunt" ? "slagfall" : "arrow", hit, s.by, s.harm === "blunt" ? 0.5 : 1);
       if (s.spark) w.shots.splice(i, 1);
       else {
         s.still = true;

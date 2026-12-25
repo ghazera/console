@@ -1,12 +1,14 @@
 // The music: a slow bass guitar, tired tape strings and iron percussion. It is written bar by
 // bar while it plays, from the place, the hour and the danger, and it knows how to be silent.
 import { heroes, lightOf, type World } from "../sim/state";
+import { WARDEN_KINDS, type WardenKind } from "../sim/wardens";
 import { regionAt } from "../world/land";
 import { hypot } from "../world/noise";
 import { hz, type Synth } from "./synth";
 
 const { random, floor, max, min } = Math;
-type Mood = "calm" | "night" | "marsh" | "danger" | "boss" | "title";
+type Mood = "calm" | "night" | "marsh" | "forge" | "deep" | "danger" | "boss" | WardenKind | "title";
+const FIGHTS: Mood[] = ["danger", "boss", "mother", "titan", "king"];
 interface Page {
   /** Beats a minute. */
   pace: number;
@@ -28,6 +30,13 @@ const PAGES: Record<Mood, Page> = {
   calm: { pace: 66, chords: [[38, 57, 62, 66], [43, 59, 62, 66], [40, 55, 59, 66], [45, 57, 62, 64], [35, 54, 62, 66], [43, 55, 59, 69], [38, 57, 64, 66], [45, 57, 61, 64]], scale: [62, 64, 66, 69, 71, 74, 76, 78], pluck: 1, pad: 0.6, lead: 0.6, drums: 0, rest: 14, bars: 16 },
   night: { pace: 54, chords: [[38, 57, 60, 65], [34, 53, 58, 62], [41, 57, 60, 64], [36, 55, 60, 62]], scale: [62, 65, 67, 69, 72, 74, 77], pluck: 0.6, pad: 1, lead: 0.4, drums: 0, rest: 18, bars: 12 },
   marsh: { pace: 58, chords: [[36, 55, 60, 63], [36, 54, 60, 63], [44, 56, 60, 63], [43, 55, 58, 62]], scale: [60, 63, 65, 67, 70, 72, 75], pluck: 0.5, pad: 1, lead: 0.5, drums: 0.15, rest: 14, bars: 12 },
+  // Phrygian, with an anvil far behind.
+  forge: { pace: 50, chords: [[40, 52, 59, 64], [41, 53, 57, 64], [40, 52, 55, 62], [38, 53, 57, 60]], scale: [64, 65, 67, 71, 72, 76], pluck: 0.45, pad: 1.1, lead: 0.3, drums: 0.22, rest: 16, bars: 12 },
+  // Whole tones: nothing ever comes home.
+  deep: { pace: 46, chords: [[36, 60, 64, 70], [34, 58, 64, 68], [38, 60, 66, 70], [36, 58, 62, 66]], scale: [70, 72, 74, 76, 78, 80, 82], pluck: 0.35, pad: 0.9, lead: 0.75, drums: 0, rest: 18, bars: 10 },
+  mother: { pace: 108, chords: [[36, 48, 55, 60], [36, 48, 54, 60], [44, 56, 60, 63], [43, 55, 59, 62], [36, 48, 55, 63], [41, 53, 56, 60], [38, 50, 56, 60], [43, 55, 59, 65]], scale: [60, 63, 65, 66, 67, 70, 72], pluck: 1, pad: 0.8, lead: 0.4, drums: 1.3, rest: 0, bars: 8 },
+  titan: { pace: 92, chords: [[40, 52, 59, 64], [40, 52, 59, 65], [41, 53, 57, 60], [40, 52, 56, 62]], scale: [64, 65, 68, 71, 74], pluck: 1, pad: 0.9, lead: 0.3, drums: 1.8, rest: 0, bars: 8 },
+  king: { pace: 138, chords: [[36, 54, 60, 64], [36, 54, 60, 66], [34, 52, 58, 64], [38, 56, 62, 66], [36, 54, 60, 70], [32, 50, 56, 62]], scale: [66, 68, 70, 72, 74, 76, 78], pluck: 0.9, pad: 1, lead: 0.7, drums: 1.2, rest: 0, bars: 8 },
   danger: { pace: 104, chords: [[38, 50, 57, 60], [38, 50, 57, 61], [34, 50, 58, 62], [36, 52, 55, 60]], scale: [62, 65, 69, 72], pluck: 1, pad: 0.35, lead: 0, drums: 1, rest: 0, bars: 4 },
   boss: { pace: 126, chords: [[38, 50, 57, 62], [38, 50, 58, 63], [34, 50, 58, 65], [36, 48, 55, 64], [38, 50, 57, 65], [43, 55, 58, 62], [41, 53, 57, 60], [45, 52, 57, 61]], scale: [62, 65, 69, 70, 74, 77], pluck: 1, pad: 0.7, lead: 0.55, drums: 1.4, rest: 0, bars: 8 },
 };
@@ -62,10 +71,16 @@ export class Score {
     }
     return near;
   }
+  private keeper = (w: World) => WARDEN_KINDS.find((k) => w.wardens[k].engaged && w.wardens[k].mood !== "dead");
+  /** Where the lowest of the two stands decides, once both are there. */
+  private home(w: World): Mood {
+    const low = heroes(w).length ? min(...heroes(w).map((h) => regionAt(h.z))) : 0;
+    return low === 3 ? "deep" : low === 2 ? "forge" : low === 1 ? "marsh" : lightOf(w) < 0.3 ? "night" : "calm";
+  }
   tick(w: World | null, dt: number) {
-    const { s } = this, want: Mood = this.title || !w ? "title" : w.stag.engaged && !w.stag.done ? "boss" : (this.threat = max(this.danger(w), this.threat - dt * 0.12)) > 0.35 ? "danger" : heroes(w).every((h) => regionAt(h.z)) && heroes(w).length ? "marsh" : lightOf(w) < 0.3 ? "night" : "calm";
+    const { s } = this, want: Mood = this.title || !w ? "title" : this.keeper(w) ?? (w.stag.engaged && !w.stag.done ? "boss" : (this.threat = max(this.danger(w), this.threat - dt * 0.12)) > 0.35 ? "danger" : this.home(w));
     if (want !== this.mood) {
-      const urgent = ["danger", "boss", "title"].includes(want), over = ["danger", "boss"].includes(this.mood);
+      const urgent = want === "title" || FIGHTS.includes(want), over = FIGHTS.includes(this.mood);
       if (urgent || over || !this.left) {
         this.mood = want;
         this.bar = 0;
@@ -88,7 +103,7 @@ export class Score {
     this.at += beat * 4;
   }
   private write(page: Page, beat: number, w: World | null) {
-    const { s, at, bus, bar } = this, chord = page.chords[bar % page.chords.length], [bass, ...top] = chord, opening = min(1, (bar + 1) / 3), fight = this.mood === "boss" || this.mood === "danger", phase = w && this.mood === "boss" ? w.stag.phase : 1;
+    const { s, at, bus, bar } = this, chord = page.chords[bar % page.chords.length], [bass, ...top] = chord, opening = min(1, (bar + 1) / 3), fight = FIGHTS.includes(this.mood), phase = !w ? 1 : this.mood === "boss" ? w.stag.phase : fight && this.mood !== "danger" ? w.wardens[this.mood as WardenKind].phase : 1;
     // Under the blows, not over them.
     bus.gain.setTargetAtTime(fight ? 0.42 : 1, at, 0.2);
     const note = (m: number, when: number, gain: number, bright = 0.45) => s.play(s.pluck(m, bright), at + when * beat + random() * 0.012, gain * 0.32, bus);
@@ -145,6 +160,6 @@ export class Score {
       iron(b, 1, 1500, 0.14);
     }
     for (let i = 0; i < 8 * (phase > 2 ? 2 : 1); i++) iron(phase > 2 ? i / 4 : i / 2, i % 2 ? 0.25 : 0.5);
-    if (this.mood === "boss" && bar % 4 === 0) iron(0, 1.6, 5200, 1.1);
+    if (fight && this.mood !== "danger" && bar % 4 === 0) iron(0, 1.6, 5200, 1.1);
   }
 }

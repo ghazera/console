@@ -3,12 +3,15 @@
 import type { Species } from "../data/creatures";
 import { CREATURES } from "../data/creatures";
 import type { Sky } from "../data/climate";
-import type { ItemId, Slot } from "../data/items";
+import type { Harm, ItemId, Slot } from "../data/items";
 import type { TraceId } from "../data/lore";
 import type { PieceId } from "../data/pieces";
 import type { Lexicon, PlateId } from "../data/signs";
 import type { AskId } from "../data/asks";
 import type { Story } from "./story";
+import type { Grid } from "./power";
+import type { Rig } from "./rigs";
+import type { Warden, WardenKind } from "./wardens";
 import type { Unlock } from "../data/recipes";
 import type { Rules } from "../data/rules";
 import { levelOf, SKILL_IDS, type Skill } from "../data/skills";
@@ -79,7 +82,7 @@ export interface Act {
   y: number;
   z: number;
 }
-export type HeroState = "up" | "down" | "dead" | "sleep" | "sit" | "zip" | "swim" | "glide";
+export type HeroState = "up" | "down" | "dead" | "sleep" | "sit" | "zip" | "swim" | "glide" | "ride";
 export type Target =
   | { kind: "growth"; growth: Growth }
   | { kind: "piece"; id: number }
@@ -87,6 +90,8 @@ export type Target =
   | { kind: "ally"; id: number }
   | { kind: "grave"; id: number }
   | { kind: "gift" }
+  | { kind: "beast"; id: number }
+  | { kind: "rig"; id: number }
   | { kind: "water"; clean: boolean };
 export interface Ghost {
   piece: PieceId;
@@ -145,6 +150,8 @@ export interface Hero extends Body {
   /** Seconds of the comfort of home. */
   cosy: number;
   comfort: number;
+  /** Health that no meal gives. */
+  extra: number;
   /** 0 open air .. 1 indoors. */
   cover: number;
   roof: boolean;
@@ -155,12 +162,12 @@ export interface Hero extends Body {
   held: number;
   target: Target | null;
   holding: number;
-  /** The creature it keeps facing: an id, or -2 for the guardian. -1 for none. */
+  /** The creature it keeps facing: an id, or -2 and below for a guardian. -1 for none. */
   lock: number;
   build: { piece: PieceId; turn: number; ghost: Ghost | null };
   /** Set while a panel covers this player's half. */
   busy: boolean;
-  /** The chest, bed or fire that the panel shows. */
+  /** The chest, bed or fire that the panel shows; below -1, a load carried by an animal or a cart. */
   at: number;
   /** A wall or a question in front of this player. */
   reading: { kind: "plate"; id: PlateId } | { kind: "ask"; id: AskId } | null;
@@ -168,6 +175,8 @@ export interface Hero extends Body {
   lexicon: Lexicon;
   home: { x: number; y: number; z: number } | null;
   zip: { fixture: number; t: number } | null;
+  /** What carries this one, and on which seat. */
+  ride: { on: "beast" | "rig"; id: number; seat: number } | null;
   /** Whoever is bringing this one back, 0..1. */
   revive: number;
   skills: Record<Skill, number>;
@@ -204,6 +213,21 @@ export interface Beast extends Body {
   lift: number;
   owed: number;
   mark: number;
+  /** How far it lets itself be won over, 0..n, and the moment it may be fed again. */
+  trust: number;
+  calm: number;
+  pet: Pet | null;
+}
+/** What changes once it follows somebody. */
+export interface Pet {
+  name: string;
+  mode: "follow" | "stay";
+  by: number;
+  load: Slots | null;
+  /** Day of its next gift, and of its next young. */
+  gift: number;
+  young: number;
+  rider: number;
 }
 export interface Herd {
   id: number;
@@ -279,6 +303,9 @@ export interface Shot {
   /** Hero index, or -1 for a machine. */
   by: number;
   spark: boolean;
+  /** From an animal: what it does, and what it looks like. */
+  harm?: Harm;
+  gives?: "bleed" | "poison" | "infect" | "shock";
   /** Stuck in something, for a while. */
   still: boolean;
   id_: ItemId | null;
@@ -313,7 +340,7 @@ export interface Twister {
   left: number;
   power: number;
 }
-export type EventKind = "migration" | "raid" | "titan" | "outage" | "debris" | "tremor" | "signal";
+export type EventKind = "migration" | "raid" | "titan" | "outage" | "debris" | "tremor" | "signal" | "casting" | "bloom" | "hush";
 export interface Trouble {
   kind: EventKind;
   t: number;
@@ -325,6 +352,14 @@ export interface Trouble {
   done: boolean;
   data: number;
 }
+/** A piece of burning slag on its way down. */
+export interface Ember {
+  x: number;
+  y: number;
+  z: number;
+  t: number;
+}
+export const EMBER = 1.5;
 export type StagMood = "asleep" | "wake" | "prowl" | "swipe" | "stomp" | "charge" | "stunned" | "kick" | "bolts" | "roots" | "leap" | "turn" | "dead" | "leave";
 export interface Stag extends Body {
   yaw: number;
@@ -360,7 +395,9 @@ export type Cue =
   | "hurt" | "block" | "parry" | "down" | "revived" | "death" | "respawn" | "bow" | "arrow" | "place" | "remove" | "repair" | "collapse" | "door" | "chest" | "ignite" | "cooked" | "smelted" | "sleep" | "wakeup" | "level" | "learn" | "unlock"
   | "growl" | "cry" | "howl" | "warn" | "alarm" | "zap" | "die" | "wing" | "splash" | "swim" | "glide" | "zip" | "read" | "crate" | "lever" | "power" | "lift" | "cell" | "gate" | "vault" | "site" | "ping" | "plate" | "dry" | "echo" | "vow"
   | "thunder" | "siren" | "tornado" | "quake" | "debris" | "titan" | "event" | "outage" | "sunback" | "dawn" | "dusk" | "save" | "nope" | "harvest" | "plant"
-  | "stagwake" | "stagstep" | "stagroar" | "stagstomp" | "stagcharge" | "stagram" | "stagswipe" | "stagbolt" | "stagroot" | "stagphase" | "stagdead" | "stagbeat" | "column";
+  | "stagwake" | "stagstep" | "stagroar" | "stagstomp" | "stagcharge" | "stagram" | "stagswipe" | "stagbolt" | "stagroot" | "stagphase" | "stagdead" | "stagbeat" | "column"
+  | "wwake" | "wroar" | "wslam" | "wswipe" | "wspit" | "wrise" | "wcut" | "wpour" | "wwater" | "wcrack" | "wsplit" | "wburst" | "wbind" | "wphase" | "wdead" | "wstep" | "wbeat" | "winhale" | "wflood"
+  | "tame" | "mount" | "drill" | "turret" | "whisper" | "burn" | "slag" | "slagfall" | "spore" | "horn";
 export interface Happening {
   cue: Cue;
   x: number;
@@ -385,14 +422,18 @@ export interface World {
   beasts: Beast[];
   herds: Herd[];
   stag: Stag;
+  wardens: Record<WardenKind, Warden>;
+  rigs: Rig[];
+  grid: Grid;
   pieces: Map<number, Built>;
   drops: Drop[];
   graves: Grave[];
+  embers: Ember[];
   shots: Shot[];
   falling: Falling[];
   /** Everything cut, mined or picked: what is left of it and when it returns. */
   marks: Map<number, { health: number; back: number }>;
-  air: [Air, Air];
+  air: Air[];
   twister: Twister | null;
   /** 0 sun out .. 1 as it should be. */
   sun: number;
@@ -407,7 +448,7 @@ export interface World {
   sites: Set<number>;
   opened: Set<number>;
   pins: { x: number; y: number; z: number; by: number; t: number }[];
-  flags: { power: boolean; vault: boolean; altar: number; gate: boolean; gateAt: number; slain: number; purge: boolean };
+  flags: { power: boolean; vault: boolean; altar: number; gate: boolean; gateAt: number; slain: number; purge: boolean; gates: number[]; fallen: Record<WardenKind, number>; fed: Record<WardenKind, boolean> };
   lift: { y: number; to: number; solid: Solid | null };
   levers: number[];
   serial: number;
@@ -418,7 +459,10 @@ export interface World {
   seen: Uint8Array;
 }
 /** The grid behind `seen`: columns, rows, and the corner it starts from. */
-export const CHART = { cell: 20, w: 45, h: 92, x: -450, z: -1380 };
+export const CHART = { cell: 20, w: 45, h: 168, x: -450, z: -2900 };
+/** Seconds of the game at which a gate opened, or -1. */
+export const gateAt = (w: World, k: number) => (k === 0 ? (w.flags.gate ? w.flags.gateAt : -1) : (w.flags.gates[k] ?? -1));
+export const passable = (w: World) => (k: number) => gateAt(w, k) >= 0;
 
 export const emit = (w: World, cue: Cue, at: { x: number; y?: number; z: number }, who = -1, amount = 1, note?: string) => {
   w.happenings.push({ cue, x: at.x, y: at.y ?? 0, z: at.z, who, amount, note });

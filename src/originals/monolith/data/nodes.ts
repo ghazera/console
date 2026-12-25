@@ -1,7 +1,7 @@
 // What grows or lies about, and what it gives.
 import type { ItemId } from "./items";
 
-export type NodeKind = "oak" | "filin" | "pine" | "elder" | "bush" | "rock" | "boulder" | "heap" | "crystal" | "stick" | "pebble" | "cap" | "flax" | "bulb" | "deadwood" | "mangrove" | "crust" | "peat" | "reed" | "lume";
+export type NodeKind = "oak" | "filin" | "pine" | "elder" | "bush" | "rock" | "boulder" | "heap" | "crystal" | "stick" | "pebble" | "cap" | "flax" | "bulb" | "deadwood" | "mangrove" | "crust" | "peat" | "reed" | "lume" | "slagheap" | "wreckage" | "charwood" | "vein" | "cinderbush" | "gill" | "glowcap" | "silkweb" | "blackrock" | "palefern";
 export interface NodeDef {
   name: string;
   /** "hand" is picked up in one go. */
@@ -38,5 +38,15 @@ export const NODES: Record<NodeKind, NodeDef> = {
   peat: n("Butte de tourbe", "mine", 1, 40, 0.8, 0.7, 4, [["peat", 3, 5]]),
   reed: n("Roseaux", "hand", 0, 1, 0, 1.6, 1.2, [["fiber", 2, 5]]),
   lume: n("Lumignon", "hand", 0, 1, 0, 0.6, 1.5, [["cap", 1, 3]]),
+  slagheap: n("Croûte de laitier", "mine", 2, 110, 1, 1.4, 4, [["slag", 4, 7], ["coal", 1, 3]]),
+  wreckage: n("Carcasse", "mine", 1, 80, 1.05, 1.5, 4, [["scrap", 6, 10], ["wire", 1, 3], ["gear", 0, 2]]),
+  charwood: n("Mât brûlé", "chop", 1, 70, 0.3, 8, 5, [["wood", 6, 9], ["coal", 2, 4]], true),
+  vein: n("Veine de braise", "mine", 3, 120, 0.7, 1.6, 5, [["cinder", 3, 5], ["crystal", 0, 1]]),
+  cinderbush: n("Braisette", "hand", 0, 1, 0, 0.7, 1.5, [["pepper", 1, 3]]),
+  gill: n("Grand lamelleux", "chop", 2, 130, 0.6, 9, 5, [["wood", 8, 12], ["bloom", 1, 3], ["spore", 0, 2]], true),
+  glowcap: n("Chair luisante", "hand", 0, 1, 0, 0.6, 1.5, [["bloom", 1, 3]]),
+  silkweb: n("Voile de fil", "hand", 0, 1, 0, 1.8, 2, [["silk", 2, 4]]),
+  blackrock: n("Roche noire", "mine", 3, 130, 0.9, 1.7, 5, [["pearl", 1, 2], ["stone", 6, 10]]),
+  palefern: n("Fougère blanche", "hand", 0, 1, 0, 0.9, 1.2, [["fiber", 3, 6]]),
 };
 export const KINDS = Object.keys(NODES) as NodeKind[];

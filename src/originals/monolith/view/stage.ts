@@ -1,9 +1,11 @@
 // Puts the world on the screen: one camera per player, one picture per camera.
 import * as THREE from "three";
-import type { World, Hero, Happening } from "../sim/state";
-import { HALLS, regionAt, SAS, type Region } from "../world/land";
+import { gateAt, type World, type Hero, type Happening } from "../sim/state";
+import { wardenUp } from "../sim/wardens";
+import { HALLS, REGION_IDS, regionAt, SASES, type Region } from "../world/land";
 import { clamp, cos, hypot, max, min, mix, sin, smooth } from "../world/noise";
 import { Actors } from "./actors";
+import { Arenas } from "./arenas";
 import { Effects } from "./effects";
 import { Grass } from "./grass";
 import { Ground } from "./ground";
@@ -83,7 +85,8 @@ export class Stage {
   readonly plants: Plants;
   readonly grass: Grass;
   readonly works: Works;
-  readonly halls: [Hall, Hall];
+  readonly halls: Hall[];
+  readonly arenas: Arenas;
   quality: Quality;
   /** Lowered on the fly when the machine cannot keep up. */
   relief = 1;
@@ -93,7 +96,7 @@ export class Stage {
   private ground: Ground;
   private sites: Sites;
   private tales: Tales;
-  private waters: [Water, Water];
+  private waters: Water[];
   private picture = new Picture();
   private hemi = new THREE.HemisphereLight();
   private mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
@@ -119,16 +122,17 @@ export class Stage {
     scene.environment = this.around();
     this.lamps = new Lamps(scene);
     this.ground = new Ground(world.land);
-    this.plants = new Plants(shelf, world, this.ground);
+    this.plants = new Plants(shelf, world, this.ground, this.lamps);
     this.grass = new Grass(world, this.ground);
     this.sites = new Sites(world, shelf, this.lamps);
     this.tales = new Tales(world, shelf, this.lamps, this.sites);
-    this.halls = [new Hall(0, world, shelf, quality.detail), new Hall(1, world, shelf, quality.detail)];
-    this.waters = [new Water(this.ground.reliefs[0], 0), new Water(this.ground.reliefs[1], 1)];
+    this.halls = REGION_IDS.map((r) => new Hall(r, world, shelf, quality.detail));
+    this.waters = REGION_IDS.map((r) => new Water(this.ground.reliefs[r], r));
     this.works = new Works(world, shelf, this.lamps);
     this.actors = new Actors(world, shelf, this.lamps, this.traces);
-    this.effects = new Effects(world, this.lamps, { reliefs: this.ground.reliefs, works: this.works, actors: this.actors, falls: [...this.halls[0].falls, ...this.halls[1].falls] });
-    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.tales.group, this.halls[0].group, this.halls[1].group, this.waters[0].mesh, this.waters[1].mesh, this.works.group, this.actors.group, this.effects.group);
+    this.arenas = new Arenas(world, shelf, this.lamps, this.traces);
+    this.effects = new Effects(world, this.lamps, { reliefs: this.ground.reliefs, works: this.works, actors: this.actors, falls: this.halls.flatMap((h) => h.falls) });
+    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.tales.group, ...this.halls.map((h) => h.group), ...this.waters.map((o) => o.mesh), this.works.group, this.actors.group, this.arenas.group, this.effects.group);
     for (let i = 0; i < 2; i++) this.views.push({ hero: i, camera: new THREE.PerspectiveCamera(60, 1, 0.12, 1400), canvas: new Canvas(), suns: new Suns(scene, quality.shadows), mood: mood(), pivot: new THREE.Vector3(), back: 3.6, side: 0.5, lift: 0, shake: 0, fresh: true, under: false });
     this.adopt(quality);
   }
@@ -215,7 +219,7 @@ export class Stage {
     const w = this.world;
     this.traces.alpha = alpha;
     this.weather.tick(w, dt);
-    for (const r of [0, 1] as Region[]) if (this.halls[r].group.visible) this.halls[r].update(w.time, this.weather.lampAt[r], this.weather.day, this.weather.night);
+    for (const r of REGION_IDS) if (this.halls[r].group.visible) this.halls[r].update(w.time, this.weather.lampAt[r], this.weather.day, this.weather.night);
     this.sites.update(dt);
     this.works.update(dt);
     if (this.works.changed.length) {
@@ -223,6 +227,7 @@ export class Stage {
       this.works.changed.length = 0;
     }
     this.actors.update(dt);
+    this.arenas.update(dt);
     this.tales.update(dt, (x, z, y) => max(w.space.floorAt(x, z, y + 0.55).y, w.land.soil(x, z)));
     this.effects.update(dt);
     const feet = scape.uFeet.value;
@@ -238,9 +243,9 @@ export class Stage {
   /** Moves the camera of a view, and works out how its player feels. */
   private aim(v: View, h: Hero, dt: number) {
     const w = this.world, p = this.traces.of(h), q = v.camera, space = w.space, wide = q.aspect > 1.5, stag = w.stag;
-    const low = h.state === "down" ? 0.7 : h.state === "sleep" ? 0.8 : h.state === "sit" ? 1.1 : h.state === "swim" ? 1.25 : h.crouch ? 1.15 : 1.62, ease = (k: number) => 1 - Math.exp(-dt * k);
-    const boss = stag.engaged && stag.mood !== "dead" && hypot(stag.x - h.x, stag.z - h.z) < 50, aiming = h.aiming || (h.charge > 0 && h.act?.kind === "draw");
-    const back = h.state === "glide" ? 5.6 : h.state === "zip" ? 4.6 : h.state === "sleep" ? 4.4 : aiming ? 1.75 : h.build.ghost ? 4.2 : boss ? 5 : h.running ? 4 : 3.5, side = h.state === "sleep" || h.state === "glide" ? 0 : aiming ? 0.62 : wide ? 0.5 : 0.42;
+    const low = h.state === "down" ? 0.7 : h.state === "sleep" ? 0.8 : h.state === "sit" ? 1.1 : h.state === "swim" ? 1.25 : h.state === "ride" ? (h.ride?.on === "beast" ? 1.25 : 1.35) : h.crouch ? 1.15 : 1.62, ease = (k: number) => 1 - Math.exp(-dt * k);
+    const keeper = wardenUp(w), foe = stag.engaged ? stag : keeper, boss = foe && foe.mood !== "dead" && hypot(foe.x - h.x, foe.z - h.z) < 50, wheels = h.ride?.on === "rig", aiming = h.aiming || (h.charge > 0 && h.act?.kind === "draw");
+    const back = h.state === "glide" ? 5.6 : h.state === "zip" ? 4.6 : h.state === "ride" ? (wheels ? 6 + hypot(h.vx, h.vz) * 0.07 : 5.2) : h.state === "sleep" ? 4.4 : aiming ? 1.75 : h.build.ghost ? 4.2 : boss ? (keeper?.kind === "titan" ? 6.2 : keeper?.kind === "mother" ? 5.8 : 5) : h.running ? 4 : 3.5, side = h.state === "sleep" || h.state === "glide" || h.state === "ride" ? 0 : aiming ? 0.62 : wide ? 0.5 : 0.42;
     if (v.fresh || v.pivot.distanceTo(new THREE.Vector3(p.x, p.y + v.lift, p.z)) > 9) {
       v.fresh = false;
       v.pivot.set(p.x, p.y + low, p.z);
@@ -298,10 +303,10 @@ export class Stage {
     this.hemi.color.copy(weather.above);
     this.hemi.groundColor.copy(weather.below);
     this.hemi.intensity = weather.ambient * 1.5;
-    scene.environmentIntensity = weather.ambient * 0.42 * (0.35 + 0.65 * weather.day);
-    const region = regionAt(eye.z), door = eye.z < SAS.from + 120 && eye.z > SAS.to - 120 && this.world.flags.gate, r0 = !region || door, r1 = !!region || door || eye.z < SAS.from;
-    this.halls[0].group.visible = this.waters[0].mesh.visible = r0;
-    this.halls[1].group.visible = this.waters[1].mesh.visible = r1;
+    scene.environmentIntensity = weather.ambient * 0.42 * (0.35 + 0.65 * (1 - weather.night));
+    const region = regionAt(eye.z);
+    // The hall next door shows once its gate is open, or from inside the way that leads to it.
+    for (const r of REGION_IDS) this.halls[r].group.visible = this.waters[r].mesh.visible = r === region || SASES.some((s, k) => (k === region && r === k + 1 && eye.z < s.from + (gateAt(this.world, k) >= 0 ? 120 : 0)) || (k === region - 1 && r === k && eye.z > s.to - 120));
     const i = this.views.indexOf(v);
     this.plants.show(i, eye);
     this.grass.show(eye);
@@ -313,13 +318,13 @@ export class Stage {
     this.effects.show(eye, i, weather, v.suns.lights[2], v.under);
     this.lamps.light(eye, weather.night);
     const water = this.waters[region].uniforms;
-    water.uAlive.value = region ? weather.night : 0;
+    water.uAlive.value = [0, weather.night, this.world.air[2].sky === "bellows" ? 0.6 : 0, this.world.air[3].sky === "dark" ? 0.1 : scape.uGlow.value * 1.1][region];
     this.effects.rings(water.uRings.value, eye);
     this.lamps.shine(water.uPoints.value, water.uPointTint.value);
     // Where the lamp stands on the screen, for its shafts.
     const at = weather.lampAt[region].clone().project(q), behind = new THREE.Vector3().subVectors(weather.lampAt[region], eye).dot(q.getWorldDirection(new THREE.Vector3())) < 0;
     const off = max(Math.abs(at.x), Math.abs(at.y));
-    v.mood.sun.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, behind ? 0 : (1 - smooth(1, 1.7, off)) * weather.day * (1.6 + this.world.air[region].fog * 2.5));
+    v.mood.sun.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, behind ? 0 : (1 - smooth(1, 1.7, off)) * (region === 3 ? 0.55 : weather.day) * (1.6 + this.world.air[region].fog * 2.5));
     v.mood.exposure = weather.exposure;
     this.picture.bright = this.bright;
   }
@@ -335,7 +340,8 @@ export class Stage {
     this.ground.update(there, 1);
     this.plants.update(eyes, dt);
     this.grass.update(eyes, this.step % 2 ? 2 : 1);
-    for (const e of there) if (e.z < SAS.from + 60) for (const region of [0, 1] as Region[]) {
+    for (const e of there) for (const region of REGION_IDS) {
+      if (region !== regionAt(e.z) && !SASES.some((s, k) => (k === region || k === region - 1) && e.z < s.from + 60 && e.z > s.to - 60)) continue;
       this.ground.prepare(region, 1);
       this.plants.prepare(region, 1);
     }
@@ -398,7 +404,7 @@ export class Stage {
     return out.set(out.x * 0.5 + 0.5, 0.5 - out.y * 0.5, ahead);
   }
   dispose() {
-    [this.ground, this.plants, this.grass, this.sites, this.tales, ...this.halls, ...this.waters, this.works, this.actors, this.effects, this.picture].forEach((o) => o.dispose());
+    [this.ground, this.plants, this.grass, this.sites, this.tales, ...this.halls, ...this.waters, this.works, this.actors, this.arenas, this.effects, this.picture].forEach((o) => o.dispose());
     this.views.forEach((v) => {
       v.canvas.dispose();
       v.suns.dispose();
@@ -409,4 +415,4 @@ export class Stage {
   }
 }
 /** Strength and reach of what shakes the ground. */
-const JOLTS: Partial<Record<Happening["cue"], [number, number]>> = { crash: [0.5, 30], quake: [0.9, 1], debris: [1, 90], titan: [0.45, 130], stagstep: [0.13, 30], stagstomp: [0.8, 45], stagram: [1, 60], stagroar: [0.45, 70], stagdead: [1, 60], stagphase: [0.8, 60], column: [1, 60], collapse: [0.45, 25], gate: [0.7, 90], thunder: [0.35, 90], heavy: [0.12, 6] };
+const JOLTS: Partial<Record<Happening["cue"], [number, number]>> = { crash: [0.5, 30], quake: [0.9, 1], debris: [1, 90], titan: [0.45, 130], stagstep: [0.13, 30], stagstomp: [0.8, 45], stagram: [1, 60], stagroar: [0.45, 70], stagdead: [1, 60], stagphase: [0.8, 60], column: [1, 60], collapse: [0.45, 25], gate: [0.7, 90], thunder: [0.35, 90], heavy: [0.12, 6], wwake: [0.55, 60], wroar: [0.45, 70], wphase: [0.8, 60], wslam: [0.75, 42], wdead: [1, 60], wcrack: [0.7, 45], wstep: [0.17, 32], wrise: [0.35, 24], wpour: [0.35, 34], wwater: [0.2, 30], winhale: [0.2, 30], slagfall: [0.4, 26], drill: [0.05, 8] };

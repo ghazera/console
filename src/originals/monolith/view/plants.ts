@@ -7,18 +7,21 @@ import { HALLS, regionAt, TILE, type Growth, type Region } from "../world/land";
 import { abs, clamp, cos, floor, hash, hypot, sin } from "../world/noise";
 import type { Ground } from "./ground";
 import { hidden } from "./ground";
+import type { Lamp, Lamps } from "./lamps";
 import { matter, type Band } from "./matter";
 import { placed, shades, type Shelf } from "./shelf";
 import { MIRROR, SHADOW } from "./suns";
 
-const TREES: NodeKind[] = ["oak", "filin", "pine", "elder", "deadwood", "mangrove"];
+const TREES: NodeKind[] = ["oak", "filin", "pine", "elder", "deadwood", "mangrove", "charwood", "gill"];
 export const isTree = (k: NodeKind) => TREES.includes(k);
 export function modelOf(g: Growth) {
   if (g.kind === "rock") return `rock-${floor(g.whim * 2.999)}`;
   if (g.kind === "boulder") return `boulder-${floor(g.whim * 1.999)}`;
   return g.kind;
 }
-const MODELS: [string, number][] = [["oak", 160], ["filin", 160], ["pine", 160], ["elder", 12], ["deadwood", 120], ["mangrove", 120], ["bush", 140], ["rock-0", 90], ["rock-1", 90], ["rock-2", 90], ["boulder-0", 24], ["boulder-1", 24], ["heap", 60], ["crystal", 40], ["stick", 200], ["pebble", 160], ["cap", 140], ["flax", 240], ["bulb", 80], ["crust", 60], ["peat", 60], ["reed", 260], ["lume", 160], ["stump", 60], ["fern", 420]];
+const MODELS: [string, number][] = [["oak", 160], ["filin", 160], ["pine", 160], ["elder", 12], ["deadwood", 120], ["mangrove", 120], ["bush", 140], ["rock-0", 90], ["rock-1", 90], ["rock-2", 90], ["boulder-0", 24], ["boulder-1", 24], ["heap", 60], ["crystal", 40], ["stick", 200], ["pebble", 160], ["cap", 140], ["flax", 240], ["bulb", 80], ["crust", 60], ["peat", 60], ["reed", 260], ["lume", 160], ["stump", 60], ["fern", 420], ["slagheap", 60], ["wreckage", 60], ["charwood", 120], ["vein", 40], ["cinderbush", 80], ["gill", 90], ["glowcap", 110], ["silkweb", 70], ["blackrock", 40], ["palefern", 160]];
+/** What grows with a light in it: colour, power, reach, height. */
+const GLOWS: Partial<Record<NodeKind, [string, number, number, number]>> = { glowcap: ["#ffb46a", 3.4, 7, 0.7], gill: ["#58e6d0", 6.5, 13, 3.1], vein: ["#ff7a2a", 9, 10, 1], cinderbush: ["#ff8a3a", 1.6, 5, 0.6], silkweb: ["#bfe0ff", 1.4, 5, 1.2], lume: ["#7df0e0", 1.2, 5, 0.6] };
 /** Metres beyond which a tile of trees shows its lightest version. */
 const LEAN = 130;
 interface Tilt {
@@ -31,6 +34,7 @@ interface Tilt {
 class Near {
   readonly sets = new Map<string, THREE.InstancedMesh>();
   readonly slots = new Map<number, [string, number]>();
+  readonly lit = new Map<number, Growth>();
   x = 1e9;
   z = 1e9;
   constructor(shelf: Shelf, group: THREE.Group, band: Band, small: Band) {
@@ -65,7 +69,10 @@ export class Plants {
   private ground: Ground;
   private material: THREE.MeshStandardMaterial;
   private revision = -1;
-  constructor(shelf: Shelf, world: World, ground: Ground) {
+  private lamps: Lamps;
+  private lit = new Map<number, Lamp>();
+  constructor(shelf: Shelf, world: World, ground: Ground, lamps: Lamps) {
+    this.lamps = lamps;
     this.shelf = shelf;
     this.world = world;
     this.ground = ground;
@@ -82,8 +89,8 @@ export class Plants {
     for (const n of this.near) n.x = 1e9;
   }
   /** Sows distant trees over a hall. Costly, so in slices; true once done. */
-  private queue: [number, number][][] = [[], []];
-  private sown = [false, false];
+  private queue: [number, number][][] = [[], [], [], []];
+  private sown = [false, false, false, false];
   prepare(region: Region, budget: number) {
     if (this.sown[region]) return true;
     const q = this.queue[region], hall = HALLS[region];
@@ -152,6 +159,7 @@ export class Plants {
     n.x = x;
     n.z = z;
     n.slots.clear();
+    n.lit.clear();
     const add = (name: string, m: THREE.Matrix4, id = -1) => {
       const set = n.sets.get(name)!, k = count.get(name) ?? 0;
       if (k >= set.instanceMatrix.count) return;
@@ -168,9 +176,22 @@ export class Plants {
           continue;
         }
         add(modelOf(g), placed(g.x, g.y - 0.03, g.z, g.yaw, g.scale), g.id);
+        if (GLOWS[g.kind] && hypot(g.x - x, g.z - z) < 46) n.lit.set(g.id, g);
       }
       const f = this.fernsOf(i, j);
       for (let k = 0; k < f.length; k += 5) if (hypot(f[k] - x, f[k + 2] - z) < r) add("fern", placed(f[k], f[k + 1], f[k + 2], f[k + 3], f[k + 4]));
+    }
+    // One lamp for each, however many eyes are near it.
+    const all = new Map([...this.near[0].lit, ...this.near[1].lit]);
+    for (const [id, l] of this.lit) if (!all.has(id)) {
+      this.lamps.remove(l);
+      this.lit.delete(id);
+    }
+    for (const [id, g] of all) if (!this.lit.has(id)) {
+      const [color, power, reach, up] = GLOWS[g.kind]!;
+      // Beside the trunk, not inside: a lamp too close burns the bark white.
+      const aside = g.kind === "gill" ? 1.7 * g.scale : 0;
+      this.lit.set(id, this.lamps.fixed({ x: g.x + sin(g.yaw) * aside, y: g.y + up * g.scale, z: g.z + cos(g.yaw) * aside, color, power, reach, on: (night) => (g.kind === "vein" || g.kind === "cinderbush" ? 0.8 + 0.2 * sin(this.world.time * 1.3 + id) : (0.35 + 0.65 * night) * (0.8 + 0.2 * sin(this.world.time * 0.8 + id))) }));
     }
     for (const [name, set] of n.sets) {
       set.count = count.get(name) ?? 0;

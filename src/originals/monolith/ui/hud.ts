@@ -10,6 +10,8 @@ import { glyph, type Binds, type Part } from "../input";
 import { costText } from "../sim/build";
 import { holdTime, lockPoint } from "../sim/hero";
 import { most } from "../sim/survival";
+import { homeOf, WARDEN_KINDS, WARDENS } from "../sim/wardens";
+import { siteMark } from "./chart";
 import { held, lightOf, type Happening, type Hero, type World } from "../sim/state";
 import { wrap } from "../world/noise";
 import type { Box, Stage } from "../view/stage";
@@ -40,6 +42,10 @@ interface Flag {
   e: HTMLElement;
   seen: number;
 }
+const riding = (w: World, h: Hero) => {
+  const r = h.ride?.on === "rig" ? w.rigs.find((o) => o.id === h.ride!.id) : null;
+  return r?.kind === "buggy" ? `${round(r.charge * 100)} %` : h.ride?.on === "beast" ? w.beasts.find((b) => b.id === h.ride!.id)?.pet?.name : undefined;
+};
 export interface Who {
   seat: Seat;
   icons: Icons;
@@ -147,7 +153,7 @@ export class Half {
       this.traceUntil = w.time + 4 + t.text.length * 0.06;
     }
     const n = toast(w, e);
-    if (n && (e.who < 0 || own || ["death", "gate", "vault", "power", "unlock", "stagdead", "dry", "vow"].includes(e.cue)) && !(e.cue === "site" && !own && near(h, e) > 80)) {
+    if (n && (e.who < 0 || own || ["death", "gate", "vault", "power", "unlock", "stagdead", "wdead", "tame", "dry", "vow"].includes(e.cue)) && !(e.cue === "site" && !own && near(h, e) > 80)) {
       if (e.cue === "level" && !own) return;
       if (e.cue === "learn" && near(h, e) > 40) return;
       this.queue.push(n);
@@ -210,7 +216,7 @@ export class Half {
     hp.classList.toggle("low", h.health < top.health * 0.28);
     st.classList.toggle("low", h.stamina < 8);
     // --- In the middle -------------------------------------------------------------------------------
-    const s = held(h), d = s && item(s.id), bow = !!d?.bow, up = h.state === "up" && !open;
+    const s = held(h), d = s && item(s.id), bow = !!d?.bow, up = (h.state === "up" || h.state === "ride") && !open;
     this.aim.dataset.on = up && (h.aiming || h.charge > 0.02 || !!d?.build) ? (bow || h.charge > 0.02 ? "draw" : "dot") : "";
     this.aim.style.setProperty("--k", (1 - h.charge * 0.72).toFixed(3));
     this.ask(w, h, open);
@@ -244,12 +250,14 @@ export class Half {
     }, to = (p: { x: number; z: number }) => atan2(p.x - h.x, p.z - h.z);
     for (const [yaw, name] of [[PI, "N"], [PI / 2, "E"], [0, "S"], [-PI / 2, "O"]] as const) put(yaw, name, "way");
     for (let k = 0; k < 8; k++) if (k % 2) put((k * PI) / 4, "", "tick");
-    for (const p of w.land.sites) if (p.major && w.sites.has(p.index) && near(p, h) < 420) put(to(p), mark(p.id === "nave" ? "stag" : p.id === "gate" ? "gate" : p.id === "cradle" ? "capsule" : "site"), near(p, h) < p.r ? "in" : "place");
+    for (const p of w.land.sites) if (p.major && w.sites.has(p.index) && near(p, h) < 420) put(to(p), mark(siteMark(p.id)), near(p, h) < p.r ? "in" : "place");
     if (h.home) put(to(h.home), mark("bed"), "home");
     for (const g of w.graves) if (g.owner === h.look.name) put(to(g), mark("grave"), "grave");
     if (w.capsule) put(to(w.capsule), mark("capsule"), "fall");
     if (w.twister) put(to(w.twister), mark("danger"), "danger");
     for (const p of w.pins) put(to(p), `<em style="color:${TINTS[(w.heroes[p.by]?.look.tint ?? 0) % TINTS.length]}">${mark("pin")}</em>`, "pin");
+    for (const b of w.beasts) if (b.pet?.mode === "stay" && near(b, h) > 12) put(to(b), mark("paw"), "home");
+    for (const r of w.rigs) if (near(r, h) > 8 && near(r, h) < 500) put(to(r), mark("wheel"), "home");
     for (const o of w.heroes) if (o.here && o !== h) put(to(o), mark("pair"), "mate");
     html(this.strip, parts.join(""));
     const mate = w.heroes.find((o) => o.here && o !== h);
@@ -257,10 +265,11 @@ export class Half {
   }
   private count(w: World, h: Hero, dt: number) {
     html(this.when, `<span>Jour ${Math.floor(w.day) + 1}</span><span>${hourText(w)}</span><span>${skyName(w, h)}</span><span>${feltText(w, h)}</span>`);
-    const s = w.stag, boss = s.engaged && s.mood !== "dead" && near(s, h) < 60;
+    const keeper = WARDEN_KINDS.map((k) => w.wardens[k]).find((b) => b.engaged && b.mood !== "dead" && near(homeOf(w, b.kind), h) < 60), s = keeper ?? w.stag, boss = !!keeper || (w.stag.engaged && w.stag.mood !== "dead" && near(w.stag, h) < 60);
     this.boss.classList.toggle("on", boss);
     if (boss) {
       const k = s.health / s.most;
+      html(this.boss.querySelector("span")!, keeper ? WARDENS[keeper.kind].name : "Le Cerf de Fer");
       this.bossWas += (k - this.bossWas) * min(1, dt * 1.6);
       this.fill(this.bossBar, k, this.bossWas);
       this.boss.dataset.phase = String(s.phase);
@@ -304,11 +313,11 @@ export class Half {
     this.name.classList.toggle("on", show);
   }
   private ask(w: World, h: Hero, open: boolean) {
-    const p = h.state === "up" && !open ? promptOf(w, h) : h.state === "sleep" || h.state === "sit" ? { text: "Se lever", note: undefined } : null, need = p && h.target ? holdTime(w, h.target) : 0;
+    const p = h.state === "up" && !open ? promptOf(w, h) : h.state === "sleep" || h.state === "sit" ? { text: "Se lever", note: undefined } : h.state === "ride" ? { text: "Descendre", note: riding(w, h) } : null, need = p && h.target ? holdTime(w, h.target) : 0;
     this.prompt.classList.toggle("on", !!p);
     if (!p) return;
     const ally = h.target?.kind === "ally" ? w.heroes[h.target.id].revive : 0, k = ally || (need ? min(1, max(0, h.holding) / need) : 0);
-    html(this.prompt, `<span class="mono-hold ${need || ally ? "long" : ""}">${this.key(h.state === "up" ? "use" : "jump")}<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></span><strong>${safe(p.text)}</strong>${p.note ? `<span>${safe(p.note)}</span>` : ""}`);
+    html(this.prompt, `<span class="mono-hold ${need || ally ? "long" : ""}">${this.key(h.state === "up" || h.state === "ride" ? "use" : "jump")}<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></span><strong>${safe(p.text)}</strong>${p.note ? `<span>${safe(p.note)}</span>` : ""}`);
     this.prompt.style.setProperty("--k", (k * 100).toFixed(1));
   }
   private world(w: World, h: Hero, stage: Stage, view: number) {

@@ -9,7 +9,10 @@ import { affords, count, empty, give, make, pay, spill } from "./bag";
 import { NODES } from "../data/nodes";
 import { near as station } from "./craft";
 import { growthNear } from "./nature";
-import { CHEST, emit, train, type Built, type Ghost, type Hero, type World } from "./state";
+import { running } from "./power";
+import { vowed } from "./story";
+import { molten } from "../world/land";
+import { airAt, CHEST, emit, train, type Built, type Ghost, type Hero, type World } from "./state";
 
 export const TURNS = 16;
 const REACH = 7.5;
@@ -70,7 +73,8 @@ export function aim(w: World, h: Hero, free: boolean): Ghost {
 function refuse(w: World, h: Hero, g: Ghost, def: Piece): string | null {
   if (w.rules.mode !== "creative" && !affords(h.bag, def.cost)) return "Il manque de quoi";
   if (def.bench && w.rules.mode !== "creative" && !station(w, g.x, g.z, "bench", 22)) return "Établi trop loin";
-  if (w.land.sites.some((s) => s.id === "nave" && hypot(s.x - g.x, s.z - g.z) < s.r - 4)) return "Pas ici";
+  if (molten(g.z) && w.land.waterAt(g.z) - g.y > 0.3) return "Trop chaud";
+  if (w.land.sites.some((s) => ["nave", "maw", "crucible", "throne"].includes(s.id) && hypot(s.x - g.x, s.z - g.z) < s.r - 4)) return "Pas ici";
   for (const p of w.pieces.values()) if (p.piece === g.piece && hypot(p.x - g.x, p.y - g.y, p.z - g.z) < 0.12 && abs(sin((p.yaw - g.yaw) / (def.snaps.length === 4 && def.parts[0]?.d === 2 ? 4 : 1))) < 0.1) return "Déjà là";
   const mine = solidsOf(g.piece, g.x, g.y, g.z, g.yaw, 0);
   for (const b of [...w.heroes.filter((o) => o.here), ...w.beasts]) for (const s of mine) {
@@ -146,7 +150,7 @@ function supportFor(w: World, g: Ghost) {
 }
 export function erect(w: World, id: PieceId, x: number, y: number, z: number, yaw: number, key = ++w.serial): Built {
   const def = piece(id), solids = solidsOf(id, x, y, z, yaw, key);
-  const p: Built = { id: key, piece: id, x, y, z, yaw, health: def.health, support: 0, solids, near: [], grounded: false, born: w.time, open: false, fuel: 0, store: id === "chest" ? empty(CHEST) : null, work: [], dry: false, level: 0, crop: null, doomed: 0 };
+  const p: Built = { id: key, piece: id, x, y, z, yaw, health: def.health, support: 0, solids, near: [], grounded: false, born: w.time, open: false, fuel: 0, store: def.role === "chest" ? empty(CHEST) : def.role === "trough" || def.role === "turret" ? empty(8) : null, work: [], dry: false, level: 0, crop: null, doomed: 0 };
   if (def.role === "light" || def.role === "beacon") p.open = true;
   if (def.role === "door") p.solids.push(leaf(p, key));
   const l = lean(w, solids, key, x, z);
@@ -270,7 +274,7 @@ export function shelter(w: World, x: number, y: number, z: number) {
 /** Comfort of a place: every different thing counts once. */
 export function comfortAt(w: World, x: number, z: number, roof: boolean) {
   const kinds = new Set<PieceId>();
-  for (const p of w.pieces.values()) if (piece(p.piece).comfort && hypot(p.x - x, p.z - z) < 9 && (p.piece !== "fire" || p.fuel > 0)) kinds.add(p.piece);
+  for (const p of w.pieces.values()) if (piece(p.piece).comfort && hypot(p.x - x, p.z - z) < 9 && (p.piece !== "fire" || p.fuel > 0) && (!piece(p.piece).watts || running(w, p))) kinds.add(p.piece);
   return [...kinds].reduce((n, k) => n + (piece(k).comfort ?? 0), roof ? 1 : 0);
 }
 export function tickBuild(w: World, dt: number) {
@@ -284,8 +288,8 @@ export function tickBuild(w: World, dt: number) {
     // Is it under a roof? Rain eats bare wood, down to half its strength.
     const top = p.y + max(0.5, ...p.solids.map((s) => s.y1 - p.y)) + 0.15;
     p.dry = !!w.space.ray(p.x, top, p.z, 0, 1, 0, 24, { soil: false, skip: (s) => s.tag === p.id || s.tag < 0 }) || w.land.waterAt(p.z) < -90;
-    const def = piece(p.piece), air = w.air[p.z < -522 ? 1 : 0];
-    if (!p.dry && def.matter === "wood" && w.rules.decay && p.health > def.health * 0.5) p.health -= (air.rain * (air.sky === "acid" ? 0.9 : 0.25) + (air.wind > 0.8 ? 0.12 : 0)) * w.rules.decay * 180 * dt;
+    const def = piece(p.piece), air = airAt(w, p.z);
+    if (!p.dry && def.matter === "wood" && w.rules.decay && p.health > def.health * 0.5) p.health -= (air.rain * (air.sky === "acid" ? 0.9 : 0.25) + (air.wind > 0.8 ? 0.12 : 0)) * w.rules.decay * (vowed(w, "forge", "wall") ? 0.4 : 1) * 180 * dt;
     if (!p.dry && def.matter === "metal" && air.sky === "acid" && p.health > def.health * 0.6) p.health -= 0.3 * w.rules.decay * 180 * dt;
   }
 }

@@ -1,13 +1,16 @@
 // The map: ground drawn once in slices, then covered by what nobody has seen yet.
 import type { Land } from "../world/land";
-import { HALLS, SAS } from "../world/land";
+import { HALLS, regionAt, sasAt } from "../world/land";
 import { hypot } from "../world/noise";
 import { TINTS } from "../data/looks";
 import { CHART, type World } from "../sim/state";
 import { pathOf, type Mark } from "./marks";
 
-const STEP = 3, SPAN = { x: -450, z: -1380, w: 900, h: 1840 }, COLS = SPAN.w / STEP, ROWS = Math.ceil(SPAN.h / STEP);
-const SITES: Partial<Record<string, Mark>> = { cradle: "capsule", nave: "stag", gate: "gate" };
+const STEP = 3, SPAN = { x: -450, z: -2900, w: 900, h: 3360 }, COLS = SPAN.w / STEP, ROWS = Math.ceil(SPAN.h / STEP);
+const SITES: Partial<Record<string, Mark>> = { cradle: "capsule", nave: "stag", gate: "gate", redgate: "gate", hollowgate: "gate", maw: "mouth", crucible: "forge", throne: "crown" };
+export const siteMark = (id: string): Mark => SITES[id] ?? "site";
+/** Low ground, what the height adds, and what lies still in it, hall by hall. */
+const SOILS = [[[98, 118, 74], [84, 58, 72]], [[96, 98, 66], [60, 50, 50]], [[86, 70, 62], [80, 58, 48]], [[62, 74, 92], [58, 66, 74]]], POOLS = [[38, 104, 112], [38, 104, 112], [226, 104, 38], [34, 62, 98]], PATHS = [[188, 172, 134], [188, 172, 134], [170, 150, 136], [140, 160, 172]];
 export class Chart {
   private art = document.createElement("canvas");
   private fog = document.createElement("canvas");
@@ -30,24 +33,24 @@ export class Chart {
       const line = g.createImageData(COLS, 1), z = SPAN.z + (this.row + 0.5) * STEP;
       let left = 0;
       for (let i = 0; i < COLS; i++) {
-        const x = SPAN.x + (i + 0.5) * STEP, a = hypot(x - HALLS[0].x, z - HALLS[0].z) < HALLS[0].r, b = hypot(x - HALLS[1].x, z - HALLS[1].z) < HALLS[1].r, sas = Math.abs(x) < SAS.half && z < SAS.from + 12 && z > SAS.to - 12;
-        if (!a && !b && !sas) {
-          const rim = Math.min(hypot(x, z) - HALLS[0].r, hypot(x - HALLS[1].x, z - HALLS[1].z) - HALLS[1].r);
+        const x = SPAN.x + (i + 0.5) * STEP, region = regionAt(z), hall = HALLS[region], a = hypot(x - hall.x, z - hall.z) < hall.r, sas = !!sasAt(x, z, 0) || (!!sasAt(x, z, 12) && Math.abs(x) < 13);
+        if (!a && !sas) {
+          const rim = Math.min(...HALLS.map((o) => hypot(x - o.x, z - o.z) - o.r));
           line.data.set(rim < 11 ? [58, 60, 57, 255] : [0, 0, 0, 0], i * 4);
           this.above[i] = left = 0;
           continue;
         }
-        const h = land.soil(x, z), level = land.waterAt(z), deep = level - h, base = b && !a ? -16 : 0, k = Math.max(0, Math.min(1, (h - base) / 46)), lit = Math.max(-1, Math.min(1, ((h - left) + (h - this.above[i])) * 0.42));
+        const h = land.soil(x, z), level = land.waterAt(z), deep = level - h, base = hall.water, k = Math.max(0, Math.min(1, (h - base) / 46)), lit = Math.max(-1, Math.min(1, ((h - left) + (h - this.above[i])) * 0.42));
         let c: number[];
-        if (deep > 0.15) c = [38 - deep * 4, 104 - deep * 11, 112 - deep * 9];
+        if (deep > 0.15) c = POOLS[region].map((v, k) => (region === 2 ? v : v - deep * [4, 11, 9][k]));
         else {
-          c = b && !a ? [96 + k * 60, 98 + k * 50, 66 + k * 50] : [98 + k * 84, 118 + k * 58, 74 + k * 72];
-          if (land.roadAt(x, z) < 2.4) c = [188, 172, 134];
+          c = SOILS[region][0].map((v, n) => v + k * SOILS[region][1][n]);
+          if (land.roadAt(x, z) < 2.4) c = PATHS[region];
           // A line for every six metres climbed.
           const up = Math.floor(h / 6), edge = i && (Math.floor(left / 6) !== up || Math.floor(this.above[i] / 6) !== up);
           c = c.map((v) => v * (1 + lit * 0.34) * (edge ? 0.76 : 1));
         }
-        if (sas && !a && !b) c = [120, 116, 104];
+        if (sas && !a) c = [120, 116, 104];
         line.data.set([...c, 255], i * 4);
         this.above[i] = left = h;
       }
@@ -105,15 +108,18 @@ export class Chart {
       g.fillText(text, u, v + dy);
     };
     for (const p of w.land.sites) if (p.major && w.sites.has(p.index)) {
-      dot(p.x, p.z, SITES[p.id] ?? "site", "#141b1a", "#ece6d6");
+      dot(p.x, p.z, siteMark(p.id), "#141b1a", "#ece6d6");
       label(p.name, p.x, p.z, unit * 1.75);
     }
     let beds = 0;
     for (const p of w.pieces.values()) if (p.piece === "bed" && beds++ < 12) dot(p.x, p.z, "bed", "#141b1a", "#d8b46a", 0.85);
     for (const p of w.pieces.values()) if (p.piece === "beacon") dot(p.x, p.z, "camp", "#141b1a", "#9fe0d2", 0.85);
+    for (const b of w.beasts) if (b.pet && b.mood !== "dead") dot(b.x, b.z, "paw", "#141b1a", "#c9d6a0", 0.8);
+    for (const r of w.rigs) dot(r.x, r.z, "wheel", "#141b1a", "#c9d6a0", 0.8);
     for (const p of w.graves) dot(p.x, p.z, "grave", "#f1ebdc", "#7c2f26");
     if (w.capsule) dot(w.capsule.x, w.capsule.z, "capsule", "#0f1b1c", "#7fe0ff");
     if (w.twister) dot(w.twister.x, w.twister.z, "danger", "#141b1a", "#ef7a30", 1.2);
+    if (w.trouble?.kind === "casting") dot(w.trouble.x, w.trouble.z, "forge", "#141b1a", "#ef7a30", 1.1);
     if (w.trouble?.kind === "raid") dot(w.trouble.x, w.trouble.z, "danger", "#f1ebdc", "#a8352a", 1.2);
     for (const p of w.pins) {
       const [u, v] = at(p.x, p.z), r = unit * 0.7;

@@ -51,7 +51,7 @@ test("Monolith : tout ce qui est caché existe vraiment quelque part", () => {
     expect(TRACE_IDS.filter((t) => !left.has(t) && !t.startsWith("e_")), `graine ${seed}`).toEqual([]);
   }
   const { w, a } = open(3);
-  Object.assign(w.flags, { gate: true, power: true, slain: 1 });
+  Object.assign(w.flags, { gate: true, power: true, slain: 1, fallen: { mother: 1, titan: 1, king: 1 } });
   w.beasts.length = 0;
   const played = new Set<string>();
   for (const hour of [0.5, 0.95]) for (const id of ECHO_IDS) {
@@ -71,7 +71,7 @@ test("Monolith : les terminaux changent, les cadeaux arrivent, les réponses res
   const { g, w, a, b } = open(12), terminals = w.land.kit.fixtures.filter((f) => f.kind === "terminal");
   for (const f of terminals) operate(w, a, f);
   const quiet = terminals.filter((f) => newsAt(w, f.trace!)).length;
-  Object.assign(w.flags, { gate: true, power: true, slain: 1 });
+  Object.assign(w.flags, { gate: true, power: true, slain: 1, fallen: { mother: 1, titan: 1, king: 1 } });
   Object.assign(w.story, { nights: 9, outages: 2, raids: 2 });
   Object.assign(a.stats, { deaths: 1, saves: 1, felled: 60, kills: 30 });
   a.lexicon.keep = 0;
@@ -82,7 +82,7 @@ test("Monolith : les terminaux changent, les cadeaux arrivent, les réponses res
   expect(w.story.heard.size).toBeGreaterThan(12);
   expect(LINES.every((l) => l.text.length < 140)).toBe(true);
   const c = w.land.site("cradle");
-  a.home = { x: c.x + 30, y: 0, z: c.z + 12, yaw: 0 };
+  a.home = { x: c.x + 30, y: 0, z: c.z + 12 };
   for (let d = 0; d < 60; d++) {
     w.day = 21.1 + d;
     w.tick = 60;

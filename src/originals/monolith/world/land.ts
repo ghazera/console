@@ -4,18 +4,33 @@ import { NODES, type NodeKind } from "../data/nodes";
 import { Kit, type Site, type SiteId } from "./kit";
 import { abs, atan2, clamp, cos, Dice, floor, hash, hypot, max, min, mix, Noise, PI, sin, smooth } from "./noise";
 import { engrave } from "./chapters";
+import { deepen } from "./below";
 import { CLIMB, far, MINORS, raise } from "./ruins";
 import { post, Space, type Solid } from "./space";
 
 export const TILE = 64, STEP = 2, SIDE = TILE / STEP + 1;
-/** The two halls and the corridor between them. */
-export const HALLS = [{ x: 0, z: 0, r: 420, roof: 300, water: 0 }, { x: 0, z: -990, r: 350, roof: 210, water: -16 }] as const;
-export const SAS = { half: 13, from: -398, to: -646, top: 9, low: -13.4, roof: 17 };
-export const GATE_Z = -392;
-export type Region = 0 | 1;
-export const regionAt = (z: number): Region => (z < -522 ? 1 : 0);
-/** 1 deep inside the corridor between the halls, 0 in the open. */
-export const sheltered = (x: number, z: number) => (abs(x) < SAS.half + 2 ? smooth(SAS.from + 6, SAS.from - 14, z) * smooth(SAS.to - 6, SAS.to + 14, z) : 0);
+/** The halls, one behind the other, each lower than the last. */
+export const HALLS = [{ x: 0, z: 0, r: 420, roof: 300, water: 0 }, { x: 0, z: -990, r: 350, roof: 210, water: -16 }, { x: 0, z: -1830, r: 330, roof: 170, water: -46 }, { x: 0, z: -2590, r: 280, roof: 50, water: -76 }] as const;
+/** The corridors between them: half their width, both ends, floor at each end, ceiling. */
+export const SASES = [{ half: 13, from: -398, to: -646, top: 9, low: -13.4, roof: 17 }, { half: 13, from: -1318, to: -1506, top: -13, low: -39, roof: -3 }, { half: 13, from: -2138, to: -2316, top: -39, low: -70, roof: -28 }] as const;
+export const SAS = SASES[0];
+/** Every corridor begins behind a gate. */
+export const gateZ = (k: number) => SASES[k].from + 6;
+export type Region = 0 | 1 | 2 | 3;
+export const REGION_IDS: Region[] = [0, 1, 2, 3];
+/** Where one region becomes the next: the middle of each corridor. */
+export const EDGES = SASES.map((s) => (s.from + s.to) / 2);
+export const regionAt = (z: number): Region => (z >= EDGES[0] ? 0 : z >= EDGES[1] ? 1 : z >= EDGES[2] ? 2 : 3);
+/** The corridor that holds this point, or null. */
+export const sasAt = (x: number, z: number, more = 0) => SASES.find((s) => z < s.from + more && z > s.to - more && abs(x) < s.half + more) ?? null;
+/** 1 deep inside a corridor between two halls, 0 in the open. */
+export const sheltered = (x: number, z: number) => {
+  if (abs(x) >= SAS.half + 2) return 0;
+  for (const s of SASES) if (z < s.from + 6 && z > s.to - 6) return smooth(s.from + 6, s.from - 14, z) * smooth(s.to - 6, s.to + 14, z);
+  return 0;
+};
+/** Molten metal lies where water does elsewhere. */
+export const molten = (z: number) => regionAt(z) === 2;
 
 export interface Growth {
   id: number;
@@ -40,7 +55,7 @@ export interface Tile {
 const tileKey = (i: number, j: number) => (i + 64) * 256 + (j + 64);
 
 /** A coarse map of distances, read back smoothly. */
-class Field {
+export class Field {
   private n: number;
   private data: Float32Array;
   private x0: number;
@@ -59,8 +74,8 @@ class Field {
     return mix(mix(d[k], d[k + 1], u - i), mix(d[k + n], d[k + n + 1], u - i), v - j);
   }
 }
-type Point = { x: number; z: number };
-const toPath = (path: Point[], x: number, z: number) => {
+export type Point = { x: number; z: number };
+export const toPath = (path: Point[], x: number, z: number) => {
   let best = Infinity;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1));
@@ -83,7 +98,10 @@ export class Land {
   private rough: Noise;
   private wild: Noise;
   private water!: Field;
-  private roads: Field[] = [];
+  roads: Field[] = [];
+  /** Where the metal runs, in the foundry. */
+  veins: Field | null = null;
+  runs: Point[][] = [];
   /** Things already cut down, by id; tiles made later must know. */
   gone: (id: number) => boolean = () => false;
 
@@ -125,7 +143,7 @@ export class Land {
       }
       return { x: sin(r) * away, z: cos(r) * away };
     };
-    put("gate", "La Porte Nord", 34, 0, GATE_Z, 0, 0, true, SAS.top);
+    put("gate", "La Porte Nord", 34, 0, gateZ(0), 0, 0, true, SAS.top);
     // The power station sits astride the water, halfway down.
     const n = 13 + dice.int(0, 6), p = this.river[n], q = this.river[n + 1];
     put("dam", "La Centrale", 40, p.x, p.z, atan2(q.x - p.x, q.z - p.z), 0, true, 4.5);
@@ -190,6 +208,7 @@ export class Land {
     }
     // What came later is added afterwards: older worlds keep their places and numbers.
     engrave(this);
+    deepen(this);
     this.kit.solids.forEach((s) => this.space.add(s));
   }
   site(id: SiteId) {
@@ -209,8 +228,9 @@ export class Land {
   }
   /** The exact height, everywhere, without any tile. */
   height(x: number, z: number): number {
-    if (z < SAS.from && z > SAS.to && abs(x) < SAS.half + 4) return mix(SAS.top, SAS.low, smooth(SAS.from - 8, SAS.to + 8, z));
-    if (z < -520) return this.bog(x, z);
+    for (const s of SASES) if (z < s.from && z > s.to && abs(x) < s.half + 4) return mix(s.top, s.low, smooth(s.from - 8, s.to + 8, z));
+    const region = regionAt(z);
+    if (region) return region === 1 ? this.bog(x, z) : region === 2 ? this.slag(x, z) : this.cave(x, z);
     const { rough, sites, lake } = this;
     let h = this.bare(x, z);
     const road = this.roads.length ? this.roads[0].at(x, z) : 99;
@@ -240,9 +260,51 @@ export class Land {
     h += 26 * smooth(250, 348, r) ** 1.5;
     if (this.roads.length) h = mix(max(h, B.water + 0.45), h, smooth(1.5, 9, this.roads[1].at(x, z)));
     for (const s of sites) {
-      if (!s.region) continue;
+      if (s.region !== 1) continue;
       const d = hypot(x - s.x, z - s.z);
       if (d < s.r + 20) h = mix(s.id === "maw" && d < 23 ? s.level - 9 * smooth(23, 18, d) : s.level, h, smooth(s.r * 0.88, s.r + 20, d));
+    }
+    return h;
+  }
+  /** The foundry floor: poured in steps, heaped with slag, cut by metal still running. */
+  private slag(x: number, z: number) {
+    const { hills, rough, wild, sites } = this, B = HALLS[2], lx = x - B.x, lz = z - B.z, r = hypot(lx, lz), road = this.roads[2] ? this.roads[2].at(x, z) : 99;
+    let h = B.water + 8 + 8 * hills.fbm(lx / 64 + 200, lz / 64, 3);
+    const k = h / 3.2, f = floor(k);
+    h = mix(h, (f + smooth(0.42, 0.58, k - f)) * 3.2, 0.9 * smooth(-0.25, 0.15, wild.at(lx / 110 + 60, lz / 110)));
+    h += 14 * smooth(0.25, 0.7, wild.at(lx / 66 + 11, lz / 66)) ** 1.3 * smooth(3, 14, road) + 0.4 * rough.at(lx / 5, lz / 5) * smooth(1, 4, road);
+    h = max(h, B.water + 2) + 22 * smooth(236, 328, r) ** 1.5;
+    let stay = 1;
+    for (const s of sites) {
+      if (s.region !== 2) continue;
+      const d = hypot(x - s.x, z - s.z);
+      if (d > s.r + 22) continue;
+      const q = smooth(s.r * 0.88, s.r + 22, d);
+      h = mix(s.level, h, q);
+      stay = min(stay, q);
+    }
+    // Metal keeps to its beds; the old causeways stand above it.
+    if (this.veins) {
+      const run = this.veins.at(x, z) + 1.4 * rough.at(x / 19, z / 19), bed = mix(B.water - 3, h, smooth(5, 6 + mix(2, 6, stay), run)), moat = smooth(35, 38, r) * smooth(56, 52, r);
+      h = mix(mix(bed, B.water - 4, moat), max(h, B.water + 3.4), smooth(5.4, 3.6, road) * (run < 14 || (r > 30 && r < 62) ? 1 : 0));
+    }
+    return h;
+  }
+  /** The deepest floor: soft hills of what fell and took root, around a lake nobody troubles. */
+  private cave(x: number, z: number) {
+    const { hills, rough, wild, sites } = this, B = HALLS[3], lx = x - B.x, lz = z - B.z, r = hypot(lx, lz);
+    let h = B.water + 5 + 7 * hills.fbm(lx / 58 + 400, lz / 58, 3) + 0.45 * rough.at(lx / 7, lz / 7);
+    h += 9 * smooth(0.2, 0.6, wild.at(lx / 82 + 90, lz / 82)) - 9 * smooth(0.2, 0.6, wild.at(lx / 88 - 70, lz / 88));
+    h += 26 * smooth(196, 278, r) ** 1.4;
+    const shore = r + 9 * rough.at(x / 31, z / 31);
+    h = mix(B.water - 6, h, smooth(26, 62, shore));
+    // An island in the middle, just wide enough for two.
+    h = mix(B.water + 1.1, h, smooth(6, 11, r));
+    if (this.roads[3]) h = mix(max(h, B.water + 0.8), h, smooth(1.8, 7, this.roads[3].at(x, z)));
+    for (const s of sites) {
+      if (s.region !== 3) continue;
+      const d = hypot(x - s.x, z - s.z);
+      if (d < s.r + 20) h = mix(s.level, h, smooth(s.r * 0.88, s.r + 20, d));
     }
     return h;
   }
@@ -253,7 +315,7 @@ export class Land {
     return regionAt(z) ? 99 : this.water.at(x, z);
   }
   waterAt(z: number) {
-    return z < SAS.from && z > SAS.to - 6 ? -99 : HALLS[regionAt(z)].water;
+    return SASES.some((s) => z < s.from && z > s.to - 6) ? -99 : HALLS[regionAt(z)].water;
   }
 
   // --- Tiles -------------------------------------------------------------------------------
@@ -308,7 +370,7 @@ export class Land {
         const u = t.i * side + a, v = t.j * side + b, x = bx + ((a + 0.1 + 0.8 * hash(u, v, salt + seed)) / side) * TILE, z = bz + ((b + 0.1 + 0.8 * hash(v, u, salt + 1 + seed)) / side) * TILE;
         const id = tileKey(t.i, t.j) * 2048 + serial++;
         const region = regionAt(z), hall = HALLS[region];
-        if (hypot(x - hall.x, z - hall.z) > hall.r - 9 || (z < SAS.from + 10 && z > SAS.to - 26 && abs(x) < 34)) continue;
+        if (hypot(x - hall.x, z - hall.z) > hall.r - 9 || (abs(x) < 34 && SASES.some((s, n) => z < s.from + (n ? 40 : 10) && z > s.to - 26))) continue;
         const y = this.soil(x, z), odds = chance(x, z, y);
         if (odds <= 0 || hash(u, v, salt + 2 + seed) > odds || this.tilt(x, z) > maxSlope) continue;
         const whim = hash(u, v, salt + 3), scale = mix(size[0], size[1], hash(v, u, salt + 4)), def = NODES[kind];
@@ -340,7 +402,7 @@ export class Land {
       plant("flax", 6, 120, (x, z, y) => dry(x, z, y) * room(x, z, 0.7) * (0.04 + 0.3 * smooth(0.3, -0.1, wild.at(x / 95, z / 95))));
       plant("bulb", 5, 130, (x, z, y) => dry(x, z, y) * (inside(x, z, "glass", 12) ? 0.6 : inside(x, z, "hamlet", 8) ? 0.12 : 0.012));
     }
-    if (bz < -600) {
+    if (bz < -600 && bz > EDGES[1] - TILE) {
       const water = HALLS[1].water, dry = (y: number) => (y > water + 0.25 ? 1 : 0), damp = (y: number) => (y > water - 0.9 ? 1 : 0);
       const thick = (x: number, z: number) => smooth(-0.1, 0.35, wild.at(x / 80, z / 80));
       plant("mangrove", 6, 210, (x, z, y) => damp(y) * room(x, z, 0.95, 3) * thick(x, z) * 0.42 * smooth(2, 5, this.roadAt(x, z)), [0.75, 1.4]);
@@ -353,25 +415,37 @@ export class Land {
       plant("crystal", 2, 280, (_x, _z, y) => (y > water + 3 ? 0.2 : 0), [0.8, 1.3], 1.4);
       plant("stick", 4, 290, (_x, _z, y) => dry(y) * 0.2);
     }
-  }
-  /** Keeps feet inside the halls. `open` says whether the gate lets anybody through. */
-  confine(p: { x: number; z: number }, open: boolean, margin = 5) {
-    const [A, B] = HALLS;
-    if (p.z > SAS.from) {
-      const d = hypot(p.x, p.z);
-      if (d > A.r - margin && !(open && abs(p.x) < SAS.half && p.z < 0)) {
-        p.x *= (A.r - margin) / d;
-        p.z *= (A.r - margin) / d;
-      }
-      if (!open && p.z < GATE_Z - 5.2 && abs(p.x) < 20) p.z = GATE_Z - 5.2;
-    } else if (p.z > SAS.to) p.x = clamp(p.x, -SAS.half + 0.6, SAS.half - 0.6);
-    else {
-      const x = p.x - B.x, z = p.z - B.z, d = hypot(x, z);
-      if (d > B.r - margin && !(abs(p.x) < SAS.half && z > 0)) {
-        p.x = B.x + (x * (B.r - margin)) / d;
-        p.z = B.z + (z * (B.r - margin)) / d;
-      }
+    if (bz < EDGES[1] && bz > EDGES[2] - TILE) {
+      const water = HALLS[2].water, dry = (x: number, z: number, y: number) => (y > water + 1.6 && regionAt(z) === 2 ? 1 : 0) * smooth(2.4, 4.4, this.roadAt(x, z)), hot = (x: number, z: number) => smooth(26, 9, this.veins?.at(x, z) ?? 99);
+      plant("charwood", 7, 310, (x, z, y) => dry(x, z, y) * room(x, z, 0.95, 3) * smooth(-0.15, 0.3, wild.at(x / 74, z / 74)) * 0.4 * (1 - hot(x, z)), [0.7, 1.4], 1);
+      plant("slagheap", 5, 320, (x, z, y) => dry(x, z, y) * room(x, z, 0.85) * (0.12 + 0.3 * hot(x, z)), [0.7, 1.5], 1.3);
+      plant("wreckage", 4, 330, (x, z, y) => dry(x, z, y) * (inside(x, z, "scrap", 14) || inside(x, z, "chain", 10) ? 0.6 : 0.12) * room(x, z, 0.8), [0.8, 1.3], 1.1);
+      plant("vein", 3, 340, (x, z, y) => dry(x, z, y) * room(x, z, 0.9) * (0.05 + 0.4 * hot(x, z)), [0.8, 1.4], 1.6);
+      plant("rock", 5, 350, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.2, [0.7, 1.6], 1.4);
+      plant("cinderbush", 5, 360, (x, z, y) => dry(x, z, y) * room(x, z, 0.75) * (0.07 + 0.2 * hot(x, z)));
+      plant("pebble", 4, 370, (x, z, y) => dry(x, z, y) * 0.22);
     }
+    if (bz < EDGES[2]) {
+      const water = HALLS[3].water, dry = (x: number, z: number, y: number) => (y > water + 0.3 && regionAt(z) === 3 ? 1 : 0) * smooth(2, 4, this.roadAt(x, z)), thick = (x: number, z: number) => smooth(-0.12, 0.34, wild.at(x / 70, z / 70));
+      plant("gill", 6, 410, (x, z, y) => dry(x, z, y) * room(x, z, 0.95, 3) * (0.06 + 0.5 * thick(x, z)), [0.6, 1.7], 0.95);
+      plant("glowcap", 7, 420, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * (0.08 + 0.3 * thick(x, z)));
+      plant("silkweb", 4, 430, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.14 * thick(x, z));
+      plant("blackrock", 4, 440, (x, z, y) => dry(x, z, y) * room(x, z, 0.85) * 0.2, [0.7, 1.7], 1.5);
+      plant("palefern", 7, 450, (x, z, y) => dry(x, z, y) * room(x, z, 0.75) * (0.1 + 0.2 * thick(x, z)));
+      plant("rock", 4, 460, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.14, [0.7, 1.4], 1.3);
+      plant("crystal", 3, 470, (x, z, y) => dry(x, z, y) * room(x, z, 0.9) * 0.16, [0.8, 1.6], 1.6);
+    }
+  }
+  /** Keeps feet inside the halls. `open` says which gates let anybody through. */
+  confine(p: { x: number; z: number }, open: (gate: number) => boolean, margin = 5) {
+    const tube = SASES.find((s) => p.z <= s.from && p.z >= s.to);
+    if (tube) return void (p.x = clamp(p.x, -tube.half + 0.6, tube.half - 0.6));
+    const k = regionAt(p.z), h = HALLS[k], way = k < 3 && open(k), x = p.x - h.x, z = p.z - h.z, d = hypot(x, z);
+    if (d > h.r - margin && !(abs(p.x) < SAS.half && ((way && z < 0) || (k > 0 && z > 0)))) {
+      p.x = h.x + (x * (h.r - margin)) / d;
+      p.z = h.z + (z * (h.r - margin)) / d;
+    }
+    if (k < 3 && !way && p.z < gateZ(k) - 5.2 && abs(p.x) < 20) p.z = gateZ(k) - 5.2;
   }
 }
 export const RUIN_KINDS = MINORS;

@@ -1,10 +1,10 @@
 // Player controller: from intentions to movement, blows, building and gestures.
-import { item } from "../data/items";
+import { item, ITEM_IDS } from "../data/items";
 import { piece } from "../data/pieces";
 import { CREATURES } from "../data/creatures";
-import { sheltered } from "../world/land";
+import { molten, regionAt, sheltered } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
-import { empty, give, glides, take } from "./bag";
+import { count, empty, give, glides, take } from "./bag";
 import { aim, facing, place, remove, repair, toggle } from "./build";
 import { loose, nockable, sweep, weaponOf } from "./combat";
 import { feed, feedable, mendAll } from "./craft";
@@ -14,8 +14,11 @@ import { NODES } from "../data/nodes";
 import { core } from "./stag";
 import { eat, most, survive } from "./survival";
 import { operate, targetFixture, HOLDS } from "./works";
-import { takeGift } from "./story";
-import { BAG, emit, flair, held, newBody, train, zeroSkills, type Act, type ActKind, type Hero, type Intent, type Look, type Target, type World } from "./state";
+import { takeGift, vowed } from "./story";
+import { deedFor, handle, rideBeast } from "./tame";
+import { board, deploy, dismount, drive } from "./rigs";
+import { focus, lockedOn, lockOf, wardenUp } from "./wardens";
+import { airAt, BAG, emit, flair, held, newBody, passable, train, zeroSkills, type Act, type ActKind, type Hero, type Intent, type Look, type Target, type World } from "./state";
 
 const G = 18;
 /** What help loses every second once nobody helps. */
@@ -24,8 +27,8 @@ export const PULL = { walk: 2.3, run: 4.7, sprint: 7.4, crouch: 2, guard: 2.2, s
 export function newHero(id: number, look: Look, at: { x: number; y: number; z: number; yaw: number }): Hero {
   const h: Hero = {
     ...newBody(at.x, at.y, at.z, 0.34, 1.75), id, look, here: true, yaw: at.yaw, eyeYaw: at.yaw, eyePitch: -0.08, state: "up", since: 0, act: null, crouch: false, running: false, guarding: false, guardFor: 0, aiming: false, charge: 0, combo: 0, comboFor: 0, queued: false,
-    coyote: 0, airFrom: at.y, safe: 1, health: 50, stamina: 75, tired: 0, meals: [], thirst: 0.85, rest: 1, heat: 0, wet: 0, air: 1, poison: 0, bleed: 0, infect: 0, sprain: 0, stun: 0, cosy: 0, comfort: 0, cover: 0, roof: false, warmth: 0, noise: 0,
-    bag: empty(BAG), gear: { body: null, head: null, back: null }, held: 0, target: null, holding: 0, lock: -1, build: { piece: "floor", turn: 0, ghost: null }, busy: false, at: -1, reading: null, lexicon: {}, home: null, zip: null, revive: 0,
+    coyote: 0, airFrom: at.y, safe: 1, health: 50, stamina: 75, tired: 0, meals: [], thirst: 0.85, rest: 1, heat: 0, wet: 0, air: 1, poison: 0, bleed: 0, infect: 0, sprain: 0, stun: 0, cosy: 0, comfort: 0, extra: 0, cover: 0, roof: false, warmth: 0, noise: 0,
+    bag: empty(BAG), gear: { body: null, head: null, back: null }, held: 0, target: null, holding: 0, lock: -1, build: { piece: "floor", turn: 0, ghost: null }, busy: false, at: -1, reading: null, lexicon: {}, home: null, zip: null, ride: null, revive: 0,
     skills: zeroSkills(), stats: { felled: 0, mined: 0, kills: 0, built: 0, deaths: 0, saves: 0, metres: 0 }, stride: 0,
   };
   return h;
@@ -41,7 +44,7 @@ export function surface(w: World, h: Hero) {
   }
   const deep = inWater(w, h.x, h.z);
   if (deep > 0.05) return "water";
-  if (h.z < -640) return "mud";
+  if (h.z < -640) return (["mud", "mud", w.land.roadAt(h.x, h.z) < 2 ? "stone" : "gravel", w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "mud"] as const)[regionAt(h.z)];
   return sheltered(h.x, h.z) > 0.5 || w.land.sites.some((s) => s.major && !s.region && s.id !== "cradle" && hypot(s.x - h.x, s.z - h.z) < s.r * 0.7) ? "stone" : w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "grass";
 }
 
@@ -76,7 +79,7 @@ export function tickHero(w: World, h: Hero, i: Intent, dt: number) {
     }
     return;
   }
-  if (h.state === "zip") return ride(w, h, i, dt);
+  if (h.state === "zip") return slideDown(w, h, i, dt);
   if (i.ping) {
     const dx = sin(h.eyeYaw) * cos(h.eyePitch), dy = sin(h.eyePitch), dz = cos(h.eyeYaw) * cos(h.eyePitch), t = w.space.ray(h.x, h.y + 1.6, h.z, dx, dy, dz, 260);
     if (t) {
@@ -85,6 +88,7 @@ export function tickHero(w: World, h: Hero, i: Intent, dt: number) {
     }
   }
   belt(h, i);
+  if (h.state === "ride") return carried(w, h, i, dt);
   if (i.crouch && h.state === "up" && h.grounded) h.crouch = !h.crouch;
   move(w, h, i, dt);
   if (h.state === "up") verbs(w, h, i, dt);
@@ -95,6 +99,30 @@ export function tickHero(w: World, h: Hero, i: Intent, dt: number) {
   }
   if ((w.tick + h.id * 3) % 5 === 0) h.target = seek(w, h);
   reach(w, h, i, dt);
+}
+
+/** On something that moves by itself, or almost. */
+function carried(w: World, h: Hero, i: Intent, dt: number) {
+  const m = h.ride, r = m?.on === "rig" ? w.rigs.find((o) => o.id === m.id) : null, b = m?.on === "beast" ? w.beasts.find((o) => o.id === m.id && o.mood !== "dead") : null;
+  h.target = null;
+  h.guarding = h.crouch = h.running = false;
+  h.noise = max(h.noise, r?.kind === "buggy" ? 0.35 + abs(r.speed) * 0.05 : b ? 0.4 : 0.15);
+  if (!i.use) h.holding = 0;
+  if ((!r && !b) || i.dodge || (i.use && h.holding === 0 && h.since > 0.4)) {
+    h.holding = -1;
+    return dismount(w, h);
+  }
+  if (b) rideBeast(w, h, b, i, dt);
+  else drive(w, h, r!, i, dt);
+  // Whoever is not driving has both hands free for a bow.
+  const s = held(h);
+  if (r && m!.seat === 1 && s && item(s.id).bow) verbs(w, h, { ...i, dodge: false, guard: false }, dt);
+  else {
+    h.aiming = false;
+    h.charge = 0;
+    if (i.light && r?.kind === "buggy" && h.act === null && w.tick % 12 === 0) emit(w, "horn", r, h.id);
+  }
+  w.land.confine(b ?? r!, passable(w));
 }
 
 function look(w: World, h: Hero, i: Intent, dt: number) {
@@ -111,15 +139,23 @@ function look(w: World, h: Hero, i: Intent, dt: number) {
 }
 export function lockPoint(w: World, h: Hero): { x: number; y: number; z: number } | null {
   if (h.lock === -2) return w.stag.engaged && w.stag.mood !== "dead" ? core(w.stag) : null;
+  const k = lockedOn(w, h.lock);
+  if (k) {
+    // Among false ones, it only holds what this player can see.
+    const s = k.shades.length ? k.shades.filter((o) => (o.for === -1 || o.for === h.id) && o.gone <= 0).sort((p, q) => hypot(p.x - h.x, p.z - h.z) - hypot(q.x - h.x, q.z - h.z))[0] : null;
+    return !k.engaged || k.mood === "dead" ? null : s ? { x: s.x, y: k.y + 2.4, z: s.z } : focus(k);
+  }
   const b = h.lock >= 0 ? w.beasts.find((o) => o.id === h.lock) : null;
   return b && b.mood !== "dead" && hypot(b.x - h.x, b.z - h.z) < 26 ? { x: b.x, y: b.y + b.height * 0.6, z: b.z } : null;
 }
 function best(w: World, h: Hero) {
   if (w.stag.engaged && hypot(w.stag.x - h.x, w.stag.z - h.z) < 45) return -2;
+  const k = wardenUp(w);
+  if (k && hypot(k.x - h.x, k.z - h.z) < 48) return lockOf(k.kind);
   let id = -1, score = 1.1;
   for (const b of w.beasts) {
     const d = hypot(b.x - h.x, b.z - h.z);
-    if (b.mood === "dead" || d > 20 || (CREATURES[b.kind].temper === "shy" && d > 12)) continue;
+    if (b.mood === "dead" || b.pet || d > 20 || (CREATURES[b.kind].temper === "shy" && d > 12)) continue;
     const s = abs(wrap(atan2(b.x - h.x, b.z - h.z) - h.eyeYaw)) + d * 0.03;
     if (s < score) [id, score] = [b.id, s];
   }
@@ -143,9 +179,9 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     wx = (sx * y - sz * x) * m;
     wz = (sz * y + sx * x) * m;
   }
-  const soil = w.land.soil(h.x, h.z), water = w.land.waterAt(h.z), deep = water - h.y, a = h.act, creative = w.rules.mode === "creative";
+  const soil = w.land.soil(h.x, h.z), water = w.land.waterAt(h.z), deep = water - h.y, a = h.act, creative = w.rules.mode === "creative", lava = molten(h.z);
   const wasSwim = h.state === "swim";
-  if (h.state !== "glide" && water - soil > 1.25 && deep > (wasSwim ? 1 : 1.2)) h.state = "swim";
+  if (h.state !== "glide" && !lava && water - soil > 1.25 && deep > (wasSwim ? 1 : 1.2)) h.state = "swim";
   else if (wasSwim) h.state = "up";
   if (h.state === "swim") {
     if (!wasSwim) {
@@ -172,7 +208,7 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     h.airFrom = h.y;
     h.running = false;
     w.space.move(h, dt, 0.7);
-    w.land.confine(h, w.flags.gate);
+    w.land.confine(h, passable(w));
     // Climbs out on whatever it swims into.
     if (h.bumped && m > 0.3) mantle(w, h, 1.9);
     return;
@@ -248,7 +284,17 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
   } else h.vy -= G * dt;
   const wasUp = !h.grounded, fell = h.airFrom, ox = h.x, oz = h.z;
   w.space.move(h, dt);
-  w.land.confine(h, w.flags.gate);
+  w.land.confine(h, passable(w));
+  if (lava && h.y < water - 0.42 && water - w.land.soil(h.x, h.z) > 0.42) {
+    // The crust holds, barely. The heat does not wait.
+    h.y = water - 0.42;
+    h.vy = max(0, h.vy);
+    h.grounded = true;
+  }
+  if (lava && water - h.y > 0.12 && w.land.soil(h.x, h.z) < water - 0.1 && (w.tick + h.id * 9) % 24 === 0) {
+    hurtHero(w, h, vowed(w, "forge", "end") ? 9 : 19, "blunt", { x: h.x - h.vx, z: h.z - h.vz }, 0, undefined, false);
+    emit(w, "burn", h, h.id);
+  }
   if (h.grounded) {
     if (wasUp) land(w, h, fell);
     h.airFrom = h.y;
@@ -304,19 +350,19 @@ function startGlide(w: World, h: Hero) {
 }
 function glide(w: World, h: Hero, i: Intent, wx: number, wz: number, m: number, dt: number) {
   if (m > 0.1) turn(h, atan2(wx, wz), 1.7 * dt);
-  const air = w.air[h.z < -522 ? 1 : 0], out = 1 - sheltered(h.x, h.z), dive = clamp(-i.my), speed = 9.4 - dive * 2.5;
+  const air = airAt(w, h.z), out = 1 - sheltered(h.x, h.z), dive = clamp(-i.my), speed = 9.4 - dive * 2.5;
   h.vx += (sin(h.yaw) * speed + sin(air.dir) * air.wind * 2.4 * out - h.vx) * min(1, 1.8 * dt);
   h.vz += (cos(h.yaw) * speed + cos(air.dir) * air.wind * 2.4 * out - h.vz) * min(1, 1.8 * dt);
   h.vy += (-1.75 - dive * 0.8 - h.vy) * min(1, 3.5 * dt);
   h.airFrom = h.y;
   w.space.move(h, dt);
-  w.land.confine(h, w.flags.gate);
+  w.land.confine(h, passable(w));
   if (h.grounded || !i.rise || h.bumped) {
     h.state = "up";
     if (h.grounded) emit(w, "land", h, h.id, 0.4, surface(w, h));
   }
 }
-function ride(w: World, h: Hero, i: Intent, dt: number) {
+function slideDown(w: World, h: Hero, i: Intent, dt: number) {
   const f = w.land.kit.fixtures[h.zip!.fixture], to = f.to!, long = hypot(to.x - f.x, to.y - f.y, to.z - f.z);
   h.zip!.t += (dt * (6 + min(9, h.since * 7))) / long;
   const t = min(1, h.zip!.t);
@@ -407,6 +453,10 @@ function verbs(w: World, h: Hero, i: Intent, dt: number) {
     }
     return;
   }
+  if (d?.rig) {
+    if (i.light && deploy(w, h)) act(h, "place", 0.4, 9, { done: true });
+    return;
+  }
   if (d && !d.weapon && !d.shield) return;
   if (i.heavy) {
     if (h.stamina > 1) h.charge = min(1, h.charge + dt / 0.85);
@@ -484,7 +534,7 @@ export function choosePiece(h: Hero, id: Hero["build"]["piece"]) {
 }
 
 // --- Reaching for things -------------------------------------------------------------
-export const holdTime = (w: World, t: Target): number => (t.kind === "ally" ? 3 : t.kind === "grave" || t.kind === "gift" ? 0.4 : t.kind === "fixture" ? (HOLDS[w.land.kit.fixtures[t.id].kind] ?? 0) : 0);
+export const holdTime = (w: World, t: Target): number => (t.kind === "ally" ? 3 : t.kind === "grave" || t.kind === "gift" ? 0.4 : t.kind === "beast" ? 0.25 : t.kind === "fixture" ? (HOLDS[w.land.kit.fixtures[t.id].kind] ?? 0) : 0);
 function seek(w: World, h: Hero): Target | null {
   if (h.busy) return null;
   if (h.state === "swim") {
@@ -509,19 +559,21 @@ function seek(w: World, h: Hero): Target | null {
     const { role } = piece(p.piece);
     if (role && role !== "ladder" && role !== "beacon") offer({ kind: "piece", id: p.id }, rate(p.x, p.y + 0.6, p.z, role === "bed" ? 2.4 : 2.2, 1.02));
   }
+  for (const b of w.beasts) if (abs(b.x - h.x) < 5 && abs(b.z - h.z) < 5 && deedFor(w, h, b)) offer({ kind: "beast", id: b.id }, rate(b.x, h.y + 0.7, b.z, 2.3 + b.radius, 0.8));
+  for (const r of w.rigs) if (abs(r.y - h.y) < 2) offer({ kind: "rig", id: r.id }, rate(r.x, h.y + 0.7, r.z, 2 + r.radius, r.by === h.id ? 1.4 : 0.8));
   if (w.story.gift) offer({ kind: "gift" }, rate(w.story.gift.x, w.story.gift.y + 0.5, w.story.gift.z, 2.8, 0.7));
   for (const g of w.graves) offer({ kind: "grave", id: g.id }, rate(g.x, g.y + 0.5, g.z, 2.4, 0.5));
   for (const f of w.land.kit.fixtures) if (abs(f.x - h.x) < 5 && abs(f.z - h.z) < 5 && targetFixture(w, f)) offer({ kind: "fixture", id: f.id }, rate(f.x, f.kind === "lift" ? h.y + 0.7 : f.y + 0.8, f.z, f.kind === "lift" ? 2.3 : 3, 0.8));
   if (!found) {
     // Water one can reach, for a flask or for a mouth.
     const x = h.x + ex * 1.2, z = h.z + ez * 1.2, y = w.land.waterAt(z);
-    if (inWater(w, x, z) > 0.1 && abs(y - h.y) < 1.2) return { kind: "water", clean: y === 0 };
+    if (inWater(w, x, z) > 0.1 && abs(y - h.y) < 1.2) return molten(z) ? null : { kind: "water", clean: regionAt(z) !== 1 };
   }
   return found;
 }
 /** Does the target of `use` still exist? */
 const valid = (w: World, h: Hero, t: Target) =>
-  t.kind === "piece" ? w.pieces.has(t.id) : t.kind === "ally" ? w.heroes[t.id]?.state === "down" : t.kind === "grave" ? w.graves.some((g) => g.id === t.id) : t.kind === "growth" ? w.marks.get(t.growth.id)?.health !== 0 : t.kind === "gift" ? !!w.story.gift : t.kind === "fixture" ? h.state === "up" || h.state === "swim" : h.state === "up";
+  t.kind === "piece" ? w.pieces.has(t.id) : t.kind === "ally" ? w.heroes[t.id]?.state === "down" : t.kind === "grave" ? w.graves.some((g) => g.id === t.id) : t.kind === "growth" ? w.marks.get(t.growth.id)?.health !== 0 : t.kind === "gift" ? !!w.story.gift : t.kind === "beast" ? w.beasts.some((b) => b.id === t.id && b.mood !== "dead" && hypot(b.x - h.x, b.z - h.z) < 4.5) : t.kind === "rig" ? w.rigs.some((r) => r.id === t.id) : t.kind === "fixture" ? h.state === "up" || h.state === "swim" : h.state === "up";
 function reach(w: World, h: Hero, i: Intent, dt: number) {
   const t = h.target;
   if (!i.use) {
@@ -538,7 +590,7 @@ function reach(w: World, h: Hero, i: Intent, dt: number) {
   const need = holdTime(w, t);
   if (t.kind === "ally") {
     const o = w.heroes[t.id];
-    o.revive = min(1, o.revive + dt * (SLIP + 1 / (need * (1 - 0.4 * flair(h, "heal")))));
+    o.revive = min(1, o.revive + dt * (SLIP + 1 / (need * (1 - 0.4 * flair(h, "heal")) * (vowed(w, "deep", "we") ? 0.55 : 1))));
     if (o.revive >= 1) {
       o.state = "up";
       o.health = most(o).health * 0.4;
@@ -573,7 +625,9 @@ function reach(w: World, h: Hero, i: Intent, dt: number) {
     if (g.store.every((s) => !s)) w.graves.splice(w.graves.indexOf(g), 1);
     else nope(w, h, "Sac plein");
     emit(w, "chest", h, h.id, 1);
-  } else if (t.kind === "water") drink(w, h, t.clean);
+  } else if (t.kind === "beast") handle(w, h, w.beasts.find((b) => b.id === t.id)!);
+  else if (t.kind === "rig") board(w, h, w.rigs.find((r) => r.id === t.id)!);
+  else if (t.kind === "water") drink(w, h, t.clean);
   else touch(w, h, t.id);
 }
 function drink(w: World, h: Hero, clean: boolean) {
@@ -584,12 +638,14 @@ function drink(w: World, h: Hero, clean: boolean) {
   act(h, "gather", 0.5, 9, { done: true });
   emit(w, "drink", h, h.id, clean ? 1 : 0.3);
 }
+const SEEDS = ITEM_IDS.filter((id) => item(id).seed);
 function touch(w: World, h: Hero, id: number) {
   const p = w.pieces.get(id)!, { role } = piece(p.piece);
   switch (role) {
     case "door":
     case "light":
       return toggle(w, p, h.id);
+    case "trough": case "turret":
     case "chest":
       h.busy = true;
       h.at = id;
@@ -602,6 +658,7 @@ function touch(w: World, h: Hero, id: number) {
       return;
     case "forge":
     case "cauldron":
+    case "generator":
     case "fire":
     case "furnace": {
       const food = feedable(h, p);
@@ -609,7 +666,7 @@ function touch(w: World, h: Hero, id: number) {
       if (role === "forge" || role === "cauldron") {
         h.busy = true;
         h.at = id;
-      } else nope(w, h, role === "fire" ? "Rien à cuire ni à brûler" : "Rien à fondre ni à brûler");
+      } else nope(w, h, role === "generator" ? "Rien à brûler" : role === "fire" ? "Rien à cuire ni à brûler" : "Rien à fondre ni à brûler");
       return;
     }
     case "bed":
@@ -621,7 +678,7 @@ function touch(w: World, h: Hero, id: number) {
     case "seat":
       Object.assign(h, { state: "sit", since: 0, x: p.x, y: p.y + 0.02, z: p.z, yaw: p.yaw, vx: 0, vz: 0, act: null });
       return;
-    case "planter":
+    case "planter": {
       if (p.crop && p.level >= 1) {
         const n = 2 + (w.dice.roll() < 0.3 + flair(h, "grow") ? 1 : 0);
         give(w, h, p.crop, Math.round(n * max(1, w.rules.yield)), p);
@@ -632,12 +689,14 @@ function touch(w: World, h: Hero, id: number) {
         return emit(w, "harvest", p, h.id);
       }
       if (p.crop) return nope(w, h, `Pousse à ${Math.floor(p.level * 100)} %`);
-      if (!take(h.bag, "bulb", 1)) return nope(w, h, "Il faut une rave-lune");
-      p.crop = "bulb";
+      const mine = held(h), seed = mine && item(mine.id).seed ? mine.id : (SEEDS.find((id) => count(h.bag, id) > 0) ?? null);
+      if (!seed || !take(h.bag, seed, 1)) return nope(w, h, "Rien à planter");
+      p.crop = seed;
       p.level = 0;
       train(w, h, "grow", 6);
       w.revision++;
       return emit(w, "plant", p, h.id);
+    }
     case "collector": {
       if (p.level < 1) return nope(w, h, "Vide");
       const flask = h.bag.find((s) => s?.id === "flask"), sips = flask ? min(Math.floor(p.level), item("flask").drink! - (flask.wear ?? 0)) : 0;
@@ -655,7 +714,7 @@ function mend(w: World, h: Hero) {
 }
 function respawn(w: World, h: Hero) {
   const c = w.land.site("cradle"), at = h.home && [...w.pieces.values()].some((p) => p.piece === "bed" && hypot(p.x - h.home!.x, p.z - h.home!.z) < 1) ? h.home : { x: c.x + sin(c.yaw) * 8, y: c.level + 0.1, z: c.z + cos(c.yaw) * 8 };
-  Object.assign(h, { x: at.x + (h.id ? 0.7 : 0), y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, state: "up", since: 0, act: null, safe: 4, health: 40, stamina: 60, poison: 0, bleed: 0, infect: h.infect * 0.5, sprain: 0, stun: 0, heat: 0, wet: 0, air: 1, thirst: max(h.thirst, 0.5), airFrom: at.y, crouch: false, lock: -1, busy: false, charge: 0, zip: null });
+  Object.assign(h, { x: at.x + (h.id ? 0.7 : 0), y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, state: "up", since: 0, act: null, safe: 4, health: 40, stamina: 60, poison: 0, bleed: 0, infect: h.infect * 0.5, sprain: 0, stun: 0, heat: 0, wet: 0, air: 1, thirst: max(h.thirst, 0.5), airFrom: at.y, crouch: false, lock: -1, ride: null, busy: false, charge: 0, zip: null });
   h.meals.forEach((m) => (m.left *= 0.5));
   emit(w, "respawn", h, h.id);
 }

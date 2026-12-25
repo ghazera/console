@@ -14,7 +14,12 @@ export const ASKS = {
   deep: { say: ["_", "see", "_"], rings: [["hand", "we", "no", "child"], ["out", "we", "sleep", "heart"]] },
 } satisfies Record<string, Ask>;
 export type AskId = keyof typeof ASKS;
+/** The rings only turn once the hall has lost its keeper. */
+export const ASK_AFTER: Partial<Record<AskId, "mother" | "titan" | "king">> = { marsh: "mother", forge: "titan", deep: "king" };
 /** What each word of an answer changes, wherever it stands in the sentence. Never shown. */
 export const WEIGHT = {
   garden: { we: "cosy", hand: "sun", beast: "calm", no: "wild", tree: "grow", out: "signal" },
+  marsh: { we: "breath", hand: "filter", no: "wild", same: "none", water: "rinse", child: "young", sleep: "rest" },
+  forge: { wake: "blaze", sleep: "cool", end: "crust", same: "none", hand: "idle", we: "smelt", wall: "stand", sky: "sun" },
+  deep: { hand: "map", we: "bond", no: "light", child: "young", out: "signal", sleep: "rest", heart: "heart" },
 } as const;

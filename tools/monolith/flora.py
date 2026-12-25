@@ -360,3 +360,150 @@ def hash_of(s):
     for c in s:
         h = (h * 31 + ord(c)) & 0x7FFFFFFF
     return h
+
+
+# --- The two lower halls --------------------------------------------------------------------
+GILLED = (0.62, 0, 0, 0)
+
+
+def cap_of(g, x, y, z, r, tall, tint, under, lit, sides=18, droop=0.12):
+    """A mushroom's hat: dark skin above, bright gills below."""
+    prof = [(1.0, -droop * tall), (1.02, 0.05 * tall), (0.86, 0.42 * tall), (0.55, 0.78 * tall), (0.22, 0.97 * tall), (0.0, tall)]
+    g.tube([(x, y + h, z) for _, h in prof], [r * k + 1e-3 for k, _ in prof], sides, tint, (0.55, 0, 0, 0))
+    low = [(0.12, 0.16 * tall), (0.6, 0.06 * tall), (1.0, -droop * tall)]
+    g.tube([(x, y + h, z) for _, h in low], [r * k for k, _ in low], sides, under, (0.6, 0, lit, 0))
+
+
+@plant("charwood", "charwood-far")
+def charwood(g):
+    """A mast that burnt standing: its cracks are still orange."""
+    n = 4 if g.far else 9
+    path = [np.array([0.32 * math.sin(t * 2.4) * t, -0.6 + 8.6 * t, 0.3 * math.cos(t * 3) * t]) for t in np.linspace(0, 1, n + 1)]
+    g.tube(path, [0.34 * (1.5 if i == 0 else 1 - 0.8 * i / n) for i in range(n + 1)], 5 if g.far else 9, "#2b2523", ridges=0.18)
+    for i in range(5 if g.far else 10):
+        t, a = 0.3 + 0.66 * i / 10, i * 2.4
+        o = path[min(n, int(t * n))]
+        pts, d = g.curve(o, (math.cos(a), 0.75, math.sin(a)), g.u(0.8, 2.3) * (1.25 - t * 0.7), 2 if g.far else 4, 0.35, 0.5)
+        g.tube(pts, [0.1 * (1.15 - t) * (1.2 - k / len(pts)) + 0.012 for k in range(len(pts))], 3 if g.far else 5, "#241f1d")
+    if not g.far:
+        for i in range(6):
+            a, t0 = i * 1.1, 0.05 + 0.1 * i
+            ps = []
+            for k in range(4):
+                t = t0 + k * 0.035
+                j = t * n
+                b = path[int(j)] + (path[min(n, int(j) + 1)] - path[int(j)]) * (j - int(j))
+                q = 0.34 * (1 - 0.8 * t) * 1.02
+                ps.append((b[0] + math.cos(a + k * 0.2) * q, b[1], b[2] + math.sin(a + k * 0.2) * q))
+            g.tube(ps, [0.012, 0.03, 0.026, 0.006], 4, "#ff7a2c", (0.7, 0, 0.75, 0))
+
+
+@plant("gill", "gill-far")
+def gill(g):
+    """A mushroom as tall as a house."""
+    n = 4 if g.far else 9
+    lean = g.u(-0.7, 0.7)
+    path = [np.array([lean * t * t, -0.6 + 7.4 * t, 0.35 * math.sin(t * 2.4)]) for t in np.linspace(0, 1, n + 1)]
+    g.tube(path, [0.62 * (1.45 if i == 0 else 1 - 0.38 * math.sin(i / n * pi) - 0.12 * i / n) for i in range(n + 1)], 8 if g.far else 14, "#cfc6b8", (0.75, 0, 0, 1 / 8), ridges=0.08)
+    x, y, z = path[-1]
+    cap_of(g, x, y - 0.1, z, 3.1, 1.75, "#6e6470", "#58e6d0", 0.42, 12 if g.far else 26, 0.22)
+    if g.far:
+        return
+    for i in range(26):
+        # Gills, one by one, under the hat.
+        a = i / 26 * tau
+        c, s = math.cos(a), math.sin(a)
+        g.tube([(x + c * 0.5, y + 0.1, z + s * 0.5), (x + c * 1.7, y - 0.02, z + s * 1.7), (x + c * 3.0, y - 0.44, z + s * 3.0)], [0.05, 0.07, 0.03], 4, "#7ff0dc", (0.6, 0, 0.5, 0))
+    prof = [(0.66, -0.05), (0.98, -0.28), (1.02, -0.36), (0.7, -0.1)]
+    g.tube([(x * 0.93, y - 0.85 + h, z * 0.93) for _, h in prof], [k for k, _ in prof], 14, "#d9d0c2", (0.7, 0, 0, 0))
+    for i, (h, q) in enumerate(((0.35, 0.62), (0.52, 0.46), (0.22, 0.42))):
+        # Smaller ones that live on the big one.
+        b = path[int(h * n)]
+        a = i * 2.2 + 0.6
+        c, s = math.cos(a), math.sin(a)
+        g.tube([(b[0] + c * 0.4, b[1], b[2] + s * 0.4), (b[0] + c * 0.85, b[1] + 0.1, b[2] + s * 0.85), (b[0] + c * 0.95, b[1] + 0.42, b[2] + s * 0.95)], [0.08, 0.07, 0.06], 7, "#cfc6b8", (0.75, 0, 0, 0))
+        cap_of(g, b[0] + c * 0.95, b[1] + 0.42, b[2] + s * 0.95, q, 0.36, "#8a7f8a", "#58e6d0", 0.45, 14)
+    for i in range(9):
+        a, q = i * 0.75, g.u(0.8, 2.7)
+        px, pz = x + math.cos(a) * q, z + math.sin(a) * q
+        l = g.u(0.6, 1.9)
+        g.tube([(px, y - 0.1, pz), (px, y - 0.1 - l * 0.5, pz), (px, y - 0.1 - l, pz)], [0.012, 0.009, 0.003], 4, "#bff6ea", (0.6, 0, 0.6, 0))
+
+
+@plant("glowcap")
+def glowcap(g):
+    for i in range(6):
+        a, q, h = i * 1.9, 0.04 + 0.26 * (i > 0) * g.u(0.6, 1), g.u(0.22, 0.62) * (1.2 if i == 0 else 0.8)
+        x, z, r = math.cos(a) * q, math.sin(a) * q, g.u(0.1, 0.19)
+        g.tube([(x, -0.04, z), (x * 1.15, h * 0.6, z * 1.15), (x * 1.25, h, z * 1.25)], [0.05, 0.032, 0.036], 8, "#e8d3b8", (0.6, 0, 0.12, 0))
+        cap_of(g, x * 1.25, h, z * 1.25, r, r * 0.95, "#c9884e", "#ffc27a", 0.75, 13, 0.1)
+
+
+@plant("cinderbush")
+def cinderbush(g):
+    for i in range(13):
+        a = i * 2.4
+        pts, d = g.curve((math.cos(a) * 0.05, -0.05, math.sin(a) * 0.05), (math.cos(a) * 0.7, 1, math.sin(a) * 0.7), g.u(0.45, 0.85), 3, 0.1, 0.5)
+        g.tube(pts, [0.022, 0.017, 0.012, 0.004], 4, "#3a2a24")
+        if i % 2:
+            g.card(pts[-1], d, 0.34, DEAD, (0.75, 0.5, 0.4), 0.2)
+        x, y, z = pts[-1 - i % 2]
+        # A pepper like a coal.
+        g.tube([(x, y + 0.02, z), (x + 0.01, y - 0.03, z), (x + 0.015, y - 0.09, z + 0.01), (x + 0.03, y - 0.14, z + 0.015)], [0.008, 0.032, 0.026, 0.003], 7, "#ff6a26", (0.35, 0, 0.5, 0))
+
+
+@plant("silkweb")
+def silkweb(g):
+    """A veil between three stakes that are not stakes."""
+    posts = [np.array([0.95 * math.cos(i / 3 * tau + 0.3), 0, 0.95 * math.sin(i / 3 * tau + 0.3)]) for i in range(3)]
+    tops = [p * 0.75 + np.array([0, 1.55 + 0.35 * (i % 2), 0]) for i, p in enumerate(posts)]
+    for p, q in zip(posts, tops):
+        g.tube([p + [0, -0.1, 0], p * 0.98 + [0, 0.7, 0], q], [0.05, 0.036, 0.012], 6, "#4b4752")
+    heart = np.array([0, 1.0, 0])
+    for i in range(3):
+        a, b = tops[i], tops[(i + 1) % 3]
+        lo, lob = posts[i] * 0.9 + [0, 0.25, 0], posts[(i + 1) % 3] * 0.9 + [0, 0.25, 0]
+        for k in range(7):
+            t = k / 6
+            p, q = lo + (a - lo) * t, lob + (b - lob) * t
+            mid = (p + q) / 2 + (heart - (p + q) / 2) * (0.35 + 0.3 * math.sin(t * pi)) - [0, 0.1, 0]
+            g.tube([p, (p + mid) / 2 - [0, 0.03, 0], mid, (mid + q) / 2 - [0, 0.03, 0], q], [0.006, 0.0045, 0.006, 0.0045, 0.006], 3, "#dfe6f2", (0.5, 0, 0.35, 0))
+        for k in range(4):
+            p = lo + (a - lo) * (0.1 + 0.28 * k)
+            g.tube([p, heart + [0, 0.12 * k - 0.2, 0]], [0.006, 0.004], 3, "#dfe6f2", (0.5, 0, 0.35, 0))
+    g.tube([heart + [0, -0.22, 0], heart + [0, -0.1, 0], heart + [0, 0.05, 0], heart + [0, 0.18, 0]], [0.02, 0.1, 0.09, 0.015], 9, "#eef2fa", (0.5, 0, 0.4, 0))
+
+
+@plant("palefern")
+def palefern(g):
+    clump(g, FROND, 8, 1.0, 0.05, (1.75, 1.85, 1.9), tilt=0.85, glow=0.05)
+
+
+@plant("pepperplant")
+def pepperplant(g):
+    clump(g, BUSH, 4, 0.4, 0.03, (1.0, 0.75, 0.6), tilt=0.7)
+    for i in range(5):
+        a = i * 1.3
+        x, z, y = 0.13 * math.cos(a), 0.13 * math.sin(a), 0.2 + 0.03 * i
+        g.tube([(x, y + 0.03, z), (x, y - 0.02, z), (x * 1.1, y - 0.07, z * 1.1), (x * 1.2, y - 0.12, z * 1.2)], [0.008, 0.028, 0.022, 0.003], 7, "#ff6a26", (0.35, 0, 0.4, 0))
+
+
+@plant("bloomplant")
+def bloomplant(g):
+    for i in range(4):
+        a, q, h = i * 1.9, 0.1 * (i > 0), 0.16 + 0.06 * (i % 2)
+        x, z = math.cos(a) * q, math.sin(a) * q
+        g.tube([(x, -0.03, z), (x, h * 0.6, z), (x, h, z)], [0.028, 0.02, 0.022], 7, "#e8d3b8", (0.6, 0, 0.12, 0))
+        cap_of(g, x, h, z, 0.085, 0.075, "#c9884e", "#ffc27a", 0.75, 11, 0.1)
+
+
+@plant("strands")
+def strands(g):
+    """What hangs in the depths in place of ivy: threads, with a light at the end of some."""
+    for i in range(15):
+        x = (i - 7) * 0.21 + g.u(-0.05, 0.05)
+        l = g.u(1.1, 3.1)
+        z = 0.06 + 0.08 * (i % 3)
+        g.tube([(x, 0, z), (x + 0.03, -l * 0.35, z + 0.03), (x - 0.02, -l * 0.7, z + 0.02), (x, -l, z)], [0.022, 0.015, 0.011, 0.004], 4, "#b9c9cc", (0.6, 0, 0.1, 0))
+        if i % 2 == 0:
+            g.tube([(x, -l + 0.03, z), (x, -l - 0.02, z), (x, -l - 0.09, z), (x, -l - 0.13, z)], [0.006, 0.034, 0.028, 0.003], 7, "#8ff2ff", (0.4, 0, 0.8, 0))

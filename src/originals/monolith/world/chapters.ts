@@ -3,6 +3,7 @@
 import type { TraceId } from "../data/lore";
 import type { PlateId } from "../data/signs";
 import type { Land } from "./land";
+import { BELOW_OF } from "./below";
 import { CLIMB, MINORS } from "./ruins";
 import type { SiteId } from "./kit";
 import { cos, hypot, PI, sin } from "./noise";
@@ -68,7 +69,8 @@ export function engrave(land: Land) {
 }
 
 /** Where each wall stands, for the notes of the players. */
-export const PLACES_OF: Record<PlateId, string> = {
+export const PLACES_OF: Partial<Record<PlateId, string>> = {
+  ...BELOW_OF,
   pods: "La Couveuse", pods2: "La Couveuse", springs: "La Couveuse", turbine: "La Centrale", hoist: "Le Pilier", watch: "Le Pilier", lid: "Le Pilier", rail: "L’Aiguillage", beds: "La Cité", hearth: "La Cité", ledger: "La Cité", seeds: "Les Serres", lone: "Les Serres",
   fallen: "Le Ciel tombé", mast: "Le Relais", nave: "La Nef", guard: "La Nef", dark: "La Nef", gate: "La Porte Nord", shore: "Le lac", statue: "Une ruine", cairn: "Une ruine", order: "Une ruine",
   sas: "Le sas", spill: "Le Déversoir", filter: "La Raffinerie", jars: "Les Cuves", cranes: "Les grues", mouth: "La Bouche", fed: "La Bouche",

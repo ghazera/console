@@ -4,9 +4,11 @@ import { SKIES } from "../data/climate";
 import type { ItemId } from "../data/items";
 import { hypot, max, min } from "../world/noise";
 import { count, give, take } from "./bag";
+import { HALLS, regionAt } from "../world/land";
 import { wake } from "./stag";
-import { newsAt, openAsk, readPlate } from "./story";
-import { CHART, emit, train, type Hero, type World } from "./state";
+import { BOWLS, call, offer } from "./wardens";
+import { newsAt, openAsk, readPlate, vowed } from "./story";
+import { CHART, emit, gateAt, train, type Hero, type World } from "./state";
 
 /** Seconds the button is held. */
 export const HOLDS: Partial<Record<FixtureKind, number>> = { relic: 0.3, crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6 };
@@ -17,8 +19,9 @@ export function targetFixture(w: World, f: Fixture): boolean {
     case "crate": return !w.opened.has(f.id);
     case "cell": return !w.opened.has(f.id) && (f.rank !== 0 || w.flags.power) && (f.rank !== 2 || w.flags.vault);
     case "lever": return f.rank === 9 ? !w.flags.power : !w.flags.vault;
-    case "altar": return w.stag.mood === "asleep";
-    case "heartlock": return !w.flags.gate;
+    case "altar": return BOWLS[f.rank] ? !w.wardens[BOWLS[f.rank]!].engaged : w.stag.mood === "asleep";
+    case "heartlock": return gateAt(w, f.rank) < 0;
+    case "pour": case "flood": return true;
     case "lift": return true;
     case "terminal": case "forecast": case "zip": case "spring": return true;
     case "socket": return !w.unlocks.has("filter");
@@ -33,6 +36,12 @@ const LOOT: [ItemId, number, number, number][][] = [
   [["scrap", 4, 8, 0.9], ["wire", 1, 3, 0.8], ["hide", 2, 4, 0.5], ["bulb", 2, 4, 0.4], ["emberarrow", 6, 12, 0.3], ["coal", 2, 5, 0.5], ["chitin", 1, 2, 0.2]],
   [["ingot", 2, 5, 1], ["wire", 2, 4, 1], ["crystal", 1, 2, 0.5], ["tonic", 1, 2, 0.6], ["ironarrow", 8, 16, 0.5], ["glow", 1, 1, 0.3]],
 ];
+/** What the lower halls kept. */
+const LOW: [ItemId, number, number, number][][] = [
+  [["steel", 2, 4, 1], ["gear", 1, 2, 0.8], ["wire", 2, 4, 0.7], ["pepper", 2, 4, 0.6], ["nail", 10, 24, 0.5], ["cinder", 1, 1, 0.4], ["tonic", 1, 1, 0.4]],
+  [["silk", 2, 5, 1], ["bloom", 2, 4, 0.8], ["steel", 2, 4, 0.6], ["pearl", 1, 1, 0.5], ["glow", 1, 1, 0.5], ["nail", 12, 24, 0.5], ["tonic", 1, 2, 0.5]],
+];
+const KEYS: [ItemId, string][] = [["heart", "La porte attend un cœur"], ["gullet", "La porte attend une gorge"], ["pulse", "La porte attend un battement"]];
 export function operate(w: World, h: Hero, f: Fixture) {
   switch (f.kind) {
     case "plate":
@@ -60,13 +69,13 @@ export function operate(w: World, h: Hero, f: Fixture) {
       return;
     }
     case "forecast": {
-      const a = w.air[0], b = w.air[1];
-      return emit(w, "read", f, h.id, 0, `sky:${SKIES[a.sky].name}, puis ${SKIES[a.next].name.toLowerCase()} dans ${Math.max(1, Math.round(a.left / 60))} min. En bas : ${SKIES[b.sky].name.toLowerCase()}.`);
+      const here = regionAt(f.z), a = w.air[here], b = w.air[here ? here - 1 : 1];
+      return emit(w, "read", f, h.id, 0, `sky:${SKIES[a.sky].name}, puis ${SKIES[a.next].name.toLowerCase()} dans ${Math.max(1, Math.round(a.left / 60))} min. ${here ? "Au-dessus" : "En bas"} : ${SKIES[b.sky].name.toLowerCase()}.`);
     }
     case "crate": {
       w.opened.add(f.id);
       w.revision++;
-      for (const [id, lo, hi, odds] of LOOT[f.rank]) if (w.dice.roll() < odds) give(w, h, id, max(1, Math.round(w.dice.int(lo, hi) * min(2, w.rules.yield))), f);
+      for (const [id, lo, hi, odds] of regionAt(f.z) > 1 ? LOW[regionAt(f.z) - 2] : LOOT[f.rank]) if (w.dice.roll() < odds) give(w, h, id, max(1, Math.round(w.dice.int(lo, hi) * min(2, w.rules.yield))), f);
       train(w, h, "explore", 12);
       return emit(w, "crate", f, h.id);
     }
@@ -101,8 +110,10 @@ export function operate(w: World, h: Hero, f: Fixture) {
       }
       return;
     }
+    case "pour": case "flood": return call(w, h, f.kind, f.rank);
     case "altar": {
-      const s = w.flags;
+      const s = w.flags, keeper = BOWLS[f.rank];
+      if (keeper) return void offer(w, h, keeper);
       if (s.altar < 3) {
         const n = w.rules.mode === "creative" ? 3 : min(3 - s.altar, count(h.bag, "cell"));
         if (!n) return emit(w, "nope", h, h.id, 1, `Il manque ${3 - s.altar} cellule${s.altar < 2 ? "s" : ""}`);
@@ -114,9 +125,9 @@ export function operate(w: World, h: Hero, f: Fixture) {
       return wake(w);
     }
     case "heartlock":
-      if (w.rules.mode !== "creative" && !take(h.bag, "heart", 1)) return emit(w, "nope", h, h.id, 1, "La porte attend un cœur");
-      w.flags.gate = true;
-      w.flags.gateAt = w.time;
+      if (w.rules.mode !== "creative" && !take(h.bag, KEYS[f.rank][0], 1)) return emit(w, "nope", h, h.id, 1, KEYS[f.rank][1]);
+      if (f.rank) w.flags.gates[f.rank] = w.time;
+      else Object.assign(w.flags, { gate: true, gateAt: w.time });
       w.revision++;
       return emit(w, "gate", f, h.id);
     case "socket":
@@ -139,7 +150,7 @@ export function unlock(w: World, h: Hero, what: "glider" | "stag" | "filter") {
 }
 /** The gate takes its time: 0 shut .. 1 open. */
 export const GATE_TIME = 9;
-export const gateShare = (w: World) => (w.flags.gate ? min(1, max(0, (w.time - w.flags.gateAt) / GATE_TIME)) : 0);
+export const gateShare = (w: World, k = 0) => (gateAt(w, k) >= 0 ? min(1, max(0, (w.time - gateAt(w, k)) / GATE_TIME)) : 0);
 export function tickWorksites(w: World, dt: number) {
   const l = w.lift, d = l.to - l.y;
   if (Math.abs(d) > 0.01) {
@@ -162,7 +173,7 @@ export function tickWorksites(w: World, dt: number) {
     if (s.id !== "cradle") train(w, who, "explore", 40);
     emit(w, "site", s, who.id, 1, s.name);
   }
-  if (w.tick % 30 === 15) for (const h of w.heroes) if (h.here) survey(w, h.x, h.z, h.y - (h.z < -522 ? -16 : 0) > 26 ? 130 : 62);
+  if (w.tick % 30 === 15) for (const h of w.heroes) if (h.here) survey(w, h.x, h.z, (h.y - HALLS[regionAt(h.z)].water > 26 ? 130 : 62) * (vowed(w, "deep", "hand") ? 1.5 : 1));
   if (w.capsule) {
     w.capsule.left -= dt;
     if (w.capsule.left <= 0) w.capsule = null;

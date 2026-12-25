@@ -1,4 +1,4 @@
-export type Sky = "clear" | "cloudy" | "mist" | "rain" | "storm" | "gale" | "tornado" | "heat" | "cold" | "acid";
+export type Sky = "clear" | "cloudy" | "mist" | "rain" | "storm" | "gale" | "tornado" | "heat" | "cold" | "acid" | "fumes" | "ash" | "slag" | "draft" | "bellows" | "still" | "spores" | "pulse" | "dark" | "drip";
 export interface Weather {
   name: string;
   rain: number;
@@ -16,11 +16,15 @@ export const SKIES: Record<Sky, Weather> = {
   clear: s("Ciel clair", 0, 0.15, 0, 0.15, 0, 0, 260, 520), cloudy: s("Nuages", 0, 0.3, 0.08, 0.65, 0, -2, 200, 380), mist: s("Brume", 0, 0.05, 0.85, 0.4, 0, -2, 160, 300),
   rain: s("Pluie", 0.55, 0.3, 0.2, 0.85, 0, -4, 160, 320), storm: s("Orage", 1, 0.7, 0.3, 1, 1, -5, 150, 260), gale: s("Coup de vent", 0.1, 1, 0.1, 0.55, 0, -4, 120, 220),
   tornado: s("Tornade", 0.35, 1, 0.2, 1, 0.4, -4, 90, 130), heat: s("Canicule", 0, 0.1, 0.05, 0, 0, 13, 180, 300), cold: s("Vague de froid", 0, 0.35, 0.25, 0.5, 0, -15, 180, 300), acid: s("Pluie acide", 0.7, 0.25, 0.4, 0.95, 0, -2, 110, 200),
+  fumes: s("Fumées", 0, 0.2, 0.25, 0.5, 0, 0, 220, 420), ash: s("Pluie de cendres", 0, 0.3, 0.6, 0.8, 0, -3, 160, 300), slag: s("Averse de scories", 0, 0.35, 0.3, 0.7, 0, 4, 80, 130), draft: s("Appel d’air", 0, 1, 0.05, 0.3, 0, -9, 120, 220), bellows: s("Souffle du Creuset", 0, 0.1, 0.1, 0.2, 0, 11, 110, 200),
+  still: s("Air immobile", 0, 0, 0.12, 0, 0, 0, 240, 460), spores: s("Nuée de spores", 0, 0.12, 0.8, 0, 0, 1, 130, 230), pulse: s("Pulsation", 0, 0.05, 0.05, 0, 0, 2, 140, 240), dark: s("Le noir", 0, 0, 0.3, 0, 0, -4, 90, 150), drip: s("Ruissellement", 0.4, 0.05, 0.2, 0, 0, -3, 150, 280),
 };
 /** Chances by region, then nudged by the season. */
-export const FORECAST: Record<0 | 1, Partial<Record<Sky, number>>> = {
+export const FORECAST: Record<0 | 1 | 2 | 3, Partial<Record<Sky, number>>> = {
   0: { clear: 9, cloudy: 6, mist: 3, rain: 5, storm: 2.4, gale: 2, tornado: 0.5, heat: 0.8, cold: 0.8 },
   1: { cloudy: 6, mist: 8, rain: 3, acid: 3.6, storm: 1.4 },
+  2: { fumes: 9, ash: 5, slag: 2.6, draft: 3, bellows: 2.6 },
+  3: { still: 9, spores: 3.4, pulse: 4, dark: 2.2, drip: 4 },
 };
 export interface Season {
   name: string;
@@ -39,4 +43,6 @@ export const SEASON_DAYS = 6;
 export const REGIONS = [
   { name: "Les Jardins oubliés", heat: 17 },
   { name: "Les Marais de corrosion", heat: 12 },
+  { name: "La Fonderie éternelle", heat: 28 },
+  { name: "Les Profondeurs", heat: 7 },
 ] as const;

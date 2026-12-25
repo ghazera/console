@@ -1,11 +1,11 @@
 // The places somebody designed. Each one is drawn in its own frame: +z is its front.
 import type { TraceId } from "../data/lore";
-import type { Kit, Stuff } from "./kit";
+import type { Kit, SiteId, Stuff } from "./kit";
 import { cos, hypot, PI, sin } from "./noise";
 
 const TAU = PI * 2;
 /** A wall with openings: `holes` are [from, to, sill, lintel] along its length. */
-function wall(k: Kit, x: number, y: number, z: number, long: number, tall: number, yaw: number, holes: [number, number, number, number][] = [], stuff: Stuff = "concrete", thick = 0.32) {
+export function wall(k: Kit, x: number, y: number, z: number, long: number, tall: number, yaw: number, holes: [number, number, number, number][] = [], stuff: Stuff = "concrete", thick = 0.32) {
   const put = (a: number, b: number, lo: number, hi: number) => {
     if (b - a < 0.06 || hi - lo < 0.06) return;
     const m = (a + b) / 2;
@@ -21,7 +21,7 @@ function wall(k: Kit, x: number, y: number, z: number, long: number, tall: numbe
   put(at, long / 2, 0, tall);
 }
 /** A block of flats one can climb. The top is a terrace. */
-function flats(k: Kit, cx: number, cz: number, yaw: number, floors: number, broken: number, trace?: TraceId) {
+export function flats(k: Kit, cx: number, cz: number, yaw: number, floors: number, broken: number, trace?: TraceId) {
   const W = 14, D = 10, H = 3.3, { dice } = k, c = cos(yaw), s = sin(yaw);
   const to = (x: number, z: number): [number, number] => [cx + x * c + z * s, cz - x * s + z * c];
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, o: Parameters<Kit["block"]>[6] = {}) => k.block(...([to(x, z)[0], y, to(x, z)[1]] as const), w, h, d, { ...o, yaw: yaw + (o.yaw ?? 0) });
@@ -435,7 +435,7 @@ export function raise(k: Kit, links: { away: number; rise: number; cable: { x: n
   const { id } = k.site;
   if (id === "spire") spire(k, links.away, links.rise, links.cable);
   else if (id === "ruin") MINOR[k.site.index % MINOR.length](k);
-  else ({ cradle, nave, pillar, dam, hamlet, glass: greenhouse, crater, relay, gate, sluice, refinery, tanks, wrecks, maw })[id](k);
+  else ({ cradle, nave, pillar, dam, hamlet, glass: greenhouse, crater, relay, gate, sluice, refinery, tanks, wrecks, maw } as Partial<Record<SiteId, (k: Kit) => void>>)[id]?.(k);
 }
 /** How far from the centre a thing is, in the frame of nobody. */
 export const far = (a: { x: number; z: number }, b: { x: number; z: number }) => hypot(a.x - b.x, a.z - b.z);

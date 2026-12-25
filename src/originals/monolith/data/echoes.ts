@@ -26,7 +26,7 @@ export interface Echo {
   hour?: "day" | "night";
   /** Fires keep it away. */
   dark?: boolean;
-  after?: "gate" | "slain" | "power" | "day3" | "day6";
+  after?: "gate" | "slain" | "power" | "day3" | "day6" | "titan";
   trace: TraceId;
   cast: Figure[];
 }
@@ -80,6 +80,21 @@ export const ECHOES = {
   ] },
   ahead: { site: "gate", x: 0, z: -70, r: 12, long: 17, after: "gate", trace: "e_ahead", cast: [
     { like: 1, keys: [[0, -1.2, -76, PI], [14, -1.2, -112, PI]], until: 14 }, { like: 0, keys: [[0, 1.2, -76, PI], [7, 1.2, -94, PI], [16, 1.2, -94, 0]], acts: [[9, 16, "watch"]] },
+  ] },
+  unload: { site: "quay", x: 0, z: 2, r: 13, long: 20, trace: "e_unload", cast: row(5, (i): Figure => {
+    const side = i % 2 ? 0.8 : -0.8, late = Math.floor(i / 2) * 1.1;
+    return i < 4 ? { from: 0, until: 13, keys: [[0, side, 11 - late, PI], [9, side, -5 - late, PI], [14, side, -10 - late, PI]] } : { from: 0, keys: [[0, 0, 13.4, PI], [8, 0, 0.5, PI], [15, 0, 0.5, PI], [19, 0, -6, PI]], acts: [[9, 12, "hold"], [12, 14.6, "look"]] };
+  }) },
+  refused: { site: "chain", x: 2, z: 5, r: 12, long: 19, trace: "e_refused", cast: [
+    { keys: [[0, 6.5, 3.4, 0], [3, 6.5, 3.4, 0], [6, 1.5, 4.6, -PI / 2], [11, 1.5, 4.6, -PI / 2], [15, -7, 6.6, PI]], acts: [[0, 2.6, "sit"], [15.4, 19, "sit"]] },
+    { keys: [[0, -1, 4.6, PI / 2]], acts: [[7, 9.4, "hold"]], until: 13 },
+  ] },
+  strike: { site: "crucible", x: 0, z: 12, r: 15, long: 26, hour: "day", trace: "e_strike", cast: row(8, (i): Figure => ({ from: i * 0.4, keys: [[0, -8.4 + i * 2.4, 16 + (i % 2) * 2, PI], [3 + i * 0.3, -8.4 + i * 2.4, 11 + (i % 2) * 1.6, PI]], acts: [[4 + i * 0.3, 5.6 + i * 0.3, "bend"], [7 + i * 0.2, 17, "sit"], [17, 25, "sleep"]] })) },
+  strike2: { site: "crucible", x: 0, z: 12, r: 15, long: 22, hour: "night", trace: "e_strike2", cast: row(8, (i): Figure => ({ from: i * 0.4, keys: [[0, -8.4 + i * 2.4, 16 + (i % 2) * 2, PI], [3 + i * 0.3, -8.4 + i * 2.4, 11 + (i % 2) * 1.6, i % 2 ? PI / 2 : -PI / 2]], acts: [[4 + i * 0.3, 5.6 + i * 0.3, "bend"], [7 + i * 0.2, 21, "sit"]] })) },
+  cribs: { site: "nursery", x: 0, z: 3, r: 14, long: 24, trace: "e_cribs", cast: [{ keys: [[0, -12, 6.4, PI / 2], [3, -8, 6.4, 0], [5, -8, 6.4, 0], [7, -4, 6.4, 0], [16, -4, 6.4, 0], [22, 12, 6.4, PI / 2]], acts: [[3.2, 4.8, "bend"], [7.4, 9, "bend"], [9.4, 15.6, "watch"]] }] },
+  mirror: { site: "mirror", x: 0, z: 0.4, r: 7, long: 16, trace: "e_mirror", cast: [{ like: 0, keys: [[0, -0.8, 1.6, 0]], acts: [[3, 13, "look"]] }, { like: 1, keys: [[0, 0.8, 1.6, 0]], acts: [[4, 9, "hold"]] }] },
+  unplug: { site: "archive", x: 3, y: 4.7, z: -14, r: 8, long: 17, hour: "night", after: "titan", trace: "e_unplug", cast: [
+    { like: 0, keys: [[0, 1, -13, PI / 2], [3, 3.2, -14, 0.6 + PI], [16, 3.2, -14, 0.6 + PI]], acts: [[4, 16, "hold"]] }, { like: 1, keys: [[0, -2, -13, PI / 2], [6, 2.4, -14, 0.9 + PI], [16, 2.4, -14, 0.9 + PI]], acts: [[7, 16, "hold"]] },
   ] },
 } satisfies Record<string, Echo>;
 export type EchoId = keyof typeof ECHOES;

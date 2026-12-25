@@ -1,9 +1,10 @@
 // The Monolith around the land: walls as high as mountains, a ceiling with its own
 // weather, towers that hang from it, trains that still run, and a lamp for a sun.
 import * as THREE from "three";
-import { HALLS, SAS, type Region } from "../world/land";
+import { EDGES, HALLS, SASES, type Region } from "../world/land";
 import { atan2, clamp, cos, Dice, floor, hypot, mix, PI, sin, smooth, wrap } from "../world/noise";
 import type { World } from "../sim/state";
+import type { Stuff } from "../world/kit";
 import { Mason, type Slab } from "./masonry";
 import { matter } from "./matter";
 import { HAZE, hazeUniforms, scape } from "./scape";
@@ -16,16 +17,36 @@ interface Style {
   ledges: number[];
   cloud: [number, number];
   rail: number;
-  /** Bays that open on the corridor. */
-  mouth: number;
+  /** What hangs on each floor of the wall. */
+  dress: string[];
+  /** Share of balconies with ivy, or with what stands for it below. */
+  hung: number;
+  /** The lamp: its colour, its size, its glow, how low its arch begins, how far it leans. */
+  lamp: [tint: string, size: number, halo: number, low: number, tilt: number];
+  /** The light of the night, and where it hangs. */
+  moon: [tint: string, x: number, z: number] | null;
+  /** Lights of the ceiling, near and far of a mix. */
+  stars: [string, string];
+  trim: Stuff;
 }
-const STYLES: [Style, Style] = [
-  { bays: 24, foot: -12, ledges: [66, 124, 182, 240], cloud: [168, 214], rail: 97, mouth: PI },
-  { bays: 20, foot: -30, ledges: [34, 82, 130, 172], cloud: [92, 128], rail: 0, mouth: 0 },
+const STYLES: Record<Region, Style> = {
+  0: { bays: 24, foot: -12, ledges: [66, 124, 182, 240], cloud: [168, 214], rail: 97, dress: ["windows", "windows", "fan", "fins", "pipes", "balconies", "niches"], hung: 0.85, lamp: ["#fff0cf", 14, 260, 78, 70], moon: ["#8fb4ff", -150, 110], stars: ["#ffbf73", "#8cccff"], trim: "metal" },
+  1: { bays: 20, foot: -30, ledges: [34, 82, 130, 172], cloud: [92, 128], rail: 0, dress: ["pipes", "windows", "fan", "fins", "pipes", "drain"], hung: 0.45, lamp: ["#efe0a8", 14, 190, 60, -60], moon: ["#8fb4ff", 120, 60], stars: ["#ffbf73", "#8cccff"], trim: "rust" },
+  // Smoke has a ceiling of its own, and the lamp is one more fire in it.
+  2: { bays: 18, foot: -64, ledges: [16, 62, 104, 140], cloud: [58, 104], rail: 34, dress: ["pipes", "fins", "ovens", "fan", "pipes", "ovens", "drain"], hung: 0, lamp: ["#ffb070", 15, 240, 84, 50], moon: ["#ff6a3a", 90, -70], stars: ["#ff7a3a", "#ffc27a"], trim: "rust" },
+  // Nobody hung a lamp here. A crack lets something through.
+  3: { bays: 16, foot: -96, ledges: [-32, 4, 30], cloud: [-12, 24], rail: 0, dress: ["niches", "fins", "niches", "pipes", "balconies"], hung: 1, lamp: ["#a9e6ff", 5, 120, 0, 0], moon: null, stars: ["#5fe6c8", "#7fb4ff"], trim: "slab" },
+};
+/** The bays that open on a corridor: angle, floor, ceiling. */
+const mouthsOf = (r: Region): [number, number, number][] => [
+  ...SASES.slice(r, r + 1).map((s): [number, number, number] => [PI, s.top, r ? s.top + 36 : 62]),
+  ...(r ? SASES.slice(r - 1, r).map((s): [number, number, number] => [0, s.low, s.roof + 14]) : []),
 ];
 /** Along its arch, from 0 to 1: up one wall, across the ceiling, down the other. */
 export function railAt(region: Region, k: number, out = new THREE.Vector3()) {
-  const h = HALLS[region], low = h.water + (region ? 60 : 78), top = h.roof - 14, half = h.r - 26, side = top - low, whole = side * 2 + half * 2, d = clamp(k) * whole, tilt = region ? -60 : 70;
+  const h = HALLS[region], [, , , rise, tilt] = STYLES[region].lamp;
+  if (region === 3) return out.set(h.x + 8, h.roof - 5, h.z - 14);
+  const low = h.water + rise, top = h.roof - 14, half = h.r - 26, side = top - low, whole = side * 2 + half * 2, d = clamp(k) * whole;
   if (d < side) out.set(half, low + d, 0);
   else if (d < side + half * 2) out.set(half - (d - side), top, 0);
   else out.set(-half, top - (d - side - half * 2), 0);
@@ -52,7 +73,7 @@ export class Hall {
   private r: number;
   constructor(region: Region, world: World, shelf: Shelf, detail: number) {
     this.region = region;
-    const hall = HALLS[region], style = STYLES[region], dice = new Dice(world.seed ^ (0x5a5a + region * 99)), { group } = this, r = (this.r = hall.r), n = style.bays, wide = 2 * r * Math.tan(PI / n) + 1.4, top = hall.roof;
+    const hall = HALLS[region], style = STYLES[region], dice = new Dice(world.seed ^ (0x5a5a + region * 99)), { group } = this, r = (this.r = hall.r), n = style.bays, wide = 2 * r * Math.tan(PI / n) + 1.4, top = hall.roof, mouths = mouthsOf(region);
     group.position.set(hall.x, 0, hall.z);
     const show = (m: Mason, shadow = false) => {
       if (m.empty) return;
@@ -67,16 +88,16 @@ export class Hall {
       this.own.push(mesh.geometry);
       group.add(mesh);
     };
-    const spring = region ? null : world.land.spring, trees: [string, THREE.Matrix4][] = [], vines: THREE.Matrix4[] = [];
+    const spring = region ? null : world.land.spring, pours = region === 2 ? world.land.runs.map((p) => atan2(p[0].x - hall.x, p[0].z - hall.z)) : [], trees: [string, THREE.Matrix4][] = [], vines: THREE.Matrix4[] = [];
     for (let k = 0; k < n; k++) {
-      const t = (k / n) * PI * 2, m = new Mason(), c = cos(t + PI), s = sin(t + PI), ox = sin(t) * r, oz = cos(t) * r, mouth = Math.abs(wrap(t - style.mouth)) < 0.01, spout = spring !== null && Math.abs(wrap(t - spring)) <= PI / n + 1e-6;
+      const t = (k / n) * PI * 2, m = new Mason(), c = cos(t + PI), s = sin(t + PI), ox = sin(t) * r, oz = cos(t) * r, mouth = mouths.find((o) => Math.abs(wrap(t - o[0])) < 0.01), pour = pours.find((a) => Math.abs(wrap(a - t)) <= PI / n), spout = spring !== null && Math.abs(wrap(t - spring)) <= PI / n + 1e-6;
       const at = (x: number, z: number) => ({ x: ox + x * c + z * s, z: oz - x * s + z * c });
       const put = (x: number, y: number, z: number, w: number, h: number, d: number, o: Partial<Slab> = {}) => m.add({ w, h, d, y, ...at(x, z), ...o, yaw: t + PI + (o.yaw ?? 0) });
       const world3 = (x: number, y: number, z: number) => new THREE.Vector3(at(x, z).x, y, at(x, z).z);
       const f = style.foot, H = top - f + 6;
       if (mouth) {
         // The corridor comes through here.
-        const [lo, hi] = region ? [SAS.low, SAS.roof + 14] : [SAS.top, 62], side = (wide - 28) / 2;
+        const [, lo, hi] = mouth, side = (wide - 28) / 2;
         for (const q of [-1, 1]) put(q * (14 + side / 2), f, -4, side, H, 8);
         put(0, hi, -4, 28, top - hi + 6, 8);
         put(0, f, -4, 28, lo - f - 0.1, 8, { stuff: "slab" });
@@ -85,11 +106,11 @@ export class Hall {
       // Buttresses between the bays, thinner as they climb.
       put(-wide / 2, f, 5, 15, H * 0.42, 22, { taper: 0.8 });
       put(-wide / 2, f, 2, 9, H, 16);
-      put(-wide / 2, f + H * 0.42, 9, 4, H * 0.5, 8, { stuff: region ? "rust" : "metal" });
-      if (!mouth) put(0, f, 4, wide, style.ledges[0] - f - 24, 9, { taper: 0.985, stuff: dice.roll() < 0.4 ? "slab" : "concrete" });
+      put(-wide / 2, f + H * 0.42, 9, 4, H * 0.5, 8, { stuff: style.trim });
+      if (!mouth) put(0, f, 4, wide, style.ledges[0] - f - (region > 1 ? 12 : 24), 9, { taper: 0.985, stuff: dice.roll() < 0.4 ? "slab" : "concrete" });
       style.ledges.forEach((y, row) => {
         const next = style.ledges[row + 1] ?? top - 4, tall = next - y - 4, half = wide / 2 - 9;
-        if (mouth && y < (region ? 40 : 70)) return;
+        if (mouth && y < mouth[2] + 8) return;
         put(0, y, 4.5, wide, 3.6, 10, { stuff: "slab" });
         put(0, y + 3.6, 9, wide - 14, 1.4, 0.7, { stuff: "metal" });
         const green = !region && dice.roll() < 0.62;
@@ -97,11 +118,11 @@ export class Hall {
           const x = dice.between(-half, half), p = at(x, dice.between(2, 7.5));
           trees.push([dice.pick(["oak-far", "filin-far", "oak-far"]), placed(p.x, y + 3.3, p.z, dice.between(0, 6), dice.between(0.7, 1.35)).clone()]);
         }
-        if (dice.roll() < (region ? 0.45 : 0.85)) for (let i = 0; i < 7 + 9 * detail; i++) {
+        if (dice.roll() < style.hung) for (let i = 0; i < 7 + 9 * detail; i++) {
           const p = at(dice.between(-half, half), 9.6), q = placed(p.x, y + 3.4, p.z, t + PI + dice.between(-0.1, 0.1), dice.between(2.4, 6)).clone();
           vines.push(q);
         }
-        const kind = spout && row < 2 ? "spout" : dice.pick(region ? ["pipes", "windows", "fan", "fins", "pipes", "drain"] : ["windows", "windows", "fan", "fins", "pipes", "balconies", "niches"]);
+        const kind = spout && row < 2 ? "spout" : pour !== undefined && !row ? "pour" : dice.pick(style.dress);
         const base = y + 5;
         if (kind === "windows") {
           const cols = 9 + dice.int(0, 6), rows = floor(tall / 5.2), w = (half * 1.7) / cols, lit = dice.between(0.12, 0.55);
@@ -147,24 +168,45 @@ export class Hall {
             }
             this.fanAt.push({ p: world3(x, base + s1 * 5.1, 3), q, s: s1 * 0.95, v: dice.between(0.25, 0.7) * (dice.roll() < 0.5 ? 1 : -1) });
           }
+        } else if (kind === "ovens") {
+          // Doors of furnaces, some of them never closed again.
+          const cols = 3 + dice.int(0, 2), w = (half * 1.7) / cols;
+          put(0, base - 1, 0.6, half * 1.8, tall - 2, 1.2, { stuff: "rust" });
+          for (let a = 0; a < cols; a++) {
+            const x = (a - (cols - 1) / 2) * w, open = dice.roll();
+            put(x, base + 1, 1.3, w * 0.62, tall * 0.5, 0.1, { flat: true, stuff: open < 0.55 ? "glow" : "dark" });
+            for (let b = 1; b < 5; b++) put(x + (b / 5 - 0.5) * w * 0.62, base + 0.4, 1.7, 0.7, tall * 0.54, 0.7, { stuff: "metal" });
+            for (const q of [-1, 1]) put(x + q * w * 0.37, base - 1, 2.6, w * 0.12, tall * 0.66, 4.4, { stuff: "rust" });
+            put(x, base + tall * 0.54, 2.4, w * 0.9, 2.6, 4.4, { stuff: "metal" });
+            put(x, base + tall * 0.62, 2, w * 0.24, tall * 0.4, w * 0.2, { stuff: "rust" });
+          }
+        } else if (kind === "pour") {
+          // Where the metal comes in: a lip of brick over its bed.
+          const x = -Math.tan(wrap(pour! - t)) * r;
+          put(x, base - 2, 3, 26, tall * 0.7, 8, { stuff: "rust" });
+          put(x, base + 1, 7.1, 14, tall * 0.42, 0.1, { flat: true, stuff: "glow" });
+          put(x, base - 1.4, 11, 17, 1.6, 9, { stuff: "slab" });
+          for (const q of [-1, 1]) put(x + q * 8.6, base - 1.4, 11, 1.8, 5, 9, { stuff: "slab" });
+          this.fall(world3(x, base + 0.8, 15.4), t + PI, 13, hall.water, world);
         } else if (kind === "spout" || kind === "drain") {
           const w = 17;
           put(0, base + 2, 0.4, w + 8, tall * 0.55, 1.6, { stuff: "slab" });
           put(0, base + 5, 1.3, w, tall * 0.4, 0.1, { flat: true, stuff: "dark" });
           put(0, base + 3, 6, w + 3, 1.4, 11, { stuff: "slab" });
           for (const q of [-1, 1]) put(q * (w / 2 + 1), base + 3, 6, 1.4, 4, 11, { stuff: "slab" });
-          if (row === (spout ? 1 : 1) || (region && row === 0)) this.fall(world3(0, base + 4.6, 11.6), t + PI, w - 1, region ? hall.water : spout ? 0 : 46, world);
+          if (region !== 2 && (row === 1 || (region && row === 0))) this.fall(world3(0, base + 4.6, 11.6), t + PI, w - 1, region ? hall.water : spout ? 0 : 46, world);
         }
       });
-      if (style.rail && !(mouth && style.rail < 62)) {
+      if (style.rail && !(mouth && style.rail < mouth[2] + 6)) {
         put(0, style.rail, 13, wide, 2.2, 5.4, { stuff: "metal" });
         put(0, style.rail + 2.2, 13, wide, 0.4, 2.6, { stuff: "dark" });
         for (const x of [-0.25, 0.25]) put(x * wide, style.rail - 9, 8, 2, 9, 10, { stuff: "metal" });
       }
       show(m, k % 2 === 0);
     }
-    this.roof(style, dice, show, vines, wide);
-    this.corridor(show);
+    this.roof(style, dice, show, vines);
+    if (region) this.corridor(show, region - 1, true);
+    if (region < 3) this.corridor(show, region, false);
     // Everything that grew up there without being asked.
     for (const name of ["oak-far", "filin-far"]) {
       const list = trees.filter(([k]) => k === name), m = shelf.crowd(name, Math.max(1, list.length));
@@ -174,7 +216,7 @@ export class Hall {
       m.layers.enable(MIRROR);
       group.add(m);
     }
-    const ivy = shelf.crowd("ivy", Math.max(1, vines.length));
+    const ivy = shelf.crowd(region > 1 ? "strands" : "ivy", Math.max(1, vines.length));
     vines.forEach((at, i) => ivy.setMatrixAt(i, at));
     ivy.count = vines.length;
     ivy.frustumCulled = false;
@@ -209,16 +251,17 @@ export class Hall {
       this.own.push(m, g);
       return new THREE.Mesh(g, m);
     };
-    this.halo = glow(region ? "#e8d9a0" : "#ffe2b0", region ? 190 : 260, 1);
+    this.halo = glow(style.lamp[0], style.lamp[2], 1);
     const ring = new Mason();
     for (let i = 0; i < 12; i++) ring.add({ x: cos((i / 12) * 6.283) * 21, y: -5, z: sin((i / 12) * 6.283) * 21, w: 11, h: 10, d: 5, yaw: -(i / 12) * 6.283 + PI / 2, stuff: "metal" });
     ring.add({ x: 0, y: 8, z: 0, w: 14, h: 8, d: 14, stuff: "metal" });
     const housing = new THREE.Mesh(ring.build(), this.stone);
     this.own.push(housing.geometry);
-    this.lamp.add(disc(region ? "#efe0a8" : "#fff0cf", 14, 7), housing, this.halo);
-    this.moon = glow("#8fb4ff", 150, 1);
-    this.night.add(disc("#b7cdff", 6.5, 2.6), this.moon);
-    this.night.position.set(region ? 120 : -150, hall.roof - 26, region ? 60 : 110);
+    this.lamp.add(disc(style.lamp[0], style.lamp[1], 7), housing, this.halo);
+    housing.visible = region < 3;
+    this.moon = glow(style.moon?.[0] ?? "#000000", 150, 1);
+    if (style.moon) this.night.add(disc(region === 2 ? "#ff8a5a" : "#b7cdff", 6.5, 2.6), this.moon);
+    this.night.position.set(style.moon?.[1] ?? 0, hall.roof - 26, style.moon?.[2] ?? 0);
     group.add(this.lamp, this.night);
     // Lamps of the ceiling: they drew constellations of their own.
     const count = 760, p = new Float32Array(count * 3), hue = new Float32Array(count);
@@ -231,9 +274,9 @@ export class Hall {
     g.setAttribute("position", new THREE.BufferAttribute(p, 3));
     g.setAttribute("hue", new THREE.BufferAttribute(hue, 1));
     this.stars = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { ...hazeUniforms(), uLamps: scape.uLamps }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { ...hazeUniforms(), uLamps: scape.uLamps, uNear: { value: new THREE.Color(style.stars[0]) }, uFar: { value: new THREE.Color(style.stars[1]) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: "attribute float hue; varying float vHue; uniform float uTime, uLamps; varying float vOn; void main() { vHue = hue; vOn = uLamps * (.6 + .4 * sin(uTime * (.4 + hue * 2.) + hue * 90.)) * step(hue * .96, uLamps); vec4 v = modelViewMatrix * vec4(position, 1.); gl_PointSize = clamp(1500. * (.6 + hue) / -v.z, 1.5, 9.); gl_Position = projectionMatrix * v; }",
-      fragmentShader: "varying float vHue; varying float vOn; void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(mix(vec3(1., .75, .45), vec3(.55, .8, 1.), step(.55, vHue)) * pow(1. - d, 1.6) * vOn * 1.5, 1.); }",
+      fragmentShader: "uniform vec3 uNear, uFar; varying float vHue; varying float vOn; void main() { float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(mix(uNear, uFar, step(.55, vHue)) * pow(1. - d, 1.6) * vOn * 1.5, 1.); }",
     }));
     this.stars.frustumCulled = false;
     this.stars.renderOrder = 3;
@@ -241,7 +284,7 @@ export class Hall {
     group.add(this.stars);
     for (const [i, y] of style.cloud.entries()) group.add(this.cloud(y, i));
   }
-  private roof(style: Style, dice: Dice, show: (m: Mason, shadow?: boolean) => void, vines: THREE.Matrix4[], wide: number) {
+  private roof(style: Style, dice: Dice, show: (m: Mason, shadow?: boolean) => void, vines: THREE.Matrix4[]) {
     const { r } = this, top = HALLS[this.region].roof, cell = 62, n = Math.ceil(r / cell), m = new Mason();
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const x = i * cell, z = j * cell;
@@ -257,7 +300,7 @@ export class Hall {
     }
     // The arch the lamp runs along.
     const a = new THREE.Vector3(), b = new THREE.Vector3(), h = HALLS[this.region];
-    for (let i = 0; i < 60; i++) {
+    if (this.region < 3) for (let i = 0; i < 60; i++) {
       railAt(this.region, i / 60, a);
       railAt(this.region, (i + 1) / 60, b);
       const l = a.distanceTo(b), flat = hypot(b.x - a.x, b.z - a.z);
@@ -266,50 +309,48 @@ export class Hall {
     }
     show(m);
     // Upside-down districts.
-    const count = this.region ? 7 : 11;
+    const count = [11, 7, 9, 8][this.region], drop = [126, 84, 74, 46][this.region];
     for (let k = 0; k < count; k++) {
       const t = (k / count) * PI * 2 + dice.between(-0.2, 0.2), d = r * dice.between(0.28, 0.8), cx = sin(t) * d, cz = cos(t) * d, yaw = dice.between(0, 3), tower = new Mason();
       const parts = 3 + dice.int(0, 4);
       for (let p = 0; p < parts; p++) {
-        const w = dice.between(9, 24), e = dice.between(9, 24), long = dice.between(26, this.region ? 84 : 126) * (p ? 0.8 : 1), x = cx + (p ? dice.between(-17, 17) : 0), z = cz + (p ? dice.between(-17, 17) : 0), stuff = dice.roll() < 0.35 ? "slab" : "concrete";
+        const w = dice.between(9, 24), e = dice.between(9, 24), long = dice.between(Math.min(26, drop * 0.4), drop) * (p ? 0.8 : 1), x = cx + (p ? dice.between(-17, 17) : 0), z = cz + (p ? dice.between(-17, 17) : 0), stuff: Stuff = this.region === 2 ? (dice.roll() < 0.6 ? "rust" : "metal") : dice.roll() < 0.35 ? "slab" : "concrete";
         tower.add({ x, y: top - long, z, w, h: long, d: e, yaw, stuff });
         tower.add({ x, y: top - long - 7, z, w: w * 0.6, h: 7, d: e * 0.6, yaw, stuff: "metal" });
         tower.add({ x, y: top - long * 0.55, z, w: w + 2.4, h: 2.4, d: e + 2.4, yaw, stuff: "slab" });
         const c = cos(yaw), s = sin(yaw), rows = floor(long / 5) - 2, cols = Math.max(2, floor(w / 3.6)), lit = dice.between(0.1, 0.5);
         for (let side = 0; side < 4; side++) for (let a = 0; a < cols; a++) for (let q = 1; q < rows; q++) {
-          if (dice.roll() < 0.35) continue;
+          if (dice.roll() < (this.region === 2 ? 0.75 : 0.35)) continue;
           const face = yaw + (side * PI) / 2, along = side % 2 ? e : w, out = (side % 2 ? w : e) / 2 + 0.08, u = ((a + 0.5) / cols - 0.5) * along * 0.92;
           tower.add({ x: x + u * cos(face) + out * sin(face), y: top - long + q * 5, z: z - u * sin(face) + out * cos(face), w: 1.7, h: 2.4, d: 0.1, yaw: face, flat: true, stuff: dice.roll() < lit ? "glow" : "dark" });
         }
-        if (dice.roll() < 0.7) for (let i = 0; i < 9; i++) {
+        if (style.hung && dice.roll() < (this.region === 3 ? 1 : 0.7)) for (let i = 0; i < 9; i++) {
           const u = dice.between(-w / 2, w / 2);
           vines.push(placed(x + u * c + (e / 2 + 0.2) * s, top - long + dice.between(2, 12), z - u * s + (e / 2 + 0.2) * c, yaw, dice.between(2.5, 5.5)).clone());
         }
       }
       show(tower);
     }
-    void style;
-    void wide;
   }
   /** Half of the corridor belongs to each hall. */
-  private corridor(show: (m: Mason, shadow?: boolean) => void) {
-    const m = new Mason(), h = HALLS[this.region], mid = -522, [z0, z1] = this.region ? [SAS.to - 2, mid] : [mid, SAS.from], step = 12.4;
+  private corridor(show: (m: Mason, shadow?: boolean) => void, k: number, lower: boolean) {
+    const m = new Mason(), h = HALLS[this.region], S = SASES[k], mid = EDGES[k], [z0, z1] = lower ? [S.to - 2, mid] : [mid, S.from], step = 12.4, foot = S.low - 6.6, tall = S.roof + 3 - foot, [plain, other]: Stuff[] = k === 1 ? ["rust", "concrete"] : k === 2 ? ["slab", "dark"] : ["concrete", "slab"];
     const count = Math.round((z1 - z0) / step), d = (z1 - z0) / count;
     for (let i = 0; i < count; i++) {
       const z = z0 + (i + 0.5) * d - h.z, x0 = -h.x;
       for (const s of [-1, 1]) {
-        m.add({ x: x0 + s * (SAS.half + 1.1), y: -20, z, w: 2, h: 40, d: d + 0.1, stuff: i % 3 ? "concrete" : "slab" });
-        m.add({ x: x0 + s * (SAS.half - 0.3), y: -20, z: z - d / 2, w: 1.6, h: 38, d: 1.5 });
+        m.add({ x: x0 + s * (S.half + 1.1), y: foot, z, w: 2, h: tall, d: d + 0.1, stuff: i % 3 ? plain : other });
+        m.add({ x: x0 + s * (S.half - 0.3), y: foot, z: z - d / 2, w: 1.6, h: tall - 2, d: 1.5 });
         // Old service lights: they wake up with the gate.
-        m.add({ x: x0 + s * (SAS.half + 0.05), y: 10.6, z, w: 5, h: 0.35, d: 0.12, yaw: (-s * PI) / 2, flat: true, stuff: i % 4 === 1 ? "dark" : "glow" });
-        m.add({ x: x0 + s * (SAS.half - 0.5), y: 12.6, z, w: 1.1, h: 1.1, d, stuff: "rust" });
+        m.add({ x: x0 + s * (S.half + 0.05), y: S.roof - 6.4, z, w: 5, h: 0.35, d: 0.12, yaw: (-s * PI) / 2, flat: true, stuff: i % 4 === 1 ? "dark" : "glow" });
+        m.add({ x: x0 + s * (S.half - 0.5), y: S.roof - 4.4, z, w: 1.1, h: 1.1, d, stuff: "rust" });
       }
-      m.add({ x: x0, y: SAS.roof, z, w: SAS.half * 2 + 4, h: 3, d: d + 0.1 });
-      m.add({ x: x0, y: SAS.roof - 1.8, z: z - d / 2, w: SAS.half * 2, h: 1.8, d: 1.5 });
+      m.add({ x: x0, y: S.roof, z, w: S.half * 2 + 4, h: 3, d: d + 0.1 });
+      m.add({ x: x0, y: S.roof - 1.8, z: z - d / 2, w: S.half * 2, h: 1.8, d: 1.5 });
     }
     show(m, true);
   }
-  /** A sheet of falling water. */
+  /** A sheet of falling water, or of what does the same below. */
   private fall(at: THREE.Vector3, yaw: number, wide: number, low: number, world: World) {
     const h = HALLS[this.region], tall = at.y - low, g = new THREE.PlaneGeometry(wide, 1, 14, 26), p = g.getAttribute("position") as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -317,16 +358,21 @@ export class Hall {
       p.setXYZ(i, p.getX(i) * (1 + k * 0.25), -k * tall, out);
     }
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...hazeUniforms(), uRipple: scape.uRipple, uTall: { value: tall }, uLight: scape.uLight }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { ...hazeUniforms(), uRipple: scape.uRipple, uTall: { value: tall }, uLight: scape.uLight, uHot: { value: this.region === 2 ? 1 : 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: "varying vec2 vAt; varying vec3 vWorld; void main() { vAt = uv; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `${HAZE} uniform sampler2D uRipple; uniform float uTall; uniform vec3 uLight; varying vec2 vAt; varying vec3 vWorld;
+      fragmentShader: `${HAZE} uniform sampler2D uRipple; uniform float uTall, uHot; uniform vec3 uLight; varying vec2 vAt; varying vec3 vWorld;
         void main() {
-          float k = 1. - vAt.y, run = sqrt(k) * uTall * .11 - uTime * 1.25;
+          float k = 1. - vAt.y, run = sqrt(k) * uTall * .11 - uTime * mix(1.25, .34, uHot);
           float a = texture2D(uRipple, vec2(vAt.x * 1.3, run * .32)).b, b = texture2D(uRipple, vec2(vAt.x * 3.1 + .4, run * .7 + .2)).r;
           float edge = smoothstep(0., .12, vAt.x) * smoothstep(1., .88, vAt.x), d = a * .65 + b * .5;
           float alpha = smoothstep(.3 + k * .18, .85, d + edge * .32) * edge * (1. - k * .35) * smoothstep(0., .02, k);
           vec3 c = uLight * mix(vec3(.4, .52, .56), vec3(.95, 1., 1.), smoothstep(.45, .95, d));
-          gl_FragColor = vec4(haze(c, vWorld), alpha * .92);
+          if (uHot > .5) {
+            // Heavy, slow, whole: a skin that tears as it falls.
+            float thread = texture2D(uRipple, vec2(vAt.x * 5.2, run * .16 + .6)).r, skin = smoothstep(.74, .42, a * .55 + b * .3 + thread * .3);
+            c = mix(vec3(3.6, 1.02, .15), vec3(.5, .08, .02), skin * (.35 + k * .6)) * (.7 + .5 * smoothstep(0., .5, edge)); alpha = smoothstep(0., .22, edge + d * .2 - .1) * smoothstep(0., .02, k) * 1.08;
+          }
+          gl_FragColor = vec4(haze(c, vWorld), min(1., alpha * .92));
         }`,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -370,8 +416,8 @@ export class Hall {
     const h = HALLS[this.region];
     this.lamp.position.set(sun.x - h.x, sun.y, sun.z - h.z);
     this.lamp.visible = day > 0.004;
-    (this.halo.material as THREE.ShaderMaterial).uniforms.uPower.value = day * 1.5;
-    ((this.lamp.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(this.region ? "#efe0a8" : "#fff0cf").multiplyScalar(0.4 + day * 9);
+    (this.halo.material as THREE.ShaderMaterial).uniforms.uPower.value = day * (this.region === 3 ? 0.7 : 1.5);
+    ((this.lamp.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(STYLES[this.region].lamp[0]).multiplyScalar(0.4 + day * 9);
     this.night.visible = night > 0.01;
     (this.moon.material as THREE.ShaderMaterial).uniforms.uPower.value = night * 0.5;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1);
@@ -380,7 +426,7 @@ export class Hall {
     if (this.trains) for (let i = 0; i < 21; i++) {
       // Three convoys, on time for nobody.
       const convoy = floor(i / 7), ring = this.r - 13, a = this.trainAngle(time, convoy) - ((i % 7) * 24.2) / ring;
-      this.trains.setMatrixAt(i, placed(sin(a) * ring, STYLES[0].rail + 2.6, cos(a) * ring, a + PI / 2, 1));
+      this.trains.setMatrixAt(i, placed(sin(a) * ring, STYLES[this.region].rail + 2.6, cos(a) * ring, a + PI / 2, 1));
     }
     if (this.trains) this.trains.instanceMatrix.needsUpdate = true;
   }

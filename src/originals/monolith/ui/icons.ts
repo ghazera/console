@@ -6,13 +6,13 @@ import { PIECE_IDS, type PieceId } from "../data/pieces";
 import url from "../assets/icons.webp";
 
 export const COLUMNS = 13;
-export type Picture = `i-${ItemId}` | `p-${PieceId}` | `c-${Species}` | "c-stag";
+export type Picture = `i-${ItemId}` | `p-${PieceId}` | `c-${Species}` | "c-stag" | "c-mother" | "c-titan" | "c-king";
 /** Key, and name of the model it is drawn from. */
 export const SHEET: [Picture, string][] = [
   ...ITEM_IDS.map((id): [Picture, string] => [`i-${id}`, `i-${id}`]),
   ...PIECE_IDS.map((id): [Picture, string] => [`p-${id}`, id]),
   ...SPECIES.map((id): [Picture, string] => [`c-${id}`, id]),
-  ["c-stag", "stag"],
+  ["c-stag", "stag"], ["c-mother", "mother"], ["c-titan", "smelter"], ["c-king", "king"],
 ];
 const ROWS = Math.ceil(SHEET.length / COLUMNS), AT = new Map(SHEET.map(([key], i) => [key, i]));
 /** Values for a square box of any size. */

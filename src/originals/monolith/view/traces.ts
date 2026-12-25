@@ -1,5 +1,6 @@
 // Where things were a step ago, so that the picture moves between two steps.
 import type { World } from "../sim/state";
+import { WARDEN_KINDS } from "../sim/wardens";
 import { wrap } from "../world/noise";
 
 interface Body {
@@ -25,6 +26,8 @@ export class Traces {
     for (const d of w.drops) this.keep(d);
     for (const s of w.shots) this.keep(s);
     this.keep(w.stag);
+    for (const r of w.rigs) this.keep(r);
+    for (const k of WARDEN_KINDS) if (w.wardens[k].engaged) this.keep(w.wardens[k]);
   }
   private keep(o: Body) {
     const p = this.past.get(o);

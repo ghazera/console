@@ -3,6 +3,7 @@
 import type { TraceId } from "../data/lore";
 import type { AskId } from "../data/asks";
 import { plateOf, type PlateId } from "../data/signs";
+import type { Region } from "./land";
 import { cos, Dice, sin } from "./noise";
 import { box, post, type Solid } from "./space";
 
@@ -33,7 +34,7 @@ export interface Prop {
   scale: number;
   site: number;
 }
-export type FixtureKind = "terminal" | "crate" | "lever" | "socket" | "heartlock" | "lift" | "turbine" | "zip" | "vault" | "column" | "cell" | "forecast" | "lamp" | "spring" | "fan" | "altar" | "plate" | "relic" | "asker";
+export type FixtureKind = "terminal" | "crate" | "lever" | "socket" | "heartlock" | "lift" | "turbine" | "zip" | "vault" | "column" | "cell" | "forecast" | "lamp" | "spring" | "fan" | "altar" | "plate" | "relic" | "asker" | "pour" | "flood";
 export interface Fixture {
   id: number;
   kind: FixtureKind;
@@ -51,7 +52,8 @@ export interface Fixture {
   to?: { x: number; y: number; z: number };
   solid?: Solid;
 }
-export type SiteId = "cradle" | "nave" | "pillar" | "spire" | "dam" | "hamlet" | "glass" | "crater" | "relay" | "gate" | "ruin" | "sluice" | "refinery" | "tanks" | "wrecks" | "maw";
+export type SiteId = "cradle" | "nave" | "pillar" | "spire" | "dam" | "hamlet" | "glass" | "crater" | "relay" | "gate" | "ruin" | "sluice" | "refinery" | "tanks" | "wrecks" | "maw"
+  | "redgate" | "quay" | "crucible" | "mill" | "stacks" | "chain" | "moulds" | "hollowgate" | "scrap" | "well" | "choir" | "archive" | "nursery" | "mirror" | "throne" | "hollow";
 export interface Site {
   index: number;
   id: SiteId;
@@ -62,7 +64,7 @@ export interface Site {
   r: number;
   /** Height of its floor. */
   level: number;
-  region: 0 | 1;
+  region: Region;
   /** Worth a mark on the map. */
   major: boolean;
 }

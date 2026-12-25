@@ -53,6 +53,35 @@ const VOICES: Record<Species, Throat> = {
     warn: (s, v) => s.throat({ ...v, wet: 0.6 }, [[0, 380, 1050, 0.4, 1]], [950, 2100, 3600], { rough: 62, air: 1.2 }),
     die: (s, v) => s.throat({ ...v, wet: 0.9 }, [[0, 900, 180, 1.4, 1]], [900, 1900, 3400], { rough: 40, air: 1.4 }),
   },
+  // Dry coals in a bag, and breath over them.
+  braisier: { ...beast(66, [380, 860, 1900], 27, 0.7, 0.6), warn: (s, v) => {
+    s.throat({ ...v, gain: v.gain * 1.3 }, [[0, 84, 170, 0.5, 1]], [420, 980, 2200], { rough: 38, air: 1.1, bend: 1.5 });
+    s.grains({ ...v, gain: v.gain * 0.4 }, 9, 0.5, 1800, 5200, 0.02);
+  } },
+  escarbille: { growl: (s, v) => s.burst({ ...v, gain: v.gain * 0.3 }, "bandpass", 5200, 3600, 0.04, 5), warn: (s, v) => s.grains({ ...v, gain: v.gain * 0.5 }, 6, 0.2, 3200, 6800, 0.015), die: (s, v) => s.burst({ ...v, gain: v.gain * 0.5 }, "bandpass", 4200, 900, 0.25, 1.4) },
+  convoyeur: machine(38, 0.7),
+  vigie: { ...machine(92, 1.25), growl: (s, v) => [0, 0.16, 0.32].forEach((at) => s.tone({ ...v, at, gain: v.gain * 0.16 }, 620, 620, 0.06, "square", 0.004, 1500)) },
+  fondeur: { ...machine(34, 0.65), warn: (s, v) => {
+    s.creak({ ...v, gain: v.gain }, 26, 0.8, 1, 8);
+    s.burst({ ...v, gain: v.gain * 0.6, at: 0.2 }, "bandpass", 300, 1500, 0.6, 0.8, 0.3);
+  } },
+  lanterne: {
+    growl: (s, v) => s.throat({ ...v, gain: v.gain * 0.6, wet: 0.8 }, [[0, 290, 350, 0.9, 0.8]], [600, 1200, 2600], { air: 0.25, shake: 4, type: "triangle" }),
+    warn: (s, v) => s.throat({ ...v, wet: 0.8 }, [[0, 520, 780, 0.3, 1], [0.32, 780, 520, 0.4, 0.8]], [800, 1500, 2900], { air: 0.4 }),
+    die: (s, v) => s.throat({ ...v, wet: 1 }, [[0, 640, 210, 1.3, 1]], [700, 1300, 2700], { air: 0.4, shake: 6 }),
+  },
+  fileuse: { growl: (s, v) => s.grains({ ...v, gain: v.gain * 0.5 }, 11, 0.5, 1500, 3600, 0.02, 8), warn: (s, v) => {
+    s.creak({ ...v, gain: v.gain * 0.8 }, 170, 0.45, 2, 18);
+    s.burst({ ...v, gain: v.gain * 0.5 }, "bandpass", 2600, 6200, 0.4, 2, 0.2);
+  }, die: (s, v) => s.throat({ ...v, wet: 0.5 }, [[0, 420, 70, 1, 1]], [1100, 2400, 4200], { rough: 58, air: 1.4 }) },
+  // Almost a sentence.
+  chuchoteur: {
+    growl: (s, v) => s.throat({ ...v, gain: v.gain * 0.55, wet: 0.5 }, [[0, 118, 126, 0.16, 0.8], [0.22, 134, 108, 0.24, 0.9], [0.5, 112, 98, 0.3, 0.7]], [610 + random() * 200, 1300, 2500], { air: 1.3, shake: 2 }),
+    warn: (s, v) => s.throat({ ...v, wet: 0.6 }, [[0, 150, 420, 0.5, 1]], [760, 1500, 2900], { rough: 47, air: 1.5 }),
+    die: (s, v) => s.throat({ ...v, wet: 0.9 }, [[0, 210, 84, 0.5, 1], [0.6, 120, 70, 0.9, 0.7]], [620, 1200, 2500], { air: 1.4 }),
+  },
+  ombelle: { growl: (s, v) => s.tone({ ...v, gain: v.gain * 0.14, wet: 1 }, hz(76 + Math.floor(random() * 4) * 3), hz(76), 1.4, "sine", 0.3), warn: () => {}, die: (s, v) => s.tone({ ...v, gain: v.gain * 0.3, wet: 1 }, 1320, 330, 0.7, "sine", 0.01) },
+  aveugle: { growl: () => {}, warn: () => {}, die: (s, v) => s.burst({ ...v, gain: v.gain * 0.4 }, "bandpass", 900, 2100, 0.14, 0.8, 0.02) },
   avaloir: { growl: (s, v) => s.creak({ ...v, gain: v.gain * 0.6 }, 44, 0.8, 1.2, 14), warn: (s, v) => s.burst({ ...v, gain: v.gain * 0.8 }, "bandpass", 500, 2400, 0.4, 3, 0.2), die: (s, v) => s.burst(v, "bandpass", 1400, 260, 0.8, 1.2, 0.02) },
 };
 const voiceOf = (e: Happening) => VOICES[e.note as Species];

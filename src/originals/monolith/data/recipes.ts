@@ -3,16 +3,17 @@ import type { ItemId } from "./items";
 export type Bench = "hand" | "bench" | "forge" | "cauldron";
 export type Cost = Partial<Record<ItemId, number>>;
 /** What the pair has done that opens new recipes. */
-export type Unlock = "glider" | "stag" | "filter";
+export type Unlock = "glider" | "stag" | "filter" | "mother" | "titan" | "king";
+export type Era = 1 | 2 | 3 | 4 | 5;
 export interface Recipe {
   out: ItemId;
   count: number;
   cost: Cost;
   at: Bench;
-  era: 1 | 2 | 3;
+  era: Era;
   unlock?: Unlock;
 }
-const r = (out: ItemId, at: Bench, era: 1 | 2 | 3, cost: Cost, count = 1, unlock?: Unlock): Recipe => ({ out, count, cost, at, era, unlock });
+const r = (out: ItemId, at: Bench, era: Era, cost: Cost, count = 1, unlock?: Unlock): Recipe => ({ out, count, cost, at, era, unlock });
 /** Shown as soon as one of the ingredients has been held. */
 export const RECIPES: Recipe[] = [
   r("axe", "hand", 1, { wood: 4, stone: 3 }), r("pick", "hand", 1, { wood: 4, stone: 4 }), r("hammer", "hand", 1, { wood: 3, stone: 2 }),
@@ -25,4 +26,9 @@ export const RECIPES: Recipe[] = [
   r("maul", "forge", 3, { ingot: 14, glow: 4, wood: 8 }, 1, "stag"), r("mask", "forge", 3, { ingot: 3, fiber: 8, coal: 6 }, 1, "stag"),
   r("alloypick", "forge", 3, { alloy: 6, ingot: 3, wood: 4 }, 1, "stag"), r("arcblade", "forge", 3, { alloy: 8, crystal: 4, wire: 6 }, 1, "stag"), r("sealsuit", "forge", 3, { alloy: 8, chitin: 6, bile: 6 }, 1, "filter"),
   r("soup", "cauldron", 1, { cap: 2, bulb: 2 }), r("stew", "cauldron", 2, { steak: 2, cap: 1, bulb: 1 }), r("tonic", "cauldron", 2, { cap: 2, resin: 2, berry: 2 }), r("broth", "cauldron", 3, { grilled: 1, bulb: 2, bile: 1 }),
+  r("tether", "bench", 1, { hide: 2, fiber: 6 }), r("raftkit", "bench", 1, { wood: 16, resin: 6, fiber: 8 }), r("cartkit", "bench", 2, { wood: 18, ingot: 4, hide: 2 }),
+  r("stinger", "forge", 4, { alloy: 8, bile: 6, chitin: 4 }, 1, "mother"), r("ashsuit", "forge", 4, { scale: 10, alloy: 4, fiber: 8 }), r("ashhood", "forge", 4, { scale: 5, hide: 3 }),
+  r("blacksword", "forge", 4, { steel: 8, cinder: 2, hide: 2 }), r("blackpike", "forge", 4, { steel: 7, wood: 6, cinder: 2 }), r("nailer", "forge", 4, { steel: 6, gear: 4, wire: 4 }), r("nail", "forge", 4, { steel: 1 }, 24), r("buggykit", "forge", 4, { steel: 10, gear: 8, wire: 10, cinder: 2 }),
+  r("cleaver", "forge", 5, { steel: 16, gear: 6, cinder: 6 }, 1, "titan"), r("silksuit", "bench", 5, { silk: 12, chitin: 4, pearl: 1 }), r("lamphelm", "forge", 5, { steel: 4, glow: 2, wire: 4, crystal: 1 }),
+  r("roast", "cauldron", 4, { steak: 2, pepper: 2, coal: 1 }), r("velvet", "cauldron", 5, { bloom: 3, grilled: 1, spore: 1 }),
 ];

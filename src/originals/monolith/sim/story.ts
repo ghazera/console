@@ -4,9 +4,10 @@ import { echo, ECHO_IDS, type EchoId } from "../data/echoes";
 import { GIFTS, LINES, TRACES, type Gift, type Omen, type TraceId } from "../data/lore";
 import { PLATE_IDS, plateOf, SETTLED, sign, SIGN_IDS, type PlateId, type SignId } from "../data/signs";
 import { piece } from "../data/pieces";
-import { ASKS, type AskId } from "../data/asks";
+import { ASK_AFTER, ASKS, type AskId } from "../data/asks";
 import type { ItemId } from "../data/items";
 import type { Fixture } from "../world/kit";
+import { regionAt } from "../world/land";
 import { cos, hypot, sin } from "../world/noise";
 import { give } from "./bag";
 import { clock, emit, isNight, train, type Hero, type World } from "./state";
@@ -103,7 +104,8 @@ export function omen(w: World): Omen {
   const all = w.heroes, sum = (f: (h: Hero) => number) => all.reduce((n, h) => n + f(h), 0), [a, b] = all.map((h) => h?.lexicon.keep), kinds = [...w.pieces.values()].map((p) => piece(p.piece).role);
   return {
     day: w.day, here: all.filter((h) => h.here).length, house: kinds.includes("bed"), nights: w.story.nights, deaths: sum((h) => h.stats.deaths), saves: sum((h) => h.stats.saves), felled: sum((h) => h.stats.felled), kills: sum((h) => h.stats.kills),
-    power: w.flags.power, slain: w.flags.slain > 0, gate: w.flags.gate, marsh: w.met.has("gobeur") || all.some((h) => h.z < -640), outages: w.story.outages, raids: w.story.raids, gifts: w.story.gifts.length, settled: w.story.dried.size,
+    power: w.flags.power, slain: w.flags.slain > 0, gate: w.flags.gate, mother: w.flags.fallen.mother > 0, titan: w.flags.fallen.titan > 0, king: w.flags.fallen.king > 0, foundry: all.some((h) => regionAt(h.z) === 2) || w.met.has("fondeur") || w.met.has("vigie"), depths: all.some((h) => regionAt(h.z) === 3) || w.met.has("lanterne") || w.met.has("chuchoteur"),
+    tame: w.beasts.filter((b) => b.pet).length, wired: kinds.filter((k) => k === "pylon" || k === "generator" || k === "solar" || k === "windmill" || k === "wheel" || k === "battery").length, marsh: w.met.has("gobeur") || all.some((h) => h.z < -640), outages: w.story.outages, raids: w.story.raids, gifts: w.story.gifts.length, settled: w.story.dried.size,
     keep: a === undefined || b === undefined ? "blank" : a === b ? "alike" : "apart", relics: [...w.traces].filter((t) => TRACES[t]?.kind === "relic").length, crops: [...w.pieces.values()].some((p) => p.crop), fires: kinds.filter((k) => k === "fire" || k === "light").length, vow: Object.keys(w.story.vows)[0] ?? null,
   };
 }
@@ -153,10 +155,10 @@ function ripe(w: World, id: EchoId) {
   const e = echo(id), night = isNight(w), last = w.story.seen[id];
   if (last !== undefined && w.day - last < 2.5) return false;
   if ((e.hour === "day" && night) || (e.hour === "night" && !night)) return false;
-  if ((e.after === "gate" && !w.flags.gate) || (e.after === "slain" && !w.flags.slain) || (e.after === "power" && !w.flags.power) || (e.after === "day3" && w.day < 2) || (e.after === "day6" && w.day < 5)) return false;
+  if ((e.after === "gate" && !w.flags.gate) || (e.after === "slain" && !w.flags.slain) || (e.after === "titan" && !w.flags.fallen.titan) || (e.after === "power" && !w.flags.power) || (e.after === "day3" && w.day < 2) || (e.after === "day6" && w.day < 5)) return false;
   if (!e.dark) return true;
   const at = stageOf(w, id);
-  return !w.heroes.some((h) => h.here && h.bag[h.held]?.id === "torch") && ![...w.pieces.values()].some((p) => (piece(p.piece).glow ?? 0) > 0 && p.fuel > 0 && hypot(p.x - at.x, p.z - at.z) < 40);
+  return !w.heroes.some((h) => h.here && h.bag[h.held]?.id === "torch") && ![...w.pieces.values()].some((p) => (piece(p.piece).glow ?? 0) > 0 && (p.fuel > 0 || (!!piece(p.piece).watts && p.open)) && hypot(p.x - at.x, p.z - at.z) < 40);
 }
 function tickEcho(w: World, dt: number) {
   const s = w.story;
@@ -168,7 +170,7 @@ function tickEcho(w: World, dt: number) {
     }
     return;
   }
-  if ((s.hush -= dt) > 0 || w.tick % 30 || w.stag.engaged) return;
+  if ((s.hush -= dt) > 0 || w.tick % 30 || w.stag.engaged || Object.values(w.wardens).some((b) => b.engaged)) return;
   for (const id of ECHO_IDS) {
     const e = echo(id), at = stageOf(w, id), who = w.heroes.find((h) => h.here && h.state !== "dead" && hypot(h.x - at.x, h.z - at.z) < e.r && Math.abs(h.y - at.y) < 7);
     if (!who || !ripe(w, id) || w.beasts.some((b) => b.foe >= 0 && b.mood !== "dead" && hypot(b.x - at.x, b.z - at.z) < 25)) continue;
@@ -184,8 +186,9 @@ function tickEcho(w: World, dt: number) {
 
 // --- Questions --------------------------------------------------------------------------------
 export function openAsk(w: World, h: Hero, f: Fixture) {
-  const id = f.ask!, s = w.story;
+  const id = f.ask!, s = w.story, wait = ASK_AFTER[id];
   if (s.vows[id]) return emit(w, "read", f, h.id, 0, `vow:${id}`);
+  if (wait && !w.flags.fallen[wait]) return emit(w, "nope", h, h.id, 1, "Les anneaux ne tournent pas");
   if (!s.ask || s.ask.id !== id) s.ask = { id, picks: [0, 0], sure: [false, false] };
   h.busy = true;
   h.reading = { kind: "ask", id };

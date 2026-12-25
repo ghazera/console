@@ -14,6 +14,9 @@ import { BENCH_NAME, craft, moveAll, recipesFor, whyNot } from "../sim/craft";
 import { choosePiece } from "../sim/hero";
 import { BELT, emit, type Built, type Hero, type Slots, type World } from "../sim/state";
 import { eat } from "../sim/survival";
+import { placeAt, storeAt } from "../sim/tame";
+import { RIGS } from "../sim/rigs";
+import { WARDEN_KINDS, WARDENS, type WardenKind } from "../sim/wardens";
 import { hypot } from "../world/noise";
 import type { Picture } from "./icons";
 
@@ -23,6 +26,15 @@ export const SECTIONS = ["Objectif", "Signes", "Traces", "Savoir", "Époques", "
 export type Section = (typeof SECTIONS)[number];
 /** Pages with something to walk through. */
 const DEEP: Section[] = ["Signes", "Traces", "Bestiaire", "Ressources"];
+/** Anything with a lid: a chest, the bags of an animal, the back of a cart. */
+export interface Coffer {
+  id: number;
+  store: Slots | null;
+  open: boolean;
+  x: number;
+  z: number;
+  title: string;
+}
 export type Where = "chest" | "bag" | "body" | "head" | "back";
 export interface Cell {
   key: string;
@@ -48,7 +60,7 @@ export class Desk {
   plate: PlateId | null = null;
   sign = 0;
   inside = false;
-  chest: Built | null = null;
+  chest: Coffer | null = null;
   bench: Built | null = null;
   /** The stack in the air. */
   lifted: { where: Where; i: number } | null = null;
@@ -119,11 +131,12 @@ export class Desk {
         this.sign = Math.max(0, plateOf(this.plate).findIndex((id) => h.lexicon[id] === undefined));
       }
       this.show(h.reading.kind);
-    } else if (h.busy && !this.open && h.at >= 0) {
-      const p = w.pieces.get(h.at);
-      if (p?.store) {
-        this.chest = p;
-        this.at = { where: p.store.some(Boolean) ? "chest" : "bag", i: 0 };
+    } else if (h.busy && !this.open && h.at !== -1) {
+      const p = w.pieces.get(h.at), store = storeAt(w, h.at), where = placeAt(w, h.at);
+      if (store && where) {
+        const id = h.at, beast = w.beasts.find((b) => b.id === -10 - id), rig = w.rigs.find((r) => r.id === -10 - id);
+        this.chest = p ? Object.assign(p, { title: piece(p.piece).name }) : { id, store, open: true, get x() { return where.x; }, get z() { return where.z; }, title: beast?.pet?.name ?? (rig ? RIGS[rig.kind].name : "") };
+        this.at = { where: store.some(Boolean) ? "chest" : "bag", i: 0 };
         this.show("bag");
       } else if (p) {
         this.bench = p;
@@ -134,11 +147,11 @@ export class Desk {
     if (!this.open) return;
     if ((this.tab === "plate" || this.tab === "ask") && !h.reading) return this.close();
     const p = this.chest ?? this.bench;
-    if (["down", "dead"].includes(h.state) || (p && (!w.pieces.has(p.id) || hypot(p.x - h.x, p.z - h.z) > 5))) return this.close();
+    if (["down", "dead"].includes(h.state) || (p && (!placeAt(w, p.id) || hypot(p.x - h.x, p.z - h.z) > 5))) return this.close();
     if (this.tab === "map") {
       const v = 620 / this.map.zoom;
       this.map.x = Math.max(-440, Math.min(440, this.map.x + drift.x * v * dt));
-      this.map.z = Math.max(-1350, Math.min(430, this.map.z + drift.y * v * dt));
+      this.map.z = Math.max(-2870, Math.min(430, this.map.z + drift.y * v * dt));
       this.map.zoom = Math.max(0.45, Math.min(4, this.map.zoom * (1 + drift.zoom * dt * 1.6)));
     }
     if ((this.stir -= dt) <= 0) {
@@ -457,7 +470,7 @@ export class Desk {
   entries(): [string, Cell[]] {
     const { world: w } = this, plain = (key: string, name: string): Cell => ({ key, name, picture: "i-cell", dim: false, known: true });
     switch (this.page) {
-      case "Bestiaire": return ["bestiary", [...SPECIES.map((id): Cell => ({ key: id, picture: `c-${id}`, name: CREATURES[id].name, dim: false, known: w.met.has(id) })), { key: "stag", picture: "c-stag", name: "Le Cerf de Fer", dim: false, known: w.flags.altar > 2 || w.flags.slain > 0 }]];
+      case "Bestiaire": return ["bestiary", [...SPECIES.map((id): Cell => ({ key: id, picture: `c-${id}`, name: CREATURES[id].name, dim: false, known: w.met.has(id) })), { key: "stag", picture: "c-stag", name: "Le Cerf de Fer", dim: false, known: w.flags.altar > 2 || w.flags.slain > 0 }, ...WARDEN_KINDS.map((k): Cell => ({ key: k, picture: `c-${k}`, name: WARDENS[k].name, dim: false, known: w.flags.fed[k] || w.flags.fallen[k] > 0 }))]];
       case "Traces": return ["traces", [...[...w.traces].map((id) => plain(id, "")), ...LINES.filter((l) => w.story.heard.has(l.id)).map((l) => plain(`line:${l.id}`, "")), ...GIFTS.filter((g) => w.story.gifts.includes(g.id)).map((g) => plain(`gift:${g.id}`, ""))]];
       case "Signes": return ["signs", metSigns(w).map((id) => plain(id, ""))];
       default: return ["items", ITEM_IDS.map((id): Cell => ({ key: id, picture: `i-${id}`, name: item(id).name, dim: false, known: w.known.has(id) }))];
@@ -465,7 +478,7 @@ export class Desk {
   }
   entry() {
     const [key, cells] = this.entries(), c = cells[Math.min(this.spot[key], cells.length - 1)];
-    return c as (Cell & { key: Species | TraceId | ItemId | SignId | "stag" }) | undefined;
+    return c as (Cell & { key: Species | TraceId | ItemId | SignId | "stag" | WardenKind }) | undefined;
   }
   /** What the buttons do right here, for the foot of the panel. */
   legend(): [Press | "move" | "zoom", string][] {

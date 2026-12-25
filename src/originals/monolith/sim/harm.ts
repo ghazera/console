@@ -60,7 +60,7 @@ export function fall(w: World, h: Hero) {
   if (h.health > 0 || h.state === "dead" || h.state === "down") return;
   h.health = 0;
   h.act = null;
-  h.zip = null;
+  h.zip = h.ride = null;
   h.since = 0;
   h.revive = 0;
   h.poison = h.bleed = 0;
@@ -71,6 +71,7 @@ export function fall(w: World, h: Hero) {
 }
 export function die(w: World, h: Hero) {
   h.state = "dead";
+  h.ride = null;
   h.since = 0;
   h.stats.deaths++;
   emit(w, "death", h, h.id);

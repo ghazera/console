@@ -5,6 +5,26 @@ import type { Relief } from "./ground";
 import { HAZE, hazeUniforms, scape } from "./scape";
 import { POINTS } from "./scape";
 
+/** Metal that never had time to set: plates of crust, and the light between them. */
+const MOLTEN = /* glsl */ `
+  ${HAZE}
+  uniform sampler2D uRipple, uRelief, uMist; uniform vec4 uFrame, uRings[8]; uniform vec3 uLight; uniform float uAlive;
+  varying vec3 vWorld;
+  float crust(vec2 p) { return texture2D(uMist, p * .031).a * .5 + texture2D(uMist, p * .083 + .3).b * .32 + texture2D(uRipple, p * .19).b * .2; }
+  void main() {
+    vec2 p = vWorld.xz;
+    vec4 land = texture2D(uRelief, (p - uFrame.xy) * uFrame.zw);
+    float depth = vWorld.y - land.r, a = fract(uTime * .05), b = fract(uTime * .05 + .5);
+    if (depth < -.12) discard;
+    float n = mix(crust(p - land.gb * a * 26.), crust(p - land.gb * b * 26. + 7.3), abs(a * 2. - 1.));
+    float d = distance(vWorld, cameraPosition), hot = smoothstep(.6, .36, n) + smoothstep(.035, .0, abs(n - .56)) * .55;
+    // Banks cool first; the middle runs clean.
+    hot *= mix(.35, 1.15, smoothstep(.1, 1.8, depth)) * (.85 + .15 * sin(uTime * .8 + n * 20.)) * (1. + uAlive);
+    for (int i = 0; i < 8; i++) { if (uRings[i].z <= .01) continue; float l = length(p - uRings[i].xy); hot += exp(-pow((l - uRings[i].w * 1.6) * 1.8, 2.)) * uRings[i].z * exp(-uRings[i].w); }
+    hot += smoothstep(.22, .0, abs(depth - .04)) * .5;
+    vec3 c = uLight * vec3(.05, .042, .04) + mix(vec3(1.3, .12, .015), vec3(5.4, 1.75, .3), smoothstep(.35, 1.1, hot)) * smoothstep(.04, .9, hot);
+    gl_FragColor = vec4(min(haze(c, vWorld), vec3(30.)), 1.);
+  }`;
 export class Water {
   readonly mesh: THREE.Mesh;
   readonly uniforms;
@@ -13,14 +33,14 @@ export class Water {
     this.uniforms = {
       ...hazeUniforms(), uRipple: scape.uRipple, uMist: scape.uMist, uLight: scape.uLight, uWet: scape.uWet, uClouds: scape.uClouds, uWind: scape.uWind,
       uRelief: { value: relief.texture }, uFrame: { value: relief.frame }, uMirror: { value: null as THREE.Texture | null }, uMirrored: { value: 0 }, uMirrorMatrix: { value: new THREE.Matrix4() },
-      uShallow: { value: new THREE.Color(region ? "#5a5a24" : "#2f6a5c") }, uDeep: { value: new THREE.Color(region ? "#14160c" : "#0a2a33") }, uMurk: { value: region ? 1.5 : 0.55 }, uAlive: { value: 0 },
+      uShallow: { value: new THREE.Color(["#2f6a5c", "#5a5a24", "#000000", "#16484f"][region]) }, uDeep: { value: new THREE.Color(["#0a2a33", "#14160c", "#000000", "#03101a"][region]) }, uMurk: { value: [0.55, 1.5, 1, 0.5][region] }, uAlive: { value: 0 },
       /** Rings around whatever wades or lands: x, z, strength, age. */
       uRings: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uPoints: { value: Array.from({ length: POINTS }, () => new THREE.Vector4()) }, uPointTint: { value: Array.from({ length: POINTS }, () => new THREE.Color()) },
     };
     const m = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: "uniform mat4 uMirrorMatrix; varying vec3 vWorld; varying vec4 vMirror; void main() { vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; vMirror = uMirrorMatrix * w; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: /* glsl */ `
+      fragmentShader: region === 2 ? MOLTEN : /* glsl */ `
         ${HAZE}
         uniform sampler2D uRipple, uRelief, uMirror, uMist; uniform vec4 uFrame, uRings[8], uPoints[${POINTS}]; uniform vec3 uPointTint[${POINTS}], uLight, uShallow, uDeep, uWind; uniform float uMirrored, uWet, uClouds, uMurk, uAlive;
         varying vec3 vWorld; varying vec4 vMirror;

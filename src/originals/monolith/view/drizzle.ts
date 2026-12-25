@@ -1,6 +1,7 @@
 // What fills the air around each eye: rain that stops at roofs, splashes where it
 // lands, pollen by day, fireflies by night, leaves when it blows, mist on the marsh.
 import * as THREE from "three";
+import type { Region } from "../world/land";
 import type { Relief } from "./ground";
 import { HAZE, hazeUniforms, scape } from "./scape";
 
@@ -33,11 +34,11 @@ export class Drizzle {
   private dust: THREE.Mesh;
   private mist: THREE.Mesh;
   private u;
-  constructor(reliefs: [Relief, Relief]) {
+  constructor(reliefs: Relief[]) {
     this.reliefs = reliefs;
     const u = (this.u = {
       ...hazeUniforms(), uLight: scape.uLight, uWind: scape.uWind, uMist: scape.uMist, uRain: { value: 0 }, uAcid: { value: 0 }, uRoofs: { value: null as THREE.Texture | null }, uRoofMatrix: { value: new THREE.Matrix4() }, uRoofTop: { value: 0 }, uHas: { value: 0 },
-      uRelief: { value: reliefs[0].texture as THREE.Texture }, uFrame: { value: reliefs[0].frame }, uNight: { value: 0 }, uMarsh: { value: 0 }, uLeafy: { value: new THREE.Color("#7d9a3c") },
+      uRelief: { value: reliefs[0].texture as THREE.Texture }, uFrame: { value: reliefs[0].frame }, uNight: { value: 0 }, uMarsh: { value: 0 }, uAsh: { value: 0 }, uHot: { value: 0 }, uLeafy: { value: new THREE.Color("#7d9a3c") },
     });
     const mesh = (g: THREE.BufferGeometry, vertexShader: string, fragmentShader: string, additive = false) => {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
@@ -75,24 +76,24 @@ export class Drizzle {
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
       }`, /* glsl */ `uniform vec3 uLight; varying float vK; varying vec2 vUv; void main() { float r = length(vUv), a = smoothstep(.22, 0., abs(r - .75)) * (1. - vK) * .3; gl_FragColor = vec4(uLight * a, a * .6); }`);
     this.dust = mesh(quad(520, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), /* glsl */ `
-      attribute vec4 seed; uniform float uTime, uWater, uNight, uMarsh, uRain; uniform vec3 uWind; varying vec2 vUv; varying vec4 vHow; varying vec3 vWorld;
+      attribute vec4 seed; uniform float uTime, uWater, uNight, uMarsh, uRain, uAsh, uHot; uniform vec3 uWind; varying vec2 vUv; varying vec4 vHow; varying vec3 vWorld;
       ${SKYLINE}
       void main() {
         float wind = length(uWind.xz), kind = seed.w;
         // Leaves only fly when it blows; fireflies only when it is dark and dry.
-        bool leaf = kind < .22, fly = kind > .62;
+        bool leaf = kind < .22 && uHot < .5, fly = kind > .62;
         vec3 box = leaf ? vec3(30., 13., 30.) : fly ? vec3(34., 5., 34.) : vec3(16., 9., 16.);
-        vec3 go = leaf ? vec3(uWind.x * 7., -.8 - seed.x, uWind.z * 7.) : fly ? vec3(0.) : vec3(uWind.x * 1.6, -.05, uWind.z * 1.6);
+        vec3 go = leaf ? vec3(uWind.x * 7., -.8 - seed.x, uWind.z * 7.) : fly ? vec3(0., uHot * (.5 + seed.x), 0.) : vec3(uWind.x * 1.6, -.05 - uAsh * (.5 + seed.y * .5), uWind.z * 1.6);
         vec3 w = mod(seed.xyz * box + go * uTime - cameraPosition, box) - box * .5 + cameraPosition;
         float ph = seed.x * 40., near;
         w += vec3(sin(uTime * .7 + ph), sin(uTime * .9 + ph * 2.) * .5, cos(uTime * .6 + ph * 1.3)) * (leaf ? .5 : fly ? 1.2 : .3);
-        if (fly) w.y = skyline(w) + .35 + seed.y * 2.1 + sin(uTime * .8 + ph) * .35;
+        if (fly && uHot < .5) w.y = skyline(w) + .35 + seed.y * 2.1 + sin(uTime * .8 + ph) * .35;
         near = distance(w, cameraPosition);
         float a = smoothstep(.5, 1.6, near) * (1. - smoothstep(box.x * .36, box.x * .48, near)) * step(skyline(w) - .05, w.y);
         if (leaf) a *= smoothstep(.25 + seed.y * .7, .4 + seed.y * .8, wind);
         else if (fly) a *= uNight * (1. - min(1., uRain * 3.)) * pow(max(0., sin(uTime * (.8 + seed.y) + ph)), 3.);
-        else a *= .55 * (1. - uRain);
-        float size = leaf ? .045 + seed.y * .035 : fly ? .055 : .008 + seed.x * .008;
+        else a *= (.55 + uAsh * 1.4) * (1. - uRain);
+        float size = leaf ? .045 + seed.y * .035 : fly ? .055 : (.008 + seed.x * .008) * (1. + uAsh * 1.7);
         if (a <= .003) { gl_Position = vec4(2.); return; }
         vec2 q = position.xy; float r = ph + uTime * (leaf ? 3. + seed.x * 5. : 0.), c = cos(r), s = sin(r);
         q = mat2(c, s, -s, c) * q; if (leaf) q.x *= abs(cos(uTime * 5. + ph)) * .8 + .2;
@@ -100,11 +101,11 @@ export class Drizzle {
         vec4 v = viewMatrix * vec4(w, 1.); v.xy += q * size; gl_Position = projectionMatrix * v;
       }`, /* glsl */ `
       ${HAZE}
-      uniform vec3 uLight, uLeafy; uniform float uMarsh; varying vec2 vUv; varying vec4 vHow; varying vec3 vWorld;
+      uniform vec3 uLight, uLeafy; uniform float uMarsh, uHot; varying vec2 vUv; varying vec4 vHow; varying vec3 vWorld;
       void main() {
         float r = length(vUv);
         if (vHow.x < .5) { if (vUv.x * vUv.x * 2.6 + vUv.y * vUv.y > .9) discard; vec3 c = mix(uLeafy, vec3(.55, .34, .12), vHow.z * .7) * uLight; gl_FragColor = vec4(haze(c, vWorld) * vHow.y, vHow.y); return; }
-        if (vHow.x < 1.5) { vec3 c = mix(vec3(.75, 1., .3), vec3(.35, .95, 1.), uMarsh); gl_FragColor = vec4(c * (exp(-r * r * 5.) * .8 + exp(-r * r * 60.) * 5.) * smoothstep(1., .7, r) * vHow.y, 0.); return; }
+        if (vHow.x < 1.5) { vec3 c = uHot > .5 ? vec3(1., .42, .1) * .5 : mix(vec3(.75, 1., .3), vec3(.35, .95, 1.), uMarsh); gl_FragColor = vec4(c * (exp(-r * r * 5.) * .8 + exp(-r * r * 60.) * 5.) * smoothstep(1., .7, r) * vHow.y, 0.); return; }
         float a = smoothstep(1., .2, r) * vHow.y * .5; gl_FragColor = vec4((uLight + uSunTint * 2.) * a, a * .4);
       }`);
     // Slow banks of mist, set on a grid that moves with the eye.
@@ -126,8 +127,8 @@ export class Drizzle {
       uniform sampler2D uMist; varying vec2 vUv; varying vec4 vHow; varying vec3 vWorld;
       void main() { float n = texture2D(uMist, vUv * vec2(.2, .07) + vHow.xy + uTime * .004).r; float a = smoothstep(1., .1, length(vUv)) * smoothstep(.25, .85, n) * vHow.z * .32; if (a < .003) discard; vec3 c = airTint(normalize(vWorld - cameraPosition)) * 1.15; gl_FragColor = vec4(c * a, a); }`);
   }
-  private reliefs: [Relief, Relief];
-  show(region: 0 | 1, roof: THREE.DirectionalLight, o: { rain: number; acid: number; night: number; under: boolean; leafy: THREE.Color }) {
+  private reliefs: Relief[];
+  show(region: Region, roof: THREE.DirectionalLight, o: { rain: number; acid: number; night: number; under: boolean; ash: number; leafy: THREE.Color }) {
     const { u } = this, map = roof.shadow.map?.texture ?? null;
     u.uRoofs.value = map;
     u.uHas.value = map ? 1 : 0;
@@ -138,7 +139,9 @@ export class Drizzle {
     u.uRain.value = o.rain;
     u.uAcid.value = o.acid;
     u.uNight.value = o.night;
-    u.uMarsh.value = region;
+    u.uMarsh.value = region === 1 || region === 3 ? 1 : 0;
+    u.uAsh.value = o.ash;
+    u.uHot.value = region === 2 ? 1 : 0;
     u.uLeafy.value.copy(o.leafy);
     this.group.visible = !o.under;
     this.rain.visible = this.splash.visible = o.rain > 0.02;

@@ -4,12 +4,15 @@ import * as THREE from "three";
 import { clamp, pulse } from "../../common/motion";
 import { titanAt } from "../sim/events";
 import type { Beast, Happening, Hero, World } from "../sim/state";
+import { CREATURES } from "../data/creatures";
 import { ITEMS, type ItemId } from "../data/items";
 import { Colossus } from "./colossus";
 import { Folk } from "./folk";
-import { embody, type Body } from "./herd";
+import { embody, GLOWS, type Body } from "./herd";
+import { Keepers } from "./keepers";
 import type { Lamp, Lamps } from "./lamps";
 import { shades, type Shelf } from "./shelf";
+import { Garage } from "./rigs";
 import type { Traces } from "./traces";
 
 const { sin, cos, hypot, max, min, atan2, PI } = Math;
@@ -20,6 +23,9 @@ export class Actors {
   readonly folk = new Map<Hero, Folk>();
   readonly bodies = new Map<Beast, Body>();
   readonly stag: Colossus;
+  readonly keepers: Keepers;
+  readonly garage: Garage;
+  private lit = new Map<Beast, Lamp>();
   private world: World;
   private shelf: Shelf;
   private lamps: Lamps;
@@ -39,7 +45,9 @@ export class Actors {
     this.lamps = lamps;
     this.traces = traces;
     this.stag = new Colossus(shelf, lamps);
-    this.group.add(this.stag.rig.mesh);
+    this.keepers = new Keepers(world, shelf, lamps, traces);
+    this.garage = new Garage(world, shelf, lamps, traces);
+    this.group.add(this.stag.rig.mesh, this.keepers.group, this.garage.group);
     this.bolts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6).scale(1, 1, 3.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.4, 0.7) }), 24);
     this.bolts.frustumCulled = false;
     this.capsule = shelf.mesh("capsule");
@@ -62,6 +70,7 @@ export class Actors {
     } else if (h.cue === "hit" || h.cue === "crit" || h.cue === "clang") {
       const from = w.heroes[h.who], s = w.stag;
       if (s.engaged && hypot(s.x - h.x, s.z - h.z) < 5) return this.stag.struck(h.cue === "crit" ? 1.6 : 0.7);
+      if (this.keepers.struck(h.x, h.z, h.cue === "crit" ? 1.5 : 0.6)) return;
       let best: Body | null = null, d = 2.2;
       for (const [b, o] of this.bodies) {
         const e = hypot(b.x - h.x, b.z - h.z);
@@ -94,13 +103,18 @@ export class Actors {
       if (!o && d < NEAR) {
         this.bodies.set(b, (o = embody(b, this.shelf)));
         this.group.add(o.rig.mesh);
+        const g = GLOWS[b.kind], body = o;
+        if (g) this.lit.set(b, this.lamps.fixed({ x: b.x, y: -99, z: b.z, color: g[0], power: g[1], reach: g[2], on: () => (b.mood === "dead" ? 0 : Math.min(1.2, body.look.spark.value)) }));
       }
       if (!o) continue;
       if (d > FAR) {
-        o.rig.mesh.removeFromParent();
-        o.dispose();
-        this.bodies.delete(b);
+        this.forget(b, o);
         continue;
+      }
+      const l = this.lit.get(b), g = GLOWS[b.kind];
+      if (l && g) {
+        const p = traces.of(b);
+        Object.assign(l, { x: p.x + sin(p.yaw) * g[4] * b.age, y: p.y + CREATURES[b.kind].height * g[3] * b.age, z: p.z + cos(p.yaw) * g[4] * b.age });
       }
       // Those far away move their legs less often.
       const every = d < 45 ? 1 : d < 80 ? 2 : 4;
@@ -113,17 +127,23 @@ export class Actors {
     }
     if (tick % 30 === 0) {
       const alive = new Set(w.beasts);
-      for (const [b, o] of this.bodies) if (!alive.has(b)) {
-        o.rig.mesh.removeFromParent();
-        o.dispose();
-        this.bodies.delete(b);
-      }
+      for (const [b, o] of this.bodies) if (!alive.has(b)) this.forget(b, o);
     }
     const s = w.stag, close = seen.some((h) => hypot(h.x - s.x, h.z - s.z) < 190) && !(w.flags.slain > 0 && !s.engaged && s.mood === "dead" && s.t > 60);
     this.stag.rig.mesh.visible = close;
     if (close) this.stag.update(w, traces.of(s), dt, ground);
+    this.keepers.update(dt, ground);
+    this.garage.update(dt);
     this.things(dt);
     this.surveyor(dt);
+  }
+  private forget(b: Beast, o: Body) {
+    o.rig.mesh.removeFromParent();
+    o.dispose();
+    this.bodies.delete(b);
+    const l = this.lit.get(b);
+    if (l) this.lamps.remove(l);
+    this.lit.delete(b);
   }
   private things(dt: number) {
     const { world: w, traces } = this, count = new Map<ItemId, number>(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = V(), one = V(1, 1, 1), t = w.time;
@@ -226,12 +246,16 @@ export class Actors {
   private nearest: number[] = [9, 9];
   show(eye: THREE.Vector3, id: number) {
     for (const [h, f] of this.folk) f.look.fade.value = h.id === id ? clamp(1.25 - this.nearest[id] / 0.75) : 0;
+    this.keepers.show(id);
     void eye;
   }
   dispose() {
     this.folk.forEach((f) => f.release(this.lamps));
     this.bodies.forEach((b) => b.dispose());
     this.stag.release(this.lamps);
+    this.keepers.dispose();
+    this.garage.dispose();
+    this.lit.forEach((l) => this.lamps.remove(l));
     this.lamps.remove(this.capsuleLamp);
     this.heaps.forEach((h) => h.dispose());
     this.bolts.geometry.dispose();

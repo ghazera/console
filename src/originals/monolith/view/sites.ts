@@ -3,7 +3,8 @@
 import * as THREE from "three";
 import type { World } from "../sim/state";
 import { gateShare } from "../sim/works";
-import type { Fixture } from "../world/kit";
+import { WARDENS, BOWLS, falling } from "../sim/wardens";
+import type { Fixture, SiteId } from "../world/kit";
 import { clamp, cos, Dice, hypot, mix, PI, sin } from "../world/noise";
 import type { Lamps } from "./lamps";
 import { Mason, Pile } from "./masonry";
@@ -24,6 +25,8 @@ interface Machine {
   parts: THREE.Object3D[];
   t: number;
 }
+/** Whose doors a lock moves. */
+const GATES: SiteId[] = ["gate", "redgate", "hollowgate"];
 export class Sites {
   readonly group = new THREE.Group();
   private places: Place[] = [];
@@ -31,7 +34,7 @@ export class Sites {
   private stone = matter("block");
   private own: THREE.BufferGeometry[] = [];
   private cable: THREE.Mesh | null = null;
-  private leaves: THREE.Object3D[] = [];
+  private leaves: THREE.Object3D[][] = [];
   /** Terminals with something they have not said yet. */
   news = new Set<string>();
   private world: World;
@@ -43,7 +46,7 @@ export class Sites {
       for (const b of kit.blocks) if (b.site === s.index) {
         (b.stuff === "glass" ? clear : m).add(b);
         // Ivy hangs from whatever is high and wide enough.
-        if (s.region || b.h < 2.2 || Math.max(b.w, b.d) < 2.4 || b.rise || b.stuff === "glass" || b.lean || b.roll) continue;
+        if (s.region === 1 || s.region === 2 || b.h < 2.2 || Math.max(b.w, b.d) < 2.4 || b.rise || b.stuff === "glass" || b.lean || b.roll) continue;
         const along = b.w >= b.d, wide = along ? b.w : b.d, thick = (along ? b.d : b.w) / 2;
         for (const side of [0, 1]) if (dice.roll() < 0.5) for (let u = -wide / 2 + 1; u < wide / 2 - 0.7; u += 1.7) {
           if (dice.roll() < 0.3) continue;
@@ -68,7 +71,7 @@ export class Sites {
       }
       if (!pile.empty) put(pile.build(), shelf.thing, false);
       if (vines.length) {
-        const v = shelf.crowd("ivy", vines.length);
+        const v = shelf.crowd(s.region ? "strands" : "ivy", vines.length);
         vines.forEach((at, i) => v.setMatrixAt(i, at));
         v.count = vines.length;
         v.computeBoundingSphere();
@@ -80,7 +83,7 @@ export class Sites {
     for (const f of kit.fixtures) this.machine(f, shelf, lamps);
   }
   private machine(f: Fixture, shelf: Shelf, lamps: Lamps) {
-    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { terminal: "terminal", crate: "crate", lever: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar", plate: "", relic: "", asker: "asker" }[f.kind];
+    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { terminal: "terminal", crate: "crate", lever: "lever", pour: "lever", flood: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar", plate: "", relic: "", asker: "asker" }[f.kind];
     root.position.set(f.x, f.y, f.z);
     root.rotation.y = f.yaw;
     const add = (model: string, x = 0, y = 0, z = 0, yaw = 0) => {
@@ -97,7 +100,10 @@ export class Sites {
         add("crate-lid", 0, 0.44, -0.33);
         break;
       case "lever":
+      case "pour":
+      case "flood":
         add("lever-arm", 0, 0.62, 0);
+        if (f.kind !== "lever") lamps.fixed({ x: f.x + sin(f.yaw) * 0.5, y: f.y + 1.5, z: f.z + cos(f.yaw) * 0.5, color: f.kind === "pour" ? "#ff8a3a" : "#7fd8ff", power: 7, reach: 9, on: () => 1 });
         break;
       case "vault":
         add("vault", -0.65);
@@ -122,10 +128,21 @@ export class Sites {
         root.add(bowl);
         break;
       }
-      case "altar":
+      case "altar": {
+        const whose = BOWLS[f.rank];
+        if (whose) {
+          const [id, n] = WARDENS[whose].offer;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * PI * 2, o = add(`i-${id}`, sin(a) * 0.9, 1.02, cos(a) * 0.42, a);
+            o.visible = false;
+          }
+          lamps.fixed({ x: f.x, y: f.y + 1.8, z: f.z + 0.6, color: { mother: "#b8e04a", titan: "#ff7a2a", king: "#6fe8ff" }[whose], power: 9, reach: 13, on: () => (this.world.flags.fed[whose] ? 1 : 0.45) });
+          break;
+        }
         lamps.fixed({ x: f.x, y: f.y + 1.6, z: f.z + 0.6, color: "#7fe8ff", power: 6, reach: 11, on: () => this.world.flags.altar / 3 });
         for (let i = 0; i < 3; i++) add("i-cell", (i - 1) * 0.98, 0.98, 0).visible = false;
         break;
+      }
       case "zip": {
         const to = f.to!, a = new THREE.Vector3(f.x, f.y + 2.75, f.z), b = new THREE.Vector3(to.x, to.y + 1.2, to.z), mid = a.clone().lerp(b, 0.55).add(new THREE.Vector3(0, -a.distanceTo(b) * 0.045, 0)), g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 40, 0.045, 5);
         this.cable = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#1c1c1f", roughness: 0.6, metalness: 0.7 }));
@@ -139,14 +156,14 @@ export class Sites {
       }
       case "heartlock": {
         // The two leaves of the gate belong to its lock.
-        const s = this.world.land.site("gate");
+        const s = this.world.land.site(GATES[f.rank]), pair: THREE.Object3D[] = (this.leaves[f.rank] = []);
         for (const side of [0, 1]) {
           const leaf = shelf.mesh("gate", undefined, true);
           leaf.layers.enable(3);
           leaf.layers.enable(MIRROR);
           leaf.position.set(s.x, s.level, s.z - 2.6);
           leaf.rotation.y = side ? PI : 0;
-          this.leaves.push(leaf);
+          pair.push(leaf);
           this.group.add(leaf);
         }
         const heart = shelf.mesh("i-heart");
@@ -155,7 +172,7 @@ export class Sites {
         heart.visible = false;
         root.add(heart);
         parts.push(heart);
-        lamps.fixed({ x: f.x, y: f.y + 1.5, z: f.z + 0.8, color: "#ff9a4a", power: 14, reach: 16, on: () => (this.world.flags.gate ? 1 : 0) });
+        lamps.fixed({ x: f.x, y: f.y + 1.5, z: f.z + 0.8, color: "#ff9a4a", power: 14, reach: 16, on: () => (gateShare(this.world, f.rank) > 0 ? 1 : 0) });
         break;
       }
     }
@@ -209,7 +226,22 @@ export class Sites {
           m.t += (((w.flags.power ? 1.15 : 0.12) - m.t) * dt) / 2.5;
           a.rotation.x += m.t * dt;
           break;
+        case "pour":
+        case "flood": {
+          const list = f.kind === "pour" ? w.wardens.titan.pours : w.wardens.titan.floods, since = w.time - list[f.rank], on = since < 1.2 || falling(w, list[f.rank]) > 0;
+          b.rotation.x = mix(-0.75, 0.75, 1 - (1 - go(m, on ? 1 : 0, on ? 4 : 0.11)) ** 2);
+          break;
+        }
         case "altar":
+          if (BOWLS[f.rank]) {
+            const fed = w.flags.fed[BOWLS[f.rank]!];
+            m.parts.slice(1).forEach((o, i) => {
+              o.visible = fed;
+              o.position.y = 1.04 + sin(w.time * 1.7 + i) * 0.04;
+              o.rotation.y = w.time * 0.5 + i;
+            });
+            break;
+          }
           for (let i = 0; i < 3; i++) {
             const c = m.parts[1 + i];
             c.visible = w.flags.altar > i;
@@ -218,11 +250,11 @@ export class Sites {
           break;
         case "heartlock": {
           const heart = m.parts[1];
-          heart.visible = w.flags.gate;
+          heart.visible = gateShare(w, f.rank) > 0;
           heart.scale.setScalar(1.2 + Math.max(0, sin(w.time * 5.2)) ** 6 * 0.12);
-          const k = gateShare(w), e = clamp((k - 0.12) / 0.88), slide = e * e * (3 - 2 * e) * 12.9, back = clamp(k / 0.12) * 0.5;
-          this.leaves.forEach((l, i) => {
-            const s = w.land.site("gate");
+          const k = gateShare(w, f.rank), e = clamp((k - 0.12) / 0.88), slide = e * e * (3 - 2 * e) * 12.9, back = clamp(k / 0.12) * 0.5;
+          const s = w.land.site(GATES[f.rank]);
+          this.leaves[f.rank].forEach((l, i) => {
             l.position.set(s.x + (i ? -slide : slide), s.level + (k > 0 && k < 1 ? sin(w.time * 61) * 0.012 : 0), s.z - 2.6 - back);
           });
           break;

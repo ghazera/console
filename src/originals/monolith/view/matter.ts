@@ -215,10 +215,12 @@ export interface Costume {
   /** Share of the glowing parts that still shines. */
   spark: { value: number };
   fade: { value: number };
+  /** 0..1: metal that comes back from the fire. */
+  heat: { value: number };
   /** More than 0: not a body, only what remains of one. */
   ghost: { value: number };
 }
-export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 }, ghost: { value: 0 } });
+export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 }, heat: { value: 0 }, ghost: { value: 0 } });
 /** Distances at which a crowd of plants appears and leaves, for this set. */
 export interface Band {
   value: THREE.Vector4;
@@ -289,6 +291,14 @@ const GRAIN = /* glsl */ `
     slope = vec2(h - dot(texture2D(uGrain, k + vec2(e, 0.)), mask), h - dot(texture2D(uGrain, k + vec2(0., e)), mask)) * (mask.y > .5 ? 1.1 : mask.w > .5 ? .4 : mask.x > .5 ? .8 : 1.4);
     base *= mix(1., .4 + 1.2 * h, mask.w > .5 ? .45 : .7);
     rough = clamp(rough + (h - .5) * .3, .05, 1.);
+  }`;
+const HOT = /* glsl */ `
+  if (uHeat > .01) {
+    // The plates only redden; what burns is the net of cracks between them.
+    float a = texture2D(uMist, vMetres * .23).a, b = texture2D(uMist, vMetres * .55 + .3).b, facing = abs(normalize(vViewPosition).z * normal.z + .15);
+    float crack = 1. - smoothstep(0., .035 + .075 * uHeat, abs(a - .5 + (b - .5) * .35)), patch3 = smoothstep(1.12 - uHeat * .55, 1.4 - uHeat * .4, a + b * .5);
+    vec3 fire = vec3(.42, .035, .004) * uHeat * uHeat * (.35 + .65 * facing) + vec3(2.5, .62, .09) * crack * uHeat + vec3(1.5, .33, .04) * patch3 * uHeat;
+    totalEmissiveRadiance += fire * (.85 + .15 * sin(uTime * 3. + a * 20.));
   }`;
 const RAINED = /* glsl */ `
   float open = suns().y, wet = uWet * open * (.35 + .65 * smoothstep(-.2, .7, inverseTransformDirection(normal, viewMatrix).y));
@@ -372,14 +382,18 @@ const SURFACE: Record<Kind, string> = {
     if (damp > .02 && layer < 4) {
       vec4 moss = texture(uAlbedo, vec3(world * .45, ${layerOf("moss")}.));
       float cover = smoothstep(.0, .35, damp * 1.5 - (1. - moss.a) * .55);
-      base = mix(base, moss.rgb * mix(vec3(.42, .46, .4), vec3(.6, .62, .5), broad), cover);
+      vec3 coat = moss.rgb * mix(vec3(.42, .46, .4), vec3(.6, .62, .5), broad);
+      // Nothing green lives by the furnaces: there it is ash; further down it is cold.
+      coat = mix(coat, vec3(dot(coat, vec3(.36))) * vec3(1.05, .92, .84), step(vWorld.z, -1412.) * step(-2227., vWorld.z));
+      coat *= mix(vec3(1.), vec3(.55, .8, .85), step(vWorld.z, -2227.));
+      base = mix(base, coat, cover);
       rough = mix(rough, .95, cover);
       metal *= 1. - cover;
       slope = mix(slope, (texture(uRelief, vec3(world * .45, ${layerOf("moss")}.)).xy * 2. - 1.), cover);
     }
     if (layer == 4) { base = vec3(.16, .3, .3) * (.6 + broad); rough = .12 + damp * .5; slope *= .1; }
     if (layer == 5) { base = vec3(.02); rough = .6; }
-    if (layer == 6) { glow = .5; base = mix(vec3(.05, .06, .07), vec3(1., .72, .4), min(1., uLamps * 2.)); rough = .3; slope *= 0.; }`,
+    if (layer == 6) { glow = .5; base = mix(vec3(.05, .06, .07), uGlowTint, min(1., uLamps * 2.)); rough = .3; slope *= 0.; }`,
   ground: /* glsl */ `
     float glow = 0., metal = 0., rough = 0.;
     vec3 base = vec3(0.);
@@ -412,15 +426,28 @@ const SURFACE: Record<Kind, string> = {
     }
     base /= sum; slope /= sum; rough /= sum;
     float broad = texture2D(uMist, vWorld.xz * .0045).r, patch2 = texture2D(uMist, vWorld.xz * .017).g;
-    base *= mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4) * vMixB.w;
+    base *= mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4) * vMixB.w * uSoilTint;
     base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * weights[0] * .8);
     // Close to the water everything is dark and shines.
-    float soaked = smoothstep(.55, -.05, vWorld.y - uWater);
+    float soaked = smoothstep(.55, -.05, vWorld.y - uWater) * (1. - step(.5, uGlow) * (1. - uNet));
     base *= mix(1., .45, soaked);
     rough = mix(rough, .3, soaked);
     float puddle = uWet * smoothstep(.55, .7, texture2D(uMist, vWorld.xz * .05).b + (.93 - heights[0] * .0 - top * .28) * .25) * smoothstep(.93, .985, inverseTransformDirection(normal, viewMatrix).y) * (1. - weights[0] * .75);
     base *= mix(1., .4, puddle);
-    slope *= 1. - puddle * .93;`,
+    slope *= 1. - puddle * .93;
+    if (vMixB.z > .01 && uGlow > .01) {
+      if (uNet > .5) {
+        // Threads under the skin of the ground. Something travels along them.
+        float a = abs(texture2D(uMist, vWorld.xz * .021).r - .5), b = abs(texture2D(uMist, vWorld.xz * .052 + .37).g - .5), fine = abs(texture2D(uMist, vWorld.xz * .13 + .11).a - .5);
+        float net = smoothstep(.022, .0, a) + smoothstep(.026, .0, b) * .7 + smoothstep(.03, 0., fine) * .28 * smoothstep(45., 12., far), run = .35 + .65 * pow(.5 + .5 * sin(texture2D(uMist, vWorld.xz * .006).b * 38. - uTime * .9), 3.);
+        glow = net * run * vMixB.z * uGlow * 1.5;
+      } else {
+        // Heat shows where the crust is thin.
+        float thin = 1. - top * .55, n = texture2D(uMist, vWorld.xz * .09).a, c = abs(texture2D(uMist, vWorld.xz * .061 + .2).b - .5);
+        glow = vMixB.z * vMixB.z * (smoothstep(.09, .0, c) * 2.2 + smoothstep(.35, .8, vMixB.z) * smoothstep(.35, .75, n + thin * .3) * 1.7) * (.8 + .2 * sin(uTime * .7 + n * 9.));
+        base *= mix(1., .35, vMixB.z);
+      }
+    }`,
 };
 const AFTER: Record<Kind, string> = { thing: "", body: "", flora: "", grass: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
 const LEAF_LIGHT = /* glsl */ `
@@ -444,7 +471,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
   m.userData.reach = uReach;
   m.customProgramCacheKey = () => `mono-${kind}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uGhost: own.ghost, uBand, uSupple, uReach });
+    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uHeat: own.heat, uGhost: own.ghost, uBand, uSupple, uReach });
     const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "flora";
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `${modelled ? "attribute vec4 tint; attribute vec4 fx; varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""} varying vec3 vWorld; ${head}\n#include <common>`)
@@ -464,8 +491,8 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         varying vec3 vWorld;
         uniform mediump sampler2DArray uAlbedo, uRelief;
         uniform sampler2D uGrain, uRipple, uLeaves, uMist;
-        uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason, uLight;
-        uniform float uSore, uSpark, uFade, uGhost, uWet, uLamps, uSeasonal;
+        uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason, uLight, uGlowTint, uSoilTint;
+        uniform float uGlow, uNet, uSore, uSpark, uFade, uHeat, uGhost, uWet, uLamps, uSeasonal;
         ${kind === "flora" ? "uniform vec4 uBand; varying float vSeen; varying float vWhim;" : ""}
         ${kind === "block" ? "varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;" : ""}
         ${kind === "ground" ? "varying vec4 vMixA; varying vec4 vMixB;" : ""}
@@ -489,8 +516,8 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
           normal = bend(normal, slope, metres);
         }` : kind === "grass" ? "normal = normalize(mix(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz, .8));" : kind === "flora" ? "if (!leafy) normal = bend(normal, slope, at); else normal = normalize(mix(normal, normalize(vNormal), .85));" : "normal = bend(normal, slope, at);"}`)
       .replace("#include <emissivemap_fragment>", kind === "thing" || kind === "body"
-        ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));"
-        : kind === "block" ? "totalEmissiveRadiance = base * glow * 3. * uLamps;" : kind === "flora" ? "totalEmissiveRadiance = base * glow * 2.4 * (.35 + .65 * uLamps);" : "")
+        ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));" + (kind === "body" ? HOT : "")
+        : kind === "block" ? "totalEmissiveRadiance = base * glow * 3. * uLamps;" : kind === "flora" ? "totalEmissiveRadiance = base * glow * 2.4 * (.35 + .65 * uLamps);" : kind === "ground" ? "totalEmissiveRadiance = uGlowTint * glow;" : "")
       .replace("#include <lights_fragment_begin>", lights(kind === "flora" ? LEAF_LIGHT.replace("LEAFY", "vFx.w > .8") : kind === "grass" ? LEAF_LIGHT.replace("LEAFY", "vBlade.x > -1.") : ""))
       .replace("#include <aomap_fragment>", /* glsl */ `
         #if ( NUM_DIR_LIGHTS > 0 )

@@ -38,6 +38,9 @@ export interface SavedWorld {
   graves: { owner: string; at: [number, number, number]; store: PackedStack[] }[];
   herds: [number, number, number, number][];
   beasts: [string, number, number, number, number, number, number][];
+  /** Animals that follow somebody, and what has wheels. */
+  pets?: [string, number, number, number, number, number, string, number, number, PackedStack[] | 0, number, number][];
+  rigs?: [string, number, number, number, number, number, PackedStack[] | 0][];
   air: { sky: string; next: string; left: number }[];
   known: string[];
   unlocks: string[];
@@ -67,9 +70,11 @@ function packSeen(cells: Uint8Array) {
   }
   return btoa(text);
 }
+const OLD_CHART = 45 * 92;
 export function unpackSeen(packed: string, n: number) {
-  const text = atob(packed), cells = new Uint8Array(n);
-  for (let i = 0; i < n; i++) cells[i] = (text.charCodeAt(i >> 3) >> (i & 7)) & 1;
+  // Maps drawn before the lower halls start further north.
+  const text = atob(packed), cells = new Uint8Array(n), skip = text.length < n / 8 - 8 ? n - OLD_CHART : 0;
+  for (let i = 0; i + skip < n; i++) cells[i + skip] = (text.charCodeAt(i >> 3) >> (i & 7)) & 1;
   return cells;
 }
 export function packHero(h: Hero): SavedHero {
@@ -106,6 +111,8 @@ export function packWorld(w: World, away: SavedHero[]): SavedWorld {
     graves: w.graves.map((g) => ({ owner: g.owner, at: [r2(g.x), r2(g.y), r2(g.z)], store: g.store.map(pack) })),
     herds: w.herds.map((h) => [h.id, r2(h.x), r2(h.z), r2(h.next)]),
     beasts: w.beasts.filter((b) => b.mood !== "dead" && b.herd >= 0).map((b) => [b.kind, b.herd, r2(b.x), r2(b.z), r2(b.yaw), r2(b.health), r2(b.age)]),
+    pets: w.beasts.flatMap((b) => (b.pet && b.mood !== "dead" ? [[b.kind, r2(b.x), r2(b.z), r2(b.yaw), r2(b.health), r2(b.age), b.pet.name, b.pet.mode === "stay" ? 1 : 0, b.pet.by, b.pet.load ? b.pet.load.map(pack) : 0, r2(b.pet.gift), r2(b.pet.young)] as NonNullable<SavedWorld["pets"]>[number]] : [])),
+    rigs: w.rigs.map((r) => [r.kind, r2(r.x), r2(r.y), r2(r.z), r2(r.yaw), r2(r.charge), r.load ? r.load.map(pack) : 0]),
     air: w.air.map((a) => ({ sky: a.sky, next: a.next, left: r2(a.left) })), known: [...w.known], unlocks: [...w.unlocks], traces: [...w.traces], met: [...w.met], sites: [...w.sites], opened: [...w.opened], pins: w.pins, flags: w.flags,
     columns: w.stag.columns, quiet: r2(w.quiet), seen: packSeen(w.seen), story: packStory(w.story),
   };

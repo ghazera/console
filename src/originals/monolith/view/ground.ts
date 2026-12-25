@@ -1,7 +1,7 @@
 // The ground: near tiles are the very triangles that feet stand on, the rest of the
 // hall is a coarser sheet. Both are painted by the same hand.
 import * as THREE from "three";
-import { HALLS, regionAt, SAS, SIDE, STEP, TILE, type Land, type Region } from "../world/land";
+import { HALLS, REGION_IDS, regionAt, SASES, sasAt, SIDE, STEP, TILE, type Land, type Region } from "../world/land";
 import { abs, clamp, floor, hypot, max, min, Noise, smooth } from "../world/noise";
 import { SHADOW } from "./suns";
 import { matter } from "./matter";
@@ -27,6 +27,12 @@ export class Relief {
       const x = this.x0 + i * COARSE, z = this.z0 + j * COARSE, k = j * n + i, h = land.height(x, z);
       this.heights[k] = h;
       let fx = 0, fz = 0;
+      if (region === 2 && h < hall.water + 1) {
+        // Metal goes down to the moat, then around it.
+        const lx = x - hall.x, lz = z - hall.z, r = hypot(lx, lz) || 1, ring = smooth(66, 54, r);
+        fx = (-lx / r) * (1 - ring) * 0.5 + (lz / r) * ring * 0.3;
+        fz = (-lz / r) * (1 - ring) * 0.5 - (lx / r) * ring * 0.3;
+      }
       if (!region && h < 3) {
         // The river pushes along its bed, and dies in the lake.
         let best = 1e9;
@@ -62,6 +68,8 @@ export class Relief {
 /** Shares of grass, soil, rock, gravel, mud, moss. */
 export class Painter {
   readonly out = new Float32Array(6);
+  /** Heat under the crust, or threads under the moss. */
+  glow = 0;
   private land: Land;
   private a: Noise;
   private b: Noise;
@@ -73,7 +81,9 @@ export class Painter {
   paint(x: number, z: number, y: number, slope: number) {
     const { out: o, land } = this, region = regionAt(z), n = this.a.at(x / 23, z / 23), m = this.b.at(x / 7.3, z / 7.3), road = land.roadAt(x, z);
     o.fill(0);
-    if (abs(x) < SAS.half + 5 && z < SAS.from - 2 && z > SAS.to) {
+    this.glow = 0;
+    const sas = sasAt(x, z, 5);
+    if (sas && z < sas.from - 2 && z > sas.to) {
       o[3] = 1;
       return o;
     }
@@ -87,6 +97,20 @@ export class Painter {
       o[3] = bank * 1.7 + smooth(2, 0.4, road + n) * 0.55 + ruin * smooth(-0.35, 0.3, m) * 0.7;
       o[4] = smooth(-0.6, -2.4, y) * 2;
       o[2] = smooth(0.62, 0.98, slope + m * 0.09) * 4 + smooth(30, 42, y) * smooth(-0.1, 0.4, m);
+    } else if (region === 2) {
+      const over = y - HALLS[2].water, run = land.veins!.at(x, z), hot = max(smooth(17, 7, run), smooth(22, 3, abs(hypot(x - HALLS[2].x, z - HALLS[2].z) - 45)));
+      o[2] = 0.55 + smooth(0.5, 0.9, slope + m * 0.1) * 3 + smooth(0.1, 0.5, n) * 1.2;
+      o[3] = 0.7 + smooth(-0.1, 0.5, m) * 1.3 + ruin * 0.8;
+      o[1] = smooth(3.4, 0.8, road + m) * 1.8 + smooth(0.1, 0.6, -n) * 1.1;
+      this.glow = clamp(smooth(2.6, 0.2, over) + hot * smooth(0.5, 0.1, slope) * 0.75) * smooth(1.5, 3.5, road);
+    } else if (region === 3) {
+      const over = y - HALLS[3].water;
+      o[5] = smooth(0.4, 1.6, over) * (0.9 + smooth(-0.3, 0.3, n));
+      o[4] = 0.35 + smooth(1.4, -0.4, over) * 1.8;
+      o[1] = smooth(2.6, 0.9, road + m) * 1.1 + smooth(0.1, 0.5, m) * 0.5;
+      o[2] = smooth(0.6, 0.95, slope + m * 0.09) * 4;
+      o[3] = ruin * smooth(-0.2, 0.3, m) * 0.9;
+      this.glow = smooth(-1.4, 0.4, over) * smooth(1.1, 0.6, slope) * (0.45 + 0.55 * smooth(-0.3, 0.4, n));
     } else {
       const over = y - HALLS[1].water;
       o[4] = 0.75 + smooth(0.8, -0.2, over) * 1.4;
@@ -107,7 +131,7 @@ const key = (i: number, j: number) => (i + 64) * 256 + (j + 64);
 /** True where nobody will ever see the ground: behind the walls. */
 export function hidden(i: number, j: number) {
   const x0 = i * TILE, z0 = j * TILE;
-  if (x0 < SAS.half + 4 && x0 + TILE > -SAS.half - 4 && z0 < SAS.from + 4 && z0 + TILE > SAS.to - 4) return false;
+  if (SASES.some((s) => x0 < s.half + 4 && x0 + TILE > -s.half - 4 && z0 < s.from + 4 && z0 + TILE > s.to - 4)) return false;
   return HALLS.every((h) => hypot(clamp(h.x, x0, x0 + TILE) - h.x, clamp(h.z, z0, z0 + TILE) - h.z) > h.r + 6);
 }
 function sheet(n: number, step: number, x0: number, z0: number, height: (a: number, b: number) => number, painter: Painter, drop: number) {
@@ -120,7 +144,7 @@ function sheet(n: number, step: number, x0: number, z0: number, height: (a: numb
     normal.set([-dx * l * 127, l * 127, -dz * l * 127, 0], k * 4);
     const w = painter.paint(x, z, h, hypot(dx, dz)), hollow = (height(u + 1, v) + height(u - 1, v) + height(u, v + 1) + height(u, v - 1)) / 4 - h;
     mixA.set([w[0] * 255, w[1] * 255, w[2] * 255, w[3] * 255], k * 4);
-    mixB.set([w[4] * 255, w[5] * 255, 0, clamp(0.95 - (hollow / step) * 0.9, 0.6, 1) * 255], k * 4);
+    mixB.set([w[4] * 255, w[5] * 255, painter.glow * 255, clamp(0.95 - (hollow / step) * 0.9, 0.6, 1) * 255], k * 4);
     if (a < rim - 1 && b < rim - 1) index.push(k, k + rim, k + 1, k + 1, k + rim, k + rim + 1);
   }
   const g = new THREE.BufferGeometry();
@@ -143,14 +167,14 @@ export const NEAR = 118;
 export class Ground {
   readonly group = new THREE.Group();
   readonly painter: Painter;
-  readonly reliefs: [Relief, Relief];
+  readonly reliefs: Relief[];
   readonly material = matter("ground");
   private land: Land;
   private patches = new Map<number, Patch>();
   constructor(land: Land) {
     this.land = land;
     this.painter = new Painter(land);
-    this.reliefs = [new Relief(land, 0), new Relief(land, 1)];
+    this.reliefs = REGION_IDS.map((r) => new Relief(land, r));
     for (const r of this.reliefs) for (let j = 0; j < (r.n - 1) / 16; j++) for (let i = 0; i < (r.n - 1) / 16; i++) {
       const ti = r.x0 / TILE + i, tj = r.z0 / TILE + j;
       if (hidden(ti, tj) || this.patches.has(key(ti, tj)) || regionAt(tj * TILE + 32) !== r.region) continue;

@@ -3,6 +3,8 @@ import { item, type ItemId } from "../data/items";
 import { RECIPES, type Bench, type Recipe } from "../data/recipes";
 import { hypot } from "../world/noise";
 import { affords, count, give, learn, make, pay, put, spill, take } from "./bag";
+import { pumped } from "./power";
+import { vowed } from "./story";
 import { emit, train, type Built, type Hero, type World } from "./state";
 
 export const BENCH_NAME: Record<Bench, string> = { hand: "À la main", bench: "Établi", forge: "Forge", cauldron: "Marmite" };
@@ -47,7 +49,7 @@ const HEARTH = 4;
 /** Something to cook, to melt or to burn, straight from the hand. */
 export function feed(w: World, h: Hero, p: Built, id: ItemId): boolean {
   const d = item(id), full = p.piece === "furnace" ? 360 : 480;
-  if (d.fuel && ["fire", "furnace", "cauldron", "forge"].includes(p.piece) && p.fuel < full - 20) {
+  if (d.fuel && ["fire", "furnace", "cauldron", "forge", "generator"].includes(p.piece) && p.fuel < full - 20) {
     if (!take(h.bag, id, 1)) return false;
     if (p.fuel <= 0) emit(w, "ignite", p, h.id);
     p.fuel = Math.min(full, p.fuel + d.fuel);
@@ -65,9 +67,9 @@ export function feed(w: World, h: Hero, p: Built, id: ItemId): boolean {
 /** Everything useful the hero carries, best first: one press fills a fire. */
 export function feedable(h: Hero, p: Built): ItemId | null {
   const has = (id: ItemId) => count(h.bag, id) > 0;
-  if (p.fuel <= 30) for (const id of ["wood", "resin", "peat", "coal"] as ItemId[]) if (has(id)) return id;
+  if (p.fuel <= 30) for (const id of ["wood", "resin", "peat", "coal", "cinder"] as ItemId[]) if (has(id)) return id;
   if (p.piece === "fire" && p.work.length < HEARTH) for (const id of ["meat", "fish"] as ItemId[]) if (has(id)) return id;
-  if (p.piece === "furnace" && p.work.length < 12) for (const id of ["verdigris", "scrap"] as ItemId[]) if (has(id)) return id;
+  if (p.piece === "furnace" && p.work.length < 12) for (const id of ["slag", "verdigris", "scrap"] as ItemId[]) if (has(id)) return id;
   if (p.fuel < 300) for (const id of ["wood", "peat", "coal"] as ItemId[]) if (has(id)) return id;
   return null;
 }
@@ -94,7 +96,7 @@ export function tickWorks(w: World, dt: number, wet: (p: Built) => boolean, grow
       }
       else if (p.work.length) {
         const job = p.work[0], c = item(job.id).smelts!;
-        job.t += dt;
+        job.t += dt * (vowed(w, "forge", "we") ? 1.35 : 1) * (vowed(w, "forge", "wake") ? 1.2 : 1);
         if (job.t >= c.time) {
           p.work.shift();
           emit(w, "smelted", p, -1, 1, c.into);
@@ -103,11 +105,11 @@ export function tickWorks(w: World, dt: number, wet: (p: Built) => boolean, grow
           if (++p.level % 3 === 0) spill(w, make("coal"), p.x + Math.sin(p.yaw) * 1.1, p.y + 0.8, p.z + Math.cos(p.yaw) * 1.1, -1, 0.3);
         }
       }
-    } else if (p.piece === "planter" && p.crop && p.level < 1) p.level = Math.min(1, p.level + (dt * growth * (wet(p) ? 1.6 : 1)) / 900);
+    } else if (p.piece === "planter" && p.crop && p.level < 1) p.level = Math.min(1, p.level + (dt * growth * (wet(p) || pumped(w, p) ? 1.6 : 1)) / 900);
     else if (p.piece === "collector" && wet(p) && p.level < 24) p.level = Math.min(24, p.level + dt * 0.12);
   }
 }
-export const moveAll = (from: Built, h: Hero) => {
+export const moveAll = (from: Pick<Built, "store">, h: Hero) => {
   from.store?.forEach((s, i) => {
     if (s) {
       const left = put(h.bag, s, true);

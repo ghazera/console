@@ -5,6 +5,10 @@ import type { Part } from "../input";
 import { count, glides } from "../sim/bag";
 import { growthNear } from "../sim/nature";
 import { held, isNight, type Hero, type World } from "../sim/state";
+import { tameOf } from "../sim/tame";
+import { wired } from "../sim/power";
+import { wardenUp } from "../sim/wardens";
+import { regionAt } from "../world/land";
 import { near } from "./text";
 
 export interface Hint {
@@ -42,9 +46,18 @@ const LIST: Hint[] = [
   { id: "glide", text: [["jump", "En l’air, maintenir : planer"]], when: (w, h) => glides(h) && h.y - w.land.soil(h.x, h.z) > 4, done: (_, h) => h.state === "glide" },
   { id: "stag", text: [[null, "Il charge droit devant lui. Mettez un pilier entre vous."]], when: (w, h) => w.stag.engaged && near(w.stag, h) < 45 && w.stag.shell > 0, done: (w) => w.stag.mood === "stunned" },
   { id: "signs", text: [["map", "Vos signes sont dans le journal"]], when: (w, h) => w.story.plates.size > 1 && !h.reading && Object.keys(h.lexicon).length < 2, done: (_, h) => Object.keys(h.lexicon).length > 1 },
-  { id: "lock", text: [["lock", "Fixer une cible"]], when: (w, h) => h.lock === -1 && ((w.stag.engaged && near(w.stag, h) < 40) || (h.stats.kills > 1 && stalked(w, h, 10))), done: (_, h) => h.lock !== -1 },
+  { id: "limb", text: [["light", "Un bras coincé se tranche"]], when: (w, h) => w.wardens.mother.limbs.some((l) => l.state === "stuck" && near(l, h) < 20), done: (w) => w.wardens.mother.cut > 0 || w.wardens.mother.mood === "stunned" },
+  { id: "leaf", text: [[null, "Une feuille chacun"]], when: (w, h) => w.wardens.mother.pads.length > 1 && near(w.wardens.mother, h) < 40, done: (w) => !w.wardens.mother.pads.length },
+  { id: "melt", text: [["use", "Leviers : le métal sur lui, puis l’eau"]], when: (w, h) => w.wardens.titan.engaged && w.wardens.titan.mood !== "dead" && near(w.wardens.titan, h) < 40, done: (w) => w.wardens.titan.mood === "stunned" },
+  { id: "both", text: [[null, "Le vrai, vous le voyez tous les deux"]], when: (w, h) => w.wardens.king.shades.length > 0 && w.heroes.filter((o) => o.here).length > 1 && near(w.wardens.king, h) < 45, done: (w) => !w.wardens.king.shades.length },
+  { id: "beat", text: [[null, "Un seul ne respire pas comme les autres"]], when: (w, h) => w.wardens.king.shades.length > 0 && w.heroes.filter((o) => o.here).length < 2 && near(w.wardens.king, h) < 45, done: (w) => !w.wardens.king.shades.length },
+  { id: "hot", text: [[null, "Trop chaud pour rester. Les écailles de braisier gardent au frais."]], when: (_, h) => regionAt(h.z) === 2 && h.heat > 0.3, done: (_, h) => h.heat < 0.1 },
+  { id: "tame", text: [["crouch", "S’accroupir, nourriture en main, et attendre"]], when: (w, h) => !!held(h) && !h.crouch && w.beasts.some((b) => !b.pet && near(b, h) < 24 && b.mood !== "chase" && !!tameOf(b)?.eats.includes(held(h)!.id)), done: (_, h) => h.crouch },
+  { id: "wire", text: [[null, "Un relais tout près, et le courant passe"]], when: (w, h) => !w.grid.cables.length && [...w.pieces.values()].some((p) => wired(p) && near(p, h) < 9), done: (w) => w.grid.cables.length > 0 },
+  { id: "drive", text: [["move", "Conduire"], ["sprint", "Plus vite"], ["jump", "Freiner"]], when: (w, h) => h.ride?.seat === 0 && w.rigs.some((r) => r.id === h.ride!.id && r.kind === "buggy"), done: (_, h) => h.since > 9 || h.state !== "ride" },
+  { id: "lock", text: [["lock", "Fixer une cible"]], when: (w, h) => h.lock === -1 && ((w.stag.engaged && near(w.stag, h) < 40) || !!wardenUp(w) || (h.stats.kills > 1 && stalked(w, h, 10))), done: (_, h) => h.lock !== -1 },
   { id: "mate", text: [["use", "Maintenir près de l’autre pour le relever"]], when: (w, h) => w.heroes.some((o) => o.here && o !== h && o.state === "down"), done: (w, h) => !w.heroes.some((o) => o.here && o !== h && o.state === "down") },
-  { id: "marsh", text: [[null, "L’air ronge. Il faut un masque pour rester."]], when: (_, h) => h.z < -640 && h.poison > 0.12, done: (_, h) => h.gear.head?.id === "mask" },
+  { id: "marsh", text: [[null, "L’air ronge. Il faut un masque pour rester."]], when: (_, h) => regionAt(h.z) === 1 && h.poison > 0.12, done: (_, h) => h.gear.head?.id === "mask" },
 ];
 const said = new Set<string>();
 export function hintFor(w: World, h: Hero): Hint | null {

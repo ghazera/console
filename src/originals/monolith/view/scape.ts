@@ -20,6 +20,11 @@ export const scape = {
   /** 0 lamps are dark, 1 they burn. */
   uLamps: { value: 0 },
   uFlash: { value: 0 },
+  /** What glows by itself in the ground and behind windows: its colour, its strength, and whether it draws threads or cracks. */
+  uGlowTint: { value: new THREE.Color("#ffb866") },
+  uGlow: { value: 0 },
+  uNet: { value: 0 },
+  uSoilTint: { value: new THREE.Color(1, 1, 1) },
   /** What a white wall in the open sends back: for water, clouds, smoke. */
   uLight: { value: new THREE.Color(1, 1, 1) },
   /** Whoever walks through the grass: place and size. */

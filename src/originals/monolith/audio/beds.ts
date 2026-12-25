@@ -5,11 +5,14 @@ import { regionAt, sheltered } from "../world/land";
 import { hz, type Place, type Synth } from "./synth";
 
 const { max, min, random, abs } = Math;
-type Bed = "wind" | "howl" | "leaves" | "rain" | "roof" | "river" | "fall" | "fire" | "hum" | "depth" | "bog" | "twister" | "crickets" | "lift";
+type Bed = "forge" | "cave" | "motor" | "wind" | "howl" | "leaves" | "rain" | "roof" | "river" | "fall" | "fire" | "hum" | "depth" | "bog" | "twister" | "crickets" | "lift";
 export class Beds {
   private s: Synth;
   private beds = {} as Record<Bed, { gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode }>;
-  private next = { bird: 3, insect: 2, creak: 14, drip: 4, frog: 5 };
+  /** Until the next beat of the great machine. */
+  private beat = 2;
+  private hush = 1;
+  private next = { hammer: 5, glass: 4, bird: 3, insect: 2, creak: 14, drip: 4, frog: 5 };
   constructor(s: Synth) {
     this.s = s;
     const bed = (name: Bed, type: BiquadFilterType, f: number, q = 0.7) => {
@@ -50,12 +53,22 @@ export class Beds {
     for (const f of [4186, 4390]) s.osc("sine", f, chop).start();
     s.sway(17, 0.5, chop.gain);
     s.sway(0.37, 0.4, chop.gain);
+    // The foundry: a furnace two streets wide, heard through its walls.
+    const forge = bed("forge", "lowpass", 190);
+    hiss(forge, 0.35);
+    for (const [f, d] of [[36.7, 0], [36.7, 11], [55, -4]]) s.osc("sawtooth", f, s.node(0.3, forge), d).start();
+    s.sway(0.08, 60, this.beds.forge.tone.frequency);
+    // The depths: two notes too close to each other, turning around a third.
+    const cave = bed("cave", "lowpass", 900);
+    for (const [f, k] of [[65.4, 0.5], [65.9, 0.5], [98.4, 0.22], [329.8, 0.02], [331.2, 0.02]]) s.osc("sine", f, s.node(k, cave)).start();
+    const motor = bed("motor", "lowpass", 520);
+    for (const [f, d] of [[58, 0], [87, 8], [174, -6]]) s.osc("sawtooth", f, s.node(0.3, motor), d).start();
     const lift = bed("lift", "lowpass", 420);
     for (const f of [73.4, 110, 147.5]) s.osc("sawtooth", f, s.node(0.3, lift)).start();
   }
   private set(name: Bed, level: number, pan = 0, ease = 0.5) {
     const b = this.beds[name], t = this.s.now;
-    b.gain.gain.setTargetAtTime(level, t, ease);
+    b.gain.gain.setTargetAtTime(level * (name === "depth" ? 1 : this.hush), t, this.hush < 1 ? 0.25 : ease);
     b.pan.pan.setTargetAtTime(max(-1, min(1, pan)), t, 0.3);
   }
   tick(w: World, dt: number, place: (x: number, y: number, z: number, reach: number) => Place, falls: { x: number; y: number; z: number; low: number }[]) {
@@ -65,15 +78,18 @@ export class Beds {
     const share = (f: (h: (typeof ears)[number]) => number) => ears.reduce((n, h) => n + f(h), 0) / ears.length, most = (f: (h: (typeof ears)[number]) => number) => max(...ears.map(f));
     const day = lightOf(w), out = (h: (typeof ears)[number]) => 1 - h.cover * 0.8, high = (h: (typeof ears)[number]) => min(1, max(0, h.y - 30) / 70), under = (h: (typeof ears)[number]) => h.air < 0.999 || (h.state === "swim" && h.y < w.land.waterAt(h.z) - 1.7);
     const air = (h: (typeof ears)[number]) => w.air[regionAt(h.z)], sas = (h: (typeof ears)[number]) => sheltered(h.x, h.z);
+    this.hush = w.trouble?.kind === "hush" && ears.some((h) => regionAt(h.z) === 3) ? 0.06 : 1;
     this.set("wind", share((h) => (0.03 + air(h).wind * 0.15 + high(h) * 0.12) * (1 - h.cover * 0.65) * (1 - sas(h) * 0.7)), 0, 1.2);
     this.set("howl", share((h) => max(0, air(h).wind - 0.45) * 0.07 + high(h) * 0.02 + sas(h) * 0.02), 0, 1.5);
-    this.set("leaves", share((h) => (regionAt(h.z) ? 0.006 : 0.012 + air(h).wind * 0.045) * out(h)), 0, 1);
+    this.set("leaves", share((h) => [0.012 + air(h).wind * 0.045, 0.006, 0, 0.002][regionAt(h.z)] * out(h)), 0, 1);
     this.set("rain", share((h) => air(h).rain * 0.05 * (1 - h.cover) ** 2 * (h.roof ? 0.2 : 1) * (1 - sas(h))), 0, 1.4);
     this.set("roof", share((h) => (h.roof ? air(h).rain * 0.022 : 0)), 0, 1.4);
     this.set("depth", most((h) => (under(h) ? 0.32 : 0)), 0, 0.12);
     this.set("hum", share((h) => 0.012 + sas(h) * 0.06 + (w.flags.power ? 0.004 : 0)) * w.sun, 0, 2);
-    this.set("bog", share((h) => (regionAt(h.z) ? 0.07 * (1 - sas(h)) : 0)), 0, 2);
-    this.set("crickets", share((h) => (regionAt(h.z) ? 0.3 : 1) * (1 - day) * (1 - air(h).rain) * (1 - high(h)) * out(h) * 0.012 * (1 - sas(h))), 0.3, 3);
+    this.set("bog", share((h) => (regionAt(h.z) === 1 ? 0.07 * (1 - sas(h)) : 0)), 0, 2);
+    this.set("forge", share((h) => (regionAt(h.z) === 2 ? (0.075 + air(h).wind * 0.03) * (1 - sas(h) * 0.6) : 0)), 0, 2);
+    this.set("cave", share((h) => (regionAt(h.z) === 3 ? (air(h).sky === "pulse" ? 0.13 : air(h).sky === "dark" ? 0.02 : 0.065) * (1 - sas(h) * 0.7) : 0)), 0, 2.4);
+    this.set("crickets", share((h) => [1, 0.3, 0, 0][regionAt(h.z)] * (1 - day) * (1 - air(h).rain) * (1 - high(h)) * out(h) * 0.012 * (1 - sas(h))), 0.3, 3);
     // --- Things that stand somewhere -------------------------------------------------------------------
     let river = { gain: 0, pan: 0 } as Place, fall = river, fire = river;
     for (const h of ears) if (!regionAt(h.z)) {
@@ -98,6 +114,24 @@ export class Beds {
     const T = w.twister, t = T ? place(T.x, 20, T.z, 34) : null;
     this.set("twister", t ? t.gain * 0.75 * T!.power : 0, t?.pan ?? 0, 0.8);
     const L = w.land.kit.fixtures.find((f) => f.kind === "lift"), moving = L && abs(w.lift.to - w.lift.y) > 0.05 ? place(L.x, w.lift.y, L.z, 9) : null;
+    let drive = { gain: 0, pan: 0 } as Place, pace = 0;
+    for (const r of w.rigs) if (r.kind === "buggy" && r.seats[0] >= 0) {
+      const p = place(r.x, r.y, r.z, 7);
+      if (p.gain > drive.gain) [drive, pace] = [p, min(1, abs(r.speed) / 14)];
+    }
+    for (const p of w.pieces.values()) if (p.piece === "generator" && p.fuel > 0) {
+      const o = place(p.x, p.y, p.z, 3);
+      if (o.gain * 0.6 > drive.gain) [drive, pace] = [{ ...o, gain: o.gain * 0.6 }, 0.1];
+    }
+    this.set("motor", drive.gain * (0.05 + pace * 0.07), drive.pan, 0.15);
+    this.beds.motor.tone.frequency.setTargetAtTime(260 + pace * 900, s.now, 0.2);
+    this.beds.fall.tone.frequency.setTargetAtTime(ears.every((h) => regionAt(h.z) === 2) ? 260 : 900, s.now, 1);
+    // One slow beat under everything, wherever one stands. Somebody may notice the day it stops.
+    if (!w.flags.fallen.titan && (this.beat -= dt) <= 0) {
+      this.beat = 4;
+      const near = most((h) => [0.05, 0.1, 0.24, 0.12][regionAt(h.z)] * (1 + sas(h) * 0.5)) * this.hush;
+      s.tone({ gain: near, wet: 0.5 }, 41, 31, 0.9, "sine", 0.09);
+    }
     this.set("lift", moving ? moving.gain * 0.12 : 0, moving?.pan ?? 0, 0.25);
     s.muffle.frequency.setTargetAtTime(ears.every(under) ? 520 : ears.some(under) ? 6500 : 19000, s.now, 0.08);
     this.lives(w, dt, day, ears[Math.floor(random() * ears.length)], place);
@@ -121,20 +155,40 @@ export class Beds {
     }
     if (next.insect < 0) {
       next.insect = 1.5 + random() * 5;
-      if (calm > 0.4 && random() < 0.6) s.burst({ place: at, gain: 0.012 }, "bandpass", 5200, 6400, 0.5 + random() * 0.6, 9, 0.2);
+      if (region < 2 && calm > 0.4 && random() < 0.6) s.burst({ place: at, gain: 0.012 }, "bandpass", 5200, 6400, 0.5 + random() * 0.6, 9, 0.2);
     }
     if (next.frog < 0) {
       next.frog = 3 + random() * 7;
-      if (region && calm > 0.2) {
+      if (region === 1 && calm > 0.2) {
         const f = 90 + random() * 70;
         for (let i = 0; i < 2 + random() * 2; i++) s.throat({ place: at, gain: 0.11, at: i * 0.27, wet: 0.3 }, [[0, f, f * 1.2, 0.13, 1]], [420, 900, 1900], { rough: 38, air: 0.05 });
       }
     }
     if (next.drip < 0) {
       next.drip = 1.2 + random() * 5;
-      if (h.cover > 0.5 || region || sheltered(h.x, h.z) > 0.5) s.tone({ place: { ...at, gain: at.gain * 0.8 }, gain: 0.05, wet: 0.7 }, 900 + random() * 700, 1900, 0.05);
+      if (h.cover > 0.5 || region === 1 || region === 3 || sheltered(h.x, h.z) > 0.5) s.tone({ place: { ...at, gain: at.gain * 0.8 }, gain: 0.05, wet: 0.7 }, 900 + random() * 700, 1900, 0.05);
     }
-    if (next.creak < 0) {
+    if (next.hammer < 0) {
+      next.hammer = 7 + random() * 16;
+      if (region === 2 && this.hush === 1) {
+        // Somebody still works, always one street further.
+        const far = { ...at, gain: 0.45, clear: 0.8, far: 140 }, n = 1 + Math.floor(random() * 4), kind = random();
+        if (kind < 0.5) for (let i = 0; i < n; i++) s.strike({ place: far, gain: 0.1, wet: 1, at: i * 0.92 }, 184, [[1, 1, 1.3], [2.76, 0.5, 0.8], [5.4, 0.25, 0.4]]);
+        else if (kind < 0.8) s.burst({ place: far, gain: 0.12, wet: 1 }, "bandpass", 3600, 1400, 1.8, 0.8, 0.1);
+        else s.grains({ place: far, gain: 0.14, wet: 1 }, 16, 1.3, 1300, 3200, 0.04, 6);
+      }
+    }
+    if (next.glass < 0) {
+      next.glass = 5 + random() * 11;
+      if (region === 3 && this.hush === 1) {
+        // One place asks, another answers, never quite the same.
+        const m = [64, 67, 69, 72, 74][Math.floor(random() * 5)] + 12, back = place(h.x - Math.sin(a) * r, h.y + 3, h.z - Math.cos(a) * r, 11);
+        [0, 0.24].forEach((t, i) => s.tone({ place: at, gain: 0.035, wet: 1, at: t }, hz(m + i * 5), hz(m + i * 5), 1.6, "sine", 0.03));
+        [1.7, 1.94].forEach((t, i) => s.tone({ place: back, gain: 0.03, wet: 1, at: t }, hz(m + 5 - i * (random() < 0.3 ? 4 : 5)), hz(m + 5 - i * 5), 1.8, "sine", 0.03));
+        if (random() < 0.25) s.throat({ place: { ...at, gain: 0.4, clear: 0.7, far: 200 }, gain: 0.13, wet: 1 }, [[0, 82, 128, 2.4, 0.8], [2.1, 124, 70, 2.6, 0.7]], [300, 620, 1400], { air: 0.15, shake: 1.6 });
+      }
+    }
+    if (next.creak < 0 && this.hush === 1) {
       next.creak = 22 + random() * 45;
       // The Monolith settles.
       const far = { ...at, gain: 0.5, clear: 0.7, far: 180 };

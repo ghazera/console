@@ -5,6 +5,7 @@ import { Beds } from "./beds";
 import { FOLEY } from "./foley";
 import { Score } from "./score";
 import { Synth, type Place } from "./synth";
+import { COMPANY, KEEPERS } from "./keepers";
 import { LIVING, STAG } from "./voices";
 
 const { cos, sin, max } = Math;
@@ -12,9 +13,11 @@ const { cos, sin, max } = Math;
 const REACH: Partial<Record<Cue, number>> = {
   step: 3, swim: 4, land: 4, wing: 5, growl: 9, cry: 12, warn: 12, die: 11, howl: 60, alarm: 26, crash: 22, collapse: 16, thunder: 90, siren: 160, tornado: 120, debris: 80, titan: 40, event: 60, place: 9, chop: 11, mine: 12, crack: 14, door: 7, gate: 90, vault: 30, ping: 40,
   echo: 14, stagwake: 60, stagstep: 16, stagroar: 60, stagcharge: 30, stagram: 40, stagswipe: 16, stagstomp: 28, stagbolt: 24, stagroot: 20, stagphase: 60, stagdead: 80, stagbeat: 12, column: 40, power: 60, lift: 14,
+  wwake: 60, wroar: 60, wslam: 34, wswipe: 18, wspit: 16, wrise: 20, wcut: 18, wpour: 45, wwater: 40, wcrack: 40, wsplit: 40, wburst: 22, wbind: 30, wphase: 60, wdead: 90, wstep: 20, wbeat: 7, winhale: 50, wflood: 60,
+  drill: 9, turret: 26, slagfall: 26, spore: 12, horn: 50, tame: 30,
 };
 /** The least time between two of the same, so that a crowd does not become a wall. */
-const GAP: Partial<Record<Cue, number>> = { wing: 0.3, growl: 0.12, collapse: 0.05, stagbeat: 0.1, step: 0.04, crash: 0.07 };
+const GAP: Partial<Record<Cue, number>> = { wing: 0.3, growl: 0.12, collapse: 0.05, stagbeat: 0.1, step: 0.04, crash: 0.07, slagfall: 0.12, drill: 0.1, turret: 0.05, wspit: 0.06, wrise: 0.08, whisper: 4, spore: 0.15, wburst: 0.08 };
 export type Ui = "move" | "open" | "close" | "tab" | "pick" | "drop" | "no" | "ok" | "start";
 export class Sound {
   private audio: AudioContext | null = null;
@@ -88,7 +91,7 @@ export class Sound {
     this.ears = heroes(w);
     this.wall = 4;
     for (const e of list) {
-      const say = FOLEY[e.cue] ?? LIVING[e.cue] ?? STAG[e.cue], before = this.lately.get(e.cue) ?? -9;
+      const say = FOLEY[e.cue] ?? LIVING[e.cue] ?? STAG[e.cue] ?? KEEPERS[e.cue] ?? COMPANY[e.cue], before = this.lately.get(e.cue) ?? -9;
       if (!say || s.now - before < (GAP[e.cue] ?? 0)) continue;
       const place = this.place(e.x, e.y, e.z, REACH[e.cue], w);
       if (e.who < 0 && place.gain < 0.012 && !["quake", "outage", "sunback", "dawn", "dusk", "learn"].includes(e.cue)) continue;

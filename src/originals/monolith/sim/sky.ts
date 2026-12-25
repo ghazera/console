@@ -1,22 +1,22 @@
 // Time, seasons and weather. Two climates live side by side, one per hall.
 import { FORECAST, REGIONS, SEASONS, SKIES, type Sky } from "../data/climate";
 import { piece, STRENGTH } from "../data/pieces";
-import { HALLS, sheltered, type Region } from "../world/land";
+import { HALLS, regionAt, sheltered, type Region } from "../world/land";
 import { clamp, cos, hypot, max, min, PI, sin } from "../world/noise";
 import { batter } from "./build";
 import { hurtBeast, hurtHero } from "./harm";
 import { NODES } from "../data/nodes";
 import { growthNear, seasonOf } from "./nature";
 import { vowed } from "./story";
-import { clock, emit, type Air, type World } from "./state";
+import { clock, emit, EMBER, type Air, type World } from "./state";
 
 export const newAir = (sky: Sky, next: Sky, left: number): Air => ({ sky, next, left, rain: SKIES[sky].rain, wind: SKIES[sky].wind, fog: SKIES[sky].fog, cloud: SKIES[sky].cloud, heat: SKIES[sky].heat, bolts: 0, dir: 0.7, bolt: 8, siren: false });
 export function draw(w: World, region: Region, after: Sky): Sky {
   const table = FORECAST[region], sway = SEASONS[seasonOf(w.day)].sways, rough: Sky[] = ["storm", "gale", "tornado", "heat", "cold", "acid"];
-  const list = (Object.entries(table) as [Sky, number][]).map(([k, n]): [Sky, number] => [k, n * (sway[k] ?? 1) * (rough.includes(k) ? w.rules.storms : 1) * (k === after ? 0.3 : 1) * (k === "tornado" && w.day < 3 ? 0 : 1)]);
+  const list = (Object.entries(table) as [Sky, number][]).map(([k, n]): [Sky, number] => [k, n * (sway[k] ?? 1) * (rough.includes(k) ? w.rules.storms : 1) * (k === after ? 0.3 : 1) * (k === "tornado" && w.day < 3 ? 0 : 1) * ((k === "slag" || k === "ash") && vowed(w, "forge", "sky") ? 0.3 : 1) * (k === "dark" && vowed(w, "deep", "no") ? 0.25 : 1)]);
   let r = w.dice.roll() * list.reduce((n, [, k]) => n + k, 0);
   for (const [k, n] of list) if ((r -= n) <= 0) return k;
-  return region ? "mist" : "clear";
+  return (["clear", "mist", "fumes", "still"] as Sky[])[region];
 }
 /** When sleepers get up. */
 const MORNING = 0.27;
@@ -45,10 +45,10 @@ export function tickSky(w: World, dt: number) {
     a.heat += (s.heat - a.heat) * ease;
     a.bolts += (s.bolts - a.bolts) * ease;
     // Mornings are misty by nature.
-    const dawn = clamp(1 - Math.abs(now - 0.25) / 0.07) * 0.4;
-    a.fog += (min(1, s.fog + dawn + (region ? 0.18 : 0)) - a.fog) * ease;
+    const dawn = region > 1 ? 0 : clamp(1 - Math.abs(now - 0.25) / 0.07) * 0.4;
+    a.fog += (min(1, s.fog + dawn + [0, 0.18, 0.05, 0.1][region]) - a.fog) * ease;
     a.dir += sin(w.time * 0.013 + r * 2) * 0.012 * dt;
-    const rough = ["storm", "tornado", "gale", "acid"].includes(a.next);
+    const rough = ["storm", "tornado", "gale", "acid", "slag", "dark"].includes(a.next);
     if (rough && !a.siren && a.left < 38) {
       // The old sirens still work.
       a.siren = true;
@@ -72,10 +72,35 @@ export function tickSky(w: World, dt: number) {
     }
   });
   if (w.twister) tickTwister(w, dt);
+  tickEmbers(w, dt);
+}
+/** Sparks big as a fist. Each one shows where it is going. */
+export const ember = (w: World, x: number, z: number) => w.embers.push({ x, y: w.space.floorAt(x, z, w.land.soil(x, z) + 14).y, z, t: 0 });
+function tickEmbers(w: World, dt: number) {
+  if (w.air[2].sky === "slag" && w.tick % 21 === 0) {
+    const h = w.heroes.filter((o) => o.here && o.state !== "dead" && regionAt(o.z) === 2 && !sheltered(o.x, o.z));
+    if (h.length) {
+      const o = w.dice.pick(h), a = w.dice.between(0, PI * 2), d = 24 * Math.sqrt(w.dice.roll());
+      ember(w, o.x + sin(a) * d, o.z + cos(a) * d);
+    }
+  }
+  for (let i = w.embers.length - 1; i >= 0; i--) {
+    const e = w.embers[i];
+    e.t += dt;
+    if (e.t < EMBER) continue;
+    w.embers.splice(i, 1);
+    emit(w, "slagfall", e, -1, 1);
+    for (const h of w.heroes) if (h.here && hypot(h.x - e.x, h.z - e.z) < 1.5 && Math.abs(h.y - e.y) < 2.4) hurtHero(w, h, 24, "blunt", e, 5);
+    for (const b of [...w.beasts]) if (b.mood !== "dead" && hypot(b.x - e.x, b.z - e.z) < 1.5 && b.kind !== "braisier" && b.kind !== "fondeur") hurtBeast(w, b, 24, "blunt", -1, e, 3);
+    if (w.rules.decay) for (const p of w.pieces.values()) if (piece(p.piece).matter === "wood" && hypot(p.x - e.x, p.z - e.z) < 1.4 && Math.abs(p.y - e.y) < 3) {
+      batter(w, p, 14 * w.rules.decay);
+      break;
+    }
+  }
 }
 /** Lightning likes what is tall, and metal. It is dangerous but never blind. */
 function lightning(w: World, region: Region) {
-  const watchers = w.heroes.filter((h) => h.here && (h.z < -522 ? 1 : 0) === region), hall = HALLS[region];
+  const watchers = w.heroes.filter((h) => h.here && regionAt(h.z) === region), hall = HALLS[region];
   const about = watchers.length ? w.dice.pick(watchers) : null, a = w.dice.between(0, PI * 2), d = w.dice.between(16, 130);
   let x = (about?.x ?? hall.x) + sin(a) * d, z = (about?.z ?? hall.z) + cos(a) * d;
   if (hypot(x - hall.x, z - hall.z) > hall.r - 12) return;

@@ -13,7 +13,7 @@ import { nave, wake } from "../src/originals/monolith/sim/stag";
 import { idle, isNight, lightOf, type Hero, type World } from "../src/originals/monolith/sim/state";
 import { most } from "../src/originals/monolith/sim/survival";
 import { toast } from "../src/originals/monolith/ui/text";
-import { GATE_Z, regionAt } from "../src/originals/monolith/world/land";
+import { gateZ, regionAt } from "../src/originals/monolith/world/land";
 import { Dice } from "../src/originals/monolith/world/noise";
 import { aimAt, begin, duel, gatherer, goTo, look, run, wrap } from "./support/explorers";
 
@@ -226,11 +226,11 @@ test("Monolith : à deux, le Cerf de Fer tombe et son cœur ouvre le marais", ()
   expect(owner).toBeTruthy();
   const north = (seconds: number) => {
     Object.assign(owner, { state: "up", health: 60 });
-    stand(w, owner, 3, GATE_Z + 6);
-    run(g, seconds, (h, i) => void (h === owner && goTo(h, w, i, 3, GATE_Z - 60, 1)));
+    stand(w, owner, 3, gateZ(0) + 6);
+    run(g, seconds, (h, i) => void (h === owner && goTo(h, w, i, 3, gateZ(0) - 60, 1)));
     return owner.z;
   };
-  expect(north(9)).toBeGreaterThan(GATE_Z - 7);
+  expect(north(9)).toBeGreaterThan(gateZ(0) - 7);
   Object.assign(owner, { x: lock.x + Math.sin(lock.yaw) * 1.3, y: lock.y + 0.05, z: lock.z + Math.cos(lock.yaw) * 1.3, state: "up", health: 60 });
   const opening = run(g, 4, (h, i, t) => {
     if (h !== owner) return;
@@ -240,7 +240,7 @@ test("Monolith : à deux, le Cerf de Fer tombe et son cœur ouvre le marais", ()
   expect(opening).toContain("gate");
   expect(w.flags.gate).toBe(true);
   run(g, 12, () => {});
-  expect(north(9)).toBeLessThan(GATE_Z - 25);
+  expect(north(9)).toBeLessThan(gateZ(0) - 25);
 });
 
 test("Monolith : une partie sauvée se rouvre à l’identique, même si le dernier fichier est abîmé", () => {
@@ -282,6 +282,7 @@ for (const [seed, mode] of [[21, "normal"], [22, "hard"], [23, "creative"]] as c
     let g = Game.create("Longue", seed, { ...MODES[mode].rules });
     g.join(0, look("Ada"));
     g.join(1, look("Sol"));
+    const herds = g.world.beasts.length;
     const dice = new Dice(seed), wishes = [idle(), idle()], start = performance.now(), ticks = 30 * 3600;
     for (let k = 0; k < ticks; k++) {
       const w = g.world;
@@ -316,7 +317,7 @@ for (const [seed, mode] of [[21, "normal"], [22, "hard"], [23, "creative"]] as c
     }
     const w = g.world;
     expect((performance.now() - start) / ticks).toBeLessThan(2); // Of the 16 ms of a frame.
-    expect(w.beasts.length).toBeLessThan(260);
+    expect(w.beasts.length, `${herds} au départ`).toBeLessThan(herds + 40); // Four halls full, and no more after half an hour.
     expect(w.drops.length).toBeLessThan(400);
     expect(JSON.stringify(g.save()).length).toBeLessThan(400000);
   });

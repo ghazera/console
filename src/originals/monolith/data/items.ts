@@ -38,7 +38,7 @@ export interface Item {
   bow?: { damage: number; speed: number; draw: number };
   arrow?: { damage: number; fire?: boolean };
   shield?: { block: number; parry: number };
-  gear?: { slot: Slot; armour: number; warm: number; filter?: number; glide?: boolean };
+  gear?: { slot: Slot; armour: number; warm: number; cool?: number; filter?: number; glide?: boolean; lamp?: boolean };
   meal?: Meal;
   /** What using it does, besides food. */
   cure?: "bleed" | "poison" | "sprain";
@@ -46,6 +46,8 @@ export interface Item {
   light?: boolean;
   build?: boolean;
   seed?: boolean;
+  /** Set down in front of oneself, it becomes a vehicle. */
+  rig?: "raft" | "cart" | "buggy";
   fuel?: number;
   /** Turns into this over a fire, or in a furnace. */
   cooks?: { into: string; time: number };
@@ -76,6 +78,17 @@ export const ITEMS = {
   verdigris: raw("Vert-de-gris", "À fondre avec du métal", { smelts: { into: "alloy", time: 14 } }),
   alloy: raw("Alliage", "Ne rouille plus"),
   bile: raw("Bile", "Ronge, puis soigne"),
+  slag: raw("Laitier", "À fondre deux fois", { smelts: { into: "steel", time: 18 } }),
+  steel: raw("Acier noir", "Boit la lumière"),
+  cinder: raw("Braise", "Ne s’éteint pas", { fuel: 420 }),
+  scale: raw("Écaille de fonte", "Froide au toucher"),
+  gear: raw("Rouage", "Tourne encore, seul"),
+  silk: raw("Fil pâle", "Ne casse pas"),
+  spore: raw("Spore lente", "Elle pousse quand on ne regarde pas"),
+  pearl: raw("Perle noire", "On s’y voit de dos"),
+  gullet: raw("Gorge de la Mère", "Elle respire encore un peu", { stack: 1, key: true }),
+  pulse: raw("Battement", "Toutes les quatre secondes", { stack: 1, key: true }),
+  crown: raw("Couronne", "Trop petite", { stack: 1, key: true }),
 
   berry: raw("Baies", "Un peu d’élan", { stack: 20, meal: { health: 8, stamina: 26, lasts: 420, heal: 0.4 } }),
   cap: raw("Bolet", "Un peu de vie", { stack: 20, meal: { health: 16, stamina: 14, lasts: 420, heal: 0.5 } }),
@@ -87,6 +100,10 @@ export const ITEMS = {
   soup: raw("Soupe de lune", "Du souffle, longtemps", { stack: 10, meal: { health: 26, stamina: 48, lasts: 1200, heal: 1.2 } }),
   stew: raw("Ragoût des Jardins", "Beaucoup de vie", { stack: 10, meal: { health: 62, stamina: 22, lasts: 1200, heal: 1.8 } }),
   broth: raw("Bouillon noir", "Le marais apprivoisé", { stack: 10, meal: { health: 52, stamina: 52, lasts: 1500, heal: 2 } }),
+  pepper: raw("Braisette", "Réchauffe d’un coup", { stack: 20, seed: true, meal: { health: 14, stamina: 24, lasts: 420, heal: 0.5 } }),
+  bloom: raw("Chair luisante", "Froide, un peu sucrée", { stack: 20, seed: true, meal: { health: 20, stamina: 20, lasts: 480, heal: 0.7 } }),
+  roast: raw("Rôti du Creuset", "Beaucoup, beaucoup de vie", { stack: 10, meal: { health: 92, stamina: 34, lasts: 1500, heal: 2.4 } }),
+  velvet: raw("Velours d’en bas", "Tout, longtemps", { stack: 10, meal: { health: 78, stamina: 78, lasts: 1800, heal: 2.8 } }),
   flask: raw("Gourde", "Se remplit à l’eau claire", { stack: 1, drink: 6 }),
   bandage: raw("Bandage", "Arrête le sang", { stack: 10, cure: "bleed" }),
   tonic: raw("Antidote", "Chasse le poison", { stack: 10, cure: "poison" }),
@@ -114,12 +131,27 @@ export const ITEMS = {
   arcblade: arm("Lame d’arc", "La foudre au poing", 600, w(43, "shock", 2.6, 1.05, "slash", 0.17, 0.26, 10, 2.4)),
   alloypick: arm("Pic d’alliage", "Rien ne lui résiste", 700, w(34, "pierce", 2.3, 0.55, "smash", 0.27, 0.34, 11, 2, { mine: 3, chop: 2 })),
 
+  blacksword: arm("Lame noire", "Silencieuse", 700, w(54, "slash", 2.5, 1, "slash", 0.18, 0.26, 10, 2)),
+  blackpike: arm("Pique noire", "Loin, sans bruit", 700, w(58, "pierce", 3.4, 0.35, "thrust", 0.19, 0.32, 11, 2.4)),
+  stinger: arm("Dard de la Mère", "Elle ne le reconnaît pas", 800, w(63, "pierce", 2.9, 0.5, "thrust", 0.17, 0.28, 10, 2)),
+  cleaver: arm("Fendoir du Titan", "Il faut deux mains et une raison", 900, w(94, "blunt", 3.1, 1.15, "smash", 0.52, 0.55, 24, 10, { two: true, mine: 3 })),
+  nailer: { name: "Cloueur", note: "Tire vite", stack: 1, wear: 700, bow: { damage: 44, speed: 66, draw: 0.42 } },
+  nail: raw("Clous d’acier", "Traversent", { stack: 90, arrow: { damage: 24 } }),
+  tether: raw("Longe", "Suivre, ne plus suivre", { stack: 1 }),
+  raftkit: raw("Radeau", "Poser au bord de l’eau", { stack: 1, rig: "raft" }),
+  cartkit: raw("Chariot", "Se tire, se remplit", { stack: 1, rig: "cart" }),
+  buggykit: raw("Buggy", "Deux places. Se recharge", { stack: 1, rig: "buggy" }),
+
   hidesuit: { name: "Tenue de cuir", note: "Chaude", stack: 1, wear: 400, gear: { slot: "body", armour: 7, warm: 10 } },
   hood: { name: "Capuche", note: "Garde la chaleur", stack: 1, wear: 300, gear: { slot: "head", armour: 2, warm: 5 } },
   ironsuit: { name: "Plastron ferré", note: "Lourd et sûr", stack: 1, wear: 700, gear: { slot: "body", armour: 17, warm: 5 } },
   helm: { name: "Heaume ferré", note: "Lourd et sûr", stack: 1, wear: 600, gear: { slot: "head", armour: 6, warm: 3 } },
   mask: { name: "Masque filtrant", note: "Respirer au marais", stack: 1, wear: 500, gear: { slot: "head", armour: 3, warm: 2, filter: 0.85 } },
   sealsuit: { name: "Tenue étanche", note: "Rien ne passe", stack: 1, wear: 900, gear: { slot: "body", armour: 21, warm: 9, filter: 0.35 } },
+  ashsuit: { name: "Tenue de fondeur", note: "Garde au frais", stack: 1, wear: 1000, gear: { slot: "body", armour: 26, warm: 4, cool: 15 } },
+  ashhood: { name: "Cagoule de fondeur", note: "Garde au frais", stack: 1, wear: 800, gear: { slot: "head", armour: 8, warm: 2, cool: 7 } },
+  silksuit: { name: "Tenue de fil", note: "Chaude, légère", stack: 1, wear: 1000, gear: { slot: "body", armour: 28, warm: 17, filter: 0.35 } },
+  lamphelm: { name: "Casque-lampe", note: "Voir sans les mains", stack: 1, wear: 900, gear: { slot: "head", armour: 9, warm: 5, filter: 0.6, lamp: true } },
   glider: { name: "Planeur", note: "Sauter, puis maintenir", stack: 1, gear: { slot: "back", armour: 0, warm: 0, glide: true } },
 } satisfies Record<string, Item>;
 export type ItemId = keyof typeof ITEMS;

@@ -4,13 +4,14 @@ import * as THREE from "three";
 import { clamp, Feet, mix, noise, pulse, ramp, Rig, Spring, stand, type Gait } from "../../common/motion";
 import { item, type ItemId, type Swing } from "../data/items";
 import { hairOf, SKINS, TINTS } from "../data/looks";
+import { lampOn } from "../sim/bag";
 import type { Hero, World } from "../sim/state";
 import type { Lamp, Lamps } from "./lamps";
 import { costume, matter, type Costume } from "./matter";
 import { shades, type Shelf } from "./shelf";
 import type { Pose as Trace } from "./traces";
 
-const { sin, cos, PI, hypot, max, min, abs } = Math;
+const { sin, cos, PI, hypot, max, min, abs, floor } = Math;
 /** Everything the upper body does, in the space of the chest. Hands count from between the shoulders. */
 interface Pose {
   r: THREE.Vector3;
@@ -81,6 +82,8 @@ export class Folk {
   private shelf: Shelf;
   private torch: Lamp;
   private lantern: Lamp;
+  /** The lamp on a helmet: a pool of light ahead of the eyes. */
+  private beam: Lamp[];
   private night = 0;
   readonly hero: Hero;
   constructor(hero: Hero, shelf: Shelf, lamps: Lamps) {
@@ -106,10 +109,12 @@ export class Folk {
     this.root.add(this.grip, this.off, this.arrow);
     this.torch = lamps.fixed({ x: 0, y: -99, z: 0, color: "#ff9a48", power: 17, reach: 19, on: () => (this.holding === "torch" ? 0.9 + 0.1 * noise(performance.now() / 90, hero.id) : 0) });
     this.lantern = lamps.fixed({ x: 0, y: -99, z: 0, color: "#ffe2b8", power: 4.2, reach: 11, on: (n) => (this.night = n) * (this.holding === "torch" ? 0.25 : 1) * (hero.state === "dead" ? 0 : 1) });
+    this.beam = [30, 22].map((power, i) => lamps.fixed({ x: 0, y: -99, z: 0, color: "#fff1d6", power, reach: i ? 26 : 15, on: () => (lampOn(hero) && hero.state !== "dead" ? 1 : 0) }));
   }
   release(lamps: Lamps) {
     lamps.remove(this.torch);
     lamps.remove(this.lantern);
+    this.beam.forEach((l) => lamps.remove(l));
     this.rig.dispose(true);
   }
   /** A blow taken: the body gives in the direction it came from. */
@@ -141,7 +146,7 @@ export class Folk {
       if (w.id === g) continue;
       w.id = g;
       w.mesh?.removeFromParent();
-      const name = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head" }[g as string];
+      const name = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", ashsuit: "w-ash-chest", silksuit: "w-silk-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head", ashhood: "w-ash-head", lamphelm: "w-lamp-head" }[g as string];
       w.mesh = name ? shades(this.shelf.mesh(name), false) : null;
       if (w.mesh) this.rig.get(slot === "body" ? "chest" : "head").add(w.mesh);
       if (slot === "head") this.hair.visible = !g || g === "mask";
@@ -358,6 +363,37 @@ export class Folk {
       goal.chest[0] += 0.12;
       feet = 0;
     }
+    const mount = s === "ride" ? h.ride : null, craft = mount?.on === "rig" ? w.rigs.find((r) => r.id === mount.id) : null, astride = mount?.on === "beast";
+    if (mount) {
+      // In a seat, on a deck, or on a back: hips down, hands on what there is to hold.
+      const beast = astride ? w.beasts.find((b) => b.id === mount.id) : null, v = hypot(vx, vz), jog = beast ? sin(beast.stride * 4.2) * min(1, v / 4) : 0, turn = craft?.turn ?? 0;
+      goal.hips = [0, 0, 0, astride ? 0.05 : -0.12, 0, 0];
+      height = (astride ? -0.86 : craft?.kind === "raft" ? -0.8 : -0.74) + jog * 0.045;
+      goal.chest = [astride ? 0.12 + clamp(v * 0.018, 0, 0.2) + jog * 0.05 : craft?.kind === "raft" ? 0.2 : 0.04, 0, clamp(rate * 1.2, -0.12, 0.12)];
+      if (craft?.kind === "raft" && mount.seat === 0) {
+        // One paddle for two, and one of them has it.
+        const beat = craft.stride * PI * 2, on = clamp(abs(craft.speed) * 0.6), way = floor(craft.stride) % 2 ? 1 : -1, pull = sin(beat);
+        goal.r.set(-0.2 + way * 0.18, -0.02 + pull * 0.14 * on, 0.34 + cos(beat) * 0.14 * on);
+        goal.l.set(0.2 + way * 0.18, -0.12 - pull * 0.14 * on, 0.34 - cos(beat) * 0.14 * on);
+        goal.chest[1] = way * 0.25 * pull * on;
+      } else if (craft?.kind === "buggy" && mount.seat === 0) {
+        goal.r.set(-0.17, -0.12 + sin(-turn) * 0.14, 0.4);
+        goal.l.set(0.17, -0.12 - sin(-turn) * 0.14, 0.4);
+      } else if (astride && mount.seat === 0) {
+        goal.r.set(-0.12, -0.34, 0.36 + jog * 0.03);
+        goal.l.set(0.12, -0.34, 0.36 + jog * 0.03);
+      } else {
+        goal.r.set(-0.24, -0.4, 0.24);
+        goal.l.set(0.24, -0.4, 0.24);
+      }
+      if (h.aiming && d?.bow) {
+        goal.l.set(0.06, 0.03 + tall * 0.44, 0.5);
+        goal.r.set(-0.1, 0.02 + tall * 0.3, 0.16);
+        goal.chest = [-tall * 0.2, -0.75, 0];
+      }
+      goal.loose = 0;
+      feet = 0;
+    }
     if (s !== "down" && s !== "dead") this.fallen = max(0, this.fallen - dt * 1.6);
     if (this.fallen > 0) {
       // Knees first, then on the side; one arm still tries.
@@ -419,9 +455,9 @@ export class Folk {
     } else this.feet.reset();
     if (feet < 0.98) {
       const kick = s === "swim" ? sin(t * 7) * 0.35 * clamp(speed / 2 + 0.3) : 0, fall = this.air * clamp(-h.vy / 8), soft = ease(16);
-      const legs: [number, number][] = rolling >= 0 ? [[-1.7, 2.1], [-1.7, 2.1]] : s === "sit" ? [[-1.45, 1.4], [-1.45, 1.4]] : s === "sleep" ? [[-0.05, 0.1], [-0.35, 0.6]] : this.fallen > 0 ? [[-0.9, 1.3], [-0.35, 0.9]] : s === "zip" ? [[-0.5, 0.8], [-0.2, 0.9]] : s === "glide" ? [[0.15 + sin(t * 2.4) * 0.08, 0.35], [0.1 - sin(t * 2.1) * 0.08, 0.5]] : s === "swim" ? [[kick, 0.35 - kick * 0.5], [-kick, 0.35 + kick * 0.5]] : [[-0.55 + fall * 0.3, 0.95 - fall * 0.4], [0.05 + fall * 0.1, 0.75 - fall * 0.4]];
+      const legs: [number, number][] = rolling >= 0 ? [[-1.7, 2.1], [-1.7, 2.1]] : s === "sit" ? [[-1.45, 1.4], [-1.45, 1.4]] : mount ? (astride ? [[-0.95, 0.95], [-0.95, 0.95]] : craft?.kind === "raft" ? [[-1.75, 1.9], [-1.5, 1.5]] : [[-1.35, 0.75], [-1.35, 0.75]]) : s === "sleep" ? [[-0.05, 0.1], [-0.35, 0.6]] : this.fallen > 0 ? [[-0.9, 1.3], [-0.35, 0.9]] : s === "zip" ? [[-0.5, 0.8], [-0.2, 0.9]] : s === "glide" ? [[0.15 + sin(t * 2.4) * 0.08, 0.35], [0.1 - sin(t * 2.1) * 0.08, 0.5]] : s === "swim" ? [[kick, 0.35 - kick * 0.5], [-kick, 0.35 + kick * 0.5]] : [[-0.55 + fall * 0.3, 0.95 - fall * 0.4], [0.05 + fall * 0.1, 0.75 - fall * 0.4]];
       for (const [i, side] of (["L", "R"] as const).entries()) {
-        rig.turn(`leg${side}`, legs[i][0], 0, (i ? -1 : 1) * 0.06, soft);
+        rig.turn(`leg${side}`, legs[i][0], 0, (i ? -1 : 1) * (astride ? 0.62 : 0.06), soft);
         rig.turn(`shin${side}`, legs[i][1], 0, 0, soft);
         rig.turn(`foot${side}`, s === "swim" || s === "glide" ? 0.8 : 0.25, 0, 0, soft);
       }
@@ -448,9 +484,9 @@ export class Folk {
       rig.turn(`tip${side}`, f * 0.6, 0, -sgn * f * 0.65, ease(14));
       rig.turn(`thumb${side}`, on ? 0.5 : 0.1, on ? -sgn * 0.6 : 0, 0, ease(14));
     };
-    fist("R", (!!id && !d?.bow) || s === "glide" || s === "zip" || drawing);
-    fist("L", both || !!d?.bow || !!this.guarding || s === "glide" || s === "zip");
-    const armed = up || s === "sit";
+    fist("R", (!!id && !d?.bow) || mount?.seat === 0 || s === "glide" || s === "zip" || drawing);
+    fist("L", both || !!d?.bow || !!this.guarding || mount?.seat === 0 || s === "glide" || s === "zip");
+    const armed = up || s === "sit" || (!!mount && (mount.seat === 1 || (h.aiming && !!d?.bow)));
     this.grip.visible = this.off.visible = armed && this.root.visible;
     this.grip.position.copy(right);
     this.grip.quaternion.copy(hold);
@@ -475,6 +511,13 @@ export class Folk {
     this.grip.getWorldPosition(this.hand);
     Object.assign(this.torch, { x: this.tip.x, y: this.tip.y + 0.12, z: this.tip.z });
     Object.assign(this.lantern, { x: p.x + n * 0.5 - c * 0.2, y: p.y + (h.crouch ? 1 : 1.45), z: p.z + c * 0.5 + n * 0.2 });
+    if (lampOn(h)) {
+      const e = p.eye, cp = cos(h.eyePitch), sp = sin(h.eyePitch), base = p.y + (h.crouch ? 1.2 : 1.65);
+      this.beam.forEach((l, i) => {
+        const hit = w.space?.ray(p.x, base, p.z, sin(e) * cp, sp, cos(e) * cp, i ? 13 : 4.5, { skip: (o) => o.tag < 0 && o.hw < 0.9 }), d = max(0.8, (hit ? hit.t : i ? 13 : 4.5) - 1);
+        Object.assign(l, { x: p.x + sin(e) * cp * d, y: max(base + sp * d, p.y + 0.6), z: p.z + cos(e) * cp * d });
+      });
+    }
     this.look.sore.value = max(0, this.look.sore.value - dt * 3.4);
     this.look.spark.value = 0.12 + this.night * 0.9;
   }

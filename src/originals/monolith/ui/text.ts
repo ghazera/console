@@ -9,11 +9,19 @@ import type { Unlock } from "../data/recipes";
 import { regionAt } from "../world/land";
 import { hypot } from "../world/noise";
 import { feedable } from "../sim/craft";
+import { gauge, wired } from "../sim/power";
+import { deedOf, RIGS, type RigDeed } from "../sim/rigs";
+import { deedFor, tameOf, type Deed } from "../sim/tame";
+import { BOWLS, WARDENS, type WardenKind } from "../sim/wardens";
 import { seasonOf } from "../sim/nature";
-import { airAt, clock, held, type EventKind, type Happening, type Hero, type World } from "../sim/state";
+import { airAt, clock, gateAt, held, type EventKind, type Happening, type Hero, type World } from "../sim/state";
 import { weatherFelt } from "../sim/survival";
 
-export const UNLOCKS: Record<Unlock, string> = { glider: "Planeur", stag: "Le savoir du Cerf", filter: "Tenue étanche" };
+export const UNLOCKS: Record<Unlock, string> = { glider: "Planeur", stag: "Le savoir du Cerf", filter: "Tenue étanche", mother: "Le Dard", titan: "Le Fendoir", king: "Ce qui pousse en bas" };
+const DEEDS: Record<Deed, string> = { feed: "Nourrir", ride: "Monter", load: "Ouvrir les sacoches", collect: "Récolter", stay: "Faire attendre", follow: "Appeler" };
+const RIG_DEEDS: Record<RigDeed, string> = { drive: "Conduire", sit: "S’asseoir à côté", load: "Ouvrir", pull: "Tirer", drop: "Lâcher", fold: "Replier", charge: "Donner une braise" };
+/** Heart, throat, beat: what each gate of the halls takes. */
+const GIVEN = ["Donner le Cœur", "Donner la Gorge", "Donner le Battement"], OFFERS: Record<WardenKind, string> = { mother: "6 poches de bile", titan: "6 braises", king: "4 lueurs" };
 /** What the button would do right now: words, and seconds to hold. */
 export function promptOf(w: World, h: Hero): { text: string; note?: string } | null {
   const t = h.target;
@@ -31,8 +39,11 @@ export function promptOf(w: World, h: Hero): { text: string; note?: string } | n
         case "crate": return { text: "Ouvrir" };
         case "cell": return { text: "Prendre la cellule" };
         case "lever": return f.rank === 9 ? { text: "Réparer la turbine", note: "6 lingots, 6 câbles" } : { text: "Tirer le levier", note: "Il y en a deux" };
-        case "altar": return w.flags.altar < 3 ? { text: "Poser une cellule", note: `${w.flags.altar} sur 3` } : { text: "Réveiller le Cerf" };
-        case "heartlock": return { text: "Donner le Cœur" };
+        case "altar": if (BOWLS[f.rank]) return { text: WARDENS[BOWLS[f.rank]!].verb, note: w.flags.fed[BOWLS[f.rank]!] ? undefined : OFFERS[BOWLS[f.rank]!] };
+          return w.flags.altar < 3 ? { text: "Poser une cellule", note: `${w.flags.altar} sur 3` } : { text: "Réveiller le Cerf" };
+        case "heartlock": return { text: GIVEN[f.rank] };
+        case "pour": return { text: "Verser" };
+        case "flood": return { text: "Ouvrir l’eau" };
         case "lift": return { text: w.lift.y > (f.y + f.to!.y) / 2 ? "Descendre" : "Monter", note: w.flags.power ? undefined : "Pas de courant" };
         case "zip": return { text: "S’accrocher" };
         case "spring": return { text: "Boire" };
@@ -44,6 +55,14 @@ export function promptOf(w: World, h: Hero): { text: string; note?: string } | n
       }
     }
     case "gift": return { text: "Prendre" };
+    case "beast": {
+      const b = w.beasts.find((o) => o.id === t.id), deed = b && deedFor(w, h, b);
+      return b && deed ? { text: DEEDS[deed], note: b.pet ? b.pet.name : `${CREATURES[b.kind].name}, ${b.trust}/${tameOf(b)!.times}` } : null;
+    }
+    case "rig": {
+      const r = w.rigs.find((o) => o.id === t.id);
+      return r ? { text: RIG_DEEDS[deedOf(h, r)], note: r.kind === "buggy" ? `${Math.round(r.charge * 100)} %` : RIGS[r.kind].name } : null;
+    }
     case "piece": {
       const p = w.pieces.get(t.id);
       if (!p) return null;
@@ -52,17 +71,22 @@ export function promptOf(w: World, h: Hero): { text: string; note?: string } | n
         case "door": return { text: p.open ? "Fermer" : "Ouvrir" };
         case "light": return { text: p.open ? "Éteindre" : "Allumer" };
         case "chest": return { text: "Ouvrir" };
+        case "trough": case "turret": return { text: "Remplir", note: gauge(w, p) || d.name };
+        case "generator": {
+          const id = feedable(h, p);
+          return { text: id ? `Brûler : ${item(id).name}` : d.name, note: gauge(w, p) };
+        }
         case "bench": return { text: d.name, note: "Répare aussi vos outils" };
         case "bed": return { text: h.roof ? "Dormir" : "Dormir", note: h.roof ? undefined : "Il faut un toit" };
         case "seat": return { text: "S’asseoir" };
-        case "planter": return p.crop ? (p.level >= 1 ? { text: "Récolter" } : { text: item(p.crop).name, note: `${Math.floor(p.level * 100)} %` }) : { text: "Planter une rave-lune" };
+        case "planter": return p.crop ? (p.level >= 1 ? { text: "Récolter" } : { text: item(p.crop).name, note: `${Math.floor(p.level * 100)} %` }) : { text: "Planter", note: held(h) && item(held(h)!.id).seed ? item(held(h)!.id).name : undefined };
         case "collector": return { text: "Boire", note: `${Math.floor(p.level)} gorgées` };
         case "fire": case "furnace": case "forge": case "cauldron": {
           const id = feedable(h, p), note = p.work.length ? `${item(p.work[0].id).name}, ${p.work.length}` : p.fuel > 0 ? undefined : "Éteint";
           if (id) return { text: `${item(id).cooks && d.role === "fire" ? "Cuire" : item(id).smelts && d.role === "furnace" ? "Fondre" : "Brûler"} : ${item(id).name}`, note };
           return { text: d.name, note };
         }
-        default: return { text: d.name };
+        default: return { text: d.name, note: wired(p) ? gauge(w, p) || undefined : undefined };
       }
     }
   }
@@ -74,6 +98,7 @@ export function verbsOf(h: Hero): { light?: string; heavy?: string; aim?: string
   if (d.build) return { light: "Poser", heavy: "Démonter", guard: "Tourner", aim: "Libre" };
   if (d.bow) return { aim: "Viser", heavy: "Tendre" };
   if (d.gear) return { light: "Enfiler" };
+  if (d.rig) return { light: "Poser" };
   if (d.meal) return { light: "Manger" };
   if (d.cure) return { light: "Soigner" };
   if (d.drink) return { light: "Boire" };
@@ -82,6 +107,7 @@ export function verbsOf(h: Hero): { light?: string; heavy?: string; aim?: string
 export const EVENTS: Partial<Record<EventKind, [string, string]>> = {
   migration: ["Migration", "Les ramelins changent de vallée"], raid: ["Ils arrivent", "Vers votre camp"], titan: ["Le Géomètre", "Il traverse. Ne restez pas dessous."], outage: ["Le soleil s’éteint", "Panne. Combien de temps ?"],
   debris: ["Le plafond lâche", "Regardez en l’air"], tremor: ["Secousse", "Le Monolithe descend"], signal: ["Capsule", "Une lumière est tombée au loin"],
+  casting: ["Une coulée", "La ligne tourne encore. Une minute."], bloom: ["Floraison", "Tout s’ouvre en même temps"], hush: ["Plus un bruit", "On écoute"],
 };
 export function toast(w: World, e: Happening): { title: string; note?: string; big?: boolean; icon?: string } | null {
   switch (e.cue) {
@@ -89,10 +115,13 @@ export function toast(w: World, e: Happening): { title: string; note?: string; b
     case "event": return e.note && EVENTS[e.note as EventKind] ? { title: EVENTS[e.note as EventKind]![0], note: EVENTS[e.note as EventKind]![1] } : null;
     case "sunback": return { title: "La lumière revient" };
     case "tornado": return { title: "Tornade", note: "Mettez-vous à l’abri" };
-    case "siren": return { title: "Alerte", note: `${SKIES[w.air[0].next].name} dans peu de temps` };
-    case "gate": return { title: "La Porte Nord s’ouvre", note: "Le Cœur bat encore", big: true };
+    case "siren": return { title: "Alerte", note: `${SKIES[(e.note as keyof typeof SKIES) ?? w.air[0].next].name} dans peu de temps` };
+    case "gate": return { ...[{ title: "La Porte Nord s’ouvre", note: "Le Cœur bat encore" }, { title: "La Porte Rouge s’ouvre", note: "L’air qui en sort est chaud" }, { title: "La Porte Creuse s’ouvre", note: "Il n’y a plus de lumière après" }][regionAt(e.z)], big: true };
+    case "wdead": return { title: `${WARDENS[e.note as WardenKind].name} se tait`, note: { mother: "Sa gorge respire encore un peu", titan: "Quelque chose s’est arrêté. Écoutez.", king: "Il n’y en avait qu’un" }[e.note as WardenKind], big: true };
+    case "tame": return { title: e.note ?? "", note: `${CREATURES[w.beasts.find((b) => b.pet?.name === e.note)?.kind ?? "ramelin"].name}. Vous suit.` };
+    case "alarm": return e.note === "sensor" ? { title: "Quelque chose approche", note: "La Veilleuse s’est allumée" } : null;
     case "vault": return { title: "La chambre forte est ouverte" };
-    case "power": return { title: "Le courant revient", note: "Les ascenseurs aussi" };
+    case "power": return e.amount < 1 ? null : { title: "Le courant revient", note: "Les ascenseurs aussi" };
     case "unlock": return { title: "Nouvelles recettes", note: UNLOCKS[e.note as Unlock] };
     case "stagdead": return { title: "Le Cerf de Fer se tait", note: "Quelque chose bat encore dans sa poitrine", big: true };
     case "level": return { title: `${SKILLS[e.note as Skill]} ${e.amount}` };
@@ -109,7 +138,13 @@ export function toast(w: World, e: Happening): { title: string; note?: string; b
 /** The next thing worth doing. The world never says it: the journal suggests. */
 export function goal(w: World): { title: string; note: string } {
   const has = (id: ItemId) => w.known.has(id), built = (id: string) => [...w.pieces.values()].some((p) => p.piece === id);
-  if (w.flags.gate) return w.unlocks.has("filter") ? { title: "Écouter la Bouche", note: "Le Monolithe continue plus bas. La suite n’est pas encore ouverte." } : { title: "Descendre au Marais", note: "Fabriquer un masque à la forge, puis trouver la raffinerie." };
+  const { fallen } = w.flags;
+  if (fallen.king) return { title: "Rester", note: "Le Monolithe continue plus bas. La suite n’est pas encore ouverte." };
+  if (gateAt(w, 2) >= 0) return { title: "Trouver le Trône", note: "Quatre lueurs dans la coupe. Puis regardez, tous les deux." };
+  if (fallen.titan) return { title: "Ouvrir la Porte Creuse", note: "Elle attend un battement." };
+  if (gateAt(w, 1) >= 0) return has("ashsuit") ? { title: "Rallumer le Creuset", note: "Six braises. Ensuite le métal, ensuite l’eau." } : { title: "Tenir à la Fonderie", note: "Des écailles de braisier, cousues à la forge, gardent au frais." };
+  if (fallen.mother) return { title: "Ouvrir la Porte Rouge", note: "Elle attend une gorge." };
+  if (w.flags.gate) return w.unlocks.has("filter") ? { title: "Nourrir la Bouche", note: "Au milieu du Marais, une grille respire. Six poches de bile." } : { title: "Descendre au Marais", note: "Fabriquer un masque à la forge, puis trouver la raffinerie." };
   if (w.flags.slain) return { title: "Ouvrir la Porte Nord", note: "Elle attend un cœur." };
   if (!has("axe") || !has("pick")) return { title: "Se faire des outils", note: "Branches et cailloux au sol, puis une hache et un pic." };
   if (!built("bed")) return { title: "S’abriter", note: "Quatre murs, un toit, un feu, un lit. La nuit est froide." };

@@ -4,12 +4,14 @@
 import { CREATURES, SPECIES, type Creature, type Species } from "../data/creatures";
 import { piece } from "../data/pieces";
 import type { Region } from "../world/land";
-import { HALLS, SAS } from "../world/land";
+import { HALLS, regionAt } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
 import { batter } from "./build";
 import { hurtBeast, hurtHero, meet, stagger } from "./harm";
+import { befriended, lured } from "./tame";
+import { burning } from "./power";
 import { vowed } from "./story";
-import { airAt, defOf, emit, held, lightOf, newBody, type Beast, type Herd, type Hero, type Mood, type World } from "./state";
+import { airAt, defOf, emit, held, lightOf, newBody, passable, type Beast, type Herd, type Hero, type Mood, type World } from "./state";
 
 const mood = (b: Beast, m: Mood) => {
   if (b.mood === m) return;
@@ -22,35 +24,37 @@ export function homeFor(w: World, kind: Species, region: Region): { x: number; z
   for (let i = 0; i < 60; i++) {
     const a = dice.between(0, PI * 2), d = dice.between(40, hall.r - 45), x = hall.x + sin(a) * d, z = hall.z + cos(a) * d, y = land.height(x, z) - hall.water;
     if (region === 0 && hypot(x - land.site("cradle").x, z - land.site("cradle").z) < (c.temper === "hunter" || c.temper === "territorial" ? 95 : 45)) continue;
-    if (land.sites.some((s) => s.id === "nave" && hypot(s.x - x, s.z - z) < 62)) continue;
+    if (land.sites.some((s) => ["nave", "maw", "crucible", "throne"].includes(s.id) && hypot(s.x - x, s.z - z) < (s.id === "nave" || region > 1 ? 62 : 0))) continue;
     if (c.home === "water") {
+      if (region) return { x: hall.x + sin(a) * 22, z: hall.z + cos(a) * 22 };
       const p = land.river[dice.int(4, land.river.length - 1)];
       return { x: p.x, z: p.z };
     }
     if (c.home === "ruin") {
-      const list = land.sites.filter((s) => s.region === region && !["cradle", "nave", "gate", "sluice", "spire"].includes(s.id) && (kind !== "semeur" || s.id === "glass" || s.id === "hamlet")), s = dice.pick(list), t = dice.between(0, PI * 2);
+      const list = land.sites.filter((s) => s.region === region && !["cradle", "nave", "gate", "sluice", "spire", "quay", "crucible", "hollowgate", "redgate", "well", "throne", "mirror"].includes(s.id) && (kind !== "semeur" || s.id === "glass" || s.id === "hamlet")), s = dice.pick(list), t = dice.between(0, PI * 2);
       return { x: s.x + sin(t) * s.r * 0.8, z: s.z + cos(t) * s.r * 0.8 };
     }
-    if (c.home === "meadow" ? y > 1.5 && y < 16 : c.home === "bog" ? y > -0.3 && y < 1.6 : y > 1.5) return { x, z };
+    if (c.home === "meadow" ? y > 1.5 && y < (region > 1 ? 24 : 16) : c.home === "bog" ? y > -0.3 && y < 1.6 : y > 1.5) return { x, z };
   }
   return { x: hall.x, z: hall.z + 60 };
 }
 export function spawn(w: World, kind: Species, x: number, z: number, herd = -1, age = 1): Beast {
   const c = CREATURES[kind], k = 0.55 + 0.45 * age, b: Beast = {
     ...newBody(x, w.land.soil(x, z), z, c.radius * k, c.height * k), id: ++w.serial, kind, herd, yaw: w.dice.between(-PI, PI), health: c.health * k, mood: "calm", since: w.dice.between(0, 5), goal: { x, z }, foe: -1, prey: -1, act: null, rest: 0, aware: 0, hunger: w.dice.between(0, 200), age,
-    dodge: 0, side: w.dice.roll() < 0.5 ? -1 : 1, stride: 0, sore: 0, burn: 0, lift: c.flies ? 0.5 : 0, owed: 0, mark: 0,
+    dodge: 0, side: w.dice.roll() < 0.5 ? -1 : 1, stride: 0, sore: 0, burn: 0, lift: c.flies ? 0.5 : 0, owed: 0, mark: 0, trust: 0, calm: 0, pet: null,
   };
   if (c.swims) b.y = w.land.waterAt(z) - 0.9;
   w.beasts.push(b);
   return b;
 }
-export function populate(w: World) {
+/** `from`: how many herds an older world already had; only the ones after it get their members here. */
+export function populate(w: World, from = 0) {
   for (const kind of SPECIES) {
     const c = CREATURES[kind];
     for (let i = 0; i < c.groups; i++) {
       const at = homeFor(w, kind, c.region), size = w.dice.int(...c.group), herd: Herd = { id: w.herds.length, kind, region: c.region, ...at, size, next: 0, moving: null };
       w.herds.push(herd);
-      for (let k = 0; k < size; k++) spawn(w, kind, at.x + w.dice.between(-5, 5), at.z + w.dice.between(-5, 5), herd.id);
+      if (herd.id >= from) for (let k = 0; k < size; k++) spawn(w, kind, at.x + w.dice.between(-5, 5), at.z + w.dice.between(-5, 5), herd.id);
     }
   }
 }
@@ -76,7 +80,7 @@ const holdsFire = (h: Hero) => held(h)?.id === "torch";
 function firesNear(w: World, x: number, z: number, r: number) {
   for (const p of w.pieces.values()) {
     const d = piece(p.piece);
-    if (d.glow && (p.fuel > 0 || (d.role === "light" && p.open) || d.role === "beacon") && hypot(p.x - x, p.z - z) < r) return p;
+    if (d.glow && burning(w, p) && hypot(p.x - x, p.z - z) < r) return p;
   }
   return null;
 }
@@ -109,21 +113,22 @@ export function tickBeasts(w: World, dt: number) {
 function sense(w: World, b: Beast, c: Creature, dt: number, day: number): Hero | null {
   const air = airAt(w, b.z), dim = 0.45 + 0.55 * max(day, c.awake === "night" || c.machine ? 1 : 0), clear = 1 - air.fog * seesThrough(c);
   let found: Hero | null = null, most = 0;
+  const hush = w.trouble?.kind === "hush" && regionAt(b.z) === 3 ? 1.7 : 1, idle = c.machine && regionAt(b.z) === 2 && vowed(w, "forge", "hand") ? 0.6 : 1;
   for (const h of w.heroes) {
     if (!h.here || h.state === "dead" || h.state === "down" || h.state === "sleep") continue;
     const dx = h.x - b.x, dz = h.z - b.z, d = hypot(dx, dz);
     if (d > 60 || abs(h.y - b.y) > 14) continue;
     let k = 0;
-    const reach = c.sight * dim * clear * (h.z > -522 && vowed(w, "garden", "beast") ? 0.55 : 1) * (h.crouch ? 0.5 : 1) * (holdsFire(h) && day < 0.4 ? 1.4 : 1), front = abs(wrap(atan2(dx, dz) - b.yaw)) < (b.aware > 0.5 ? 2.6 : 1.15);
+    const reach = c.sight * dim * clear * idle * (h.z > -522 && vowed(w, "garden", "beast") ? 0.55 : 1) * (h.crouch ? 0.5 : 1) * (holdsFire(h) && day < 0.4 ? 1.4 : 1), front = abs(wrap(atan2(dx, dz) - b.yaw)) < (b.aware > 0.5 ? 2.6 : 1.15);
     if (front && d < reach && (d < 4 || w.space.clear(b.x, b.y + b.height * 0.85, b.z, h.x, h.y + (h.crouch ? 0.8 : 1.5), h.z))) k = 1.2 + 1.4 * (1 - d / reach);
-    if (d < c.hearing * h.noise * (1 - air.rain * 0.4)) k = max(k, 1.3);
+    if (d < c.hearing * h.noise * hush * (1 - air.rain * 0.4)) k = max(k, 1.3);
     // The wind carries a scent.
     if (c.smell && d < c.smell && cos(wrap(atan2(-dx, -dz) - air.dir)) * air.wind > 0.12) k = max(k, 0.55);
     if (d < b.radius + 1.3) k = max(k, 2.5);
     if (k > most) [found, most] = [h, k];
   }
   b.aware = clamp(b.aware + (most > 0 ? most * (w.rules.mode === "calm" && c.temper !== "shy" ? 0.5 : 1) : -0.22) * dt, 0, 2);
-  return b.aware > 0.95 ? (found ?? (b.foe >= 0 && w.heroes[b.foe]?.here && w.heroes[b.foe].state === "up" ? w.heroes[b.foe] : null)) : null;
+  return b.aware > 0.95 ? (found ?? (b.foe >= 0 && w.heroes[b.foe]?.here && ["up", "ride"].includes(w.heroes[b.foe].state) ? w.heroes[b.foe] : null)) : null;
 }
 function think(w: World, b: Beast, dt: number, day: number, far: number) {
   const c = defOf(b), herd = w.herds[b.herd], air = airAt(w, b.z), k = 0.55 + 0.45 * b.age;
@@ -146,6 +151,32 @@ function think(w: World, b: Beast, dt: number, day: number, far: number) {
     return;
   }
   if (b.act) return strikeOn(w, b, c, dt);
+  if (b.pet) return befriended(w, b, c, dt, {
+    steer: (x, z, speed) => (mood(b, "calm"), steer(w, b, x, z, speed, dt)),
+    rest: () => {
+      if (b.mood !== "eat" || b.since > 5) mood(b, b.pet!.mode === "stay" && !awakeNow(c, day) ? "sleep" : b.since > 4 + (b.id % 4) && b.mood === "calm" ? "graze" : b.mood === "graze" && b.since < 4 ? "graze" : "calm");
+      slide(w, b, 0, 0, dt);
+    },
+    strike: (o) => {
+      turnTo(b, atan2(o.x - b.x, o.z - b.z), c.turn * dt);
+      return b.rest <= 0 && !!c.moves.length && begin(w, b, c, o, hypot(o.x - b.x, o.z - b.z));
+    },
+  });
+  if (b.trust && w.time > b.calm + 120) {
+    b.trust--;
+    b.calm = w.time;
+  }
+  // Something good, held low, by somebody who does not move much.
+  const friend = far < 16 && c.tame ? lured(w, b) : null;
+  if (friend) {
+    const x = friend.x - b.x, z = friend.z - b.z, l = hypot(x, z);
+    b.aware = min(b.aware, 0.6);
+    b.foe = -1;
+    if (b.mood !== "eat" || b.since > 5) mood(b, "wary");
+    if (l > 1.7 + b.radius && hypot(friend.vx, friend.vz) < 1.4 && b.mood !== "eat" && b.since > 1) return steer(w, b, x / l, z / l, c.walk * 1.1, dt);
+    turnTo(b, atan2(x, z), c.turn * 0.6 * dt);
+    return slide(w, b, 0, 0, dt);
+  }
   if (c.swims) return swim(w, b, c, dt, herd);
   if (c.flies && c.temper === "shy") return flock(w, b, c, dt, day, herd, air.wind + air.rain);
   const foe = far < 62 ? sense(w, b, c, dt, day) : null;
@@ -346,7 +377,7 @@ function prowl(w: World, b: Beast, c: Creature, dt: number): boolean {
 }
 function hunt(w: World, b: Beast, c: Creature, dt: number, leash: number) {
   const h = w.heroes[b.foe], herd = w.herds[b.herd];
-  const lost = !h || !h.here || h.state === "dead" || h.state === "down" || (b.aware < 0.2 && b.since > 6) || (h.z < SAS.to) !== (b.z < SAS.to);
+  const lost = !h || !h.here || h.state === "dead" || h.state === "down" || (b.aware < 0.2 && b.since > 6) || regionAt(h.z) !== regionAt(b.z);
   if (lost || (herd && !w.trouble?.data && hypot(b.x - herd.x, b.z - herd.z) > leash * 2.2)) {
     b.foe = -1;
     b.aware = 0;
@@ -354,6 +385,8 @@ function hunt(w: World, b: Beast, c: Creature, dt: number, leash: number) {
     return mood(b, "wary");
   }
   const dx = h.x - b.x, dz = h.z - b.z, d = hypot(dx, dz), pack = w.beasts.filter((o) => o.herd === b.herd && o.mood !== "dead" && o.foe === b.foe);
+  // It says something again, in a voice one knows.
+  if (b.kind === "chuchoteur" && d > 7 && (w.tick + b.id * 37) % 380 === 0) emit(w, "whisper", b, h.id, 1);
   // Hurt and alone, it thinks better of it.
   if (c.temper === "hunter" && !c.machine && b.health < c.health * 0.22 && pack.length < 2 && b.since > 2) {
     b.aware = 0;
@@ -426,8 +459,15 @@ function strikeOn(w: World, b: Beast, c: Creature, dt: number) {
         a.done = true;
         if (hero) {
           const dx = hero.x - b.x, dy = hero.y + 1 - b.y - 0.35, dz = hero.z - b.z, l = hypot(dx, dy, dz) || 1;
-          w.shots.push({ id: ++w.serial, x: b.x + dx / l * 0.6, y: b.y + 0.35, z: b.z + dz / l * 0.6, vx: (dx / l) * m.shot, vy: (dy / l) * m.shot, vz: (dz / l) * m.shot, t: 0, damage: m.damage, fire: false, by: -1, spark: true, still: false, id_: null });
-          emit(w, "zap", b, -1, 0.5);
+          w.shots.push({ id: ++w.serial, x: b.x + dx / l * 0.6, y: b.y + 0.35, z: b.z + dz / l * 0.6, vx: (dx / l) * m.shot, vy: (dy / l) * m.shot, vz: (dz / l) * m.shot, t: 0, damage: m.damage, fire: false, by: -1, spark: true, still: false, id_: null, harm: m.harm, gives: m.gives });
+          emit(w, m.harm === "shock" ? "zap" : m.harm === "blunt" ? "slag" : "arrow", b, -1, 0.5);
+        }
+      } else if (b.pet) {
+        for (const o of w.beasts) {
+          const dx = o.x - b.x, dz = o.z - b.z;
+          if (a.done || o.pet || o.mood === "dead" || hypot(dx, dz) > m.reach + b.radius * 0.6 + o.radius || abs(wrap(atan2(dx, dz) - b.yaw)) > m.arc + 0.4) continue;
+          a.done = true;
+          hurtBeast(w, o, m.damage * 1.2, m.harm, -1, b, m.push ?? 2);
         }
       } else for (const o of w.heroes) {
         if (!o.here) continue;
@@ -453,7 +493,7 @@ function strikeOn(w: World, b: Beast, c: Creature, dt: number) {
   if (a.t > m.windup + m.active + m.recover) {
     b.act = null;
     b.rest = m.pause * (0.7 + 0.6 * w.dice.roll()) * (w.rules.mode === "calm" ? 1.6 : 1);
-    mood(b, c.temper === "rooted" ? "fight" : c.temper === "calm" ? "flee" : c.temper === "guard" ? "alarm" : "chase");
+    mood(b, b.pet ? "calm" : c.temper === "rooted" ? "fight" : c.temper === "calm" ? "flee" : c.temper === "guard" ? "alarm" : "chase");
   }
 }
 /** A drone's round. When it sees somebody it calls, then shoots. */
@@ -524,6 +564,7 @@ function slide(w: World, b: Beast, vx: number, vz: number, dt: number) {
   b.vz += (vz - b.vz) * k;
   drift(w, b, dt);
 }
+const shut = () => false;
 function drift(w: World, b: Beast, dt: number) {
   if (dt < 0.05) {
     // Bodies make room for each other.
@@ -541,7 +582,7 @@ function drift(w: World, b: Beast, dt: number) {
     b.z += b.vz * dt;
     b.y = w.land.soil(b.x, b.z);
   }
-  w.land.confine(b, false, 9);
+  w.land.confine(b, b.pet ? passable(w) : shut, 9);
   b.stride += hypot(b.vx, b.vz) * dt;
 }
 /** Small metal birds: on the ground they peck, in the air they are one thing. */
@@ -550,7 +591,7 @@ function flock(w: World, b: Beast, c: Creature, dt: number, day: number, herd: H
   for (const h of w.heroes) if (h.here && hypot(h.x - b.x, h.z - b.z) < (h.crouch ? 6 : 13) && h.state !== "dead" && b.lift < 3) scare = true;
   if ((scare || weather > 1.1) && b.mood !== "flee" && herd) {
     emit(w, "wing", b);
-    const a = w.dice.between(0, PI * 2), x = clamp(herd.x + sin(a) * 60, -330, 330), z = clamp(herd.z + cos(a) * 60, -330, 330);
+    const a = w.dice.between(0, PI * 2), hall = HALLS[regionAt(b.z)], out = hall.r - 90, x = clamp(herd.x + sin(a) * 60, hall.x - out, hall.x + out), z = clamp(herd.z + cos(a) * 60, hall.z - out, hall.z + out);
     herd.x = x;
     herd.z = z;
     for (const o of w.beasts) if (o.herd === b.herd && o.mood !== "dead") mood(o, "flee");
@@ -561,7 +602,7 @@ function flock(w: World, b: Beast, c: Creature, dt: number, day: number, herd: H
     const t = w.time * 0.9 + b.id * 0.7, r = 9 + sin(b.id * 3 + w.time) * 4, x = hx + sin(t) * r - b.x, z = hz + cos(t) * r - b.z, l = hypot(x, z) || 1, sinking = b.since > 13 + (b.id % 4);
     b.vx += ((x / l) * c.run - b.vx) * min(1, 1.6 * dt);
     b.vz += ((z / l) * c.run - b.vz) * min(1, 1.6 * dt);
-    b.lift += ((sinking ? 0 : c.flies! + sin(b.id) * 2) - b.lift) * min(1, 0.8 * dt);
+    b.lift += ((sinking && !(b.kind === "ombelle" && w.air[3].sky === "pulse") ? 0 : c.flies! + sin(b.id) * 2) - b.lift) * min(1, 0.8 * dt);
     turnTo(b, atan2(b.vx, b.vz), 6 * dt);
     b.x += b.vx * dt;
     b.z += b.vz * dt;
@@ -573,7 +614,7 @@ function flock(w: World, b: Beast, c: Creature, dt: number, day: number, herd: H
     return;
   }
   b.lift = 0;
-  if (day < 0.2) return mood(b, "sleep");
+  if (day < 0.2 && c.awake !== "both") return mood(b, "sleep");
   if (b.since > 1.5 + (b.id % 7) * 0.5) {
     b.since = 0;
     b.goal = { x: hx + w.dice.between(-6, 6), z: hz + w.dice.between(-6, 6) };
@@ -591,8 +632,14 @@ function swim(w: World, b: Beast, c: Creature, dt: number, herd?: Herd) {
   if (hypot(b.goal.x - b.x, b.goal.z - b.z) < 1.5 || b.since > 10) {
     b.since = 0;
     // Up and down the river, never on land.
-    const path = w.land.river, at = w.dice.pick(path);
-    if (herd && hypot(at.x - herd.x, at.z - herd.z) < 60) b.goal = { x: at.x + w.dice.between(-3, 3), z: at.z + w.dice.between(-3, 3) };
+    const region = regionAt(b.z);
+    if (region) {
+      const hall = HALLS[region], t = atan2(b.x - hall.x, b.z - hall.z) + w.dice.between(-0.9, 0.9), r = w.dice.between(16, 30);
+      b.goal = { x: hall.x + sin(t) * r, z: hall.z + cos(t) * r };
+    } else {
+      const at = w.dice.pick(w.land.river);
+      if (herd && hypot(at.x - herd.x, at.z - herd.z) < 60) b.goal = { x: at.x + w.dice.between(-3, 3), z: at.z + w.dice.between(-3, 3) };
+    }
   }
   const a = flee && b.mood === "flee" ? atan2(b.x - flee.x, b.z - flee.z) : atan2(b.goal.x - b.x, b.goal.z - b.z), speed = b.mood === "flee" ? c.run : c.walk, nx = b.x + sin(b.yaw) * speed * dt, nz = b.z + cos(b.yaw) * speed * dt;
   turnTo(b, a, c.turn * dt);
@@ -601,7 +648,11 @@ function swim(w: World, b: Beast, c: Creature, dt: number, herd?: Herd) {
     b.z = nz;
   } else {
     b.yaw = wrap(b.yaw + 2.4 * dt * b.side);
-    if (w.land.riverAt(b.x, b.z) > 4) {
+    if (regionAt(b.z)) {
+      const hall = HALLS[regionAt(b.z)], d = hypot(b.x - hall.x, b.z - hall.z) || 1, r = d < 20 ? 24 : 20;
+      b.x += (hall.x + ((b.x - hall.x) / d) * r - b.x) * min(1, dt);
+      b.z += (hall.z + ((b.z - hall.z) / d) * r - b.z) * min(1, dt);
+    } else if (w.land.riverAt(b.x, b.z) > 4) {
       const p = w.land.river.reduce((q, o) => (hypot(o.x - b.x, o.z - b.z) < hypot(q.x - b.x, q.z - b.z) ? o : q));
       b.x += (p.x - b.x) * min(1, dt);
       b.z += (p.z - b.z) * min(1, dt);

@@ -3,8 +3,8 @@
 import type { Cost } from "./recipes";
 
 export type Matter = "wood" | "stone" | "metal";
-export type Tab = "Structure" | "Pierre" | "Métal" | "Atelier" | "Maison" | "Dehors";
-export type Role = "door" | "fire" | "bench" | "furnace" | "forge" | "cauldron" | "chest" | "bed" | "seat" | "light" | "planter" | "collector" | "beacon" | "ladder";
+export type Tab = "Structure" | "Pierre" | "Métal" | "Atelier" | "Maison" | "Dehors" | "Courant";
+export type Role = "door" | "fire" | "bench" | "furnace" | "forge" | "cauldron" | "chest" | "bed" | "seat" | "light" | "planter" | "collector" | "beacon" | "ladder" | "trough" | "solar" | "windmill" | "wheel" | "generator" | "battery" | "pylon" | "heater" | "pump" | "turret" | "drill" | "belt" | "sensor" | "keeper";
 /** A solid part: centre of its foot, size, and how much it climbs along z. */
 export interface Part {
   x?: number;
@@ -31,6 +31,9 @@ export interface Piece {
   loose?: boolean;
   /** Metres of light. */
   glow?: number;
+  /** Current: what it makes at best (+) or needs (−), and what it can keep. */
+  watts?: number;
+  stores?: number;
 }
 const square = (y: number, h = 1): [number, number, number][] => [[-h, y, -h], [h, y, -h], [h, y, h], [-h, y, h]];
 const upright = (tall: number): [number, number, number][] => [[-1, 0, 0], [1, 0, 0], [-1, tall, 0], [1, tall, 0]];
@@ -81,11 +84,28 @@ export const PIECES = {
   planter: { name: "Bac de culture", tab: "Dehors", matter: "wood", cost: { wood: 6, stone: 2 }, parts: [{ w: 1.9, h: 0.45, d: 0.95 }], snaps: lone, health: 120, role: "planter", loose: true },
   collector: { name: "Récupérateur de pluie", tab: "Dehors", matter: "wood", cost: { wood: 6, hide: 2 }, parts: [{ w: 1.1, h: 1.1, d: 1.1 }], snaps: lone, health: 120, role: "collector", loose: true, bench: true },
   beacon: { name: "Fanal", tab: "Dehors", matter: "wood", cost: { wood: 4, glow: 1, resin: 2 }, parts: [{ w: 0.3, h: 4, d: 0.3 }], snaps: lone, health: 150, role: "beacon", loose: true, bench: true, glow: 18 },
+  trough: { name: "Mangeoire", tab: "Dehors", matter: "wood", cost: { wood: 6, stone: 2 }, parts: [{ w: 1.8, h: 0.6, d: 0.7 }], snaps: lone, health: 150, role: "trough", loose: true, bench: true },
+  fence: { name: "Clôture", tab: "Dehors", matter: "wood", cost: { wood: 2 }, parts: [{ w: 2, h: 1.3, d: 0.16 }], snaps: [[-1, 0, 0], [1, 0, 0]], health: 160 },
+
+  pylon: { name: "Relais", tab: "Courant", matter: "metal", cost: { ingot: 2, wire: 2 }, parts: [{ w: 0.3, h: 4.4, d: 0.3 }], snaps: lone, health: 300, role: "pylon", loose: true, bench: true },
+  solar: { name: "Panneau", tab: "Courant", matter: "metal", cost: { ingot: 3, wire: 3, crystal: 1 }, parts: [{ w: 1.9, h: 1.3, d: 1 }], snaps: lone, health: 200, role: "solar", loose: true, bench: true, watts: 4 },
+  windmill: { name: "Éolienne", tab: "Courant", matter: "metal", cost: { ingot: 4, wire: 3, wood: 8 }, parts: [{ w: 0.5, h: 6, d: 0.5 }], snaps: lone, health: 260, role: "windmill", loose: true, bench: true, watts: 7 },
+  wheel: { name: "Roue à eau", tab: "Courant", matter: "wood", cost: { wood: 14, ingot: 3, wire: 3 }, parts: [{ w: 1.4, h: 2.4, d: 2.4 }], snaps: lone, health: 260, role: "wheel", loose: true, bench: true, watts: 6 },
+  generator: { name: "Génératrice", tab: "Courant", matter: "metal", cost: { ingot: 6, wire: 5, stone: 4 }, parts: [{ w: 1.6, h: 1.2, d: 0.9 }], snaps: lone, health: 400, role: "generator", loose: true, bench: true, watts: 9 },
+  battery: { name: "Accumulateur", tab: "Courant", matter: "metal", cost: { ingot: 4, wire: 4, crystal: 1 }, parts: [{ w: 0.9, h: 1.2, d: 0.6 }], snaps: lone, health: 300, role: "battery", loose: true, bench: true, stores: 900 },
+  bulblamp: { name: "Ampoule", tab: "Courant", matter: "metal", cost: { ingot: 1, wire: 1 }, parts: [{ w: 0.24, h: 2.2, d: 0.24 }], snaps: lone, health: 80, role: "light", loose: true, bench: true, comfort: 1, glow: 14, watts: -0.5 },
+  heater: { name: "Radiateur", tab: "Courant", matter: "metal", cost: { ingot: 3, wire: 3 }, parts: [{ w: 1, h: 0.8, d: 0.35 }], snaps: lone, health: 200, role: "heater", loose: true, bench: true, comfort: 1, watts: -2 },
+  pump: { name: "Pompe", tab: "Courant", matter: "metal", cost: { ingot: 4, wire: 2, hide: 2 }, parts: [{ w: 0.9, h: 1.3, d: 0.9 }], snaps: lone, health: 250, role: "pump", loose: true, bench: true, watts: -1.5 },
+  belt: { name: "Tapis roulant", tab: "Courant", matter: "metal", cost: { ingot: 1, hide: 1 }, parts: [{ w: 0.9, h: 0.5, d: 2 }], snaps: [[0, 0, -1], [0, 0, 1]], health: 200, role: "belt", loose: true, bench: true, watts: -0.2 },
+  drill: { name: "Foreuse", tab: "Courant", matter: "metal", cost: { ingot: 10, wire: 6, crystal: 2 }, parts: [{ w: 1.7, h: 2.6, d: 1.7 }], snaps: lone, health: 600, role: "drill", loose: true, bench: true, watts: -4 },
+  sensor: { name: "Veilleuse", tab: "Courant", matter: "metal", cost: { ingot: 2, wire: 3, crystal: 1 }, parts: [{ w: 0.3, h: 2.6, d: 0.3 }], snaps: lone, health: 120, role: "sensor", loose: true, bench: true, watts: -0.5 },
+  turret: { name: "Tourelle", tab: "Courant", matter: "metal", cost: { ingot: 8, wire: 5, gear: 2 }, parts: [{ w: 0.9, h: 1.5, d: 0.9 }], snaps: lone, health: 500, role: "turret", loose: true, bench: true, watts: -1.5 },
+  keeper: { name: "Soigneur", tab: "Courant", matter: "metal", cost: { ingot: 6, wire: 6, gear: 3 }, parts: [{ w: 0.8, h: 0.9, d: 0.8 }], snaps: lone, health: 300, role: "keeper", loose: true, bench: true, watts: -2 },
 } satisfies Record<string, Piece>;
 export type PieceId = keyof typeof PIECES;
 export const piece = (id: PieceId): Piece => PIECES[id];
 export const PIECE_IDS = Object.keys(PIECES) as PieceId[];
-export const TABS: Tab[] = ["Structure", "Pierre", "Métal", "Atelier", "Maison", "Dehors"];
+export const TABS: Tab[] = ["Structure", "Pierre", "Métal", "Atelier", "Maison", "Dehors", "Courant"];
 /** How far each material carries: full support, least support, share lost per metre up and sideways. */
 export const STRENGTH: Record<Matter, { most: number; least: number; up: number; side: number }> = {
   wood: { most: 100, least: 10, up: 0.07, side: 0.17 },

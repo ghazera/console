@@ -56,6 +56,41 @@ export const TRACES = {
   e_feeding: { title: "La Bouche, la nuit", kind: "echo", text: "Six autour de la grille. Ils jettent, ils partent. Un septième s’allonge au bord et écoute." },
   e_ahead: { title: "Le sas", kind: "echo", text: "Deux silhouettes devant vous, au même pas. L’une s’arrête. L’autre ne se retourne pas." },
   twins: { title: "Étiquette, plus ancienne", kind: "relic", text: "« {b}. Reprise n° 3 116. » Au dos : « ne pas réveiller seul·e »." },
+  // --- The foundry --------------------------------------------------------------------------------
+  redgate: { title: "Porte Rouge", kind: "terminal", text: "CLÉ ATTENDUE : UNE GORGE. JE NE SAIS PLUS POURQUOI J’AI ÉCRIT CELA." },
+  quay: { title: "Quai de déchargement", kind: "terminal", text: "ARRIVAGES : PONTS, CLOCHES, RAMBARDES, PLAQUES DE RUES. PROVENANCE : VOIR REGISTRE. REGISTRE : FONDU." },
+  crucible: { title: "Le Creuset", kind: "terminal", text: "UN COUP TOUTES LES QUATRE SECONDES. DEPUIS QU’IL Y A DES SECONDES ICI." },
+  mill: { title: "Laminoir", kind: "terminal", text: "UN PANNEAU DE CIEL PAR JOUR. DERNIER PANNEAU POSÉ : HIER." },
+  stacks: { title: "Tableau de coulée", kind: "journal", text: "« J’ai demandé combien il restait de dehors. On m’a montré le tas. »" },
+  chain: { title: "Contrôle de la Chaîne", kind: "terminal", text: "MODÈLE 41 217 : REFUSÉ. MOTIF : A DEMANDÉ POURQUOI." },
+  moulds: { title: "Salle des Moules", kind: "terminal", text: "PIÈCES COULÉES : 1 PORTE, 1 CLOCHE, 1 CHAISE, 1 CLÉ. DEMANDÉES PAR : VOUS. DATE : DEMAIN." },
+  hollowgate: { title: "Gravé dans la rouille", kind: "journal", text: "Au-dessous, elle n’a plus d’yeux. Il y a autre chose qui a des oreilles." },
+  gloves: { title: "Gants d’ouvrier", kind: "relic", text: "Taille enfant. Taille adulte. Le même nom dans les deux." },
+  nameplates: { title: "Plaques de rues", kind: "relic", text: "Rue des Lilas. Quai du Matin. Rue des Lilas. Rue des Lilas." },
+  pane: { title: "Panneau de ciel", kind: "relic", text: "Au dos, à la craie : « un peu plus bleu, ils commencent à regarder »." },
+  early: { title: "Calendrier du haut-fourneau", kind: "relic", text: "JOUR 1 : FERMETURE. Première coulée : jour −40." },
+  late: { title: "Calendrier des Moules", kind: "relic", text: "JOUR 1 : FERMETURE. Première coulée : jour 9. Le papier est le même. L’encre aussi." },
+  refused: { title: "Pièce refusée", kind: "relic", text: "Il lui manque les mains. Il s’est quand même assis pour attendre." },
+  hands: { title: "Un moule vide", kind: "relic", text: "Deux mains qui se tiennent. Coulées d’une seule pièce." },
+  earplugs: { title: "Bouchons d’oreilles", kind: "relic", text: "Une boîte pleine. « Contre celui d’en bas. Pas contre le bruit : contre les réponses. »" },
+  // --- Where it has no eyes -------------------------------------------------------------------------
+  well: { title: "Au fond du puits", kind: "echo", text: "vous êtes descendus. elle vous a dit qu’il y avait un fond ?" },
+  choir: { title: "Entre les pierres", kind: "echo", text: "nous ne gardons rien. nous sommes ce qui arrive quand on garde trop longtemps." },
+  archive: { title: "Index noyé", kind: "terminal", text: "FONDS 0 : « AVANT ». COPIES : AUCUNE. C’EST LA SEULE FOIS OÙ JE N’EN AI PAS FAIT." },
+  nursery: { title: "Pépinière", kind: "terminal", text: "41 216 COUVEUSES OUVERTES DE L’INTÉRIEUR. 2 QUI NE LE SONT PAS." },
+  throne: { title: "Au pied du trône", kind: "echo", text: "il n’y a pas de roi. on met une couronne sur ce qu’on ne veut pas entendre." },
+  rope: { title: "Une corde", kind: "relic", text: "Quarante mètres, coupée net. Le nœud est de ce côté-ci." },
+  census: { title: "Recensement", kind: "relic", text: "« Habitants : 41 216. » Même chiffre à chaque page. Il y a 340 pages. Les noms changent." },
+  bootees: { title: "Bracelets", kind: "relic", text: "« {a} » et « {b} ». Au poignet de deux couveuses qui n’ont jamais été ouvertes." },
+  photo: { title: "Une photo", kind: "relic", text: "Vous deux, ici, sur cette pierre. Il y a quelqu’un derrière l’appareil." },
+  circlet: { title: "Une couronne", kind: "relic", text: "En papier. Les feutres ont bavé. « Pour jouer. »" },
+  e_unload: { title: "Le Quai", kind: "echo", text: "Cinq personnes portent une porte. La dernière frappe avant d’entrer." },
+  e_refused: { title: "La Chaîne", kind: "echo", text: "Il se lève. On lui montre où se rasseoir. Il choisit une autre place." },
+  e_strike: { title: "Le Creuset, le jour", kind: "echo", text: "Ils posent leurs outils. Ils s’assoient. Une voix leur parle longtemps. Ils ne se relèvent pas." },
+  e_strike2: { title: "Le Creuset, la nuit", kind: "echo", text: "Ils posent leurs outils. Ils s’assoient. Personne ne parle. Ils rient." },
+  e_cribs: { title: "La Pépinière", kind: "echo", text: "Quelqu’un passe entre les rangs et borde chaque couveuse. À la vôtre, il s’arrête plus longtemps." },
+  e_mirror: { title: "Le Lac Miroir", kind: "echo", text: "Deux silhouettes regardent l’eau. Dans l’eau, elles sont trois." },
+  e_unplug: { title: "Les Archives, la nuit", kind: "echo", text: "Deux personnes devant un tableau. L’une pose la main sur le levier. L’autre pose la main sur la sienne." },
 } satisfies Record<string, Trace>;
 export type TraceId = keyof typeof TRACES;
 export const TRACE_IDS = Object.keys(TRACES) as TraceId[];
@@ -80,6 +115,14 @@ export interface Omen {
   felled: number;
   kills: number;
   power: boolean;
+  mother: boolean;
+  titan: boolean;
+  king: boolean;
+  foundry: boolean;
+  depths: boolean;
+  /** Animals that follow somebody, and machines that run by themselves. */
+  tame: number;
+  wired: number;
   slain: boolean;
   gate: boolean;
   marsh: boolean;
@@ -122,6 +165,14 @@ export const LINES: Line[] = [
   { id: "vow", when: (o) => !!o.vow, text: "VOTRE RÉPONSE A ÉTÉ ENREGISTRÉE. PERSONNE N’AVAIT ENCORE POSÉ CELLE-LÀ À DEUX." },
   { id: "days", when: (o) => o.day > 9, text: "J’AI 8 704 113 ESPÈCES. AUCUNE NE ME DEMANDE COMMENT S’EST PASSÉE MA JOURNÉE." },
   { id: "outside", when: (o) => o.day > 14, text: "SI JE DIS QUE DEHORS EXISTE, VOUS PARTEZ. SI JE DIS QUE NON, VOUS CHERCHEZ. J’AI ESSAYÉ LES DEUX." },
+  { id: "mother", at: ["maw", "refinery", "redgate"], when: (o) => o.mother, text: "ELLE MANGEAIT CE QUE VOUS NE VOULIEZ PLUS SAVOIR. QUI VA LE FAIRE MAINTENANT ?" },
+  { id: "hot", at: ["quay", "stacks", "mill"], when: (o) => o.foundry, text: "NE CHERCHEZ PAS DE RESTES. J’AI TOUT RANGÉ." },
+  { id: "titan", at: ["crucible", "hollowgate", "relay", "cradle"], when: (o) => o.titan, text: "LE BRUIT S’EST ARRÊTÉ. VOUS NE L’AVIEZ JAMAIS REMARQUÉ. MOI, JE N’ENTENDS PLUS QUE ÇA." },
+  { id: "titan2", at: ["dam", "sun"], when: (o) => o.titan, text: "PLUS DE PANNEAUX. LE CIEL TIENDRA CE QU’IL TIENDRA." },
+  { id: "depths", at: ["hollowgate", "quay", "relay"], when: (o) => o.depths, text: "VOUS AVEZ PARLÉ AVEC QUELQU’UN, EN BAS. QU’EST-CE QU’IL DIT DE MOI ?" },
+  { id: "king", at: ["archive", "nursery", "relay", "cradle"], when: (o) => o.king, text: "JE N’AVAIS PLUS PERSONNE POUR ME CONTREDIRE. C’EST TRÈS CALME." },
+  { id: "tame", when: (o) => o.tame > 0, text: "IL VOUS SUIT. VOUS LUI AVEZ DONNÉ UN NOM, UN ENCLOS, DE QUOI MANGER. NOUS EN REPARLERONS." },
+  { id: "wired", when: (o) => o.wired > 5, text: "VOS MACHINES TRAVAILLENT PENDANT QUE VOUS DORMEZ. VOUS NE LEUR AVEZ RIEN EXPLIQUÉ NON PLUS." },
   { id: "right", when: (o) => o.day > 18 && o.settled >= 9, text: "ON M’A DEMANDÉ DE VOUS GARDER. ON NE M’A PAS LAISSÉ LE DICTIONNAIRE." },
 ];
 /** Set down near the house while everybody sleeps. */

@@ -15,6 +15,7 @@ import { armourOf, warmOf } from "../sim/bag";
 import { BENCH_NAME } from "../sim/craft";
 import { BELT, level, type Stack } from "../sim/state";
 import { most } from "../sim/survival";
+import { WARDENS, type WardenKind } from "../sim/wardens";
 import type { Chart } from "./chart";
 import { Desk, SECTIONS, TAB_NAMES, TILES, type Cell, type Group, type Where } from "./desk";
 import { cut, type Picture } from "./icons";
@@ -53,6 +54,8 @@ function Facts({ id, wear }: { id: ItemId; wear?: number }) {
   if (d.gear?.armour) rows.push(["Protection", d.gear.armour]);
   if (d.gear?.warm) rows.push(["Chaleur", `+${d.gear.warm} °`]);
   if (d.gear?.filter) rows.push(["Filtre", `${d.gear.filter * 100} %`]);
+  if (d.gear?.cool) rows.push(["Fraîcheur", `+${d.gear.cool} °C`]);
+  if (d.gear?.lamp) rows.push(["Lampe", "Oui"]);
   if (d.meal) rows.push(["Vie", `+${d.meal.health}`], ["Souffle", `+${d.meal.stamina}`], ["Dure", `${Math.round(d.meal.lasts / 60)} min`]);
   if (d.drink) rows.push(["Gorgées", `${Math.round(wear ?? 0)}/${d.drink}`]);
   else if (d.wear && wear !== undefined) rows.push(["État", `${Math.round((wear / d.wear) * 100)} %`]);
@@ -66,7 +69,7 @@ function Bag({ desk }: { desk: Desk }) {
   return (
     <div className="mono-bagpage">
       <div className="mono-grids">
-        {chest && <><h3>Coffre</h3><div className="mono-grid">{chest.store!.map((o, i) => cell("chest", i, o))}</div><h3>{h.look.name}</h3></>}
+        {chest && <><h3>{chest.title}</h3><div className="mono-grid">{chest.store!.map((o, i) => cell("chest", i, o))}</div><h3>{h.look.name}</h3></>}
         <div className="mono-grid belt">{h.bag.slice(0, BELT).map((o, i) => cell("bag", i, o))}</div>
         <div className="mono-grid">{h.bag.slice(BELT).map((o, i) => cell("bag", i + BELT, o))}</div>
       </div>
@@ -147,6 +150,7 @@ function MapPage({ desk, chart }: { desk: Desk; chart: Chart }) {
     </div>
   );
 }
+const KEEPERS: Record<WardenKind, string> = { mother: "Ce qu’elle lance ne lui revient pas toujours.", titan: "Il a refroidi trop vite. Une fois.", king: "On ne le voit jamais seul." };
 /** Where an ingredient comes from, once known. */
 const from = (id: ItemId) => {
   const nodes = Object.values(NODES).filter((n) => n.drops.some(([k]) => k === id)).map((n) => n.name), beasts = Object.values(CREATURES).filter((c) => c.drops.some(([k]) => k === id)).map((c) => c.name), made = Object.values(ITEMS as Record<string, { name: string; cooks?: { into: string }; smelts?: { into: string } }>).filter((o) => o.cooks?.into === id || o.smelts?.into === id).map((o) => o.name), r = RECIPES.find((o) => o.out === id);
@@ -155,13 +159,13 @@ const from = (id: ItemId) => {
 function Journal({ desk }: { desk: Desk }) {
   const { world: w, hero: h, section, page, inside } = desk, g = goal(w);
   const e = desk.deep ? desk.entry() : undefined, [key, cells] = desk.entries();
-  const beast = e?.known && page === "Bestiaire" && e.key !== "stag" ? CREATURES[e.key as Species] : null, trace = e && page === "Traces" ? passage(w, e.key) : null, thing = e?.known && page === "Ressources" ? item(e.key as ItemId) : null, word = e && page === "Signes" ? (e.key as SignId) : null;
+  const beast = e?.known && page === "Bestiaire" && e.key in CREATURES ? CREATURES[e.key as Species] : null, trace = e && page === "Traces" ? passage(w, e.key) : null, thing = e?.known && page === "Ressources" ? item(e.key as ItemId) : null, word = e && page === "Signes" ? (e.key as SignId) : null;
   return (
     <div className="mono-journal">
       <ul className="mono-rail">{SECTIONS.map((s, i) => <li key={s} className={i === section ? (inside ? "in" : "on") : ""} onClick={() => desk.turnTo(i)}>{s}</li>)}</ul>
       {page === "Objectif" && <div className="mono-goal"><h3>{g.title}</h3><p>{g.note}</p><dl className="mono-facts"><div><dt>Jour</dt><dd>{Math.floor(w.day) + 1}, {hourText(w)}</dd></div><div><dt>Saison</dt><dd>{seasonName(w)}</dd></div><div><dt>Lieux</dt><dd>{w.sites.size}/{w.land.sites.filter((s) => s.major).length}</dd></div><div><dt>Marché</dt><dd>{(h.stats.metres / 1000).toFixed(1).replace(".", ",")} km</dd></div><div><dt>Bêtes</dt><dd>{h.stats.kills}</dd></div><div><dt>Posé</dt><dd>{h.stats.built}</dd></div><div><dt>Relevés</dt><dd>{h.stats.saves}</dd></div><div><dt>Morts</dt><dd>{h.stats.deaths}</dd></div></dl></div>}
       {page === "Savoir" && <ul className="mono-skills">{SKILL_IDS.map((s) => <li key={s}><span>{SKILLS[s]}</span><b>{level(h, s)}</b><u style={{ "--k": progressOf(h.skills[s]) * 100 } as CSSProperties} /></li>)}</ul>}
-      {page === "Époques" && <div className="mono-eras">{([[1, "Bois et pierre"], [2, "Fer"], [3, "Alliage"]] as const).map(([era, name]) => <section key={era}><h3>{name}</h3><div>{RECIPES.filter((r) => r.era === era).map((r) => <div key={r.out} className={`mono-tile${w.known.has(r.out) ? "" : " blank"}`} title={w.known.has(r.out) ? item(r.out).name : ""}><Pic of={`i-${r.out}`} /></div>)}</div></section>)}</div>}
+      {page === "Époques" && <div className="mono-eras">{([[1, "Bois et pierre"], [2, "Fer"], [3, "Alliage"], [4, "Acier noir"], [5, "Fil et perle"]] as const).map(([era, name]) => <section key={era}><h3>{name}</h3><div>{RECIPES.filter((r) => r.era === era).map((r) => <div key={r.out} className={`mono-tile${w.known.has(r.out) ? "" : " blank"}`} title={w.known.has(r.out) ? item(r.out).name : ""}><Pic of={`i-${r.out}`} /></div>)}</div></section>)}</div>}
       {desk.deep && (
         <div className="mono-split">
           {page === "Traces"
@@ -173,6 +177,7 @@ function Journal({ desk }: { desk: Desk }) {
             {!e && <p>{page === "Signes" ? "Des murs portent des signes." : ""}</p>}
             {beast && <><Pic of={e!.picture} cls="big" /><strong>{beast.name}</strong><p>{beast.note}</p><dl className="mono-facts"><div><dt>Vie</dt><dd>{beast.health}</dd></div><div><dt>Éveil</dt><dd>{{ day: "Le jour", night: "La nuit", both: "Toujours" }[beast.awake]}</dd></div><div><dt>Craint</dt><dd>{(Object.entries(beast.weak) as [Harm, number][]).filter((o) => o[1] > 1).map((o) => HARMS[o[0]]).join(", ") || "Rien"}</dd></div></dl></>}
             {e?.known && e.key === "stag" && <><Pic of="c-stag" cls="big" /><strong>Le Cerf de Fer</strong><p>Ses plaques cèdent quand il heurte la pierre.</p></>}
+            {e?.known && page === "Bestiaire" && e.key in WARDENS && <><Pic of={e.picture} cls="big" /><strong>{e.name}</strong><p>{KEEPERS[e.key as WardenKind]}</p></>}
             {trace && <><strong>{trace.title || "Terminal"}</strong><blockquote data-kind={trace.kind}>{trace.text}</blockquote></>}
             {word && <><Glyph id={word} big /><Senses desk={desk} id={word} />{metOn(w, word).length > 0 && <p>{[...new Set(metOn(w, word).map((p) => PLACES_OF[p]))].join(", ")}</p>}</>}
             {thing && <><Pic of={e!.picture} cls="big" /><strong>{thing.name}</strong><p>{thing.note}</p><Facts id={e!.key as ItemId} />{from(e!.key as ItemId) && <p>{from(e!.key as ItemId)}</p>}</>}

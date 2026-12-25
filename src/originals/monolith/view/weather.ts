@@ -11,7 +11,7 @@ import { scape } from "./scape";
 const C = (s: string) => new THREE.Color(s);
 /** By time of day: dawn, noon, dusk, night, for each hall. */
 const SUNS: [THREE.Color[], THREE.Color[]] = [[C("#ff9d5c"), C("#fff0d6"), C("#ff7a3c"), C("#6f93d8")], [C("#e8a860"), C("#e6dcae"), C("#d97f3a"), C("#5f8a9a")]];
-const HAZES: [THREE.Color[], THREE.Color[]] = [[C("#c79a86"), C("#9fbccb"), C("#b98274"), C("#0c1626")], [C("#8f8464"), C("#8d9c84"), C("#8a6a4c"), C("#0c1614")]];
+const HAZES: [THREE.Color[], THREE.Color[]] = [[C("#c0a192"), C("#9fbccb"), C("#ad9080"), C("#0c1626")], [C("#8f8464"), C("#8d9c84"), C("#8a6a4c"), C("#0c1614")]];
 const ABOVE: [THREE.Color[], THREE.Color[]] = [[C("#a4b2c8"), C("#bcd3e6"), C("#a79ab8"), C("#25355a")], [C("#94977c"), C("#b4bfa4"), C("#8f8064"), C("#1f3234")]];
 const BELOW: [THREE.Color[], THREE.Color[]] = [[C("#6b5a44"), C("#7a7654"), C("#6b4c3c"), C("#0e141c")], [C("#4c4430"), C("#5c5c3c"), C("#4a3826"), C("#0c1412")]];
 const LEAVES = [C("#ffffff"), C("#ffffff"), C("#ff9a45"), C("#cfe0e8")];

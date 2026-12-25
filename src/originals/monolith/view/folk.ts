@@ -1,7 +1,7 @@
 // The explorers: feet that hold the ground, hands that hold things, and every gesture
 // drawn between two poses. Nothing is recorded: it all follows what the body does.
 import * as THREE from "three";
-import { clamp, Feet, mix, noise, pulse, ramp, reach, Rig, Spring, stand, type Gait } from "../../common/motion";
+import { clamp, Feet, mix, noise, pulse, ramp, Rig, Spring, stand, type Gait } from "../../common/motion";
 import { item, type ItemId, type Swing } from "../data/items";
 import { hairOf, SKINS, TINTS } from "../data/looks";
 import type { Hero, World } from "../sim/state";
@@ -460,8 +460,10 @@ export class Folk {
       this.arrow.visible = drawing && h.charge > 0.02 && armed;
       this.arrow.position.copy(right).lerp(left, 0.42);
       this.arrow.quaternion.setFromUnitVectors(V(0, 1, 0), left.clone().sub(right).normalize());
-    } else if (this.guarding) this.off.quaternion.copy(cq).multiply(q0.setFromEuler(e0.set(0, h.guarding ? 0.1 : 0.9, 0))), this.arrow.visible = false;
-    else this.arrow.visible = false;
+    } else {
+      this.arrow.visible = false;
+      if (this.guarding) this.off.quaternion.copy(cq).multiply(q0.setFromEuler(e0.set(0, h.guarding ? 0.1 : 0.9, 0)));
+    }
     this.wing.visible = s === "glide";
     this.pack.visible = true;
     // --- What others need to know ----------------------------------------------------------------------
@@ -479,4 +481,3 @@ export class Folk {
   }
 }
 const strokeOf = (s: Swing, step: number) => (s === "chop" ? (step === 1 ? "right" : "chop") : s === "slash" ? ["right", "left", "smash"][step % 3] : s === "smash" ? ["right", "left", "smash"][step % 3] : "thrust");
-export { reach };

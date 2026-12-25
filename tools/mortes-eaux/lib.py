@@ -352,6 +352,8 @@ def finish(model, samples=48):
                 w[:, bones.index(p["bone"])] = 1
             else:
                 w = p["weights"]
+            if w.shape[1] < 4:
+                w = np.pad(w, ((0, 0), (0, 4 - w.shape[1])))
             top = np.argsort(-w, 1)[:, :4]
             ws = np.take_along_axis(w, top, 1)
             ws = ws / np.maximum(ws.sum(1, keepdims=True), 1e-6)

@@ -124,7 +124,7 @@ export class Stage {
     this.waters = [new Water(this.ground.reliefs[0], 0), new Water(this.ground.reliefs[1], 1)];
     this.works = new Works(world, shelf, this.lamps);
     this.actors = new Actors(world, shelf, this.lamps, this.traces);
-    this.effects = new Effects(world, this.lamps);
+    this.effects = new Effects(world, this.lamps, { reliefs: this.ground.reliefs, works: this.works, actors: this.actors, falls: [...this.halls[0].falls, ...this.halls[1].falls] });
     scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.halls[0].group, this.halls[1].group, this.waters[0].mesh, this.waters[1].mesh, this.works.group, this.actors.group, this.effects.group);
     for (let i = 0; i < 2; i++) this.views.push({ hero: i, camera: new THREE.PerspectiveCamera(60, 1, 0.12, 1400), canvas: new Canvas(), suns: new Suns(scene, quality.shadows), mood: mood(), pivot: new THREE.Vector3(), back: 3.6, side: 0.5, lift: 0, shake: 0, fresh: true, under: false });
     this.adopt(quality);
@@ -303,8 +303,9 @@ export class Stage {
     this.grass.show(eye);
     this.sites.show(eye);
     this.works.show(eye);
+    this.works.ghost(h.id);
     this.actors.show(eye, h.id);
-    this.effects.show(eye, i, weather);
+    this.effects.show(eye, i, weather, v.suns.lights[2], v.under);
     this.lamps.light(eye, weather.night);
     const water = this.waters[region].uniforms;
     water.uAlive.value = region ? weather.night : 0;

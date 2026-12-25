@@ -11,7 +11,7 @@ export class Water {
   constructor(relief: Relief, region: Region) {
     const h = HALLS[region], g = new THREE.CircleGeometry(h.r + 6, 72).rotateX(-Math.PI / 2);
     this.uniforms = {
-      ...hazeUniforms(), uRipple: scape.uRipple, uLight: scape.uLight, uWet: scape.uWet, uClouds: scape.uClouds, uWind: scape.uWind,
+      ...hazeUniforms(), uRipple: scape.uRipple, uMist: scape.uMist, uLight: scape.uLight, uWet: scape.uWet, uClouds: scape.uClouds, uWind: scape.uWind,
       uRelief: { value: relief.texture }, uFrame: { value: relief.frame }, uMirror: { value: null as THREE.Texture | null }, uMirrored: { value: 0 }, uMirrorMatrix: { value: new THREE.Matrix4() },
       uShallow: { value: new THREE.Color(region ? "#5a5a24" : "#2f6a5c") }, uDeep: { value: new THREE.Color(region ? "#14160c" : "#0a2a33") }, uMurk: { value: region ? 1.5 : 0.55 }, uAlive: { value: 0 },
       /** Rings around whatever wades or lands: x, z, strength, age. */
@@ -22,7 +22,7 @@ export class Water {
       vertexShader: "uniform mat4 uMirrorMatrix; varying vec3 vWorld; varying vec4 vMirror; void main() { vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; vMirror = uMirrorMatrix * w; gl_Position = projectionMatrix * viewMatrix * w; }",
       fragmentShader: /* glsl */ `
         ${HAZE}
-        uniform sampler2D uRipple, uRelief, uMirror; uniform vec4 uFrame, uRings[8], uPoints[${POINTS}]; uniform vec3 uPointTint[${POINTS}], uLight, uShallow, uDeep, uWind; uniform float uMirrored, uWet, uClouds, uMurk, uAlive;
+        uniform sampler2D uRipple, uRelief, uMirror, uMist; uniform vec4 uFrame, uRings[8], uPoints[${POINTS}]; uniform vec3 uPointTint[${POINTS}], uLight, uShallow, uDeep, uWind; uniform float uMirrored, uWet, uClouds, uMurk, uAlive;
         varying vec3 vWorld; varying vec4 vMirror;
         vec2 slopes(vec2 p, vec2 run) {
           // Two copies of the same current, half a cycle apart: it flows without stretching.
@@ -63,7 +63,7 @@ export class Water {
           vec3 body = mix(uShallow, uDeep, through) * uLight * .62;
           // Foam: along the banks, over fast shallows.
           float lace = texture2D(uRipple, p * .21 - land.gb * uTime * .22).b * .6 + texture2D(uRipple, p * .53 + uTime * .01).b * .5;
-          foam += smoothstep(.34, .0, depth + (lace - .5) * .5) * .5 * smoothstep(.3, .6, lace) + smoothstep(.62, .9, lace + speed * .16) * smoothstep(.3, 1., speed) * .5;
+          foam += smoothstep(.34, .0, depth + (lace - .5) * .5) * .5 * smoothstep(.3, .6, lace) + smoothstep(.72, .98, lace + speed * .1) * smoothstep(.35, 1., speed) * smoothstep(.35, .7, texture2D(uMist, p * .045 - land.gb * uTime * .08).g) * .28;
           // Small lives in the swamp glow when it is dark.
           vec3 alive = vec3(.25, .95, .5) * uAlive * smoothstep(.6, .85, texture2D(uRipple, p * .05 + uTime * .003).b) * (.5 + .5 * sin(uTime + p.x * .3));
           vec3 c = mix(body, sky, below ? .25 : fresnel) + spec + uLight * vec3(.75, .82, .8) * foam + alive * .3;

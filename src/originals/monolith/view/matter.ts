@@ -331,12 +331,12 @@ const SURFACE: Record<Kind, string> = {
     vec2 seed = fract(half3.xy * 3.17 + half3.zx * 1.31);
     int shown = layer < 4 ? ${layerOf("concrete")} + layer : ${layerOf("slab")};
     vec2 at = metres / SPANS[shown] + seed;
-    vec4 tex = texture(uAlbedo, vec3(at, float(shown)));
+    float far = length(vViewPosition), dull = smoothstep(25., 160., far) * 4.;
+    vec4 tex = texture(uAlbedo, vec3(at, float(shown)), dull);
     vec3 rel = texture(uRelief, vec3(at, float(shown))).rgb;
     vec3 base = tex.rgb;
     vec2 slope = (rel.xy * 2. - 1.) * .9;
     rough = rel.z;
-    float far = length(vViewPosition);
     vec2 world = face.y > .5 ? vWorld.xz : vec2(metres.x + seed.x * 80., vWorld.y);
     float broad = texture2D(uMist, world * .011).r, mid = texture2D(uMist, world * vec2(.07, .045)).g;
     vec2 rim = reach - abs(metres);

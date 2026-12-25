@@ -4,6 +4,7 @@ import * as THREE from "three";
 import grainUrl from "../../mortes-eaux/assets/grain.webp?url";
 import rippleUrl from "../../mortes-eaux/assets/water-relief.webp?url";
 import leavesUrl from "../assets/leaves.webp?url";
+import { hash } from "../world/noise";
 import { HAZE, scape } from "./scape";
 
 const files = import.meta.glob("../assets/*.webp", { query: "?url", import: "default", eager: true }) as Record<string, string>;
@@ -78,6 +79,36 @@ function foliage(img: HTMLImageElement) {
   t.needsUpdate = true;
   return t;
 }
+/** Four soft noises that repeat without a seam: two broad ones, a finer one, a billowing one. */
+function mist(n = 256) {
+  const data = new Uint8Array(n * n * 4), lattice = (seed: number, size: number) => Float32Array.from({ length: size * size }, (_, i) => hash(i, seed, size));
+  const layer = (seed: number, first: number, octaves: number, billow: boolean) => {
+    const out = new Float32Array(n * n);
+    let size = first, amp = 1, sum = 0;
+    for (let o = 0; o < octaves; o++) {
+      const g = lattice(seed + o * 7, size);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const u = (x / n) * size, v = (y / n) * size, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = fu * fu * (3 - 2 * fu), b = fv * fv * (3 - 2 * fv), i1 = (i + 1) % size, j1 = (j + 1) % size;
+        const k = (g[j * size + i] * (1 - a) + g[j * size + i1] * a) * (1 - b) + (g[j1 * size + i] * (1 - a) + g[j1 * size + i1] * a) * b;
+        out[y * n + x] += (billow ? 1 - Math.abs(k * 2 - 1) : k) * amp;
+      }
+      sum += amp;
+      amp *= 0.52;
+      size *= 2;
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (const v of out) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    void sum;
+    return out.map((v) => ((v - lo) / (hi - lo)) * 255);
+  };
+  [layer(3, 4, 6, false), layer(11, 4, 6, false), layer(29, 8, 5, false), layer(53, 5, 5, true)].forEach((l, c) => {
+    for (let i = 0; i < n * n; i++) data[i * 4 + c] = l[i];
+  });
+  return finish(new THREE.DataTexture(data, n, n, THREE.RGBAFormat));
+}
 let loaded = 0;
 /** Loads every surface once; `size` drops to 512 on modest machines. */
 export async function loadSurfaces(size: number) {
@@ -92,6 +123,7 @@ export async function loadSurfaces(size: number) {
   scape.uRelief.value = relief;
   scape.uGrain.value ??= finish(new THREE.DataTexture(packed, n, n, THREE.RGBAFormat));
   scape.uRipple.value ??= finish(new THREE.Texture(ripple));
+  scape.uMist.value ??= mist();
   scape.uLeaves.value ??= foliage(leaves);
   loaded = size;
 }
@@ -148,8 +180,8 @@ uniform float uClouds;
 /** Clouds pass between the lamp and the ground. */
 float cloudShade(vec3 w) {
   vec2 p = w.xz - uSun.xz / max(.3, uSun.y) * w.y;
-  float n = texture2D(uRipple, p * .0021 + uTime * .0011).r * .6 + texture2D(uRipple, p * .0053 - uTime * .0014).g * .4;
-  return mix(1., .28, smoothstep(.62 - uClouds * .3, .74 - uClouds * .22, n) * min(1., uClouds * 1.6));
+  float n = texture2D(uMist, p * .0011 + uTime * vec2(.0009, .0005)).r * .62 + texture2D(uMist, p * .0031 - uTime * vec2(.0011, .0014)).g * .38;
+  return mix(1., .34, smoothstep(.62 - uClouds * .3, .82 - uClouds * .3, n) * min(1., uClouds * 1.6));
 }`;
 const BEND = /* glsl */ `
 vec3 bend(vec3 n, vec2 slope, vec2 uv) {
@@ -172,7 +204,7 @@ vec3 sway(vec3 root, vec3 p, float supple, float flutter) {
   return o;
 }`;
 
-type Kind = "thing" | "body" | "flora" | "block" | "ground";
+type Kind = "thing" | "body" | "flora" | "block" | "ground" | "grass";
 export interface Costume {
   suit: { value: THREE.Color };
   skin: { value: THREE.Color };
@@ -217,7 +249,28 @@ const VERTEX: Record<Kind, [head: string, body: string]> = {
     float away = distance(root.xz, cameraPosition.xz);
     vSeen = smoothstep(uBand.x, uBand.y, away) * (1. - smoothstep(uBand.z, uBand.w, away));
     vWhim = fract(sin(dot(root.xz, vec2(12.9, 78.2))) * 437.5);`],
-  block: ["attribute vec3 cube; attribute vec4 size; varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;", "vCube = cube; vSize = size; vFace = normal;"],
+  block: ["attribute vec3 cube; attribute vec4 size; varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;", "vCube = cube; vSize = size; vFace = cube / size.xyz;"],
+  grass: [`${SWAY}
+attribute vec4 blade; attribute vec4 spot; attribute vec4 way; uniform vec4 uFeet[6]; uniform vec2 uReach; varying vec3 vTone; varying vec2 vBlade;`, `
+    float away = distance(spot.xz, cameraPosition.xz), turn = fract(sin(dot(spot.xz, vec2(12.9, 78.2))) * 437.5) * 6.283, ct = cos(turn), st = sin(turn);
+    float grown = spot.w * (1. - smoothstep(uReach.x, uReach.y, away)) * step(blade.w * .5 - .5, way.w * 4.);
+    float inBloom = step(.02, way.w);
+    if (blade.w > 1.5) grown *= inBloom;
+    // Far tufts are fewer but wider.
+    vec3 local = vec3(position.x * ct - position.z * st, position.y, position.x * st + position.z * ct) * grown;
+    if (blade.w > .5 && blade.w < 1.5) local.y *= 1. + inBloom * .0;
+    local.xz *= 1. + smoothstep(12., 34., away) * .8;
+    vec3 push = vec3(0.);
+    for (int i = 0; i < 6; i++) {
+      vec3 e = spot.xyz - uFeet[i].xyz; float d = length(e.xz), k = (1. - smoothstep(uFeet[i].w * .3, uFeet[i].w, d)) * step(abs(e.y), 1.6);
+      push += vec3(e.x / (d + .02), -.9, e.z / (d + .02)) * k * local.y * .75;
+    }
+    local += push + sway(spot.xyz, vec3(local.x, local.y * 1.6, local.z), .34, blade.x * .02);
+    transformed = spot.xyz + local;
+    vBlade = vec2(blade.x, way.w);
+    vec3 hue = pow(way.rgb, vec3(2.2));
+    vec3 petal = way.w < .25 ? vec3(.95, .93, .82) : way.w < .4 ? vec3(.96, .72, .16) : way.w < .55 ? vec3(.38, .4, .9) : way.w < .7 ? vec3(.92, .36, .2) : vec3(.8, .55, .88);
+    vTone = blade.w > 1.5 ? mix(vec3(.75, .5, .08), petal, blade.y) : hue * mix(.3, 1.02, blade.x) * (.82 + .36 * blade.z);`],
   ground: ["attribute vec4 mixA; attribute vec4 mixB; varying vec4 vMixA; varying vec4 vMixB;", "vMixA = mixA; vMixB = mixB;"],
 };
 const GRAIN = /* glsl */ `
@@ -244,7 +297,7 @@ const SURFACE: Record<Kind, string> = {
     else if (code > 5.5 && code < 6.5) base *= uSkin;
     else if (code > 6.5) base *= uHair;`,
   flora: /* glsl */ `
-    if (vSeen < 1. && dither(gl_FragCoord.xy) > vSeen) discard;
+    if (vSeen < 1.) { float d0 = dither(gl_FragCoord.xy); if ((uBand.x > 0. ? 1. - d0 : d0) > vSeen) discard; }
     float rough = vFx.x, metal = 0., glow = 0., code = floor(vFx.w * 8. + .5);
     vec2 slope = vec2(0.), at = vMetres;
     vec3 base = vTint.rgb;
@@ -252,7 +305,7 @@ const SURFACE: Record<Kind, string> = {
     if (leafy) {
       vec4 leaf = texture2D(uLeaves, vec2(vMetres.x, 1. - vMetres.y));
       if (leaf.a < .42) discard;
-      base *= leaf.rgb * mix(vec3(.82, .92, .8), vec3(1.2, 1.06, .82), vWhim);
+      base *= leaf.rgb * mix(vec3(1.35, 1.5, 1.3), vec3(1.95, 1.75, 1.3), vWhim);
       base = mix(base, vec3(dot(base, vec3(.4, .5, .1))) * uSeason, uSeasonal);
       glow = vFx.z;
     } else if (code > .5 && code < 1.5) {
@@ -262,15 +315,21 @@ const SURFACE: Record<Kind, string> = {
       slope = (r.xy * 2. - 1.) * 1.1;
       rough = r.z;
     }`,
+  grass: /* glsl */ `
+    float rough = .78, metal = 0., glow = 0.;
+    vec2 slope = vec2(0.), at = vWorld.xz;
+    float broad = texture2D(uMist, vWorld.xz * .0045).r, patch2 = texture2D(uMist, vWorld.xz * .017).g;
+    vec3 base = vTone * mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4);
+    base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * .8);`,
   block: /* glsl */ `
     vec3 half3 = vSize.xyz;
     int layer = int(vSize.w + .5);
     float glow = 0., metal = 0., rough = .9;
-    vec3 face = abs(vFace);
+    vec3 af = abs(vFace), face = af.y >= max(af.x, af.z) ? vec3(0., 1., 0.) : af.x >= af.z ? vec3(1., 0., 0.) : vec3(0., 0., 1.);
     // Every side has its own metres; planks always lie flat.
     vec2 metres = face.y > .5 ? vCube.xz : face.x > .5 ? vec2(vCube.z, vCube.y) : vec2(vCube.x, vCube.y), reach = face.y > .5 ? half3.xz : face.x > .5 ? vec2(half3.z, half3.y) : half3.xy;
     vec2 seed = fract(half3.xy * 3.17 + half3.zx * 1.31);
-    int shown = layer > 6 ? ${layerOf("metal")} : ${layerOf("concrete")} + layer;
+    int shown = layer < 4 ? ${layerOf("concrete")} + layer : ${layerOf("slab")};
     vec2 at = metres / SPANS[shown] + seed;
     vec4 tex = texture(uAlbedo, vec3(at, float(shown)));
     vec3 rel = texture(uRelief, vec3(at, float(shown))).rgb;
@@ -278,8 +337,8 @@ const SURFACE: Record<Kind, string> = {
     vec2 slope = (rel.xy * 2. - 1.) * .9;
     rough = rel.z;
     float far = length(vViewPosition);
-    vec2 world = face.y > .5 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y);
-    float broad = texture2D(uRipple, world * .013).b, mid = texture2D(uRipple, world * vec2(.09, .06)).r;
+    vec2 world = face.y > .5 ? vWorld.xz : vec2(metres.x + seed.x * 80., vWorld.y);
+    float broad = texture2D(uMist, world * .011).r, mid = texture2D(uMist, world * vec2(.07, .045)).g;
     vec2 rim = reach - abs(metres);
     float edge = min(rim.x, rim.y), chip = texture2D(uGrain, metres * .7 + seed).b;
     if (layer < 2) {
@@ -293,9 +352,9 @@ const SURFACE: Record<Kind, string> = {
         base *= 1. - (line * .4 + hole * .6) * seen;
       }
       // What a thousand years of water draws under every ledge.
-      float drop = (half3.y - vCube.y), streak = texture2D(uRipple, vec2(metres.x * .19 + seed.x, metres.y * .012)).b * texture2D(uGrain, vec2(metres.x * .6, metres.y * .05)).b;
-      base *= mix(1., .42, smoothstep(.2, .55, streak) * exp(-drop * .16) * step(face.y, .5));
-      base = mix(base, vec3(.34, .19, .1) * (.6 + tex.r), smoothstep(.62, .8, mid) * smoothstep(.5, .75, broad) * .35 * step(face.y, .5));
+      float drop = (half3.y - vCube.y), streak = texture2D(uMist, vec2(metres.x * .16 + seed.x, metres.y * .006)).b * .75 + texture2D(uMist, vec2(metres.x * .5, metres.y * .02)).b * .4;
+      base *= mix(1., .4, smoothstep(.5, .85, streak) * (.25 + .75 * exp(-drop * .13)) * step(face.y, .5));
+      base = mix(base, vec3(.34, .19, .1) * (.6 + tex.r), smoothstep(.6, .8, mid) * smoothstep(.5, .75, broad) * .5 * step(face.y, .5));
     } else metal = layer == 2 || layer == 3 ? .35 : 0.;
     // Edges wear bright, then break.
     float worn = 1. - smoothstep(.0, .05 + chip * .09, edge);
@@ -304,17 +363,18 @@ const SURFACE: Record<Kind, string> = {
     slope += round2 * vec2(1., 1.) * .8;
     // Moss sits on what is flat, damp or close to the ground.
     float up = inverseTransformDirection(normal, viewMatrix).y;
-    float damp = smoothstep(.36, .74, mid * .6 + broad * .55 + max(0., up) * .22 - max(0., -up) * .5 + smoothstep(3., 0., half3.y + vCube.y) * .1 * step(face.y, .5) - (layer > 1 ? .2 : 0.));
+    float damp = smoothstep(.62, .95, mid * .5 + broad * .4 + max(0., up) * .3 - max(0., -up) * .5 + smoothstep(3., 0., half3.y + vCube.y) * .13 * step(face.y, .5) - (layer > 1 ? .2 : 0.));
     if (damp > .02 && layer < 4) {
       vec4 moss = texture(uAlbedo, vec3(world * .45, ${layerOf("moss")}.));
       float cover = smoothstep(.0, .35, damp * 1.5 - (1. - moss.a) * .55);
-      base = mix(base, moss.rgb * .8, cover);
+      base = mix(base, moss.rgb * mix(vec3(.42, .46, .4), vec3(.6, .62, .5), broad), cover);
       rough = mix(rough, .95, cover);
       metal *= 1. - cover;
       slope = mix(slope, (texture(uRelief, vec3(world * .45, ${layerOf("moss")}.)).xy * 2. - 1.), cover);
     }
+    if (layer == 4) { base = vec3(.16, .3, .3) * (.6 + broad); rough = .12 + damp * .5; slope *= .1; }
     if (layer == 5) { base = vec3(.02); rough = .6; }
-    if (layer == 6) { glow = .5; base = vec3(1., .72, .4); }`,
+    if (layer == 6) { glow = .5; base = mix(vec3(.05, .06, .07), vec3(1., .72, .4), min(1., uLamps * 2.)); rough = .3; slope *= 0.; }`,
   ground: /* glsl */ `
     float glow = 0., metal = 0., rough = 0.;
     vec3 base = vec3(0.);
@@ -346,20 +406,20 @@ const SURFACE: Record<Kind, string> = {
       sum += w;
     }
     base /= sum; slope /= sum; rough /= sum;
-    float broad = texture2D(uRipple, vWorld.xz * .006).b, patch2 = texture2D(uRipple, vWorld.xz * .021).r;
+    float broad = texture2D(uMist, vWorld.xz * .0045).r, patch2 = texture2D(uMist, vWorld.xz * .017).g;
     base *= mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4) * vMixB.w;
     base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * weights[0] * .8);
     // Close to the water everything is dark and shines.
     float soaked = smoothstep(.55, -.05, vWorld.y - uWater);
     base *= mix(1., .45, soaked);
     rough = mix(rough, .3, soaked);
-    float puddle = uWet * smoothstep(.55, .7, texture2D(uRipple, vWorld.xz * .07).g + (.93 - heights[0] * .0 - top * .28) * .25) * smoothstep(.93, .985, inverseTransformDirection(normal, viewMatrix).y) * (1. - weights[0] * .75);
+    float puddle = uWet * smoothstep(.55, .7, texture2D(uMist, vWorld.xz * .05).b + (.93 - heights[0] * .0 - top * .28) * .25) * smoothstep(.93, .985, inverseTransformDirection(normal, viewMatrix).y) * (1. - weights[0] * .75);
     base *= mix(1., .4, puddle);
     slope *= 1. - puddle * .93;`,
 };
-const AFTER: Record<Kind, string> = { thing: "", body: "", flora: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
+const AFTER: Record<Kind, string> = { thing: "", body: "", flora: "", grass: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
 const LEAF_LIGHT = /* glsl */ `
-  if (vFx.w > .8) {
+  if (LEAFY) {
     // Light comes through leaves when the sun is behind them.
     float back = pow(max(0., dot(geometryViewDir, -directLight.direction)), 3.);
     reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (.12 + back * .75) * vec3(.9, 1., .35) * .32;
@@ -367,11 +427,12 @@ const LEAF_LIGHT = /* glsl */ `
 
 /** A lit material. `kind` says which attributes the geometry carries. */
 export function matter(kind: Kind, options: MatterOptions = {}) {
-  const { look, band, supple = 0.0016, ...rest } = options, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...(kind === "flora" ? { side: THREE.DoubleSide } : {}), ...rest });
-  const own = look ?? costume(), uBand = band ?? { value: new THREE.Vector4(-2, -1, 9998, 9999) }, uSupple = { value: supple };
+  const { look, band, supple = 0.0016, ...rest } = options, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...(kind === "flora" || kind === "grass" ? { side: THREE.DoubleSide } : {}), ...rest });
+  const own = look ?? costume(), uBand = band ?? { value: new THREE.Vector4(-2, -1, 9998, 9999) }, uSupple = { value: supple }, uReach = { value: new THREE.Vector2(24, 40) };
+  m.userData.reach = uReach;
   m.customProgramCacheKey = () => `mono-${kind}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uBand, uSupple });
+    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uBand, uSupple, uReach });
     const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "flora";
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `${modelled ? "attribute vec4 tint; attribute vec4 fx; varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""} varying vec3 vWorld; ${head}\n#include <common>`)
@@ -382,6 +443,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
           worldAt = instanceMatrix * worldAt;
         #endif
         vWorld = (modelMatrix * worldAt).xyz;
+        ${kind === "flora" ? "if (vSeen <= 0.) gl_Position = vec4(2., 2., 2., 1.);" : kind === "grass" ? "if (grown <= .01) gl_Position = vec4(2., 2., 2., 1.);" : ""}
         ${modelled ? "vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); vFx = fx; vMetres = uv;" : ""}
         ${modelled ? "#ifdef USE_INSTANCING_COLOR\n vTint.rgb *= instanceColor;\n#endif" : ""}`);
     s.fragmentShader = s.fragmentShader
@@ -389,12 +451,13 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         ${modelled ? "varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""}
         varying vec3 vWorld;
         uniform mediump sampler2DArray uAlbedo, uRelief;
-        uniform sampler2D uGrain, uRipple, uLeaves;
+        uniform sampler2D uGrain, uRipple, uLeaves, uMist;
         uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason;
         uniform float uSore, uSpark, uFade, uWet, uLamps, uSeasonal;
-        ${kind === "flora" ? "varying float vSeen; varying float vWhim;" : ""}
+        ${kind === "flora" ? "uniform vec4 uBand; varying float vSeen; varying float vWhim;" : ""}
         ${kind === "block" ? "varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;" : ""}
         ${kind === "ground" ? "varying vec4 vMixA; varying vec4 vMixB;" : ""}
+        ${kind === "grass" ? "varying vec3 vTone; varying vec2 vBlade;" : ""}
         const float SPANS[${NAMES.length}] = float[${NAMES.length}](${NAMES.map((n) => SURFACES[n].toFixed(2)).join(",")});
         ${HAZE}
         #include <common>`)
@@ -412,11 +475,11 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         ${kind === "block" ? `if (far < 160.) {
           vec3 nx = face.y > .5 || face.z > .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.), ny = face.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
           normal = bend(normal, slope, metres);
-        }` : kind === "flora" ? "if (!leafy) normal = bend(normal, slope, at); else normal = normalize(mix(normal, normalize(vNormal), .85));" : "normal = bend(normal, slope, at);"}`)
+        }` : kind === "grass" ? "normal = normalize(mix(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz, .8));" : kind === "flora" ? "if (!leafy) normal = bend(normal, slope, at); else normal = normalize(mix(normal, normalize(vNormal), .85));" : "normal = bend(normal, slope, at);"}`)
       .replace("#include <emissivemap_fragment>", kind === "thing" || kind === "body"
         ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));"
         : kind === "block" ? "totalEmissiveRadiance = base * glow * 3. * uLamps;" : kind === "flora" ? "totalEmissiveRadiance = base * glow * 2.4 * (.35 + .65 * uLamps);" : "")
-      .replace("#include <lights_fragment_begin>", lights(kind === "flora" ? LEAF_LIGHT : ""))
+      .replace("#include <lights_fragment_begin>", lights(kind === "flora" ? LEAF_LIGHT.replace("LEAFY", "vFx.w > .8") : kind === "grass" ? LEAF_LIGHT.replace("LEAFY", "vBlade.x > -1.") : ""))
       .replace("#include <aomap_fragment>", /* glsl */ `
         #if ( NUM_DIR_LIGHTS > 0 )
           float ambient = mix(.16, 1., shade.y);

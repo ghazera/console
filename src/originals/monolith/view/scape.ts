@@ -20,12 +20,16 @@ export const scape = {
   /** 0 lamps are dark, 1 they burn. */
   uLamps: { value: 0 },
   uFlash: { value: 0 },
+  /** What a white wall in the open sends back: for water, clouds, smoke. */
+  uLight: { value: new THREE.Color(1, 1, 1) },
   /** Whoever walks through the grass: place and size. */
   uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 0)) },
   uAlbedo: { value: null as THREE.Texture | null },
   uRelief: { value: null as THREE.Texture | null },
   uGrain: { value: null as THREE.Texture | null },
   uRipple: { value: null as THREE.Texture | null },
+  /** Soft noise, from broad to fine: clouds, patches of colour, mist. */
+  uMist: { value: null as THREE.Texture | null },
   uLeaves: { value: null as THREE.Texture | null },
 };
 

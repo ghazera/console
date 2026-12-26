@@ -3,8 +3,10 @@ import { abs, atan2, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, P
 import type { Mode } from "./textes";
 
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
-export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone";
-const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600 };
+export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse";
+/** Dressed for a number. */
+export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne";
+const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
   x: number;
@@ -15,6 +17,8 @@ interface Fumee {
   age: number;
   life: number;
   ring?: boolean;
+  /** Comes with a hiccup. */
+  bulle?: boolean;
 }
 export class Marcel {
   mode: Mode = "verre";
@@ -28,12 +32,22 @@ export class Marcel {
   /** Dances when the music does: beats a second, 0 for none. */
   tempo = 0;
   micro = true;
+  /** Not a feather moves: he is being watched. Only the beak still speaks. */
+  fige = false;
   private t = 0;
   private geste: Geste | null = null;
   private depuis = 0;
   private suite: Geste[] = [];
   /** Something exploded near him: 1, then it wears off. */
   suie = 0;
+  /** The last sip, the last puff: 1, then it wears off. */
+  coup = 0;
+  tenue: Tenue | null = null;
+  private mis = 0;
+  private bleu = 0;
+  /** One eyelid is later than the other. */
+  private tard = 0;
+  private sorti = false;
   private smoke: Fumee[] = [];
   private fume = 0;
   private clin = 2;
@@ -54,12 +68,29 @@ export class Marcel {
   raccroche() {
     if (this.geste === "phone") this.geste = null;
   }
+  arrete() {
+    if (this.geste === "danse") this.geste = null;
+  }
+  habille(t: Tenue | null) {
+    if (t === this.tenue) return;
+    this.tenue = t;
+    this.mis = this.t;
+  }
+  /** The tie ends up where everybody's tie ends up. */
+  private get bandeau() {
+    return this.mode === "verre" && this.niveau > 0.74 && this.geste !== "tombe";
+  }
   /** Seconds of a gesture. */
   static dure = (g: Geste) => DURE[g];
   get occupe() {
     return this.geste;
   }
   step(dt: number) {
+    if (this.fige) {
+      this.s.beak.to = this.voix * 1.15;
+      this.s.beak.step(dt);
+      return;
+    }
     const { s } = this, n = this.niveau, slow = this.mode === "nuage" ? 0.6 : 1;
     this.t += dt * lerp(1, 0.72, n) * slow;
     this.depuis += dt;
@@ -72,7 +103,8 @@ export class Marcel {
     let hipY = sin(t * 2) * 4 - beat * 16, lean = sway, headX = sin(t * 0.9) * 9 + sway * 130, headY = sin(t * 2 + 0.6) * 5 - beat * 10, headR = sin(t * 0.7) * 0.05 + sway * 0.9, lid = lerp(0.12, 0.5, n), brow = 0, leg = sin(t * 0.21) > -0.75 ? 1 : 0, smile = 0.35, wide = 0;
     // Hands, seen from the shoulders: a holds the microphone, b does the talking.
     let ax = 118, ay = -128 + headY, bx = -138, by = -46 + cos(t * 1.3) * 6, puff = 0;
-    if (this.mode === "nuage") lid = lerp(0.42, 0.66, n);
+    if (this.mode === "nuage") lid = lerp(0.34, 0.5, n) + this.coup * 0.08;
+    if (this.mode === "nuage") headY += sin(t * 1.5) * 16 * n;
     if (this.humeur === "joie") [brow, smile, headY, wide] = [10, 1, headY - 14, 0.4];
     if (this.humeur === "choc") [brow, smile, headY, lid, headX, wide] = [18, -0.7, headY - 34, 0, headX - 24, 1];
     if (this.humeur === "doute") [brow, smile, headR, lid] = [-7, -0.25, headR + 0.2, lid + 0.22];
@@ -93,6 +125,13 @@ export class Marcel {
     if (ge === "pete") [hipY, lean, headX, headY, headR, lid, brow, smile, wide, bx, by] = [-10 + sin(u * 60) * 5 * max(0, 1 - u), 0.3, 40, 30, -0.3, u > 0.8 ? 0.1 : 0.85, u > 0.8 ? 18 : -6, u > 0.8 ? 1 : -0.4, 2.2 * max(0, 1 - u), -150, 40];
     if (ge === "phone") [bx, by, headR, lid] = [this.head.x + 4, this.head.y + 366 - s.hipY.x, 0.22 + sin(t * 1.3) * 0.06, 0.3];
     if (ge === "hoquet") [hipY, headY, lid] = [u < 0.14 ? 46 : -34 * exp(-u * 5), u < 0.14 ? 30 : -70 * exp(-u * 5), 0];
+    // Three coughs, bent in two, and what comes out with them.
+    if (ge === "tousse") {
+      const k = u % 0.52, hit = u < 1.56 ? exp(-k * 9) : 0;
+      [hipY, lean, headX, headY, headR, lid, brow, smile, wide, bx, by] = [hipY + hit * 26, 0.2 + hit * 0.16, 30 + hit * 70, 40 + hit * 60, 0.24 + hit * 0.4, u < 1.56 ? 0.05 : 0.5, 14, u < 1.56 ? -0.9 : 0.8, 1.2, 90, -90];
+      if (hit > 0.5 && u < 1.6) for (let i = 0; i < 2; i++) this.smoke.push({ x: this.mouth.x, y: this.mouth.y, vx: 160 + random() * 190, vy: -40 + random() * 90, r: 8 + random() * 8, age: 0, life: 0.9 + random() * 0.7 });
+    }
+    if (ge === "danse") [hipY, lean, headX, headR, bx, by, ax, ay, smile, wide] = [-abs(sin(u * 7)) * 26, sin(u * 3.5) * 0.24, sin(u * 7) * 34, sin(u * 3.5) * 0.2, -150 + sin(u * 7) * 40, -120 - cos(u * 7) * 50, 130 + sin(u * 7) * 26, -130 + cos(u * 7) * 40, 1, 1];
     if (ge === "boit" || ge === "eau") {
       const up = u > 0.35 && u < 2.3;
       const m = this.mouth;
@@ -114,13 +153,17 @@ export class Marcel {
       }
       if (u > 3.6 && !this.smoke.some((f) => f.ring && f.age < 1.2)) this.smoke.push({ x: this.mouth.x, y: this.mouth.y, vx: 74, vy: -66, r: 12, age: 0, life: 4, ring: true });
     }
+    // It takes a moment to reach the eyes.
+    const vient = (ge === "boit" && u > 2.2) || (ge === "eau" && u > 2.2) || (ge === "tire" && u > 2.6) || (ge === "tousse" && u > 0.2);
+    this.coup = vient ? min(1, this.coup + dt * 2.6) : max(0, this.coup - dt / 14);
     // One does not drink with a microphone in the way.
     if ((ge === "boit" || ge === "eau" || ge === "tire") && u < 2.4) [ax, ay] = [96, 6];
     s.fall.to = ge === "tombe" ? 1 : 0;
     if (ge === "tombe") [lid, smile, headY, headR, brow, ax, ay, bx, by, leg] = [1, 0.5, 60, 0.35, 0, 130, 60, -130, 60, 0];
     // --- Eyelids, now and then -----------------------------------------------------------------
     if ((this.clin -= dt) < 0) this.clin = 1.6 + random() * 3.4;
-    if (this.clin < 0.12) lid = 1;
+    if (this.clin < (this.mode === "nuage" ? 0.12 + n * 0.5 : 0.12)) lid = 1;
+    this.tard = lerp(this.tard, lid, 1 - exp(-dt * lerp(26, 5, this.mode === "eau" ? 0 : n)));
     const h = this.head, dx = this.regard.x - h.x, dy = this.regard.y - h.y, far = max(80, hypot(dx, dy));
     Object.assign(s.px, { to: clamp(dx / far, -1, 1) * 7 + sin(t * 1.7) * 3 * n }), (s.py.to = clamp(dy / far, -1, 1) * 6 + cos(t * 1.3) * 3 * n);
     for (const [k, v] of Object.entries({ hipY, lean, headX, headY, headR, lid, brow, leg, smile, ax, ay, bx, by, puff, wide })) s[k as keyof typeof s].to = v;
@@ -136,6 +179,15 @@ export class Marcel {
       f.x += sin(f.age * 3 + f.life * 9) * 14 * dt;
     }
     this.smoke = this.smoke.filter((f) => f.age < f.life);
+    const { mouth: m } = this;
+    // A hiccup leaves a bubble or two behind it.
+    if (ge === "hoquet" && !this.sorti) for (let i = 0; i < 3; i++) this.smoke.push({ x: m.x, y: m.y, vx: 30 + i * 34, vy: -70 - random() * 50, r: 6 + random() * 7, age: 0, life: 1.6 + random(), bulle: true });
+    this.sorti = ge === "hoquet";
+    // It has to come out: by the ears, then by itself.
+    if (this.mode === "nuage" && ge !== "tombe" && random() < dt * (this.coup * 7 + n * 2)) this.smoke.push({ x: h.x + (random() < 0.5 ? -46 : 40), y: h.y - 14, vx: random() * 50 - 25, vy: -40 - random() * 40, r: 5, age: 0, life: 1.6 + random() });
+    // Full to the brim.
+    if (this.mode === "eau" && random() < dt * n * 7) this.smoke.push({ x: h.x + (random() < 0.5 ? -52 : 46), y: h.y - 20, vx: random() * 40 - 20, vy: 90, r: 4 + random() * 3, age: 0, life: 0.9, bulle: true });
+    this.bleu = clamp(this.bleu + (this.tenue === "bleu" ? dt : -dt) * 1.4);
     this.suie = max(0, this.suie - dt / 11);
     if (this.suie > 0.35 && random() < dt * 9) this.smoke.push({ x: h.x - 30 + random() * 40, y: h.y - 60, vx: 10 - random() * 20, vy: -70, r: 7, age: 0, life: 1.7 });
     // The joint burns by itself.
@@ -185,6 +237,8 @@ export class Marcel {
     const near = this.geste === "phone" || ((this.geste === "boit" || this.geste === "eau" || this.geste === "tire") && this.depuis < 2.4);
     if (!near) this.wing(g, -14, -42, s.bx.x, s.by.x, c(OMBRE), "b");
     // --- Body, and the waistcoat of a man who has known better days --------------------------------
+    // So much water has to be somewhere.
+    if (this.mode === "eau") g.scale(1 + n * 0.2 + sin(t * 5) * 0.025 * n, 1 + n * 0.26 - sin(t * 5) * 0.03 * n);
     const skin = g.createLinearGradient(-40, -90, 40, 90);
     skin.addColorStop(0, c("#ff97b2"));
     skin.addColorStop(1, c(VIF));
@@ -197,7 +251,7 @@ export class Marcel {
     g.fill();
     g.save();
     g.clip();
-    g.fillStyle = this.mode === "nuage" ? "#234f63" : this.mode === "eau" ? "#1c7fa6" : "#3b1c5a";
+    g.fillStyle = this.tenue === "casse" || this.tenue === "gilet" ? "#e8ff3b" : this.mode === "nuage" ? "#234f63" : this.mode === "eau" ? "#1c7fa6" : "#3b1c5a";
     g.beginPath();
     g.moveTo(-34, -120);
     g.bezierCurveTo(-52, -20, -30, 50, 4, 110);
@@ -246,8 +300,11 @@ export class Marcel {
       i > 5 ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
+    const laine = this.tenue === "roule" ? clamp((t - this.mis) / 5) : 0;
+    if (laine) this.pull(g, left, right, laine);
     // --- Bow tie: straight at first ------------------------------------------------------------
     g.save();
+    g.globalAlpha = this.bandeau || laine ? 0 : 1;
     g.translate(lerp(left[4][0], right[4][0], 0.42), lerp(left[4][1], right[4][1], 0.42));
     g.rotate(0.18 + n * 0.75 + sin(t * 1.4) * 0.05);
     g.fillStyle = "#1fb5a8";
@@ -266,10 +323,34 @@ export class Marcel {
     this.face(g, h.x, h.y);
     this.wing(g, 26, -286 + hy, s.ax.x, s.ay.x, c(VIF), "a");
     if (near) this.wing(g, -14, -292 + hy, s.bx.x, s.by.x, c(OMBRE), "b");
+    // Older by forty years.
+    if (this.tenue === "canne") {
+      const x = -14 + s.bx.x, y = -292 + hy + s.by.x;
+      for (const [q, w] of [["#5b3216", 17], ["#a8683a", 9]] as const) {
+        g.strokeStyle = q;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(x - 34, y + 6);
+        g.quadraticCurveTo(x - 26, y - 34, x, y - 26);
+        g.quadraticCurveTo(x + 16, y - 20, x + 12, y + 14);
+        g.lineTo(x + 2, -2);
+        g.stroke();
+      }
+    }
     g.restore();
     // --- Smoke stays where it is ---------------------------------------------------------------
     for (const f of this.smoke) {
       const a = 1 - f.age / f.life;
+      if (f.bulle) {
+        g.globalAlpha = clamp(a * 3) * 0.8;
+        g.fillStyle = this.mode === "eau" ? "#5cd6ff" : "rgba(255,244,200,.35)";
+        g.strokeStyle = "#fff6d8";
+        g.lineWidth = 2.5;
+        disc(g, f.x, f.y, min(f.r, 13));
+        g.fill();
+        if (this.mode !== "eau") g.stroke();
+        continue;
+      }
       g.globalAlpha = a * (f.ring ? 0.7 : 0.26);
       if (f.ring) {
         g.strokeStyle = "#e9fff6";
@@ -287,10 +368,38 @@ export class Marcel {
   /** His colours, and those of a flamingo well done. */
   private teinte = (color: string) => {
     const u = clamp(this.suie * 2.4) * 0.84;
-    if (u < 0.02) return color;
-    const n = parseInt(color.slice(1), 16), mix = (a: number, b: number) => Math.round(lerp(a, b, u));
+    if (u < 0.02 && !this.bleu) return color;
+    let n = parseInt(color.slice(1), 16);
+    if (this.bleu) {
+      // As at a certain opening ceremony.
+      const l = ((n >> 16) + ((n >> 8) & 255) * 2 + (n & 255)) / 1020, to = (a: number, b: number) => floor(lerp(a, clamp(b, 0, 255), this.bleu));
+      n = (to(n >> 16, l * 110) << 16) | (to((n >> 8) & 255, 40 + l * 190) << 8) | to(n & 255, 150 + l * 150);
+    }
+    const mix = (a: number, b: number) => Math.round(lerp(a, b, u));
     return `rgb(${mix(n >> 16, 44)},${mix((n >> 8) & 255, 34)},${mix(n & 255, 42)})`;
   };
+  /** To save on heating. It keeps growing. */
+  private pull(g: G, left: [number, number][], right: [number, number][], u: number) {
+    const to = max(2, floor(u * 26));
+    g.fillStyle = "#2f3f63";
+    g.beginPath();
+    for (let i = 0; i <= to; i++) g.lineTo(lerp(right[i][0], left[i][0], 1.16), lerp(right[i][1], left[i][1], 1.16));
+    for (let i = to; i >= 0; i--) g.lineTo(lerp(left[i][0], right[i][0], 1.16), lerp(left[i][1], right[i][1], 1.16));
+    g.fill();
+    g.strokeStyle = "rgba(255,255,255,.16)";
+    g.lineWidth = 3;
+    for (let k = 1; k < 6; k++) {
+      g.beginPath();
+      for (let i = 0; i <= to; i++) g.lineTo(lerp(left[i][0], right[i][0], k / 6), lerp(left[i][1], right[i][1], k / 6));
+      g.stroke();
+    }
+    g.strokeStyle = "#415583";
+    g.lineWidth = 24;
+    g.beginPath();
+    g.moveTo(lerp(left[to][0], right[to][0], -0.14), lerp(left[to][1], right[to][1], -0.14));
+    g.lineTo(lerp(right[to][0], left[to][0], -0.14), lerp(right[to][1], left[to][1], -0.14));
+    g.stroke();
+  }
   private leg(g: G, x: number, y: number, fx: number, fy: number, color: string, up: number) {
     const kx = lerp((x + fx) / 2 - 6, x - 74, up), ky = lerp((y + fy) / 2, y + 84, up);
     g.strokeStyle = color;
@@ -517,29 +626,61 @@ export class Marcel {
     g.fillStyle = "rgba(43,18,48,.5)";
     g.fill();
     g.restore();
-    // Cheeks redden with the evening.
-    g.globalAlpha = 0.16 + n * 0.5;
-    g.fillStyle = "#ff2f5e";
-    disc(g, -4, 20, 17, 11);
+    // Cheeks redden with the evening, and so does the beak of whoever drinks.
+    const { mode, coup } = this;
+    g.globalAlpha = clamp((mode === "eau" ? 0.12 : 0.16 + n * 0.6) + (mode === "verre" ? coup * 0.3 : 0));
+    g.fillStyle = mode === "eau" ? "#5cc9ff" : "#ff1f4b";
+    disc(g, -4, 20, 17 + n * 5, 11 + n * 3);
     g.fill();
+    if (mode === "verre") {
+      const nose = g.createRadialGradient(62, 0, 2, 62, 0, 30);
+      nose.addColorStop(0, "rgba(255,30,60,.95)");
+      nose.addColorStop(1, "rgba(255,30,60,0)");
+      g.globalAlpha = clamp(n * 1.1 + coup * 0.35);
+      g.fillStyle = nose;
+      disc(g, 62, 0, 27, 22, 0.5);
+      g.fill();
+    }
     g.globalAlpha = 1;
     // Eyes.
-    const wide = 1 + s.wide.x * 0.18, red = this.mode === "nuage" ? 0.2 + n * 0.55 : n * 0.25;
+    // Red after a puff, crossed after a glass.
+    const fume = mode === "nuage", wide = 1 + s.wide.x * 0.18 + (fume ? 0.06 + n * 0.08 : 0), red = clamp(fume ? 0.24 + n * 0.85 + coup * 0.6 : mode === "verre" ? n * 0.4 + coup * 0.18 : 0), cross = mode === "verre" ? smooth((n - 0.2) / 0.5) * 8 + coup * 2.5 : 0, look = 1 - clamp(cross / 10);
+    if (fume) for (const [ex, ey, r] of [[-10, -24, 21], [25, -27, 24]] as const) {
+      // Luggage for a long trip.
+      g.strokeStyle = `rgba(150,20,80,${0.25 + n * 0.4})`;
+      g.lineWidth = 4;
+      for (let k = 0; k < (n > 0.45 ? 2 : 1); k++) g.beginPath(), g.arc(ex, ey + 2, r * wide + 5 + k * 7, 0.7, PI - 0.7), g.stroke();
+    }
     for (const [ex, ey, r] of [[-10, -24, 21], [25, -27, 24]] as const) {
-      const R = r * wide, drop = clamp(s.lid.x) * R * 0.62;
+      const R = r * wide, mine = clamp(ex > 0 ? this.tard : s.lid.x), drop = mine * R * 0.62, px = ex + 3 + s.px.x * look + (ex > 0 ? -cross : cross * 0.9);
       g.save();
-      g.fillStyle = `rgb(255,${floor(250 - red * 70)},${floor(246 - red * 76)})`;
+      g.fillStyle = `rgb(255,${floor(250 - red * 128)},${floor(246 - red * 132)})`;
       disc(g, ex, ey, R);
       g.fill();
       g.clip();
+      if (red > 0.3) {
+        // Every little vein, from the edge towards the pupil.
+        g.strokeStyle = `rgba(214,16,44,${clamp((red - 0.2) * 1.3)})`;
+        g.lineWidth = 1.7;
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.7 + (ex > 0 ? 0.3 : 0), l = R * (0.42 + ((i * 7) % 5) * 0.05), x0 = ex + cos(a) * R, y0 = ey + sin(a) * R, x1 = ex + cos(a + 0.16) * (R - l * 0.55), y1 = ey + sin(a + 0.16) * (R - l * 0.55);
+          g.beginPath();
+          g.moveTo(x0, y0);
+          g.quadraticCurveTo(ex + cos(a - 0.12) * (R - l * 0.3), ey + sin(a - 0.12) * (R - l * 0.3), x1, y1);
+          g.lineTo(ex + cos(a - 0.05) * (R - l), ey + sin(a - 0.05) * (R - l));
+          g.moveTo(x1, y1);
+          g.lineTo(ex + cos(a + 0.36) * (R - l * 0.9), ey + sin(a + 0.36) * (R - l * 0.9));
+          g.stroke();
+        }
+      }
       g.fillStyle = ENCRE;
-      disc(g, ex + 3 + s.px.x, ey + 1 + s.py.x + drop, R * 0.46);
+      disc(g, px, ey + 1 + s.py.x + drop, R * (fume ? 0.48 + n * 0.12 + coup * 0.06 : 0.46));
       g.fill();
       g.fillStyle = "#fff";
-      disc(g, ex + 7 + s.px.x, ey - 5 + s.py.x + drop, R * 0.15);
+      disc(g, px + 4, ey - 5 + s.py.x + drop, R * (0.15 + (mode === "verre" ? n * 0.07 : 0)));
       g.fill();
       // The lid comes down as a curtain; the lower one follows a smile.
-      const lid = clamp(s.lid.x + (ex > 0 ? 0 : n * 0.12));
+      const lid = clamp(mine + (ex > 0 ? 0 : n * 0.12));
       g.fillStyle = "#e85f88";
       g.beginPath();
       g.rect(ex - R - 2, ey - R - 2, R * 2 + 4, R * 2 * lid + 1);
@@ -564,6 +705,169 @@ export class Marcel {
     disc(g, -30, -8, 7, 12, 0.4);
     g.fill();
     g.globalAlpha = 1;
+    this.chapeau(g);
     g.restore();
+    this.tour(g, x, y);
+  }
+  /** What he wears on his head, or in front of his eyes. */
+  private chapeau(g: G) {
+    const { t, tenue } = this, k = clamp((t - this.mis) * 2.4), pop = 1 + (1 - k) * 0.5;
+    if (this.bandeau && !tenue) {
+      g.save();
+      g.translate(0, -58);
+      g.rotate(-0.2);
+      g.fillStyle = "#1fb5a8";
+      box(g, -47, -8, 92, 17, 8);
+      g.fill();
+      g.translate(-50, 4);
+      g.rotate(1.5 + sin(t * 1.6) * 0.12);
+      for (const d of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.quadraticCurveTo(d * 24, -30, d * 44, -18);
+        g.quadraticCurveTo(d * 34, 0, d * 44, 20);
+        g.quadraticCurveTo(d * 24, 28, 0, 0);
+        g.fill();
+      }
+      g.fillStyle = "#127f78";
+      disc(g, 0, 0, 10);
+      g.fill();
+      g.restore();
+    }
+    if (!tenue) return;
+    g.save();
+    g.translate(0, (1 - k) * -90);
+    if (tenue === "lunettes") {
+      g.scale(pop, pop);
+      g.strokeStyle = "#e8c15a";
+      g.lineWidth = 4;
+      for (const [x, y, r] of [[-12, -22, 25], [30, -25, 29]] as const) {
+        const glass = g.createLinearGradient(x, y - r, x, y + r);
+        glass.addColorStop(0, "#1c2b4a");
+        glass.addColorStop(0.6, "#4a86c8");
+        glass.addColorStop(1, "#ffb36b");
+        g.fillStyle = glass;
+        g.beginPath();
+        g.moveTo(x - r, y - r * 0.7);
+        g.quadraticCurveTo(x, y - r, x + r, y - r * 0.7);
+        g.bezierCurveTo(x + r * 1.05, y + r * 0.6, x + r * 0.4, y + r * 1.15, x, y + r);
+        g.bezierCurveTo(x - r * 0.7, y + r, x - r * 1.05, y + r * 0.2, x - r, y - r * 0.7);
+        g.fill();
+        g.stroke();
+        g.fillStyle = "rgba(255,255,255,.55)";
+        disc(g, x - r * 0.35, y - r * 0.35, r * 0.28, r * 0.1, -0.6);
+        g.fill();
+      }
+      g.beginPath();
+      g.moveTo(8, -36);
+      g.lineTo(8, -36);
+      g.moveTo(-36, -38);
+      g.lineTo(-54, -30);
+      g.stroke();
+    }
+    if (tenue === "bleu") {
+      for (let i = 0; i < 11; i++) {
+        const a = PI + 0.2 + (i / 10) * (PI - 0.4), x = 4 + cos(a) * 52, y = -22 + sin(a) * 38;
+        g.fillStyle = i % 2 ? "#4f9a3c" : "#7bc25a";
+        disc(g, x, y, 17, 8, a + (i % 2 ? 0.6 : -0.6));
+        g.fill();
+      }
+      g.fillStyle = "#ffcf3f";
+      for (let i = 0; i < 4; i++) disc(g, -30 + i * 24, -58 + abs(i - 1.5) * 7, 7), g.fill();
+      g.fillStyle = "#8d3bd1";
+      for (let i = 0; i < 6; i++) disc(g, -48 + (i % 3) * 9, -30 + floor(i / 3) * 10, 6), g.fill();
+    }
+    if (tenue === "gilet") {
+      // The helmet of a man who has every right to be there.
+      g.save();
+      g.translate(-6, -52 - (1 - k) * 160);
+      g.rotate(-0.12);
+      g.scale(pop, pop);
+      g.fillStyle = "#ff9f1c";
+      g.beginPath();
+      g.arc(0, 0, 52, PI, TAU);
+      g.fill();
+      box(g, -56, -7, 128, 15, 7);
+      g.fill();
+      g.fillStyle = "#ffd08a";
+      box(g, -10, -56, 20, 52, 9);
+      g.fill();
+      g.restore();
+    }
+    if (tenue === "casse") {
+      g.fillStyle = "#ffcf3f";
+      g.beginPath();
+      g.moveTo(-40, -44);
+      for (let i = 0; i < 5; i++) g.lineTo(-40 + i * 21, -92 + abs(i - 2) * 8), i < 4 && g.lineTo(-29 + i * 21, -62);
+      g.lineTo(44, -44);
+      g.quadraticCurveTo(2, -58, -40, -44);
+      g.fill();
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = ["#ff3b5c", "#5cd6ff", "#2ec4a6", "#5cd6ff", "#ff3b5c"][i];
+        disc(g, -40 + i * 21, -92 + abs(i - 2) * 8, 6 + max(0, sin(t * 5 + i * 1.4)) * 2);
+        g.fill();
+      }
+    }
+    if (tenue === "pharaon") {
+      for (const d of [-1, 1]) for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 ? "#2456b8" : "#ffcf3f";
+        g.beginPath();
+        g.moveTo(d * 40 + 2, -36 + i * 17);
+        g.lineTo(d * (58 + i * 3) + 2, -30 + i * 17);
+        g.lineTo(d * (61 + i * 3) + 2, -13 + i * 17);
+        g.lineTo(d * 42 + 2, -19 + i * 17);
+        g.fill();
+      }
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = i % 2 ? "#2456b8" : "#ffcf3f";
+        g.beginPath();
+        g.ellipse(4, -34, 58 - i * 9, 44 - i * 8, 0, PI, TAU);
+        g.fill();
+      }
+      g.fillStyle = "#ffcf3f";
+      box(g, -52, -44, 112, 13, 6);
+      g.fill();
+    }
+    g.restore();
+  }
+  /** What turns around his head, late in the evening. */
+  private tour(g: G, x: number, y: number) {
+    const { t, niveau: n, mode } = this;
+    if (this.geste === "tombe") return;
+    if (mode === "nuage" && n > 0.4) {
+      // A small weather of his own.
+      g.fillStyle = "#e9fff6";
+      for (let i = 0; i < 7; i++) {
+        const a = t * 0.35 + i * 0.9;
+        g.globalAlpha = 0.16 * smooth((n - 0.4) * 2.4);
+        disc(g, x + cos(a) * 84, y - 66 + sin(a * 1.7) * 14, 40 + 8 * sin(t + i), 21);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    if (mode !== "verre" || n < 0.55) return;
+    const u = smooth((n - 0.55) * 5);
+    for (let i = 0; i < 4; i++) {
+      const a = t * 2.1 + (i / 4) * TAU, z = sin(a);
+      g.save();
+      g.globalAlpha = u * (0.65 + 0.35 * z);
+      g.translate(x + cos(a) * 92, y - 92 + z * 20);
+      g.scale((0.8 + z * 0.24) * u, (0.8 + z * 0.24) * u);
+      g.rotate(a);
+      // Shrimps, of course.
+      g.strokeStyle = "#ff8a5c";
+      g.lineWidth = 11;
+      g.beginPath();
+      g.arc(0, 0, 13, 0.4, 4.3);
+      g.stroke();
+      g.strokeStyle = "#ffd0b5";
+      g.lineWidth = 2;
+      for (let k = 0; k < 3; k++) g.beginPath(), g.moveTo(cos(1 + k) * 7, sin(1 + k) * 7), g.lineTo(cos(1 + k) * 19, sin(1 + k) * 19), g.stroke();
+      g.fillStyle = ENCRE;
+      disc(g, cos(0.5) * 13, sin(0.5) * 13 - 2, 2.4);
+      g.fill();
+      g.restore();
+    }
+    g.globalAlpha = 1;
   }
 }

@@ -209,6 +209,35 @@ export class Sono {
       source.start(a.currentTime + apres);
     });
   }
+  /** Hums a line: [seconds, semitones], from a note of the piano. Nobody asked him to. */
+  chante(points: [number, number][], base = 57, vol = 0.5) {
+    const { a } = this;
+    if (!a || a.state !== "running") return;
+    const o = a.createOscillator(), v = a.createOscillator(), depth = a.createGain(), out = a.createGain(), t0 = a.currentTime + 0.05, end = points[points.length - 1][0];
+    o.type = "sawtooth";
+    points.forEach(([t, s], i) => (i ? o.frequency.exponentialRampToValueAtTime(440 * 2 ** ((base + s - 69) / 12), t0 + t) : o.frequency.setValueAtTime(440 * 2 ** ((base + s - 69) / 12), t0)));
+    v.frequency.value = 5.6;
+    depth.gain.value = 22;
+    v.connect(depth);
+    depth.connect(o.detune);
+    out.gain.setValueAtTime(0, t0);
+    out.gain.linearRampToValueAtTime(vol, t0 + 0.08);
+    out.gain.setValueAtTime(vol, t0 + end - 0.12);
+    out.gain.linearRampToValueAtTime(0, t0 + end);
+    // A mouth that says "aaah".
+    for (const [f, q, g] of [[740, 6, 1], [1180, 8, 0.6], [2600, 9, 0.22]] as const) {
+      const b = a.createBiquadFilter(), k = a.createGain();
+      b.type = "bandpass";
+      b.frequency.value = f;
+      b.Q.value = q;
+      k.gain.value = g;
+      o.connect(b);
+      b.connect(k);
+      k.connect(out);
+    }
+    out.connect(this.master);
+    for (const x of [o, v]) x.start(t0), x.stop(t0 + end + 0.05);
+  }
   /** The music hurries, and climbs a little. */
   presse(rate: number) {
     if (this.track && this.a) this.track.source.playbackRate.setTargetAtTime(rate, this.a.currentTime, 0.6);

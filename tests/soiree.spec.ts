@@ -6,6 +6,8 @@ import { createServer } from "node:net";
 import { ASTERION, BETES, lisLien } from "../src/soiree/clips";
 import { aventure, distances, pas } from "../src/soiree/dedale";
 import { ASSIETTES, BETES as AFFAMES, CHEMIN, NIVEAUX, PIEGES, PLACES, prixDe, robot, Siege, type Piege } from "../src/soiree/siege";
+import { hauteur, justesse } from "../src/soiree/ouie";
+import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
 import { LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
@@ -206,6 +208,58 @@ test("un lien collé devient un clip, ou dit pourquoi il ne peut pas", () => {
   for (const l of ["", "bonjour", "https://exemple.fr/watch?v=dQw4w9WgXcQ", "https://vm.tiktok.com/ZM123/", "javascript:alert(1)", "https://youtube.com/watch?v=<script>", "https://youtube.com.exemple.fr/watch?v=dQw4w9WgXcQ"]) expect(typeof lisLien(l), l).toBe("string");
   const all = [...ASTERION, ...BETES];
   expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
+});
+/** A hand of twenty-one points, seen from the front: which fingers are up, turned, smaller, or the other one. */
+function main(leves: string, { tour = 0, k = 0.25, x = 0.5, y = 0.6, autre = false, bruit = 0, rond = false } = {}): Point[] {
+  const p: [number, number][] = [[0, 0]], on = [...leves].map((c) => c === "1");
+  // The thumb: out to the side, or across the palm. Alone, it stands, and the fist lies on its side.
+  if (leves === "10000") tour += ((autre ? -1 : 1) * Math.PI) / 2;
+  p.push([-0.22, -0.16], [-0.38, -0.38]);
+  if (rond) p.push([-0.46, -0.78], [-0.42, -1.18]);
+  else if (on[0] && leves === "10000") p.push([-0.72, -0.5], [-1.05, -0.55]);
+  else if (on[0]) p.push([-0.62, -0.62], [-0.86, -0.8]);
+  else p.push([-0.28, -0.62], [-0.02, -0.66]);
+  [-0.3, -0.02, 0.22, 0.44].forEach((mx, f) => {
+    const my = [-0.95, -1, -0.95, -0.84][f], l = [0.8, 0.9, 0.82, 0.62][f], dx = mx * 0.25;
+    p.push([mx, my]);
+    if (rond && !f) p.push([-0.4, -1.4], [-0.52, -1.36], [-0.46, -1.2]);
+    else if (on[f + 1]) for (const q of [0.45, 0.75, 1]) p.push([mx + dx * q, my - l * q]);
+    else p.push([mx, my - 0.3], [mx * 0.92, my - 0.06], [mx * 0.9, my + 0.16]);
+  });
+  let n = 7;
+  const alea = () => ((n = (n * 16807) % 2147483647) / 2147483647 - 0.5) * 2 * bruit;
+  return p.map(([a, b]) => {
+    const u = (autre ? -a : a) + alea(), v = b + alea();
+    return { x: x + k * (u * Math.cos(tour) - v * Math.sin(tour)), y: y + k * (u * Math.sin(tour) + v * Math.cos(tour)) };
+  });
+}
+test("les signes de la main se lisent de près, de loin, penchés, des deux mains", () => {
+  const poses = { "10000": "pouce", "01100": "victoire", "01000": "index", "01001": "cornes", "10001": "allo", "11111": "paume", "00000": "poing", "11100": "jul", "00100": "doigt" } as const;
+  for (const [leves, nom] of Object.entries(poses)) for (const autre of [false, true]) for (const k of [0.08, 0.2, 0.35]) for (const tour of [-0.35, 0, 0.35]) expect(lisMain(main(leves, { tour, k, autre, bruit: 0.03 })), `${nom} ${k} ${tour}`).toBe(nom);
+  expect(lisMain(main("00111", { rond: true }))).toBe("parfait");
+  // Two hands that touch by their tips, one to each side: a heart. Apart, they are only two hands.
+  const demi = (d: number, x: number) => main("11111", { x, k: 0.2 }).map((p, i) => (i === 8 ? { x: 0.5 + d * 0.02, y: 0.3 } : i === 4 ? { x: 0.5 + d * 0.02, y: 0.5 } : p));
+  expect(lisMains([demi(-1, 0.3), demi(1, 0.7)])).toEqual(["coeur"]);
+  expect(lisMains([main("11111", { x: 0.25 }), main("01100", { x: 0.75 })])).toEqual(["paume", "victoire"]);
+  // Marcel is not a policeman: a V with a lazy thumb is a V. A V is not a fist.
+  expect(vaut(["jul"], "victoire")).toBe(true);
+  expect(vaut(["victoire"], "poing")).toBe(false);
+});
+test("une voix a une hauteur, un bruit n’en a pas, et chanter juste ne dépend pas de la voix", () => {
+  const taux = 48000, voix = (note: number) => Float32Array.from({ length: 4096 }, (_, i) => {
+    const f = 440 * 2 ** ((note - 69) / 12);
+    // A vowel: the note itself is weaker than what is above it.
+    return 0.05 * [0.5, 1, 0.8, 0.5, 0.3, 0.2].reduce((s, a, h) => s + a * Math.sin((2 * Math.PI * f * (h + 1) * i) / taux + h), 0);
+  });
+  for (let n = 40; n < 77; n += 1.5) expect(Math.abs(hauteur(voix(n), taux) - n), `note ${n}`).toBeLessThan(0.3);
+  let s = 5;
+  const alea = () => ((s = (s * 48271) % 2147483647) / 2147483647 - 0.5) * 0.2;
+  expect(hauteur(new Float32Array(4096), taux)).toBe(0);
+  expect(hauteur(Float32Array.from({ length: 4096 }, alea), taux)).toBe(0);
+  // The same line, by a bass, by a soprano, and by somebody who only knows one note.
+  const ligne: [number, number][] = [[0, 0], [1.5, 7], [3, -5], [5, 4]], suit = (t: number) => (t < 1.5 ? (t / 1.5) * 7 : t < 3 ? 7 - ((t - 1.5) / 1.5) * 12 : -5 + ((t - 3) / 2) * 9), temps = Array.from({ length: 80 }, (_, i) => i / 16);
+  for (const base of [43, 66]) expect(justesse(temps.map((t) => [t, base + suit(t) + alea() * 6]), ligne).part).toBeGreaterThan(74);
+  expect(justesse(temps.map((t) => [t, 55 + alea()]), ligne).part).toBeLessThan(42);
 });
 
 // --- With the relay, a wall and two telephones --------------------------------------------------
@@ -417,7 +471,7 @@ test.describe("la soirée", () => {
       { t: "ecrit", dit: "Un souvenir de nous, que je garde dans ma poche..." }, { t: "pouce" }, { t: "bouteilles", rang, tour: "2/4", reste: 80 }, { t: "livre", regles: ["La troisième est longue : celle à la moustache.", "Plus de carrées que de rondes : la deuxième.", "Deux bouteilles jaunes, ou plus : la bleue.", "Sinon : celle au poisson."], tour: "2/4", reste: 80 },
       { t: "reglages", mode: "verre", duree: 24, epice: false, prets: [false, false], moi: 0, clips: ASTERION }, { t: "calme", mot: "Sur le ventre, et pas un sourire.", non: "Clip suivant" }, { t: "carte", dit: "Inventez tout, l’air innocent", mot: "pipeau", seul: true, reste: 50 }, { t: "prout" },
       { t: "grille", trouve: [true, false, false, true, false, false, false, false, false, false], vus: [2], actif: true }, { t: "plan", l: 7, murs: "12301230123012301230123012301230123", ici: 3, but: 30, trous: [8, 20], papier: false, reste: 99 }, { t: "fleches", reste: 99 }, { t: "danse" }, { t: "nombre", dit: "Combien de litres de salive avale-t-on dans une vie ?", max: 90000, unite: "litres" },
-      { t: "photo", dit: "Quelqu’un qui a marché dans quelque chose" }, { t: "tampon", actif: true, dit: "Des endroits où il ne faut pas péter." }, { t: "tampon", actif: false, dit: "Des endroits où il ne faut pas péter." }, { t: "secoue", reste: 14 }, { t: "camp", camp: "Une très bonne chaise", parle: true, reste: 30 }, { t: "gorgees", mode: "nuage", n: 3, bu: 1, non: "Plutôt un gage" }, { t: "gorgees", mode: "verre", n: 6, bu: 0, non: "Plutôt un gage" }, { t: "stop" }, { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, { t: "bombe", modules: e.modules, fait: e.fait, fautes: 1, gaz: [9, 14], reste: 94 }, { t: "journal", journal: e.journal, reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
+      { t: "photo", dit: "Quelqu’un qui a marché dans quelque chose" }, { t: "oeil", quoi: "visage", dit: "Votre tête, c’est la manette" }, { t: "oeil", quoi: "mains", dit: "Montrez vos mains" }, { t: "micro", jeu: "moteur", dit: "Vrrrr…", actif: true }, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false }, { t: "tampon", actif: true, dit: "Des endroits où il ne faut pas péter." }, { t: "tampon", actif: false, dit: "Des endroits où il ne faut pas péter." }, { t: "secoue", reste: 14 }, { t: "camp", camp: "Une très bonne chaise", parle: true, reste: 30 }, { t: "gorgees", mode: "nuage", n: 3, bu: 1, non: "Plutôt un gage" }, { t: "gorgees", mode: "verre", n: 6, bu: 0, non: "Plutôt un gage" }, { t: "stop" }, { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, { t: "bombe", modules: e.modules, fait: e.fait, fautes: 1, gaz: [9, 14], reste: 94 }, { t: "journal", journal: e.journal, reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
     ];
     for (const v of vues) {
       await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, v), v);
@@ -620,6 +674,105 @@ test.describe("la soirée", () => {
     expect(await tels[0].evaluate(() => (window as any).rendues)).toBe(2);
     for (const t of tels) await expect(t.locator("img.affiche")).toBeVisible({ timeout: 50000 });
     expect(await wall.evaluate(() => JSON.stringify({ ...localStorage }).includes("data:image"))).toBe(false);
+  });
+  /** A telephone with a camera that films a wall, and a microphone whose voice obeys: `voix` is its strength, `note` its height. */
+  const sens = async (tels: Page[], quoi: "tout" | "rien") => {
+    for (const p of tels) {
+      await p.addInitScript((quoi) => {
+        const w = window as any;
+        Object.assign(w, { voix: 0, note: 50, demandes: 0 });
+        navigator.mediaDevices.getUserMedia = async (c) => {
+          w.demandes++;
+          if (quoi === "rien") throw new DOMException("no", "NotAllowedError");
+          if (c?.video) {
+            const k = document.createElement("canvas"), g = k.getContext("2d")!;
+            [k.width, k.height] = [320, 240];
+            setInterval(() => ((g.fillStyle = `hsl(${Date.now() % 360} 20% 60%)`), g.fillRect(0, 0, 320, 240)), 50);
+            return k.captureStream(20);
+          }
+          const a = new AudioContext(), o = a.createOscillator(), v = a.createGain(), d = a.createMediaStreamDestination();
+          o.type = "sawtooth";
+          setInterval(() => ((o.frequency.value = 440 * 2 ** ((w.note - 69) / 12)), (v.gain.value = w.voix)), 20);
+          o.connect(v).connect(d);
+          o.start();
+          return d.stream;
+        };
+      }, quoi);
+      await p.reload();
+      await expect(p.locator(".tetes")).toBeVisible();
+    }
+  };
+  test("caméra ou micro refusés : Marcel passe à autre chose, et ne redemande pas", async ({ browser }) => {
+    test.setTimeout(100000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "rien");
+    await commence(wall, tels, "Alcool", ["regard", "gobe", "louvre", "telepathie"]);
+    await prets(tels);
+    await wall.waitForFunction(() => (window as any).soiree.soiree.refus.has("camera"), null, { timeout: 20000 });
+    // The first round is another one, and does not need to see.
+    await wall.waitForFunction(() => (window as any).soiree.jeu.tels[0].vue.t === "pret", null, { timeout: 20000 });
+    const camera = ["regard", "gobe", "signes", "sourire"];
+    expect(camera).not.toContain(await etat<string>(wall, "s.p.ordre[0]"));
+    await expect(tels[0].getByRole("button", { name: "Prêt !" })).toBeVisible();
+    // The next one too, although it was planned.
+    await wall.evaluate(() => {
+      const { soiree: s, jeu: j } = (window as any).soiree;
+      s.p.n = 1;
+      s.garde();
+      j.arrete();
+    });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.tels[0].vue.t === "pret" && (window as any).soiree.soiree.p.ordre[1] !== "gobe", null, { timeout: 20000 });
+    expect(camera).not.toContain(await etat<string>(wall, "s.p.ordre[1]"));
+    // Nobody was asked twice.
+    for (const t of tels) expect(await t.evaluate(() => (window as any).demandes)).toBe(1);
+  });
+  test("le casse du Louvre : deux moteurs, un mot de passe, et du silence quand il en faut", async ({ browser }) => {
+    test.setTimeout(150000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Eau", ["louvre", "telepathie"]);
+    await prets(tels);
+    const lis = () => etat<{ h: number[]; vie: number; phase: string; actif: boolean }>(wall, "({ ...(j.temoin ? j.temoin() : { h: [0, 0], vie: 3, phase: '' }), actif: j.tels[0].vue.actif })"), force = async (a: number, b: number) => {
+      for (const [i, v] of [a, b].entries()) await tels[i].evaluate((v) => void ((window as any).voix = v), v);
+    };
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin, null, { timeout: 25000 });
+    let e = await lis();
+    const vues = new Set<string>();
+    for (let i = 0; i < 700 && (await etat<boolean>(wall, "!!j.temoin && s.p.n === 0 && !s.p.notes.length")); i++) {
+      e = await lis();
+      vues.add(e.phase);
+      const sens = e.phase === "descend" ? -1 : 1, d = (e.h[0] - e.h[1]) * sens;
+      // Each listens to the other: whoever is ahead waits.
+      await force(!e.actif || d > 0.04 ? 0 : 0.06, !e.actif || d < -0.04 ? 0 : 0.06);
+      await wall.waitForTimeout(60);
+    }
+    expect([...vues]).toEqual(["essai", "monte", "code", "descend", "fini"]);
+    expect(await etat(wall, "s.p.notes[0]")).toEqual(["louvre", 1]);
+  });
+  test("un œil sur Marcel : le téléphone ouvre l’œil pour de bon, et si personne ne regarde, il mange tout", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Alcool", ["regard", "telepathie"]);
+    await prets(tels);
+    // Sixteen megabytes and a machine that sees: all of it has to be in the box.
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin, null, { timeout: 45000 });
+    const temps = await wall.evaluate(async () => {
+      const { jeu: j, soiree: s } = (window as any).soiree;
+      const vrai = j.recoit.bind(j), de = j.temps;
+      let ferme = false, loin = 0;
+      j.recoit = (i: number, r: any) => r.r !== "visage" && vrai(i, r);
+      while (j.temoin && !s.p.notes.length) {
+        for (const i of [0, 1]) j.ecoute?.(i, { r: "visage", n: 0, la: true, x: 0.5, y: 0.5, o: 0, c: ferme ? 0.85 : 0.1, s: 0 });
+        // As long as they look, he does not move a feather.
+        if (j.temps - de > 7 && !ferme) (loin = j.temoin().loin), (ferme = true);
+        await new Promise((yes) => setTimeout(yes, 60));
+      }
+      return { loin, dure: j.temps - de, notes: s.p.notes };
+    });
+    expect(temps.loin).toBe(0);
+    expect(temps.notes).toEqual([["regard", 0]]);
+    expect(temps.dure).toBeLessThan(30);
   });
   test("le relais ne laisse entrer que ceux de la salle", async ({ page }) => {
     await page.goto(`http://${base}/soiree/t`);

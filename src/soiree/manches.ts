@@ -3,12 +3,14 @@ import { buffet } from "./buffet";
 import { bombe } from "./explosif";
 import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
 import { bruiteur, clown, coussin, detecteur, envers, labyrinthe, louche, memory, photo, prout, soleil, zapping } from "./farces";
+import { chante, louvre } from "./bruits";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
 import { autre, blague, choisir, compteur, CX, enonce, feuille, nomDe, points, regardezLeMur, reponses, revele, son, Ventres, type Manche, type Souvenir } from "./outils";
 import { page } from "./recette";
 import { tete } from "./tetes";
 import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Ronde } from "./textes";
+import { gobe, regard, signes, sourire } from "./visages";
 
 // --- Same question, same answer ---------------------------------------------------------------
 async function telepathie(j: Jeu) {
@@ -922,10 +924,16 @@ export const MANCHES: Record<Ronde, Manche> = {
   coussin: { titre: "Le coussin péteur", regle: "Un mot chacun, à tour de rôle. Quatorze avant qu’il explose.", joue: coussin },
   bombe: { titre: "La bombe", regle: "L’un a la bombe, l’autre a le journal. Parlez, sans rien montrer !", joue: bombe },
   buffet: { titre: "Touche pas au buffet", regle: "Posez vos pièges sur le chemin. Une seule caisse pour deux.", joue: buffet },
+  regard: { titre: "Un œil sur Marcel", regle: "Toujours un de vous deux les yeux ouverts. Reposez-vous chacun votre tour !", joue: regard },
+  gobe: { titre: "Gobe tout", regle: "Votre vraie bouche, votre vraie tête. Mangez tout, sauf le slip.", joue: gobe },
+  signes: { titre: "Marcel a dit", regle: "Faites le signe de la main, seulement si Marcel l’a dit.", joue: signes },
+  sourire: { titre: "Qui rit, boit", regle: "La caméra surveille vos bouches. Deux sourires, et c’est le vestiaire.", joue: sourire },
+  louvre: { titre: "Le casse du Louvre", regle: "Vous êtes le moteur. « Vrrr » ensemble, pareil, et sans réveiller le gardien.", joue: louvre },
+  chante: { titre: "La grosse voix", regle: "Suivez la ligne, avec la voix. Deux retournements sur trois.", joue: chante },
 };
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
 };

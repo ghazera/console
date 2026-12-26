@@ -2,6 +2,7 @@
 import type { Clip } from "./clips";
 import type { Geste, Journal, Module } from "./engin";
 import type { Piege } from "./siege";
+import type { Vu } from "./signes";
 import type { Mode, Ronde, Tete } from "./textes";
 
 export interface Bouteille {
@@ -33,6 +34,10 @@ export type Vue =
   | { t: "journal"; journal: Journal; reste: number }
   /** The picnic. `postes`: what stands where, and its level; `sup`: seconds before the great idea is ready again. */
   | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
+  /** It looks at you. Nothing leaves the telephone but a few numbers. */
+  | { t: "oeil"; quoi: "visage" | "mains"; dit: string }
+  /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
+  | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
   | { t: "ecrit"; dit: string }
   | { t: "pouce" }
@@ -47,7 +52,7 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number };
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number } | { prepare: ("visage" | "mains")[] };
 /** From a phone: `n` is the view it answers. */
 export type Reponse =
   | { r: "ok"; n: number }
@@ -73,6 +78,13 @@ export type Reponse =
   | { r: "siege"; n: number; a: "vise" | "pose" | "monte" | "super"; c?: number; k?: Piege }
   /** A face, in pieces. */
   | { r: "photo"; n: number; k: number; sur: number; d: string }
+  /** The eye, or the ear: on its way (`pc`), open, or refused. */
+  | { r: "voit"; n: number; ok?: boolean; pc?: number }
+  /** A face: seen or not, where (in a mirror), how open the mouth, how closed the eyes, how wide the smile. */
+  | { r: "visage"; n: number; la: boolean; x: number; y: number; o: number; c: number; s: number }
+  | { r: "main"; n: number; s: Vu[] }
+  /** How loud, and which note; 0: none. */
+  | { r: "son"; n: number; v: number; f: number }
   | { r: "clip"; n: number; lien?: string; ote?: number }
   | { r: "gorgee"; n: number }
   | { r: "stop"; n: number }

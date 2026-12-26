@@ -8,6 +8,8 @@ import { dessineMode, NOMS } from "./modes";
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
 import { OVALE } from "./corps";
 import { pas } from "./dedale";
+import { ecoute, regarde } from "./sens";
+import { prepare } from "./vision";
 import { panier } from "./panier";
 import { gazette, mallette, type Main } from "./mallette";
 import { gobelet, joint, unite } from "./mises";
@@ -149,6 +151,7 @@ function recois(o: Ordre) {
     else bip(220, 0.25, "square", 110);
     return;
   }
+  if ("prepare" in o) return void prepare(o.prepare);
   if ("image" in o) {
     images[o.k] = o.image;
     if (images.filter(Boolean).length === o.sur) {
@@ -168,7 +171,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro"]);
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
 function voile() {
@@ -222,6 +225,8 @@ function montre(v: Vue) {
     stop.push(() => clearInterval(id));
   }
   document.body.classList.toggle("nuit", v.t === "calme" && sens.ok !== false);
+  // A white screen is a lamp: faces are easier to see.
+  document.body.classList.toggle("jour", v.t === "oeil");
   racine.replaceChildren(
     el("header", { class: "tete" }, moi && toile((g, w) => tete(g, moi!, w / 2, w / 2, w / 2, { t: 3.3, joie: 0.6 })), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
     el("section", { class: `vue v-${v.t}` }, ...vues[v.t](v as never)),
@@ -231,10 +236,12 @@ const milieu = (...kids: Enfant[]) => el("div", { class: "milieu" }, ...kids);
 const gros = (text: string, act: () => void, cls = "") => el("button", { class: `gros ${cls}`, onclick: act }, text);
 const petit = (text: string, act: () => void) => el("button", { class: "petit", onclick: act }, text);
 const passe = () => dis({ r: "passe" });
-const main: Main = { el, toile, dis, bip, pet, vibre, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
+const main: Main = { el, toile, dis, bip, pet, vibre, son: () => audio, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
+  oeil: (v) => regarde(main, v),
+  micro: (v) => ecoute(main, v),
   attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot))],
   tete: (v) => [
     el("h1", {}, "Qui êtes-vous ?"),

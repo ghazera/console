@@ -1,5 +1,5 @@
 // The two of you, as seen from the wall: six small heads that breathe, blink and react.
-import { clamp, cos, disc, max, PI, sin, type G } from "./pinceau";
+import { clamp, cos, disc, max, min, PI, sin, type G } from "./pinceau";
 import type { Tete } from "./textes";
 
 export const TEINTES: Record<Tete, [skin: string, dark: string, back: string]> = {
@@ -13,6 +13,8 @@ export interface Mine {
   oeil?: number;
   rond?: boolean;
 }
+/** What they have had, 0..1, by head: it is seen in the eyes. */
+export const ETAT: { fume: boolean; n: Partial<Record<Tete, number>> } = { fume: false, n: {} };
 /** A head of radius `r` around a point. */
 export function tete(g: G, who: Tete, x: number, y: number, r: number, { t, joie = 0.4, oeil = 0, rond = true }: Mine) {
   const [skin, dark, back] = TEINTES[who], u = r / 100, blink = (t * 0.37 + who.length) % 1 > 0.965, breathe = sin(t * 2.2 + who.length);
@@ -127,13 +129,30 @@ export function tete(g: G, who: Tete, x: number, y: number, r: number, { t, joie
     paint(INK, 0, 14, 14, 9);
     ey = -14;
   }
+  const pris = ETAT.n[who] ?? 0;
+  if (pris > 0.04 && who !== "meduse" && !ETAT.fume) for (const k of [-1, 1]) (g.globalAlpha = min(0.75, pris)), paint("#ff4a5e", k * (gap + 14), ey + 25, 15, 10);
+  g.globalAlpha = 1;
   // --- Eyes and mouth: the same for all -----------------------------------------------------
   for (const k of [-1, 1]) {
+    // It goes to the eyes: pink, then red, then half shut.
+    if (pris > 0.04 && ETAT.fume && !blink) {
+      g.globalAlpha = min(1, pris * 2.4);
+      const c = Math.round(225 - min(1, pris) * 105);
+      paint(`rgb(255,${c},${c})`, k * gap, ey, er * 1.75);
+      g.globalAlpha = 1;
+      for (let i = 0; i < 3; i++) line("rgba(214,20,50,.75)", 2, k * gap + k * er * 1.7, ey - 6 + i * 6, k * gap + k * er * 1.05, ey - 3 + i * 4);
+    }
     if (blink || joie > 0.85) line(INK, 6, k * gap - 11, ey + (joie > 0.85 ? 4 : 0), k * gap, ey - (joie > 0.85 ? 9 : -3), k * gap + 11, ey + (joie > 0.85 ? 4 : 0));
     else {
       paint(INK, k * gap + oeil * 5, ey, er, er * (1.1 + max(0, -joie) * 0.2));
       paint("#fff", k * gap + oeil * 5 + 3, ey - er * 0.4, er * 0.32);
     }
+  }
+  if (pris > 0.04 && ETAT.fume && !blink && joie <= 0.85) for (const k of [-1, 1]) {
+    g.fillStyle = who === "hibou" ? skin : dark;
+    g.beginPath();
+    g.arc(k * gap, ey, er * 1.95, PI + 0.35 - pris * 0.42, -0.35 + pris * 0.42);
+    g.fill();
   }
   const my = who === "homard" ? 8 : who === "hibou" ? 1e4 : who === "chevre" ? 54 : who === "meduse" ? 20 : 34, w = 13;
   if (joie > 0.85) {

@@ -263,3 +263,13 @@ nobr { white-space: nowrap; }
 @media (max-height: 640px) { .v-dessin { gap: 8px; } .v-dessin h2 { font-size: 24px; } .v-dessin .rang { padding: 4px; } .v-dessin .rang button { min-height: 38px; } .v-dessin .gros { min-height: 52px; font-size: 24px; } .papier { width: min(100%, calc((100dvh - 300px) * 1.333)); } .modes button { min-height: 104px; } .modes canvas { width: 52px; height: 52px; } .gros { min-height: 66px; font-size: 26px; } }
 @media (max-height: 640px) { .une canvas { width: 36px; height: 36px; } .gazette { padding: 6px 12px; } .gazette p { font-size: 13px; } .rubriques, .onglets-b { height: 54px; } .rubriques canvas { width: 22px; height: 22px; } .mallette { padding: 9px; gap: 8px; } .fini b { font-size: 64px; } .envoie { min-height: 44px; } .v-siege { gap: 7px; } .bourse { height: 32px; } .grand-s { min-height: 50px; font-size: 21px; } .carte-s button { min-width: 38px; font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .vue, .tremble, .mallette.chaud, .grand-s:not(:disabled) { animation: none; } }
+/* The eye and the ear. A bright page lights the face. */
+.jour { --texte: #3a1238; background: #fff3dc; color: #3a1238; }
+.jour .tete .temps { color: #d8406f; }
+.glace { position: relative; height: 100%; max-width: 100%; max-height: 52dvh; aspect-ratio: 4 / 5; border-radius: 34px; overflow: hidden; background: #f3d9b8; box-shadow: 0 0 0 7px #f0c9a0; transition: box-shadow .25s; }
+.glace.la { box-shadow: 0 0 0 7px #2ec4a6; }
+.glace video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.glace canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aide { text-align: center; min-height: 2.6em; }
+.secret { text-align: center; }
+.ouie { flex: 1; min-height: 0; width: 100%; }

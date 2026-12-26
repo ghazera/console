@@ -743,6 +743,39 @@ def s_flac(b):
     b.pose(filtre(bruit(3200), 300, 2600) * np.exp(-np.arange(3200) / 420), 0, 0, 0.9, 0.15)
     b.pose(glissando(420, 130, 0.12) * env(int(0.12 * SR), 0.002, 0.06), 0, 0, 0.5, 0.1)
 
+def s_sifflet(b):
+    # Une bille dans un sifflet : deux notes qui se battent.
+    for at, d in ((0, 0.13), (0.2, 0.55)):
+        t = temps(d)
+        y = (np.sin(TAU * 2350 * t) + 0.8 * np.sin(TAU * 2480 * t)) * (0.6 + 0.4 * np.sin(TAU * 38 * t)) + 0.12 * filtre(bruit(len(t)), 1800, 5200)
+        b.pose(y * env(len(t), 0.008, 0.05), at, 0, 0.5, 0.35)
+def s_toux(b):
+    # Deux petites, une grosse, et ce qui restait au fond.
+    for at, d, f, v in ((0, 0.16, 300, 0.7), (0.24, 0.17, 280, 0.8), (0.56, 0.32, 240, 1.0)):
+        n = int(d * SR)
+        t = np.arange(n) / SR
+        voix = sum(np.sin(h * TAU * np.cumsum(f * (1 - 0.35 * t / d)) / SR + rng.random() * 6) / h for h in range(1, 12))
+        y = filtre(bruit(n) * 1.5 + voix * 0.7, 380, 3000) * np.exp(-t * (9 if d < 0.3 else 6)) * (0.8 + 0.2 * np.sign(np.sin(TAU * 62 * t)))
+        b.pose(y * env(n, 0.006, 0.04), at, 0, v, 0.18)
+    y = balaye(1300, 420, 0.7, 0.9)
+    b.pose(y * env(len(y), 0.1, 0.5), 0.95, 0.1, 0.35, 0.35)
+def s_ronfle(b):
+    t = temps(1.15)
+    y = np.sign(np.sin(TAU * np.cumsum(46 + 16 * t) / SR)) * 0.5 + filtre(bruit(len(t)), 120, 900)
+    b.pose(filtre(y, 90, 800) * np.sin(np.pi * np.linspace(0, 1, len(t))) ** 0.8, 0, 0, 0.7, 0.2)
+    y = balaye(900, 1900, 0.85, 0.7)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))), 1.35, 0, 0.3, 0.2)
+def s_oeuf(b):
+    for k in range(7):
+        at = 0.12 * k + rng.random() * 0.05
+        b.pose(filtre(bruit(700), 1500, 8000) * np.exp(-np.arange(700) / (40 + 25 * rng.random())), at, rng.random() - 0.5, 0.5 + 0.07 * k, 0.15)
+    b.pose(filtre(bruit(2600), 900, 7000) * np.exp(-np.arange(2600) / 330), 0.98, 0, 1.0, 0.25)
+    b.pose(glissando(500, 1500, 0.11, 0.8) * env(int(0.11 * SR), 0.004, 0.05), 1.05, 0, 0.5, 0.2)
+def s_piou(b):
+    for at, a, z, d in ((0, 2100, 3300, 0.09), (0.13, 2500, 1900, 0.12)):
+        y = glissando(a, z, d, 0.7)
+        b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.6, at, 0, 0.6, 0.2)
+
 
 def bombe():
     """Un cœur, une horloge, et quelque chose qui monte : 128, sans jamais se poser."""
@@ -810,7 +843,8 @@ def buffet():
 BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3,
               pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
               tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
-              gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35)
+              gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35,
+              sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4)
 MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet)
 
 

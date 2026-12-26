@@ -1,7 +1,7 @@
 // Astérion: a Minotaur in boxer shorts. He was not invited. He dances, he sits, he looks for paper.
 import { abs, box, clamp, cos, disc, lerp, max, min, PI, Ressort, sin, type G } from "./pinceau";
 
-export type Allure = "danse" | "marche" | "pose" | "fige" | "assis" | "content" | "vole";
+export type Allure = "danse" | "marche" | "pose" | "fige" | "assis" | "content" | "vole" | "dort";
 const POIL = "#9b6242", OMBRE = "#74452c", CLAIR = "#dcae82", ENCRE = "#2b1230", CRIN = "#3b2018", CORNE = "#fff0cf";
 const NOMS = ["hx", "hy", "tilt", "lax", "lay", "rax", "ray", "ll", "lr", "tx", "ty", "tr", "lid", "brow", "dos", "sit"] as const;
 export class Asterion {
@@ -32,9 +32,10 @@ export class Asterion {
     if (allure === "content") p = { hy: on * -26, lax: -110, lay: -190 + side * 20, rax: 110, ray: -190 - side * 20, tr: side * 0.1, brow: 10 };
     if (allure === "vole") p = { lax: -120, lay: 30, rax: 120, ray: 30, brow: 16, ty: 10, tr: sin(t * 3) * 0.1 };
     if (allure === "assis") p = { hy: 60, lax: -74, lay: 118, rax: 74, ray: 118, sit: 1, tr: sin(t * 0.9) * 0.06, ty: 6 + sin(t * 1.6) * 3, brow: 4 };
+    if (allure === "dort") p = { hy: 60, lax: -74, lay: 118, rax: 74, ray: 118, sit: 1, tr: 0.24 + sin(t * 1.5) * 0.05, ty: 34 + sin(t * 1.5) * 12, tx: 10 };
     for (const n of NOMS) s[n].to = p[n] ?? 0;
     s.dos.to = this.dos ? 1 : 0;
-    s.lid.to = (t * 0.31) % 1 > 0.96 ? 1 : allure === "fige" ? 0 : 0.34;
+    s.lid.to = (t * 0.31) % 1 > 0.96 ? 1 : allure === "fige" ? 0 : allure === "dort" ? 1 : 0.34;
     for (const n of NOMS) s[n].step(dt);
   }
   /** Feet on 0, 0; about 640 high. */

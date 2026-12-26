@@ -1,5 +1,7 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
 import { abs, box, cos, disc, max, PI, sin, TAU, write, type G } from "./pinceau";
+import { oeilGeant } from "./oeil-geant";
+import { gant } from "./signes";
 import type { Ronde } from "./textes";
 import { ENCRES, type Bouteille } from "./vues";
 
@@ -396,6 +398,41 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
       for (const q of [-13, 0, 13]) fill(INK, ax + q, ay, q ? 9 : 8);
       for (const q of [-9, 0, 9]) arc(INK, 3, ax + q, ay + 8, 8, 0.4, 2.2);
     }
+  } else if (r === "regard") {
+    oeilGeant(g, 0, 0, 76, { ferme: (t * 0.45) % 1 > 0.9 ? 1 : 0, rouge: 0.45 + 0.4 * sin(t), vers: { x: 200 * sin(t * 1.3), y: 30 }, color: "#ff7d9f", t });
+  } else if (r === "gobe") {
+    fill("#ff5d8f", 0, 6, 74, 70);
+    for (const k of [-1, 1]) fill("#fff", k * 26, -40, 18), fill(INK, k * 26, -42, 8);
+    fill(INK, 0, 26, 42, 26 + beat * 12);
+    fill("#ff3355", 0, 40 + beat * 6, 26, 10 + beat * 3);
+    fill("#e2a95c", -9, -84 + ((t * 60) % 88), 13, 11), fill("#e2a95c", 9, -84 + ((t * 60) % 88), 14, 12);
+  } else if (r === "signes") {
+    gant(g, (["pouce", "cornes", "victoire"] as const)[Math.floor(t * 0.8) % 3], 0, 0, 88, 0.1 * beat);
+  } else if (r === "sourire") {
+    fill("#ffd23f", 0, 0, 74);
+    for (const k of [-1, 1]) fill(INK, k * 26, -14, 9, 12);
+    arc(INK, 9, 0, beat > 0.5 ? 14 : 30, 26, beat > 0.5 ? 0.3 : 0.15 + 0.5, beat > 0.5 ? PI - 0.3 : PI - 0.65);
+    g.save();
+    g.translate(64, 44);
+    g.rotate(0.2 + beat * 0.1);
+    rect("#ff2f48", -24, -36, 48, 72, 7);
+    g.restore();
+  } else if (r === "louvre") {
+    poly("#a8dcea", 0, -84, 96, 66, 0, 66);
+    poly("#5fa8c4", 0, -84, 0, 66, -96, 66);
+    g.strokeStyle = "rgba(255,255,255,.7)";
+    g.lineWidth = 3;
+    for (let i = 1; i < 5; i++) g.beginPath(), g.moveTo(-i * 19, -84 + i * 30), g.lineTo(i * 19, -84 + i * 30), g.stroke();
+    g.translate(0, 34 + beat * 5);
+    poly("#ffd23f", -40, 20, -46, -24, -22, -6, 0, -40, 22, -6, 46, -24, 40, 20);
+    for (const [ax, c] of [[-46, "#ff3b5c"], [0, "#5cc9ff"], [46, "#22e08f"]] as const) fill(c, ax, ax ? -26 : -42, 7);
+  } else if (r === "chante") {
+    rect("#8e1027", -66, -88, 132, 150, 40);
+    rect("#f0304b", -52, -76, 104, 130, 32);
+    for (const k of [-1, 1]) rect("#d02640", k * 66 - 17, -6, 34, 74, 14);
+    rect("#d02640", -70, 40, 140, 36, 16);
+    for (let i = 0; i < 3; i++) (g.globalAlpha = 1 - ((t * 0.6 + i / 3) % 1)), write(g, i % 2 ? "♪" : "♫", -30 + i * 32, 10 - ((t * 0.6 + i / 3) % 1) * 90, { size: 40, family: "sans-serif", color: "#ffd23f" });
+    g.globalAlpha = 1;
   } else if (r === "coussin") {
     coussinPeteur(g, 0, -10, 66 + beat * 7, "Prout");
   } else {

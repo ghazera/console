@@ -46,12 +46,17 @@ export class Jeu {
   joie: [number, number] = [0.3, 0.3];
   fait: [boolean, boolean] = [false, false];
   montreTetes = false;
+  /** Both are already somewhere in the picture: the little ones step down, unless somebody is missing. */
+  seuls = false;
+  private bas = 0;
   tampon: { mot: string; color: string; de: number } | null = null;
   private vus: Record<string, number[]> = this.lu();
   private waits: { test: () => boolean; end: number; yes: (x: boolean) => void; no: (e: Error) => void }[] = [];
   private envoi: (lettre: string, text: string) => void;
   private tick = 0;
   private image_ = 0;
+  /** What a robot may look at when it plays in our place. */
+  temoin: (() => unknown) | null = null;
   private dits = new Map<string, number>();
   constructor(canvas: HTMLCanvasElement, envoi: (lettre: string, text: string) => void) {
     this.scene = new Scene(canvas);
@@ -110,6 +115,11 @@ export class Jeu {
     const t = this.tels[i];
     if (t.lettre) this.envoi(t.lettre, JSON.stringify({ signe } satisfies Ordre));
   }
+  /** What the telephones will need to see: fetched while they talk. */
+  prepare(i: Qui, prepare: ("visage" | "mains")[]) {
+    const t = this.tels[i];
+    if (t.lettre && prepare.length) this.envoi(t.lettre, JSON.stringify({ prepare } satisfies Ordre));
+  }
   /** A third telephone: no seat for it. */
   plein(lettre: string) {
     this.envoi(lettre, JSON.stringify({ v: { t: "attente", mot: "Vous êtes déjà deux." }, n: 0, ton: this.mode } satisfies Ordre));
@@ -121,7 +131,7 @@ export class Jeu {
   }
   /** As if nobody had come yet; the seats and the faces are kept. */
   remet() {
-    this.ecoute = null;
+    this.ecoute = this.temoin = null;
     this.ecran.ferme();
     this.marcel.raccroche();
     this.scene.la.x = this.scene.la.to = 1900;
@@ -133,7 +143,11 @@ export class Jeu {
     this.montreTetes = false;
     this.niveau = 0;
     this.scene.bu = this.scene.but = 0;
-    this.marcel.suie = 0;
+    this.marcel.suie = this.marcel.coup = 0;
+    this.marcel.fige = false;
+    this.marcel.arrete();
+    this.marcel.habille(null);
+    this.scene.fils = null;
     this.scene.place = { x: 300, y: 812, k: 0.98 };
     this.marcel.releve();
     this.marcel.humeur = "calme";
@@ -183,6 +197,7 @@ export class Jeu {
   }
   /** Hangs a picture in front of the decor; null takes it down. */
   tableau(draw: ((g: G, u: number) => void) | null) {
+    this.seuls = false;
     this.peint = draw;
     this.pendu = this.temps;
     this.scene.sombre = draw ? 1 : 0;
@@ -210,6 +225,7 @@ export class Jeu {
   // --- Every picture ---------------------------------------------------------------------------
   tic(dt: number) {
     if (!this.absent) this.temps += dt;
+    this.bas += ((this.seuls && !this.absent ? 1 : 0) - this.bas) * min(1, dt * 5);
     const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id);
     this.marcel.voix = him ? 0 : v;
     this.scene.mino.voix = him ? v : 0;
@@ -236,7 +252,7 @@ export class Jeu {
   private dessus(g: G) {
     const { tons, temps, scene: { t } } = this;
     if (this.montreTetes) for (const i of DEUX) {
-      const x = 1392 + i * 118, y = 826, id = this.nom(i);
+      const x = 1392 + i * 118, y = 826 + this.bas * 150, id = this.nom(i);
       g.globalAlpha = this.tels[i].la ? 1 : 0.35;
       g.fillStyle = this.fait[i] ? tons.frais : "rgba(0,0,0,.35)";
       disc(g, x, y, 54 + (this.fait[i] ? 3 * sin(t * 6) : 0));
@@ -257,7 +273,7 @@ export class Jeu {
       g.beginPath();
       g.arc(x, y, 48, -PI / 2, -PI / 2 + TAU * u);
       g.stroke();
-      write(g, String(Math.ceil(this.reste)), x, y + 4, { size: hot ? 52 + 8 * sin(t * 12) : 46, color: tons.texte });
+      write(g, String(Math.ceil(this.reste)), x, y + 4, { size: hot ? 52 + 8 * sin(t * 12) : this.reste > 99 ? 37 : 46, color: tons.texte });
     }
     this.sousTitre(g);
     if (this.tampon) {

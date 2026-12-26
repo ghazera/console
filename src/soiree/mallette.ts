@@ -6,12 +6,16 @@ import type { Reponse, Vue } from "./vues";
 
 type Enfant = Node | string | null | false | undefined;
 /** What the page lends. */
+/** Any answer, before the telephone numbers it. */
+export type SansN<T> = T extends unknown ? Omit<T, "n"> : never;
 export interface Main {
   el: <K extends keyof HTMLElementTagNameMap>(tag: K, props?: Record<string, unknown>, ...kids: Enfant[]) => HTMLElementTagNameMap[K];
   toile: (draw: (g: G, w: number, h: number, t: number) => void, live?: boolean, cls?: string) => HTMLCanvasElement;
-  dis: (r: Omit<Extract<Reponse, { r: "bombe" }>, "n"> | Omit<Extract<Reponse, { r: "siege" }>, "n">) => void;
+  dis: (r: SansN<Reponse>) => void;
   bip: (f: number, d?: number, type?: OscillatorType, to?: number) => void;
   pet: (d?: number) => void;
+  /** The sound card, once a finger has woken it. */
+  son: () => AudioContext | null;
   vibre: (p: number | number[]) => void;
   /** Seconds left, by the clock of this telephone. */
   reste: () => number;

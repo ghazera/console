@@ -3,6 +3,7 @@ import { abs, clamp, cos, disc, exp, floor, lerp, max, min, PI, random, sin, TAU
 import { Asterion, Nuage, type Allure } from "./asterion";
 import { Marcel } from "./marcel";
 import { reserve } from "./mises";
+import { etiquette, Poussin } from "./poussin";
 import type { Mode } from "./textes";
 
 export const W = 1600, H = 900;
@@ -41,6 +42,8 @@ export class Scene {
   readonly vent = new Nuage();
   /** Where Astérion is, where he goes, how fast. Off the stage, he is not drawn. */
   readonly la = { x: 1900, y: 836, k: 0.92, to: 1900, vite: 330 };
+  /** Marcel's son, once there is one. */
+  fils: Poussin | null = null;
   /** What he does once he is there. */
   minoFait: Allure = "pose";
   mode: Mode = "verre";
@@ -122,6 +125,7 @@ export class Scene {
     this.shown = this.bu > this.shown ? min(this.bu, this.shown + dt * 4) : this.bu;
     this.secousse = max(0, this.secousse - dt * 2.2);
     this.marcel.step(dt);
+    this.fils?.step(dt);
     this.vent.step(dt);
     const { la } = this, far = la.to - la.x;
     la.x += min(abs(far), la.vite * dt) * (far < 0 ? -1 : 1);
@@ -137,6 +141,11 @@ export class Scene {
       b.a += b.va * dt;
     }
     this.bits = this.bits.filter((b) => b.age < b.life);
+  }
+  /** Puts Marcel somewhere at once: he does not slide there. */
+  pose(x: number, y = 812, k = 0.98) {
+    this.place = { x, y, k };
+    this.at = { x, y, k };
   }
   get minoLa() {
     return this.la.x > -220 && this.la.x < W + 220;
@@ -186,6 +195,7 @@ export class Scene {
     this.marcel.draw(g);
     g.restore();
     if (!this.sombre) this.dessineMino(g);
+    if (this.fils) this.fils.draw(g), this.fils.nom && etiquette(g, this.fils.nom, this.fils.x, 872);
     this.vent.draw(g);
     if (this.mode === "nuage") this.ripple(g);
     front(g);

@@ -18,8 +18,8 @@ export interface Souvenir {
 export interface Manche {
   titre: string;
   regle: string;
-  /** Won, lost; how brilliantly, for the prizes: 0..1; and whether Marcel pays more than once. */
-  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number }>;
+  /** Won, lost; how brilliantly, for the prizes: 0..1; whether Marcel pays more than once; `annule`: it could not take place. */
+  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
 export const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;

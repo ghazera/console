@@ -62,7 +62,7 @@ export const KEEPERS: Partial<Record<Cue, Give>> = {
       floe(s, { ...wide(p), gain: 1 }, 0.6, 52, 3.4);
     },
   }),
-  wroar: by({ mother: (s, p, k) => gurgle(s, wide(p), 0.6 * k, 74, 1.7), titan: (s, p, k) => girder(s, wide(p), 0.6 * k, 66, 1.8), king: (s, p, k) => choir(s, wide(p), 0.42 * k, 165, 1.8, 1.5), leviathan: (s, p, k) => song(s, wide(p), 0.6 * k, 98, 2.3, 1.6), colosse: (s, p, k) => floe(s, wide(p), 0.65 * k, 60, 2) }),
+  wroar: by({ mother: (s, p, k) => gurgle(s, wide(p), 0.6 * k, 74, 1.7), titan: (s, p, k) => girder(s, wide(p), 0.6 * k, 66, 1.8), king: (s, p, k) => choir(s, wide(p), 0.42 * k, 165, 1.8, 1.5), leviathan: (s, p, k) => song(s, wide(p), 0.6 * k, 98, 2.3, 1.6), colosse: (s, p, k) => floe(s, wide(p), 1.15 * k, 60, 2) }),
   wslam: by({
     mother: (s, p, k) => {
       s.thud({ place: wide(p), gain: 0.9 * k, wet: 0.7 }, 44, 0.6);

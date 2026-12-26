@@ -13,6 +13,7 @@ import { most } from "../sim/survival";
 import { homeOf, WARDEN_KINDS, WARDENS } from "../sim/wardens";
 import { siteMark } from "./chart";
 import { held, lightOf, type Happening, type Hero, type World } from "../sim/state";
+import { regionAt } from "../world/land";
 import { wrap } from "../world/noise";
 import type { Box, Stage } from "../view/stage";
 import { hintFor, type Hint } from "./hints";
@@ -200,6 +201,7 @@ export class Half {
     this.tick++;
     this.root.dataset.state = h.state;
     this.root.classList.toggle("open", open);
+    this.root.classList.toggle("pale", regionAt(h.z) === 5);
     const slow = this.tick % 6 === view * 3;
     if (this.tick % 2 === view) this.turn(w, h);
     if (slow) this.count(w, h, dt * 6);

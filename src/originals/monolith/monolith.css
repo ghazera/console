@@ -156,6 +156,10 @@
 
 /* --- One half of the screen ------------------------------------------------------------------------ */
 .mono-half { position: absolute; overflow: hidden; container-type: size; pointer-events: none; text-shadow: 0 .06em .18em #000a, 0 0 .6em #0006; line-height: 1.25; }
+/* On snow, white words need a night of their own. */
+.mono-half.pale { text-shadow: 0 0 .14em #0b1216, 0 .05em .2em #0b1216, 0 0 .7em #0b1216cc, 0 0 1.4em #0b121680;
+  & .mono-hint span, & .mono-top > :not(.mono-compass) { filter: drop-shadow(0 0 .5em #0b121699); }
+}
 .mono-half + .mono-half { box-shadow: -2px 0 0 #000; }
 .mono-half[data-shape="wide"] + .mono-half { box-shadow: 0 -2px 0 #000; }
 .mono-top { position: absolute; inset: 1.1em 0 auto; display: flex; flex-direction: column; align-items: center; gap: .55em; transition: opacity .2s; }

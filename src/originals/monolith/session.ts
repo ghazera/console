@@ -106,6 +106,7 @@ export class Session {
       const hand = new Hand(found[i], s.binds);
       hand.speed = s.speed[h.id];
       hand.flip = s.flip[h.id];
+      hand.shared = here.length > 1 && here.every((_, k) => found[k].kind === "keys");
       hand.reset();
       return hand;
     });

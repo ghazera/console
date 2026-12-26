@@ -48,6 +48,8 @@ export class Hand {
   /** Both sticks and the cross as they are, for the workshop; there the left stick chooses nothing. */
   readonly raw = { x: 0, y: 0, lookX: 0, lookY: 0, crossX: 0, crossY: 0 };
   shaping = false;
+  /** Two people on one keyboard: each keeps to their side of it. */
+  shared = false;
   private was = new Set<string>();
   private latched = new Set<Edge>();
   private pressed: Press[] = [];
@@ -95,9 +97,9 @@ export class Hand {
         down = (a) => held.has(keys[a]);
         n.mx = on(keys.right) - on(keys.left);
         n.my = on(keys.forward) - on(keys.backward);
-        wx = n.mx || on("ArrowRight") - on("ArrowLeft");
-        wy = n.my || on("ArrowUp") - on("ArrowDown");
-        menu = (p) => !!{ ok: on("Enter", "Space"), back: on("Escape", "Backspace"), use: on("KeyR"), alt: on("KeyG"), prev: on("KeyQ"), next: on("KeyE"), less: on("PageUp"), more: on("PageDown"), bag: on(keys.bag), map: on(keys.map), pause: 0 }[p as "ok"];
+        wx = n.mx || (this.shared ? 0 : on("ArrowRight") - on("ArrowLeft"));
+        wy = n.my || (this.shared ? 0 : on("ArrowUp") - on("ArrowDown"));
+        menu = (p) => !!{ ok: on("Space") || (this.shared ? 0 : on("Enter")), back: on("Escape", "Backspace"), use: on("KeyR"), alt: on("KeyG"), prev: on("KeyQ"), next: on("KeyE"), less: on("PageUp"), more: on("PageDown"), bag: on(keys.bag), map: on(keys.map), pause: 0 }[p as "ok"];
       } else {
         down = (a) => ARROWS[a].some((c) => held.has(c));
         n.my = on("ArrowUp") - on("ArrowDown");
@@ -105,7 +107,7 @@ export class Hand {
         ly = (on("Numpad8") ? -1 : 0) * 0.5 + (on("Numpad7") ? 0.5 : 0);
         wx = on("ArrowRight") - on("ArrowLeft");
         wy = n.my;
-        menu = (p) => !!{ ok: on("Enter", "NumpadEnter"), back: on("Numpad3", "Escape"), use: on("Numpad5"), alt: on("Numpad9"), prev: on("Numpad4"), next: on("Numpad6"), less: on("Numpad1"), more: on("Numpad2"), bag: on("NumpadAdd"), map: on("NumpadDivide"), pause: 0 }[p as "ok"];
+        menu = (p) => !!{ ok: on("Enter", "NumpadEnter"), back: on("Numpad3") || (this.shared ? 0 : on("Escape")), use: on("Numpad5"), alt: on("Numpad9"), prev: on("Numpad4"), next: on("Numpad6"), less: on("Numpad1"), more: on("Numpad2"), bag: on("NumpadAdd"), map: on("NumpadDivide"), pause: 0 }[p as "ok"];
       }
     } else {
       const { pad, device } = seatPad(seat);
@@ -231,7 +233,7 @@ export function keyName(code: string) {
 export const keyGlyph = (code: string) => (code in CLICKS ? click(code) : cap(keyName(code)));
 export type Part = Action | Press | "move" | "look" | "belt" | "zoom";
 const PANEL_KEYS: Record<"mouse" | "arrows", Partial<Record<Press, string>>> = {
-  mouse: { ok: "Enter", back: "Escape", use: "KeyR", alt: "KeyG", prev: "KeyQ", next: "KeyE", less: "PageUp", more: "PageDown" },
+  mouse: { ok: "Space", back: "Escape", use: "KeyR", alt: "KeyG", prev: "KeyQ", next: "KeyE", less: "PageUp", more: "PageDown" },
   arrows: { ok: "NumpadEnter", back: "Numpad3", use: "Numpad5", alt: "Numpad9", prev: "Numpad4", next: "Numpad6", less: "Numpad1", more: "Numpad2" },
 };
 /** The drawing of one command, as markup. `panel` asks for what it does inside panels. */

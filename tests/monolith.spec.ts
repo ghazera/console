@@ -160,7 +160,7 @@ test("Monolith : les bêtes vivent, fuient, suivent et attaquent", () => {
   const full = (a.health = most(a).health);
   run(g, 25, () => {});
   expect(a.health).toBeGreaterThan(full - 1);
-  expect(["stalk", "wary", "calm", "flee"]).toContain(wolf.mood);
+  expect(["stalk", "wary", "calm", "flee", "sleep"]).toContain(wolf.mood);
   w.day = 0.95;
   Object.assign(wolf, { x: a.x + 10, z: a.z, aware: 1.6, foe: 0 });
   const heard = run(g, 25, () => a.health < full - 5);

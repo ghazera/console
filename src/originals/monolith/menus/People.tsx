@@ -1,7 +1,7 @@
 // The workshop: both explorers are made at the same time, each on its own half, with its own pad.
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import { DYES, FACES, PARTS, PICKS, SWATCHES, tintOf, type Look } from "../data/looks";
-import type { Binds, Part } from "../input";
+import { keyGlyph, type Binds, type Part } from "../input";
 import { BENCH_TABS, fieldColour, LETTERS, TABS, type Bench, type Row } from "../ui/bench";
 import { Workshop, type Maker } from "../ui/workshop";
 import type { Shelf } from "../view/shelf";
@@ -21,6 +21,8 @@ function fieldPicture() {
 }
 /** The mouse never takes the focus away from the pads. */
 const still = (e: MouseEvent) => e.preventDefault();
+/** Nothing here keeps the focus: the keys belong to whoever is modelling. */
+const free = (e: FocusEvent) => (e.target as HTMLElement).blur();
 
 function Value({ row, bench }: { row: Row; bench: Bench }) {
   const { look } = bench;
@@ -57,12 +59,13 @@ function Colours({ bench, shop, who }: { bench: Bench; shop: Workshop; who: numb
 function Half({ shop, who, binds }: { shop: Workshop; who: number; binds: Binds }) {
   const bench = shop.benches[who], maker = shop.makers[who], { look, tab, typing, ready } = bench, keys = maker.seat.kind === "keys", held = bench.held;
   const hint = (part: Part, label: string, second?: Part) => <span key={part}><Glyph seat={maker.seat} part={part} binds={binds} icons={maker.icons} panel />{second && <Glyph seat={maker.seat} part={second} binds={binds} icons={maker.icons} panel />}{label}</span>;
+  const typed = (code: string, label: string) => <span key={code}><span dangerouslySetInnerHTML={{ __html: keyGlyph(code) }} />{label}</span>;
   const shaping = bench.modelling || held?.kind === "dye", list = useRef<HTMLDivElement>(null), { row } = bench;
   useEffect(() => {
     list.current?.children[row]?.scrollIntoView({ block: "nearest" });
   }, [row, tab]);
   return (
-    <section className="mono-maker" data-side={who || shop.benches.length < 2 ? "right" : "left"} data-ready={ready || undefined} style={{ "--tint": tintOf(look) } as CSSProperties} aria-label={look.name}>
+    <section className="mono-maker" data-side={who || shop.benches.length < 2 ? "right" : "left"} data-ready={ready || undefined} style={{ "--tint": tintOf(look) } as CSSProperties} aria-label={look.name} onFocus={free}>
       <header>
         <h3>{look.name}</h3>
         <nav role="tablist">
@@ -100,7 +103,7 @@ function Half({ shop, who, binds }: { shop: Workshop; who: number; binds: Binds 
       )}
       {ready && <p className="mono-ready">Prêt</p>}
       <footer>
-        {ready ? hint("back", "Reprendre") : typing ? (keys ? [hint("ok", "Valider"), hint("back", "Annuler")] : [hint("ok", "Lettre"), hint("use", "Effacer"), hint("alt", "Valider"), hint("back", "Annuler")]) : (
+        {ready ? hint("back", "Reprendre") : typing ? (keys ? [typed("Enter", "Valider"), typed("Escape", "Annuler")] : [hint("ok", "Lettre"), hint("use", "Effacer"), hint("alt", "Valider"), hint("back", "Annuler")]) : (
           <>
             {shaping && (keys ? hint("ok", bench.grabbed ? "Lâcher" : bench.modelling ? "Modeler" : "Nuancer") : hint("move", bench.modelling ? "Modeler" : "Nuancer"))}
             {(!keys || maker.seat.kind === "keys" && maker.seat.hand === "mouse") && hint("look", "Tourner")}

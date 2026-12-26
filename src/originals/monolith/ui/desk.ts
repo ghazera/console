@@ -12,7 +12,7 @@ import type { Press } from "../input";
 import { affords, besideOf, count, hand, moveSame, sort, split, strip, swap, toss, wear } from "../sim/bag";
 import { BENCH_NAME, craft, moveAll, recipesFor, whyNot } from "../sim/craft";
 import { choosePiece } from "../sim/hero";
-import { BELT, emit, type Built, type Hero, type Slots, type World } from "../sim/state";
+import { BELT, CHART, emit, type Built, type Hero, type Slots, type World } from "../sim/state";
 import { eat } from "../sim/survival";
 import { placeAt, storeAt } from "../sim/tame";
 import { RIGS } from "../sim/rigs";
@@ -151,7 +151,7 @@ export class Desk {
     if (this.tab === "map") {
       const v = 620 / this.map.zoom;
       this.map.x = Math.max(-440, Math.min(440, this.map.x + drift.x * v * dt));
-      this.map.z = Math.max(-2870, Math.min(430, this.map.z + drift.y * v * dt));
+      this.map.z = Math.max(CHART.z + 30, Math.min(CHART.z + CHART.h * CHART.cell - 30, this.map.z + drift.y * v * dt));
       this.map.zoom = Math.max(0.45, Math.min(4, this.map.zoom * (1 + drift.zoom * dt * 1.6)));
     }
     if ((this.stir -= dt) <= 0) {

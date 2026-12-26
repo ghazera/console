@@ -50,7 +50,7 @@ export class Workshop {
     this.makers = makers;
     this.sound = new Sound(host.sound, 0);
     this.sound.start();
-    this.hands = makers.map((m) => Object.assign(new Hand(m.seat, host.binds), { shaping: true }));
+    this.hands = makers.map((m) => Object.assign(new Hand(m.seat, host.binds), { shaping: true, shared: makers.length > 1 && makers.every((o) => o.seat.kind === "keys") }));
     this.hands.forEach((h) => h.reset());
     this.benches = makers.map((m, i) => new Bench(m.look, (saved) => {
       this.dirty = true;
@@ -105,6 +105,8 @@ export class Workshop {
     const typing = this.benches.findIndex((b) => b.typing), keys = this.makers.some((m) => m.seat.kind === "keys");
     if (typing < 0 || (keys && this.makers[typing].seat.kind !== "keys")) return;
     const b = this.benches[typing];
+    // The key that opened the page may still be down.
+    if (e.repeat && e.key !== "Backspace") return e.preventDefault();
     if (e.key === "Enter" || e.key === "Escape") b.named(e.key === "Enter");
     else if (e.key === "Backspace") b.write("\b");
     else if (/^[\p{L}\p{N}' -]$/u.test(e.key)) b.write(e.key);

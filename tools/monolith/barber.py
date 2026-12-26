@@ -221,14 +221,14 @@ def swept(m):
     L.done(m)
 
 
-def curtain(m, seed, low, wave=0.0, turns=3, fringe=True, curl=0.0, wide=0.0185, count=23):
-    """Sheets that fall to `low`, one over the other, close to the neck."""
+def curtain(m, seed, low, wave=0.0, turns=3, fringe=True, curl=0.0, wide=0.0185, count=23, face=0.7, top=0.5, brow=0.113):
+    """Sheets that fall to `low`, one over the other, close to the neck; none starts nearer the nose than `face`."""
     cap(m)
     L = Locks(seed)
     L.full = 7
 
     def lock(i, a, b):
-        if abs(a) < 0.7 and b > 0.5 or bare(a, b) and abs(a) < 1.45:
+        if abs(a) < face and b > top or bare(a, b) and abs(a) < 1.45:
             return
         p = spot(a, b, 0.003)
         d, out, path = unit(tangent(p, (0.35 * np.sign(p[0] or 1), 0.12, -1)) + outward(p) * 0.1), 0.0065 + 0.0042 * (1.9 - b), []
@@ -253,15 +253,16 @@ def curtain(m, seed, low, wave=0.0, turns=3, fringe=True, curl=0.0, wide=0.0185,
             L.add(path, wide * L.r.uniform(0.8, 1.1), 0.0043, k=5)
     rows(L, (1.85, 1.62, 1.4, 1.18, 0.96, 0.74, 0.5, 0.26, 0.06), count, lock, 0.07)
     if fringe:
-        for i in range(12):
-            t = (i / 11 - 0.5) * 2
-            L.grow(t * 0.52, 0.32 + 0.1 * abs(t), 0.113 - 0.014 * abs(t) + L.r.uniform(-0.005, 0.004), lambda p: tangent(p, (t * 0.35, -1, 0.1)), 0.42, 0.0135, 0.0045, (0.004, 0.0125), 10, 0, 1, 0.8)
+        n = round(26 * face)
+        for i in range(n):
+            t = (i / (n - 1) - 0.5) * 2
+            L.grow(t * 1.02 * face, 0.32 + 0.12 * abs(t), brow - 0.014 * abs(t) + L.r.uniform(-0.005, 0.004), lambda p: tangent(p, (t * 0.35, -1, 0.1)), 0.42, 0.0135, 0.0045, (0.004, 0.0125), 10, 0, 1, 0.8)
     return L
 
 
 @make("hair-3", ground=False)
 def bob(m):
-    curtain(m, 7, 1.6, curl=1).done(m)
+    curtain(m, 7, 1.6, curl=1, face=1.18, top=0.1, brow=0.14).done(m)
 
 
 @make("hair-4", ground=False)

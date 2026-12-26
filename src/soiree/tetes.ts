@@ -1,0 +1,146 @@
+// The two of you, as seen from the wall: six small heads that breathe, blink and react.
+import { clamp, cos, disc, max, PI, sin, type G } from "./pinceau";
+import type { Tete } from "./textes";
+
+export const TEINTES: Record<Tete, [skin: string, dark: string, back: string]> = {
+  loutre: ["#b07a4f", "#7d5233", "#ffd23f"], homard: ["#ff5a3c", "#c43a22", "#5cc9ff"], chevre: ["#f4ead8", "#b9a88c", "#7bd66b"], hibou: ["#8f7ae0", "#5f4bb3", "#ff9f1c"], meduse: ["#6fe0d2", "#33a79b", "#ff7d9f"], ours: ["#8a5a44", "#5f3b2b", "#a5e0ff"],
+};
+export interface Mine {
+  /** Seconds, for breathing and blinking. */
+  t: number;
+  /** -1 sad … 1 happy. */
+  joie?: number;
+  oeil?: number;
+  rond?: boolean;
+}
+/** A head of radius `r` around a point. */
+export function tete(g: G, who: Tete, x: number, y: number, r: number, { t, joie = 0.4, oeil = 0, rond = true }: Mine) {
+  const [skin, dark, back] = TEINTES[who], u = r / 100, blink = (t * 0.37 + who.length) % 1 > 0.965, breathe = sin(t * 2.2 + who.length);
+  g.save();
+  g.translate(x, y);
+  g.scale(u, u);
+  g.lineCap = g.lineJoin = "round";
+  if (rond) {
+    g.fillStyle = back;
+    disc(g, 0, 0, 100);
+    g.fill();
+    g.clip();
+  }
+  g.translate(0, 14 + breathe * 2);
+  const paint = (c: string, ...a: Parameters<typeof disc> extends [G, ...infer R] ? R : never) => {
+    g.fillStyle = c;
+    disc(g, ...a);
+    g.fill();
+  };
+  const line = (c: string, w: number, ...p: number[]) => {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(p[0], p[1]);
+    if (p.length === 6) g.quadraticCurveTo(p[2], p[3], p[4], p[5]);
+    else for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.stroke();
+  };
+  let ey = -8, gap = 26, er = 9;
+  const INK = "#2b1230";
+  if (who === "loutre") {
+    for (const k of [-1, 1]) paint(dark, k * 54, -44, 17), paint("#e7b98d", k * 54, -44, 8);
+    paint(skin, 0, 0, 66, 60);
+    paint(skin, 0, 92, 60, 60);
+    paint("#f0d3b0", 0, 26, 40, 27);
+    paint("#f0d3b0", 0, 100, 34, 44);
+    paint(INK, 0, 8, 15, 10);
+    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) line("rgba(43,18,48,.5)", 2.5, k * 28, 22 + i * 7, k * 72, 12 + i * 13 + breathe * 2);
+    ey = -14;
+  } else if (who === "homard") {
+    for (const k of [-1, 1]) {
+      line(dark, 5, k * 16, -46, k * 40, -98 + breathe * 4, k * 78, -92 + breathe * 7);
+      line(skin, 7, k * 22, -34, k * 24, -58);
+      // Claws, held up like a boxer.
+      paint(skin, k * 80, 34 + breathe * 3, 26, 32, k * 0.4);
+      g.fillStyle = back;
+      g.beginPath();
+      g.moveTo(k * 82, -8 + breathe * 3);
+      g.lineTo(k * 74, 28 + breathe * 3);
+      g.lineTo(k * 96, 6 + breathe * 3);
+      g.fill();
+    }
+    paint(skin, 0, 6, 52, 56);
+    paint(skin, 0, 84, 46, 50);
+    for (let i = 0; i < 3; i++) line(dark, 5, -40 + i * 3, 74 + i * 17, 0, 84 + i * 17, 40 - i * 3, 74 + i * 17);
+    [ey, gap, er] = [-52, 24, 10];
+    for (const k of [-1, 1]) paint("#fff", k * 24, ey, 17);
+  } else if (who === "chevre") {
+    for (const k of [-1, 1]) {
+      line("#8d7a5d", 15, k * 20, -46, k * 30, -98, k * 62, -88);
+      paint(dark, k * 66, -18, 28, 12, k * 0.35);
+    }
+    paint(skin, 0, -4, 48, 56);
+    paint(skin, 0, 34, 34, 36);
+    paint("#e9b7a4", 0, 48, 20, 13);
+    g.fillStyle = skin;
+    g.beginPath();
+    g.moveTo(-15, 62);
+    g.lineTo(0, 98 + breathe * 3);
+    g.lineTo(15, 62);
+    g.fill();
+    paint(skin, 0, -50, 24, 15);
+    [ey, gap] = [-12, 28];
+  } else if (who === "hibou") {
+    g.fillStyle = dark;
+    for (const k of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(k * 26, -52);
+      g.lineTo(k * 62, -88);
+      g.lineTo(k * 64, -28);
+      g.fill();
+    }
+    paint(skin, 0, 12, 68, 70);
+    paint("#cfc4ff", 0, 66, 42, 44);
+    for (let i = 0; i < 5; i++) line(dark, 4, -20 + (i % 3) * 20 - (i > 2 ? -10 : 0), 58 + (i > 2 ? 14 : 0), -14 + (i % 3) * 20 - (i > 2 ? -10 : 0), 66 + (i > 2 ? 14 : 0), -8 + (i % 3) * 20 - (i > 2 ? -10 : 0), 58 + (i > 2 ? 14 : 0));
+    [ey, gap, er] = [-8, 29, 13];
+    for (const k of [-1, 1]) paint("#ffd23f", k * gap, ey, 30), paint("#fff", k * gap, ey, 23);
+    g.fillStyle = "#ff9f1c";
+    g.beginPath();
+    g.moveTo(-10, 12);
+    g.lineTo(10, 12);
+    g.lineTo(0, 32);
+    g.fill();
+  } else if (who === "meduse") {
+    for (let i = -2; i < 3; i++) line(i % 2 ? dark : skin, 11, i * 22, 30, i * 22 + sin(t * 2.4 + i) * 16, 62, i * 24 + cos(t * 2 + i) * 12, 104);
+    g.globalAlpha = 0.95;
+    g.fillStyle = skin;
+    g.beginPath();
+    g.moveTo(-70, 34);
+    g.bezierCurveTo(-74, -86, 74, -86, 70, 34);
+    for (let i = 0; i < 5; i++) g.quadraticCurveTo(56 - i * 28, 52 + breathe * 3, 42 - i * 28, 34);
+    g.fill();
+    g.globalAlpha = 0.4;
+    paint("#fff", -30, -32, 15, 9, -0.6);
+    g.globalAlpha = 1;
+    [ey, gap] = [2, 26];
+  } else {
+    for (const k of [-1, 1]) paint(skin, k * 50, -48, 25), paint("#c98f6f", k * 50, -48, 13);
+    paint(skin, 0, 4, 72, 66);
+    paint(skin, 0, 100, 80, 50);
+    paint("#d9ab86", 0, 28, 34, 25);
+    paint(INK, 0, 14, 14, 9);
+    ey = -14;
+  }
+  // --- Eyes and mouth: the same for all -----------------------------------------------------
+  for (const k of [-1, 1]) {
+    if (blink || joie > 0.85) line(INK, 6, k * gap - 11, ey + (joie > 0.85 ? 4 : 0), k * gap, ey - (joie > 0.85 ? 9 : -3), k * gap + 11, ey + (joie > 0.85 ? 4 : 0));
+    else {
+      paint(INK, k * gap + oeil * 5, ey, er, er * (1.1 + max(0, -joie) * 0.2));
+      paint("#fff", k * gap + oeil * 5 + 3, ey - er * 0.4, er * 0.32);
+    }
+  }
+  const my = who === "homard" ? 8 : who === "hibou" ? 1e4 : who === "chevre" ? 54 : who === "meduse" ? 20 : 34, w = 13;
+  if (joie > 0.85) {
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(0, my, w, 0, PI);
+    g.fill();
+  } else line(INK, 5, -w, my + (joie < 0 ? 5 : 0), 0, my + clamp(joie, -1, 1) * 13, w, my + (joie < 0 ? 5 : 0));
+  g.restore();
+}

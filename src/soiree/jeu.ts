@@ -1,0 +1,300 @@
+// The show itself: time, the two phones, Marcel's lines, and what is hung in front of the decor.
+import { back, box, clamp, disc, font, lines, max, min, PI, pick, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
+import { keep, kept } from "./fil";
+import type { Geste, Humeur } from "./marcel";
+import { H, Scene, W } from "./scene";
+import { Sono } from "./sono";
+import { tete } from "./tetes";
+import { DIT, repliques, type Mode, type Occasion, type Tete } from "./textes";
+import type { Ordre, Reponse, Vue } from "./vues";
+
+export type Qui = 0 | 1;
+export const DEUX: Qui[] = [0, 1];
+export interface Tel {
+  /** Its letter on the relay; null: the seat is empty. */
+  lettre: string | null;
+  id: Tete | null;
+  la: boolean;
+  vue: Vue;
+  n: number;
+  capteurs: boolean;
+}
+/** Thrown through the rounds when the evening stops. */
+export class Fini extends Error {}
+const LINES = repliques();
+export class Jeu {
+  readonly scene: Scene;
+  readonly sono = new Sono();
+  /** Seconds of the show: they stop when somebody is missing. */
+  temps = 0;
+  mode: Mode = "verre";
+  epice = false;
+  tels: [Tel, Tel] = [this.vide(), this.vide()];
+  /** What the round does with an answer. */
+  ecoute: ((i: Qui, r: Reponse) => void) | null = null;
+  /** Last on the wall: what the page itself has to say. */
+  enPlus: ((g: G) => void) | null = null;
+  /** One of you has had enough. */
+  quitte: (() => void) | null = null;
+  /** What the round draws, with the seconds since it was hung. */
+  private peint: ((g: G, u: number) => void) | null = null;
+  private pendu = 0;
+  chrono: { fin: number; total: number } | null = null;
+  /** -1..1: how each of you takes it. */
+  joie: [number, number] = [0.3, 0.3];
+  fait: [boolean, boolean] = [false, false];
+  montreTetes = false;
+  tampon: { mot: string; color: string; de: number } | null = null;
+  private vus: Record<string, number[]> = this.lu();
+  private waits: { test: () => boolean; end: number; yes: (x: boolean) => void; no: (e: Error) => void }[] = [];
+  private envoi: (lettre: string, text: string) => void;
+  private tick = 0;
+  private dits = new Map<string, number>();
+  constructor(canvas: HTMLCanvasElement, envoi: (lettre: string, text: string) => void) {
+    this.scene = new Scene(canvas);
+    this.envoi = envoi;
+  }
+  private lu(): Record<string, number[]> {
+    try {
+      return JSON.parse(kept("soiree.vus") ?? "{}");
+    } catch {
+      return {};
+    }
+  }
+  vide(): Tel {
+    return { lettre: null, id: null, la: false, vue: { t: "attente", mot: "" }, n: Math.floor(Math.random() * 1e6), capteurs: false };
+  }
+  get tons() {
+    return this.scene.tons;
+  }
+  get marcel() {
+    return this.scene.marcel;
+  }
+  set ambiance(m: Mode) {
+    this.mode = this.sono.mode = m;
+    this.scene.ambiance = m;
+    DEUX.forEach((i) => this.renvoie(i));
+  }
+  set niveau(n: number) {
+    this.marcel.niveau = this.sono.niveau = clamp(n);
+  }
+  get niveau() {
+    return this.marcel.niveau;
+  }
+  // --- Phones ----------------------------------------------------------------------------------
+  montre(i: Qui, vue: Vue) {
+    const t = this.tels[i];
+    t.vue = vue;
+    t.n++;
+    this.renvoie(i);
+  }
+  /** Same view, a little different: what is being written or drawn is not lost. */
+  change(i: Qui, part: Partial<Vue>) {
+    const t = this.tels[i];
+    t.vue = { ...t.vue, ...part } as Vue;
+    this.renvoie(i);
+  }
+  tous(vue: Vue | ((i: Qui) => Vue)) {
+    DEUX.forEach((i) => this.montre(i, typeof vue === "function" ? vue(i) : vue));
+  }
+  renvoie(i: Qui) {
+    const t = this.tels[i];
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode } satisfies Ordre));
+  }
+  signe(i: Qui, signe: "oui" | "non" | "toc") {
+    const t = this.tels[i];
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ signe } satisfies Ordre));
+  }
+  /** A third telephone: no seat for it. */
+  plein(lettre: string) {
+    this.envoi(lettre, JSON.stringify({ v: { t: "attente", mot: "Vous êtes déjà deux." }, n: 0, ton: this.mode } satisfies Ordre));
+  }
+  /** A picture, in pieces: the relay does not carry large loads. */
+  image(i: Qui, url: string) {
+    const t = this.tels[i], sur = Math.ceil(url.length / 45000);
+    if (t.lettre) for (let k = 0; k < sur; k++) this.envoi(t.lettre, JSON.stringify({ image: url.slice(k * 45000, (k + 1) * 45000), k, sur } satisfies Ordre));
+  }
+  /** As if nobody had come yet; the seats and the faces are kept. */
+  remet() {
+    this.ecoute = null;
+    this.compte(null);
+    this.tableau(null);
+    this.fait = [false, false];
+    this.joie = [0.3, 0.3];
+    this.tampon = null;
+    this.montreTetes = false;
+    this.niveau = 0;
+    this.scene.verres = 0;
+    this.scene.place = { x: 300, y: 812, k: 0.98 };
+    this.marcel.releve();
+    this.marcel.humeur = "calme";
+  }
+  recoit(i: Qui, r: Reponse) {
+    const t = this.tels[i];
+    if (r.r === "quitte") return this.quitte?.();
+    if (r.r === "capteurs") t.capteurs = r.ok;
+    // An answer to a view that has gone means nothing any more.
+    if (r.r === "capteurs" || r.n !== t.n) return;
+    // "Passer" also cuts Marcel short: he is used to it.
+    if (r.r === "passe") this.sono.tais();
+    this.ecoute?.(i, r);
+  }
+  /** A card not seen yet, on this wall, on any night: then the oldest ones again. */
+  tire<T>(pile: string, list: readonly T[], ok: (x: T) => boolean = () => true): number {
+    const all = list.map((_, i) => i).filter((i) => ok(list[i])), old = this.vus[pile] ?? [], fresh = all.filter((i) => !old.includes(i)), i = pick(fresh.length ? fresh : old.filter((k) => all.includes(k)).slice(0, Math.ceil(all.length / 3)));
+    this.vus[pile] = [...old.filter((k) => k !== i), i];
+    keep("soiree.vus", JSON.stringify(this.vus));
+    return i;
+  }
+  nom = (i: Qui) => this.tels[i].id ?? "loutre";
+  // --- Time ------------------------------------------------------------------------------------
+  get absent() {
+    return this.montreTetes && DEUX.some((i) => !this.tels[i].la);
+  }
+  attendre(s: number) {
+    return this.jusqua(() => false, s);
+  }
+  /** Waits for something, or for `s` seconds. True if it happened. */
+  jusqua(test: () => boolean, s = Infinity): Promise<boolean> {
+    return new Promise((yes, no) => this.waits.push({ test, end: this.temps + s, yes, no }));
+  }
+  arrete() {
+    const w = this.waits;
+    this.waits = [];
+    this.sono.tais();
+    w.forEach((x) => x.no(new Fini()));
+  }
+  compte(total: number | null) {
+    this.chrono = total === null ? null : { fin: this.temps + total, total };
+    this.tick = 0;
+  }
+  get reste() {
+    return this.chrono ? max(0, this.chrono.fin - this.temps) : 0;
+  }
+  /** Hangs a picture in front of the decor; null takes it down. */
+  tableau(draw: ((g: G, u: number) => void) | null) {
+    this.peint = draw;
+    this.pendu = this.temps;
+    this.scene.sombre = draw ? 1 : 0;
+  }
+  // --- Marcel ----------------------------------------------------------------------------------
+  /** Any line for the occasion, but not the one of last time. */
+  une(o: Occasion): string {
+    const all = DIT[o] as readonly string[], last = this.dits.get(o) ?? -1, i = all.length < 2 ? 0 : pick(all.map((_, k) => k).filter((k) => k !== last));
+    this.dits.set(o, i);
+    return `${o}.${i}`;
+  }
+  async dire(id: string, humeur?: Humeur, geste?: Geste) {
+    if (humeur) this.marcel.humeur = humeur;
+    if (geste) this.marcel.fait(geste);
+    let over = false;
+    void this.sono.dire(id).then(() => (over = true));
+    await this.jusqua(() => over);
+  }
+  // --- Every picture ---------------------------------------------------------------------------
+  tic(dt: number) {
+    if (!this.absent) this.temps += dt;
+    this.marcel.voix = this.sono.tic();
+    this.scene.step(dt);
+    const now = this.waits;
+    this.waits = [];
+    for (const w of now) {
+      if (w.test()) w.yes(true);
+      else if (this.temps >= w.end) w.yes(false);
+      else this.waits.push(w);
+    }
+    const left = Math.ceil(this.reste);
+    if (this.chrono && left < 6 && left > 0 && left !== this.tick) this.sono.jouer("tic", { vol: 0.7, rate: left % 2 ? 1 : 0.84 });
+    this.tick = left;
+    this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
+  }
+  private devant(g: G) {
+    g.save();
+    this.peint?.(g, this.temps - this.pendu);
+    g.restore();
+    g.globalAlpha = 1;
+  }
+  private dessus(g: G) {
+    const { tons, temps, scene: { t } } = this;
+    if (this.montreTetes) for (const i of DEUX) {
+      const x = 1392 + i * 118, y = 826, id = this.nom(i);
+      g.globalAlpha = this.tels[i].la ? 1 : 0.35;
+      g.fillStyle = this.fait[i] ? tons.frais : "rgba(0,0,0,.35)";
+      disc(g, x, y, 54 + (this.fait[i] ? 3 * sin(t * 6) : 0));
+      g.fill();
+      tete(g, id, x, y, 47, { t, joie: this.joie[i] });
+      g.globalAlpha = 1;
+    }
+    if (this.chrono) {
+      const u = clamp(this.reste / this.chrono.total), x = 1500, y = 118, hot = this.reste < 6;
+      g.lineWidth = 13;
+      g.strokeStyle = "rgba(0,0,0,.4)";
+      disc(g, x, y, 48);
+      g.fillStyle = tons.nuit;
+      g.fill();
+      g.stroke();
+      g.strokeStyle = hot ? tons.vif : tons.or;
+      g.lineCap = "round";
+      g.beginPath();
+      g.arc(x, y, 48, -PI / 2, -PI / 2 + TAU * u);
+      g.stroke();
+      write(g, String(Math.ceil(this.reste)), x, y + 4, { size: hot ? 52 + 8 * sin(t * 12) : 46, color: tons.texte });
+    }
+    this.sousTitre(g);
+    if (this.tampon) {
+      const u = temps - this.tampon.de, k = back(u * 3.2);
+      if (u > 1.9) this.tampon = null;
+      else {
+        g.save();
+        g.translate(1010, 430);
+        g.rotate(-0.09);
+        g.scale(k, k);
+        g.globalAlpha = 1 - smooth((u - 1.55) * 3);
+        write(g, this.tampon.mot, 0, 0, { size: 190, color: this.tampon.color, shade: "rgba(0,0,0,.5)" });
+        g.restore();
+        g.globalAlpha = 1;
+      }
+    }
+    this.enPlus?.(g);
+    if (this.absent) {
+      g.fillStyle = "rgba(0,0,0,.66)";
+      g.fillRect(0, 0, W, H);
+      const i = DEUX.find((k) => !this.tels[k].la)!;
+      tete(g, this.nom(i), W / 2, 360, 120, { t, joie: -0.8 });
+      write(g, "Rallumez ce téléphone", W / 2, 560, { size: 74, color: tons.texte });
+      write(g, "Tout s’est arrêté pour vous attendre.", W / 2, 640, { size: 34, family: TEXTE, weight: 500, color: tons.texte });
+    }
+  }
+  /** What he says, one sentence at a time, for those who laugh too loud to hear. */
+  private sousTitre(g: G) {
+    const p = this.sono.parole, text = p && LINES[p.id];
+    if (!p || !text) return;
+    const bits = text.match(/[^.!?…]+[.!?…]+[\s»]*/g) ?? [text], all = bits.reduce((n, s) => n + s.length + 6, 0);
+    let at = 0;
+    const s = bits.find((b) => (at += b.length + 6) / all >= clamp(p.u)) ?? bits[bits.length - 1], line = s.replace(/^\.+\s*/, "").trim();
+    if (!/\w/.test(line)) return;
+    font(g, 30, TEXTE, 600);
+    const l = lines(g, line, 720), h = l.length * 38 + 20, w = min(780, max(...l.map((x) => g.measureText(x).width)) + 52);
+    g.fillStyle = "rgba(0,0,0,.62)";
+    box(g, 880 - w / 2, 882 - h, w, h, 16);
+    g.fill();
+    write(g, line, 880, 882 - h / 2 + 1, { w: 720, size: 30, rows: 3, family: TEXTE, weight: 600, color: "#fff", lead: 1.26 });
+  }
+}
+/** A card that lands, a little crooked, then lies flat. */
+export function carte(g: G, x: number, y: number, w: number, h: number, u: number, color: string, draw: (g: G) => void, tilt = 0) {
+  const k = back(u * 2.6);
+  if (k <= 0) return;
+  g.save();
+  g.translate(x, y + (1 - k) * 90);
+  g.rotate(tilt + (1 - k) * 0.14);
+  g.scale(max(0.01, k), max(0.01, k));
+  g.fillStyle = "rgba(0,0,0,.3)";
+  box(g, -w / 2 + 6, -h / 2 + 12, w, h, 26);
+  g.fill();
+  g.fillStyle = color;
+  box(g, -w / 2, -h / 2, w, h, 26);
+  g.fill();
+  draw(g);
+  g.restore();
+}

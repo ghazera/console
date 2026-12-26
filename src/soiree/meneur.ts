@@ -1,0 +1,692 @@
+// The evening, from the first "bonsoir" to the poster: who sits where, what comes next, who drinks.
+import { back, box, disc, max, min, PI, pick, random, shuffle, sin, smooth, TEXTE, write, type G } from "./pinceau";
+import { keep, kept } from "./fil";
+import { carte, DEUX, Fini, type Jeu, type Qui } from "./jeu";
+import { MANCHES, SOIREES, type Souvenir } from "./manches";
+import { dessineMode, NOMS } from "./modes";
+import { embleme, traits } from "./objets";
+import { qr } from "./qr";
+import { tete } from "./tetes";
+import { GAGES, GRAND_GAGE, PRIX, type Mode, type Occasion, type Ronde, type Tete } from "./textes";
+import type { Reponse } from "./vues";
+
+const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
+const SAGE: Record<Mode, string> = { verre: "Entre adultes. De petites gorgées, et de l’eau.", nuage: "Entre adultes. Jamais les deux le même soir.", eau: "Pour ceux qui conduisent, ou pas." };
+const DUREES = [5, 8, 12];
+const FOND: Partial<Record<Ronde, string | null>> = { shaker: "suspense", plateau: "suspense", mime: "suspense", dessin: "suspense", rire: null, souffle: "lagune", mot: "velours", question: "velours" };
+const TEMPO: Record<string, number> = { apero: 112 / 60, suspense: 126 / 60, nuage: 72 / 60, velours: 84 / 60, lagune: 0 };
+const RECOMPENSE: Record<Ronde, keyof typeof PRIX> = { telepathie: "telepathes", nous: "telepathes", mime: "mimes", shaker: "barmans", rire: "marbre", plateau: "equilibre", dessin: "artistes", monstre: "artistes", mot: "poetes", question: "poetes", souffle: "zen", flan: "telepathes" };
+interface Partie {
+  mode: Mode;
+  epice: boolean;
+  duree: number;
+  ordre: Ronde[];
+  n: number;
+  verres: number;
+  notes: [Ronde, number][];
+  souvenirs: Souvenir[];
+  /** When the last puff was offered: never two in a row. */
+  taffe: number;
+  tetes: [Tete, Tete];
+  vu: number;
+}
+export class Soiree {
+  private j: Jeu;
+  private p: Partie | null = null;
+  private url: string;
+  private code: boolean[][];
+  /** What the phones are sent when it is over. */
+  affiche = "";
+  constructor(j: Jeu, url: string) {
+    this.j = j;
+    this.url = url;
+    this.code = qr(this.url);
+    j.quitte = () => {
+      this.oublie();
+      j.arrete();
+    };
+  }
+  private garde() {
+    if (this.p) (this.p.vu = Date.now()), keep("soiree.partie", JSON.stringify(this.p));
+  }
+  private oublie() {
+    this.p = null;
+    keep("soiree.partie", null);
+  }
+  // --- Phones come and go ----------------------------------------------------------------------
+  arrive(lettre: string) {
+    const { tels } = this.j;
+    let i = tels.findIndex((t) => t.lettre === lettre);
+    // A new phone takes a free seat, or that of one who has left.
+    if (i < 0) i = tels.findIndex((t) => !t.lettre);
+    if (i < 0) i = tels.findIndex((t) => !t.la);
+    if (i < 0) return this.j.plein(lettre);
+    tels[i].lettre = lettre;
+    tels[i].la = true;
+    this.j.renvoie(i as Qui);
+    if (this.affiche && tels[i].vue.t === "fin") this.j.image(i as Qui, this.affiche);
+  }
+  part(lettre: string) {
+    const t = this.j.tels.find((x) => x.lettre === lettre);
+    if (t) t.la = false;
+  }
+  recoit(lettre: string, text: string) {
+    const i = this.j.tels.findIndex((t) => t.lettre === lettre);
+    if (i < 0) return;
+    let r: Reponse;
+    try {
+      r = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (r && typeof r === "object") this.j.recoit(i as Qui, r);
+  }
+  // --- The night -------------------------------------------------------------------------------
+  async vit() {
+    for (;;) {
+      try {
+        await this.nuit();
+      } catch (e) {
+        if (!(e instanceof Fini)) {
+          // Better a round lost than an evening.
+          console.error(e);
+          if (this.p) this.p.n++, this.garde();
+        }
+      }
+      this.j.remet();
+    }
+  }
+  private relis(): Partie | null {
+    try {
+      const p: Partie = JSON.parse(kept("soiree.partie") ?? "null");
+      return p && Date.now() - p.vu < 4 * 3600e3 && p.n < p.ordre.length ? p : null;
+    } catch {
+      return null;
+    }
+  }
+  private fond(name: string | null) {
+    const n = this.j.mode === "nuage" && name && name !== "lagune" ? "nuage" : name;
+    this.j.sono.musique(n);
+    this.j.marcel.tempo = n ? TEMPO[n] : 0;
+  }
+  private async nuit() {
+    const { j } = this;
+    this.p ??= this.relis();
+    if (this.p) {
+      j.tels.forEach((t, i) => (t.id = this.p!.tetes[i]));
+      j.ambiance = this.p.mode;
+      j.epice = this.p.epice;
+      this.score();
+      await this.accueil();
+    } else {
+      this.fond("apero");
+      await this.accueil();
+      await this.reglages();
+      await this.ouverture();
+    }
+    j.montreTetes = true;
+    const p = this.p!;
+    while (p.n < p.ordre.length) {
+      if (p.n && p.n % 4 === 0) await this.pause();
+      else if (p.n > 1 && random() < 0.6) await this.pensee();
+      await this.manche(p);
+      p.n++;
+      this.garde();
+    }
+    await this.finale(p);
+  }
+  private score() {
+    const { j, p } = this;
+    j.scene.verres = p?.verres ?? 0;
+    j.niveau = p ? p.verres / max(1, this.but(p)) : 0;
+  }
+  private but = (p: Partie) => Math.ceil(p.ordre.length * 0.6);
+  // --- Come in -----------------------------------------------------------------------------------
+  private async accueil() {
+    const { j } = this, code = this.code, n = code.length, resume = !!this.p, ready = () => j.tels.every((t) => t.la && t.id);
+    if (ready()) return;
+    j.tableau((g, u) => {
+      const q = 400;
+      write(g, "La Nuit du Flamant", 1050, 132, { size: 92, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
+      carte(g, 900, 470, q + 60, q + 60, u, "#fff", () => {
+        const c = q / n;
+        g.fillStyle = "#1d0a22";
+        // Whole pixels, or thin white lines confuse the camera.
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code[y][x]) g.fillRect(-q / 2 + x * c, -q / 2 + y * c, c + 0.6, c + 0.6);
+      });
+      write(g, "Visez avec l’appareil photo", 900, 744, { size: 36, family: TEXTE, weight: 650, color: j.tons.texte });
+      DEUX.forEach((i) => {
+        const t = j.tels[i], x = 1340, y = 345 + i * 250, k = back(u * 2 - 0.4 - i * 0.2);
+        g.globalAlpha = t.la ? 1 : 0.5;
+        if (t.id) tete(g, t.id, x, y, 100 * k, { t: j.scene.t, joie: t.la ? 0.9 : -0.4 });
+        else {
+          g.setLineDash([18, 14]);
+          g.strokeStyle = t.la ? j.tons.frais : j.tons.texte;
+          g.lineWidth = 6;
+          disc(g, x, y, 92 * k + (t.la ? 4 * sin(u * 6) : 0));
+          g.stroke();
+          g.setLineDash([]);
+          write(g, t.la ? "…" : `${i + 1}`, x, y + 4, { size: 74, color: j.tons.texte });
+        }
+        g.globalAlpha = 1;
+      });
+    });
+    const asks = () => DEUX.forEach((i) => !j.tels[i].id && j.montre(i, { t: "tete", prises: j.tels.flatMap((t) => (t.id ? [t.id] : [])) }));
+    asks();
+    if (resume) DEUX.forEach((i) => j.montre(i, { t: "attente", mot: "On reprend dès que vous êtes deux." }));
+    const hello: string[] = [];
+    j.ecoute = (i, r) => {
+      if (r.r !== "tete" || j.tels.some((t) => t.id === r.id)) return;
+      j.tels[i].id = r.id;
+      j.marcel.humeur = "joie";
+      j.sono.jouer("carte");
+      hello.push(`tete.${r.id}`);
+      j.montre(i, { t: "attente", mot: "Il manque quelqu’un…" });
+      asks();
+    };
+    let quiet = j.temps, asleep = false, told = 0;
+    void j.sono.dire("").catch(() => 0);
+    while (!ready() || hello.length) {
+      const heard = await j.jusqua(() => !!hello.length || ready() || j.tels.some((t) => t.la) === asleep, 26);
+      if (hello.length) {
+        await j.dire(hello.shift()!, "joie", "salue");
+        quiet = j.temps;
+      } else if (asleep && j.tels.some((t) => t.la)) {
+        asleep = false;
+        await j.dire("sommeil.0", "choc");
+        j.marcel.humeur = "calme";
+      } else if (!heard && j.temps - quiet > 150) {
+        asleep = true;
+        j.marcel.humeur = "dort";
+        await j.jusqua(() => j.tels.some((t) => t.la));
+      } else if (!heard && told < 4) {
+        told++;
+        await j.dire(j.tels.some((t) => t.la) ? "attente.2" : pick(["attente.0", "attente.1"]), "doute", "montre");
+      }
+    }
+    j.ecoute = null;
+  }
+  private async reglages() {
+    const { j } = this, prets = [false, false];
+    let duree = Number(kept("soiree.duree")) || 8, over = false, since = 0;
+    const saved = kept("soiree.mode") as Mode | null, show = () => DEUX.forEach((i) => j.change(i, { t: "reglages", mode: j.mode, duree, epice: j.epice, prets: [...prets], moi: i }));
+    j.epice = kept("soiree.epice") === "1";
+    if (saved && MODES.includes(saved)) j.ambiance = saved;
+    j.tableau((g, u) => {
+      write(g, "Ce soir, c’est…", CX, 130, { size: 84, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
+      MODES.forEach((m, i) => {
+        const on = j.mode === m, x = CX + (i - 1) * 300, k = on ? 1 : 0.86, [nom, dit] = NOMS[m];
+        g.save();
+        g.translate(x, 420);
+        g.scale(k, k);
+        carte(g, 0, 0, 280, 400, u - i * 0.1, on ? j.tons.or : j.tons.carte, () => {
+          g.globalAlpha = on ? 1 : 0.6;
+          dessineMode(g, m, 0, -60, 84, on ? u : 0);
+          write(g, nom, 0, 78, { size: 60, color: on ? j.tons.nuit : j.tons.texte });
+          write(g, dit, 0, 148, { w: 236, size: 25, rows: 2, family: TEXTE, weight: 600, color: on ? j.tons.nuit : j.tons.texte });
+          g.globalAlpha = 1;
+        }, on ? 0.02 * sin((u - since) * 3) : 0);
+        g.restore();
+      });
+      write(g, `${duree} épreuves${j.epice ? "  ·  un peu épicé" : ""}`, CX, 690, { size: 44, color: j.tons.texte });
+      write(g, SAGE[j.mode], CX, 748, { size: 27, family: TEXTE, weight: 550, color: j.tons.texte });
+      if (!over) since = u;
+    });
+    j.montreTetes = true;
+    j.fait = [false, false];
+    show();
+    j.ecoute = (i, r) => {
+      if (r.r !== "regle") return;
+      const change = r.mode !== undefined || r.duree !== undefined || r.epice !== undefined;
+      if (r.mode && MODES.includes(r.mode) && r.mode !== j.mode) (j.ambiance = r.mode), this.fond("apero"), j.sono.jouer("glisse");
+      if (r.duree && DUREES.includes(r.duree)) duree = r.duree;
+      if (r.epice !== undefined) j.epice = !!r.epice;
+      // Whoever said yes said yes to something else.
+      if (change) (prets[0] = prets[1] = false), j.sono.jouer("pop");
+      else prets[i] = !!r.pret;
+      if (prets[i]) j.sono.jouer("carte");
+      j.fait = [prets[0], prets[1]];
+      show();
+    };
+    await j.jusqua(() => prets[0] && prets[1]);
+    over = true;
+    j.ecoute = null;
+    j.fait = [false, false];
+    keep("soiree.mode", j.mode);
+    keep("soiree.duree", String(duree));
+    keep("soiree.epice", j.epice ? "1" : "0");
+    const { debut, suite } = SOIREES[j.mode], first = pick(debut), rest = shuffle(suite.filter((r) => r !== first));
+    let ordre = [first, ...rest];
+    while (ordre.length < duree) ordre = [...ordre, ...shuffle(suite.filter((r) => !ordre.slice(-3).includes(r)))];
+    this.p = { mode: j.mode, epice: j.epice, duree, ordre: espace(ordre.slice(0, duree)), n: 0, verres: 0, notes: [], souvenirs: [], taffe: 0, tetes: [j.tels[0].id!, j.tels[1].id!], vu: 0 };
+    this.garde();
+    this.score();
+  }
+  private async ouverture() {
+    const { j } = this;
+    j.tableau(null);
+    j.scene.place = { x: 800, y: 822, k: 1.16 };
+    j.tous({ t: "mur", mot: "Regardez le mur", non: "Passer" });
+    j.sono.jouer("applaudit", { vol: 0.7 });
+    j.scene.fete(800, 200, 110);
+    await j.attendre(0.5);
+    await j.dire(j.une(`ouverture_${j.mode}`), "joie", "salue");
+    j.scene.place = { x: 300, y: 812, k: 0.98 };
+    await j.attendre(0.5);
+  }
+  // --- One round -------------------------------------------------------------------------------
+  private async manche(p: Partie) {
+    const { j } = this;
+    for (;;) {
+      const r = p.ordre[p.n], m = MANCHES[r], ok = [false, false];
+      let other = false;
+      this.fond("apero");
+      j.joie = [0.4, 0.4];
+      j.fait = [false, false];
+      j.marcel.humeur = "calme";
+      j.sono.jouer("gong", { vol: 0.7 });
+      j.tableau((g, u) => {
+        write(g, `${p.n + 1} / ${p.ordre.length}`, CX, 96, { size: 40, color: j.tons.or });
+        carte(g, CX, 420, 820, 540, u, j.tons.carte, () => {
+          embleme(g, r, 0, -115, 128 * back(u * 2 - 0.3), u);
+          write(g, m.titre, 0, 82, { w: 740, size: 98, rows: 1, color: j.tons.texte, shade: "rgba(0,0,0,.35)" });
+          write(g, m.regle, 0, 186, { w: 700, size: 36, rows: 2, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
+        }, -0.012);
+      });
+      DEUX.forEach((i) => j.montre(i, { t: "pret", ronde: r, titre: m.titre, regle: m.regle }));
+      j.ecoute = (i, a) => {
+        if (a.r === "ok" && !ok[i]) {
+          ok[i] = j.fait[i] = true;
+          j.sono.jouer("pop", { rate: i ? 1.12 : 1 });
+          j.change(i, { fait: true });
+        } else if (a.r === "passe") other = true;
+      };
+      let said = false;
+      void j.dire(j.une(r), "fier", "montre").then(() => (said = true), () => 0);
+      // Marcel is cut short when both are ready: they know the game by now.
+      await j.jusqua(() => other || (ok[0] && ok[1]));
+      if (!said) j.sono.tais();
+      j.ecoute = null;
+      j.fait = [false, false];
+      if (other) {
+        j.sono.jouer("glisse");
+        const spare = SOIREES[p.mode].suite.filter((x) => x !== r && !p.ordre.slice(p.n + 1).includes(x)), next = spare.length ? pick(spare) : null;
+        if (next) p.ordre[p.n] = next;
+        else if (p.n + 1 < p.ordre.length) [p.ordre[p.n], p.ordre[p.n + 1]] = [p.ordre[p.n + 1], r];
+        this.garde();
+        await j.attendre(0.3);
+        continue;
+      }
+      this.fond(r in FOND ? FOND[r]! : "apero");
+      const res = await m.joue(j, (s) => {
+        p.souvenirs.push(s);
+        // The poster has room for a few, and the memory of a projector too.
+        if (p.souvenirs.length > 14) p.souvenirs.shift();
+      });
+      j.compte(null);
+      j.ecoute = null;
+      p.notes.push([r, res.note]);
+      await this.verdict(p, res.ok);
+      return;
+    }
+  }
+  private async verdict(p: Partie, ok: boolean) {
+    const { j } = this, { mode } = j;
+    j.tableau(null);
+    this.fond("apero");
+    j.tous({ t: "mur", mot: ok ? "Gagné !" : "Raté…", non: "Passer" });
+    j.joie = ok ? [1, 1] : [-0.8, -0.8];
+    j.tampon = { mot: ok ? "Gagné !" : "Raté…", color: ok ? j.tons.or : j.tons.vif, de: j.temps };
+    j.sono.jouer(ok ? "gagne" : "perdu");
+    if (ok) {
+      j.sono.jouer("applaudit", { vol: 0.6 });
+      j.scene.fete(CX, 330, 100);
+      await j.dire(j.une("gagne"), "choc", "applaudit");
+      j.marcel.fait(mode === "verre" ? "boit" : mode === "nuage" ? "tire" : "eau");
+      j.sono.jouer(mode === "nuage" ? "taffe" : "glou", { apres: mode === "nuage" ? 0.6 : 1 });
+      await j.attendre(mode === "nuage" ? 3.6 : 2.9);
+      p.verres++;
+      this.score();
+      this.garde();
+      j.sono.jouer("carte", { rate: 0.8 + p.verres * 0.04 });
+      if (mode === "verre" && j.niveau > 0.3 && random() < 0.7) j.marcel.fait("hoquet"), j.sono.jouer("hoquet");
+      await j.attendre(1);
+      return;
+    }
+    await j.dire(j.une("perdu"), "joie", "rit");
+    if (mode === "verre" && random() < 0.75) await this.trinque();
+    else if (mode === "nuage" && Date.now() - p.taffe > 12 * 60e3) await this.taffe(p);
+    else await this.gage();
+  }
+  /** Glasses meet, by way of telephones. */
+  private async trinque() {
+    const { j } = this, at = [-9, -9];
+    let done = -1, non = false;
+    j.tableau((g, u) => {
+      const v = done < 0 ? 0 : u - done, k = done < 0 ? 0 : v < 0.12 ? v / 0.12 : 1 - smooth((v - 0.12) * 1.4) * 0.5;
+      write(g, done < 0 ? "Trinquez !" : "Tchin !", CX, 170, { size: 130, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
+      DEUX.forEach((i) => {
+        const s = i ? 1 : -1, near = j.temps - at[i] < 0.7 ? 1 : 0;
+        g.save();
+        g.translate(CX + s * (250 - 118 * k - near * 24), 560 + 8 * sin(u * 3 + i));
+        g.rotate(s * (0.12 - 0.3 * k));
+        g.scale(1.5, 1.5);
+        g.fillStyle = "rgba(255,255,255,.35)";
+        g.beginPath();
+        for (const [x, y] of [[-66, -110], [66, -110], [7, -30], [7, 60], [40, 74], [-40, 74], [-7, 60], [-7, -30]]) g.lineTo(x, y);
+        g.fill();
+        g.fillStyle = i ? "#5cc9ff" : "#ff5d8f";
+        g.beginPath();
+        g.moveTo(-54, -94 + 7 * sin(u * 8));
+        g.lineTo(54, -94 - 7 * sin(u * 8));
+        g.lineTo(3, -36);
+        g.lineTo(-3, -36);
+        g.fill();
+        g.restore();
+        tete(g, j.nom(i), CX + s * 400, 660, 58, { t: j.scene.t, joie: done < 0 ? 0.5 : 1 });
+      });
+    });
+    j.tous({ t: "trinque", non: "Plutôt un gage" });
+    j.ecoute = (i, r) => {
+      if (r.r === "toc") {
+        at[i] = j.temps;
+        j.sono.jouer("pop", { rate: 1.4, vol: 0.5 });
+      } else if (r.r === "passe") non = true;
+    };
+    void j.dire(j.une("trinquez"), "joie", "montre").catch(() => 0);
+    await j.jusqua(() => non || Math.abs(at[0] - at[1]) < 0.8 && at[0] > 0, 22);
+    j.ecoute = null;
+    if (non) return this.gage();
+    done = 0;
+    const base = j.temps;
+    j.sono.tais();
+    j.tous({ t: "mur", mot: "Tchin !" });
+    j.tableau((g) => this.tchin(g, j.temps - base));
+    j.sono.jouer("trinque");
+    j.scene.eclat(CX, 440, "#ffd23f", 26, 560);
+    j.scene.eclat(CX, 440, "#ffffff", 14, 420);
+    j.joie = [1, 1];
+    await j.attendre(2.4);
+  }
+  private tchin(g: G, v: number) {
+    const { j } = this, hit = v < 0.1 ? v / 0.1 : 1 - smooth((v - 0.1) * 1.2) * 0.35;
+    write(g, "Tchin !", CX, 180, { size: 150 * back(v * 4 + 0.4), color: j.tons.or, shade: "rgba(0,0,0,.45)" });
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(CX + s * (210 - 100 * hit), 560);
+      g.rotate(s * (0.1 - 0.26 * hit));
+      g.scale(1.5, 1.5);
+      g.fillStyle = "rgba(255,255,255,.35)";
+      g.beginPath();
+      for (const [x, y] of [[-66, -110], [66, -110], [7, -30], [7, 60], [40, 74], [-40, 74], [-7, 60], [-7, -30]]) g.lineTo(x, y);
+      g.fill();
+      g.fillStyle = s > 0 ? "#5cc9ff" : "#ff5d8f";
+      const low = smooth((v - 0.7) * 0.9) * 26, tip = 10 * sin(v * 16) * max(0, 1 - v);
+      g.beginPath();
+      g.moveTo(-54 + low * 0.9, -94 + low + tip);
+      g.lineTo(54 - low * 0.9, -94 + low - tip);
+      g.lineTo(3, -36);
+      g.lineTo(-3, -36);
+      g.fill();
+      g.restore();
+    }
+    DEUX.forEach((i) => tete(g, j.nom(i), CX + (i ? 400 : -400), 640, 62, { t: j.scene.t, joie: 1 }));
+  }
+  private async taffe(p: Partie) {
+    const { j } = this, said: (boolean | null)[] = [null, null];
+    p.taffe = Date.now();
+    j.tableau((g, u) => {
+      write(g, "Si le cœur vous en dit", CX, 170, { size: 88, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
+      dessineMode(g, "nuage", CX, 440, 190, u);
+      DEUX.forEach((i) => tete(g, j.nom(i), CX + (i ? 330 : -330), 480, 80, { t: j.scene.t, joie: said[i] === null ? 0.2 : 0.9 }));
+    });
+    j.tous({ t: "peine", mot: "Une petite taffe", non: "Plutôt un gage" });
+    j.ecoute = (i, r) => {
+      if (r.r !== "peine") return;
+      said[i] = !!r.oui;
+      j.fait[i] = true;
+      j.montre(i, { t: "mur", mot: "…" });
+    };
+    void j.dire(j.une("bouffee"), "tendre").catch(() => 0);
+    await j.jusqua(() => said.every((x) => x !== null) || said.includes(false), 45);
+    j.ecoute = null;
+    j.fait = [false, false];
+    if (said.includes(false) || said.includes(null)) return this.gage();
+    await this.accord("Prenez votre temps", "C’est bon", 240);
+  }
+  /** Both phones have one button; the first to press goes on for two. */
+  private async accord(mot: string, ok: string, s: number) {
+    const { j } = this;
+    let go = false;
+    j.tous({ t: "mur", mot, ok });
+    j.ecoute = (_, r) => r.r === "ok" && (go = true);
+    await j.jusqua(() => go, s);
+    j.ecoute = null;
+    j.sono.tais();
+    j.tous({ t: "mur", mot: "…" });
+  }
+  private async gage(grand = false) {
+    const { j } = this;
+    if (!grand) await j.dire(j.une("gage_annonce"), "fier", "montre");
+    for (;;) {
+      const list = grand ? GRAND_GAGE.map((dit) => ({ dit })) : GAGES, i = j.tire(grand ? "grand_gage" : "gage", list as { dit: string; epice?: true }[], (x) => j.epice || !x.epice);
+      let other = false, go = false;
+      j.sono.jouer("carte");
+      j.tableau((g, u) =>
+        carte(g, CX, 420, 860, 520, u, grand ? j.tons.or : j.tons.vif, () => {
+          write(g, grand ? "Le grand gage" : "Gage", 0, -190, { size: 66, color: j.tons.nuit });
+          write(g, list[i].dit, 0, 40, { w: 760, size: 62, rows: 5, color: grand ? j.tons.nuit : "#fff6e2" });
+        }, 0.014));
+      j.tous({ t: "mur", mot: "À vous…", ok: "C’est fait", non: grand ? undefined : "Un autre" });
+      j.ecoute = (_, r) => {
+        if (r.r === "ok") go = true;
+        else if (r.r === "passe") other = true;
+      };
+      let said = false;
+      void j.dire(`${grand ? "grand_gage" : "gage"}.${i}`, "joie").then(() => (said = true), () => 0);
+      await j.jusqua(() => go || other, 240);
+      if (!said) j.sono.tais();
+      j.ecoute = null;
+      if (!other) break;
+    }
+    j.joie = [1, 1];
+    j.sono.jouer("applaudit", { vol: 0.7 });
+    j.scene.fete(CX, 300, 50);
+    j.marcel.humeur = "joie";
+    j.marcel.fait("applaudit");
+    j.tous({ t: "mur", mot: "Bravo" });
+    await j.attendre(1.6);
+  }
+  private async pause() {
+    const { j } = this;
+    this.fond("velours");
+    j.tableau((g, u) => {
+      const k = smooth(u / 7);
+      write(g, "Pause", CX, 150, { size: 130, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
+      g.save();
+      g.translate(CX, 500);
+      g.beginPath();
+      for (const [x, y] of [[-130, -230], [130, -230], [104, 230], [-104, 230]]) g.lineTo(x, y);
+      g.fillStyle = "rgba(255,255,255,.2)";
+      g.fill();
+      g.clip();
+      g.fillStyle = "#5cd6ff";
+      g.beginPath();
+      const top = 216 - 390 * k;
+      g.moveTo(-140, 240);
+      for (let x = -140; x <= 140; x += 14) g.lineTo(x, top + 8 * sin(x * 0.04 + u * 4) * (1.2 - k));
+      g.lineTo(140, 240);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,.55)";
+      for (let i = 0; i < 12; i++) {
+        const y = 216 - ((u * 60 + i * 47) % 390);
+        if (y > top) disc(g, ((i * 61) % 190) - 95 + 6 * sin(u * 2 + i), y, 4 + (i % 4)), g.fill();
+      }
+      g.restore();
+    });
+    void j.dire(j.une("pause"), "tendre", "eau").catch(() => 0);
+    await this.accord("Un verre d’eau", "C’est bu", 150);
+  }
+  /** Something that goes through his head, which is not in good shape. */
+  private async pensee() {
+    const { j } = this, n = j.niveau;
+    if (n < 0.15) return;
+    j.tableau(null);
+    j.scene.place = { x: 780, y: 822, k: 1.12 };
+    j.tous({ t: "mur", mot: "Marcel réfléchit", non: "Passer" });
+    await j.attendre(0.7);
+    if (j.mode === "verre") j.marcel.fait("hoquet"), j.sono.jouer("hoquet");
+    await j.dire(j.une(`${j.mode}_${n > 0.75 ? 3 : n > 0.42 ? 2 : 1}` as Occasion), n > 0.6 ? "doute" : "tendre");
+    j.scene.place = { x: 300, y: 812, k: 0.98 };
+    await j.attendre(0.5);
+  }
+  // --- The end ---------------------------------------------------------------------------------
+  private async finale(p: Partie) {
+    const { j } = this, won = p.verres >= this.but(p);
+    j.montreTetes = true;
+    j.scene.place = { x: 800, y: 822, k: 1.12 };
+    j.tableau(null);
+    j.tous({ t: "mur", mot: "C’est la fin…" });
+    this.fond(null);
+    j.sono.jouer("roule");
+    await j.attendre(1.6);
+    if (won) {
+      this.fond("velours");
+      await j.dire(`fin_${j.mode}.0`, "doute");
+      j.marcel.fait("tombe");
+      await j.attendre(0.7);
+      j.sono.jouer("boum", { vol: 0.6 });
+      j.scene.secousse = 1;
+      j.sono.jouer("gagne", { apres: 0.5 });
+      j.sono.jouer("applaudit", { apres: 0.7 });
+      for (let i = 0; i < 4; i++) j.scene.fete(420 + i * 260, 220, 60), await j.attendre(0.5);
+      await j.attendre(1.5);
+    } else {
+      this.fond("apero");
+      await j.dire(`fin_${j.mode}.1`, "fier", "applaudit");
+      j.scene.place = { x: 300, y: 812, k: 0.98 };
+      await this.gage(true);
+    }
+    // --- What is left of it.
+    const best = new Map<keyof typeof PRIX, number>();
+    for (const [r, note] of p.notes) best.set(RECOMPENSE[r], max(best.get(RECOMPENSE[r]) ?? 0, note));
+    let prix = [...best].filter(([, n]) => n > 0.6).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+    if (!prix.length) prix = ["courage"];
+    j.scene.place = won ? { x: 455, y: 842, k: 0.72 } : { x: 260, y: 820, k: 0.9 };
+    this.fond("velours");
+    j.montreTetes = false;
+    const c = document.createElement("canvas");
+    c.width = 1200;
+    c.height = 900;
+    const page = c.getContext("2d")!;
+    let shown = 0;
+    // Painted once per prize: the wall then only has to hang it.
+    peinsAffiche(page, j, p, prix, shown);
+    j.tableau((g, u) => {
+      const k = back(u * 1.6);
+      g.save();
+      g.translate(1060, 420);
+      g.rotate(0.02 + (1 - k) * 0.4);
+      g.scale(k * 0.81, k * 0.81);
+      g.fillStyle = "rgba(0,0,0,.4)";
+      g.fillRect(-590, -436, 1200, 900);
+      g.drawImage(c, -600, -450);
+      g.restore();
+    });
+    j.sono.jouer("papier");
+    j.tous({ t: "mur", mot: "Votre nuit", non: "Passer" });
+    if (!won) await j.dire(j.une("bilan"), "fier", "montre");
+    for (const k of prix) {
+      peinsAffiche(page, j, p, prix, ++shown);
+      j.sono.jouer("bon", { rate: 0.9 + shown * 0.1 });
+      await j.dire(`prix.${k}`, "tendre");
+      await j.attendre(0.4);
+    }
+    await j.dire(j.une("adieu"), "tendre");
+
+    this.affiche = c.toDataURL("image/jpeg", 0.82);
+    this.oublie();
+    let again = false;
+    j.tous({ t: "fin", image: true });
+    DEUX.forEach((i) => j.image(i, this.affiche));
+    j.ecoute = (_, r) => r.r === "ok" && (again = true);
+    await j.jusqua(() => again);
+    j.ecoute = null;
+    this.affiche = "";
+  }
+}
+/** Never two rounds with a pen, nor two lying down, one after the other. */
+function espace(ordre: Ronde[]): Ronde[] {
+  const kind: Partial<Record<Ronde, string>> = { dessin: "trait", monstre: "trait", telepathie: "vote", nous: "vote", flan: "vote", mot: "doux", souffle: "doux", rire: "doux", question: "doux" };
+  const out = [...ordre];
+  for (let i = 1; i < out.length; i++) {
+    if (!kind[out[i]] || kind[out[i]] !== kind[out[i - 1]]) continue;
+    const k = out.findIndex((r, n) => n > i && kind[r] !== kind[out[i - 1]]);
+    if (k > 0) [out[i], out[k]] = [out[k], out[i]];
+  }
+  return out;
+}
+/** The poster of the night: kept on the wall a moment, and on two telephones. */
+function peinsAffiche(g: G, j: Jeu, p: Partie, prix: (keyof typeof PRIX)[], shown: number) {
+  const { tons } = j, W = 1200, H = 900;
+  g.fillStyle = tons.fond;
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(W / 2, 250);
+  for (let i = 0; i < 24; i++) {
+    g.fillStyle = i % 2 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.08)";
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 1200, (i * PI) / 12, ((i + 1) * PI) / 12);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = tons.or;
+  g.lineWidth = 8;
+  g.strokeRect(20, 20, W - 40, H - 40);
+  write(g, "La Nuit du Flamant", W / 2, 96, { size: 92, color: tons.or, shade: "rgba(0,0,0,.4)" });
+  const date = new Date(Date.now() - 6 * 3600e3).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  write(g, date, W / 2, 166, { size: 30, family: TEXTE, weight: 600, color: tons.texte });
+  DEUX.forEach((i) => tete(g, j.nom(i), W / 2 + (i ? 84 : -84), 290, 88, { t: 3.3, joie: 1 }));
+  write(g, `Marcel : ${p.verres} ${p.mode === "nuage" ? "nénuphar" : "verre"}${p.verres > 1 ? "s" : ""}`, W / 2, 410, { size: 34, color: tons.texte });
+  prix.slice(0, shown).forEach((k, i) => {
+    const x = W / 2 + (i - (prix.length - 1) / 2) * 350, y = 482;
+    g.fillStyle = [tons.vif, tons.frais, tons.or][i % 3];
+    box(g, x - 162, y - 34, 324, 68, 34);
+    g.fill();
+    write(g, PRIX[k].titre, x, y + 2, { w: 290, size: 36, rows: 1, color: tons.nuit });
+  });
+  // Drawings first, then the sweetest words.
+  const art = p.souvenirs.filter((s) => s.haut || s.tout), words = p.souvenirs.filter((s) => !s.haut && !s.tout), wall = [...art.filter((s) => s.haut).slice(-2), ...art.filter((s) => s.tout).slice(-4)].slice(0, words.length ? 3 : 4);
+  const slots = wall.length + min(2, words.length);
+  wall.forEach((s, i) => {
+    const w = 236, x = W / 2 + (i - (slots - 1) / 2) * 268, y = 690, turn = [-0.05, 0.04, -0.03, 0.05][i % 4];
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.fillRect(-w / 2 + 5, -148, w, 296);
+    g.fillStyle = "#fffaf0";
+    g.fillRect(-w / 2, -156, w, 296);
+    if (s.tout) traits(g, s.tout, -w / 2 + 12, -120, w - 24, ((w - 24) * 3) / 4);
+    else {
+      const ww = 176, h = 110;
+      traits(g, s.haut!, -ww / 2, -146, ww, h);
+      traits(g, s.bas!, -ww / 2, -36, ww, h);
+    }
+    write(g, s.mot, 0, 110, { w: w - 20, size: 25, rows: 2, color: "#2b1230" });
+    g.restore();
+  });
+  words.slice(-2).forEach((s, i) => {
+    const x = W / 2 + (wall.length + i - (slots - 1) / 2) * 268;
+    g.save();
+    g.translate(x, 690);
+    g.rotate(i ? -0.04 : 0.045);
+    g.fillStyle = tons.vif;
+    box(g, -122, -140, 244, 270, 14);
+    g.fill();
+    write(g, `« ${s.mot} »`, 0, -5, { w: 210, size: 36, rows: 6, color: "#fff6e2" });
+    g.restore();
+  });
+  if (!slots) write(g, "Rien à encadrer. Tout à raconter.", W / 2, 690, { size: 50, color: tons.texte });
+}

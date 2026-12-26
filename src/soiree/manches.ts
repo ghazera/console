@@ -1,0 +1,1019 @@
+// The twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { back, box, clamp, cos, disc, exp, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, font, type G } from "./pinceau";
+import { carte, DEUX, type Jeu, type Qui } from "./jeu";
+import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
+import { page } from "./recette";
+import { tete } from "./tetes";
+import { DESSINS, FLAN, BLAGUES, MIMES, LEGENDES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, TETES, type Ronde, type Tete } from "./textes";
+
+/** Middle of the place where things are played. */
+const CX = 1000;
+export interface Souvenir {
+  haut?: Trait[];
+  bas?: Trait[];
+  tout?: Trait[];
+  mot: string;
+}
+export interface Manche {
+  titre: string;
+  regle: string;
+  /** Won, lost; how brilliantly, for the prizes: 0..1. */
+  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number }>;
+}
+const autre = (i: Qui): Qui => (i ? 0 : 1);
+const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;
+const son = (i: Qui) => ({ pan: i ? 0.35 : -0.35, rate: i ? 1.12 : 1 });
+/** A question at the top of the wall. */
+const enonce = (g: G, j: Jeu, text: string, u: number, y = 190, size = 62) => {
+  g.globalAlpha = smooth(u * 3);
+  write(g, text, CX, y + (1 - smooth(u * 3)) * -30, { w: 860, size, rows: 3, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
+  g.globalAlpha = 1;
+};
+/** Points won so far, as little bulbs. */
+const points = (g: G, j: Jeu, got: (boolean | null)[], y = 84) =>
+  got.forEach((ok, i) => {
+    const x = CX + (i - (got.length - 1) / 2) * 52;
+    g.fillStyle = "rgba(0,0,0,.4)";
+    disc(g, x, y, 19);
+    g.fill();
+    g.fillStyle = ok === null ? "rgba(255,255,255,.2)" : ok ? j.tons.frais : j.tons.vif;
+    disc(g, x, y, ok === null ? 7 : 13);
+    g.fill();
+  });
+/** Both choose in secret; -1 for the one who did not. */
+async function choisir(j: Jeu, dit: string, options: string[], s: number, plus: { tetes?: Tete[]; oui?: boolean } = {}): Promise<[number, number]> {
+  const got: [number, number] = [-1, -1];
+  j.fait = [false, false];
+  j.tous({ t: "choix", dit, options, ...plus });
+  j.ecoute = (i, r) => {
+    if (r.r !== "choix" || got[i] >= 0 || !options[r.i]) return;
+    got[i] = r.i;
+    j.fait[i] = true;
+    j.change(i, { pris: r.i });
+    j.sono.jouer("pop", son(i));
+  };
+  j.compte(s);
+  await j.jusqua(() => got[0] >= 0 && got[1] >= 0, s);
+  j.compte(null);
+  j.ecoute = null;
+  await j.attendre(0.45);
+  j.fait = [false, false];
+  return got;
+}
+const revele = async (j: Jeu, ok: boolean) => {
+  j.joie = ok ? [1, 1] : [-0.7, -0.7];
+  j.sono.jouer(ok ? "bon" : "faux", { vol: 0.8 });
+  j.marcel.humeur = ok ? "choc" : "joie";
+  DEUX.forEach((i) => j.signe(i, ok ? "oui" : "non"));
+};
+const regardezLeMur = (j: Jeu, mot = "Regardez le mur") => j.tous({ t: "mur", mot });
+
+// --- Same question, same answer ---------------------------------------------------------------
+async function telepathie(j: Jeu) {
+  const score: (boolean | null)[] = [null, null, null];
+  for (let n = 0; n < 3; n++) {
+    const q = j.tire("pensee", TELEPATHIE, (x) => (j.mode === "nuage" ? n === 0 || !!x.nuage : !x.nuage)), { dit, choix } = TELEPATHIE[q];
+    let got: [number, number] | null = null, shown = 0;
+    j.joie = [0.3, 0.3];
+    j.tableau((g, u) => {
+      points(g, j, score);
+      enonce(g, j, dit, u);
+      choix.forEach((c, i) => {
+        const x = CX + (i % 2 ? 225 : -225), y = 420 + (i > 1 ? 165 : 0), here = got ? DEUX.filter((k) => got![k] === i) : [], hot = here.length === 2;
+        carte(g, x, y, 420, 140, u - 0.15 - i * 0.09, hot ? j.tons.frais : j.tons.carte, () => {
+          g.globalAlpha = got && !here.length ? 0.4 : 1;
+          write(g, c, 0, 2, { w: 380, size: 42, rows: 2, color: hot ? j.tons.nuit : j.tons.texte });
+          g.globalAlpha = 1;
+        }, (i - 1.5) * 0.012 + (hot ? 0.03 * sin((u - shown) * 9) : 0));
+        here.forEach((k) => {
+          const b = back((u - shown) * 3 - k * 0.5);
+          if (b > 0) tete(g, j.nom(k), x + (k ? 175 : -175), y - 62, 44 * b, { t: j.scene.t, joie: hot ? 1 : -0.4 });
+        });
+      });
+      if (!got) shown = u;
+    });
+    const talk = j.dire(`pensee.${q}`, "doute", "montre"), wait = choisir(j, dit, choix, 16);
+    await talk;
+    const r = await wait;
+    got = r;
+    const ok = r[0] >= 0 && r[0] === r[1];
+    j.sono.jouer("revele");
+    await j.attendre(0.5);
+    score[n] = ok;
+    await revele(j, ok);
+    if (ok) j.scene.fete(CX + (r[0] % 2 ? 225 : -225), 440, 34);
+    await j.dire(j.une(ok ? "pareil" : "different"));
+    await j.attendre(0.5);
+    if (n === 1 && score[0] === score[1] && !score[0]) break;
+  }
+  const n = score.filter(Boolean).length;
+  return { ok: n >= 2, note: n / 3 };
+}
+
+// --- One pours, one reads ----------------------------------------------------------------------
+const LIQUIDES = ["#ff4d5e", "#ffd23f", "#4d9dff", "#3ddc84"];
+async function shaker(j: Jeu) {
+  const BUT = 4, S = 110;
+  let lit: Qui = pick(DEUX), n = 0, boum = -9, verse = -9, tries = 0, p = page(), over: boolean | null = null;
+  const show = () => {
+    p = page();
+    const tour = `${n + 1}/${BUT}`;
+    j.montre(lit, { t: "livre", regles: p.regles, tour, reste: j.reste });
+    j.montre(autre(lit), { t: "bouteilles", rang: p.rang, tour, reste: j.reste });
+  };
+  const energie = [0, 0];
+  let phase: "verse" | "secoue" = "verse";
+  j.tableau((g, u) => {
+    const heat = 1 - j.reste / S, shake = (phase === "secoue" ? 0.05 : 0.01 + heat * heat * 0.02) * sin(u * (phase === "secoue" ? 42 : 30)), pop = max(0, 1 - (u - verse) * 2), bad = max(0, 1 - (u - boum) * 1.2);
+    // What is known so far: who pours, who reads.
+    if (phase === "verse") DEUX.forEach((i) => {
+      const x = CX + (i ? 330 : -330), k = back(u * 2);
+      g.fillStyle = "rgba(0,0,0,.32)";
+      box(g, x - 125, 250, 250, 330 * k, 24);
+      g.fill();
+      if (k < 0.95) return;
+      tete(g, j.nom(i), x, 350, 62, { t: j.scene.t, joie: bad > 0 ? -1 : 0.4 });
+      write(g, i === lit ? "lit" : "verse", x, 450, { size: 46, color: i === lit ? j.tons.or : j.tons.frais });
+      if (i === lit) {
+        g.fillStyle = "#fff6e2";
+        box(g, x - 34, 492, 68, 60, 6);
+        g.fill();
+        g.fillStyle = "#c9b48c";
+        for (let l = 0; l < 4; l++) g.fillRect(x - 24, 503 + l * 11, 48 - (l % 2) * 14, 4);
+      } else for (let b = 0; b < 4; b++) {
+        g.fillStyle = LIQUIDES[b];
+        box(g, x - 58 + b * 31, 510, 22, 44, 7);
+        g.fill();
+        g.fillRect(x - 51 + b * 31, 494, 8, 18);
+      }
+    });
+    // The shaker itself, hotter and hotter.
+    g.save();
+    g.translate(CX, 640);
+    g.rotate(shake + bad * 0.2 * sin(u * 30));
+    g.scale(1 + pop * 0.08, 1 - pop * 0.06);
+    const metal = g.createLinearGradient(-120, 0, 120, 0);
+    metal.addColorStop(0, "#8b99ad");
+    metal.addColorStop(0.35, "#f3f7fc");
+    metal.addColorStop(1, "#7c8aa0");
+    const cup = () => {
+      g.beginPath();
+      g.moveTo(-118, -260);
+      g.lineTo(118, -260);
+      g.lineTo(86, 60);
+      g.quadraticCurveTo(0, 78, -86, 60);
+      g.closePath();
+    };
+    g.fillStyle = metal;
+    cup();
+    g.fill();
+    g.save();
+    g.beginPath();
+    g.moveTo(-88, -222);
+    g.lineTo(88, -222);
+    g.lineTo(66, 34);
+    g.lineTo(-66, 34);
+    g.closePath();
+    g.fillStyle = "rgba(20,8,30,.55)";
+    g.fill();
+    g.clip();
+    for (let i = 0; i < BUT; i++) {
+      const full = i < n ? (i === n - 1 ? smooth((u - verse) * 1.6) : 1) : 0;
+      if (!full) continue;
+      g.fillStyle = LIQUIDES[i];
+      g.beginPath();
+      const base = 34 - i * 64, top = base - 64 * full;
+      g.moveTo(-100, base + 1);
+      for (let x = -100; x <= 100; x += 20) g.lineTo(x, top + 5 * sin(x * 0.05 + u * 5 + i));
+      g.lineTo(100, base + 1);
+      g.fill();
+    }
+    g.fillStyle = "rgba(255,255,255,.5)";
+    for (let i = 0; i < 9 && n; i++) disc(g, -56 + ((i * 47) % 112), 30 - ((u * 70 + i * 60) % (64 * n + 4)), 3 + (i % 3)), g.fill();
+    g.restore();
+    g.fillStyle = metal;
+    if (phase === "secoue" || over) {
+      g.beginPath();
+      g.moveTo(-122, -256);
+      g.lineTo(122, -256);
+      g.quadraticCurveTo(104, -340, 44, -348);
+      g.lineTo(44, -384);
+      g.lineTo(-44, -384);
+      g.lineTo(-44, -348);
+      g.quadraticCurveTo(-104, -340, -122, -256);
+      g.fill();
+    }
+    // Danger, by the light on its belly.
+    g.fillStyle = heat > 0.75 && u % 0.4 < 0.2 ? "#ff3355" : heat > 0.5 ? "#ff9f1c" : j.tons.frais;
+    disc(g, 0, 58, 9);
+    g.fill();
+    g.restore();
+    for (let i = 0; i < 5; i++) {
+      const a = (u * (0.5 + heat) + i / 5) % 1;
+      g.globalAlpha = (1 - a) * heat * 0.5;
+      g.fillStyle = "#fff";
+      disc(g, CX + sin(i * 9 + u) * 50, 360 - a * 170, 16 + a * 34);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    if (phase === "secoue") {
+      write(g, "Secouez !", CX, 160 + 8 * sin(u * 14), { size: 120, color: j.tons.or, shade: "rgba(0,0,0,.5)" });
+      DEUX.forEach((i) => {
+        const x = CX + (i ? 300 : -300);
+        tete(g, j.nom(i), x + sin(u * 40) * energie[i] * 3, 440, 70, { t: j.scene.t, joie: 1 });
+        g.fillStyle = "rgba(0,0,0,.4)";
+        box(g, x - 80, 540, 160, 26, 13);
+        g.fill();
+        g.fillStyle = j.tons.frais;
+        box(g, x - 80, 540, max(26, 160 * clamp(energie[i] / 10)), 26, 13);
+        g.fill();
+      });
+    } else points(g, j, Array.from({ length: BUT }, (_, i) => (i < n ? true : null)));
+  });
+  j.compte(S);
+  show();
+  let warned = false;
+  j.ecoute = (i, r) => {
+    if (phase === "secoue") {
+      if (r.r === "secoue" && energie[i] < 10) energie[i]++, j.sono.jouer("secoue", { ...son(i), vol: 0.7 });
+      return;
+    }
+    if (r.r !== "verse" || i === lit || !p.rang[r.i]) return;
+    tries++;
+    const u = j.temps - at;
+    if (r.i === p.bonne) {
+      n++;
+      verse = u;
+      j.sono.jouer("verse");
+      DEUX.forEach((k) => j.signe(k, "oui"));
+      lit = autre(lit);
+    } else {
+      boum = u;
+      j.sono.jouer("boum", { vol: 0.8 });
+      j.scene.secousse = 1;
+      j.scene.eclat(CX, 400, "#ff9f1c", 24, 520);
+      j.marcel.fait("secoue");
+      DEUX.forEach((k) => j.signe(k, "non"));
+      // A mistake costs time, not the game.
+      if (j.chrono) j.chrono.fin -= 12;
+    }
+    if (n < BUT) show();
+  };
+  const at = j.temps;
+  while (n < BUT && j.reste > 0) {
+    await j.jusqua(() => n >= BUT || j.reste <= 0 || (!warned && j.reste < 12), 200);
+    if (!warned && n < BUT && j.reste > 0) (warned = true), void j.dire(j.une("vite"), "choc");
+  }
+  if (n >= BUT) {
+    j.compte(null);
+    await j.attendre(0.8);
+    phase = "secoue";
+    j.tous({ t: "secoue", reste: 14 });
+    await j.jusqua(() => energie[0] >= 10 && energie[1] >= 10, 14);
+  }
+  j.ecoute = null;
+  j.compte(null);
+  over = n >= BUT;
+  regardezLeMur(j, over ? "Servi !" : "Boum.");
+  if (over) await j.dire("reussi_shaker.0", "joie");
+  else {
+    j.sono.jouer("boum");
+    j.scene.secousse = 2;
+    for (const c of LIQUIDES) j.scene.eclat(CX, 420, c, 26, 800);
+    await j.dire("explose.0", "choc", "secoue");
+  }
+  return { ok: over, note: over ? clamp(1 - (tries - BUT) / 4) : 0 };
+}
+
+// --- A tray, two waiters -----------------------------------------------------------------------
+interface Chose {
+  kind: number;
+  p: number;
+  v: number;
+  /** Where it is when it is not on the tray. */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  a: number;
+  on: boolean;
+  gone: boolean;
+}
+async function plateau(j: Jeu) {
+  const S = 48, DEMI = 300, LIVES = 3, tilt = [0, 0], y = [560, 560], list: Chose[] = [];
+  let broken = 0, spawn = 1.2, wall = 7, next = 0, done = false;
+  const obstacles: { x: number; haut: boolean; y: number; hit: boolean }[] = [];
+  let last = j.temps, dist = 0, bump = 0;
+  const step = (dt: number) => {
+    const t = j.temps - at;
+    dist += dt * 300;
+    bump = max(0, bump - dt * 3);
+    DEUX.forEach((i) => (y[i] = lerp(y[i], 520 - tilt[i] * 210, 1 - exp(-dt * 9))));
+    const slope = clamp((y[1] - y[0]) / (DEMI * 2), -0.9, 0.9);
+    if (t > spawn && !done) {
+      spawn = t + 5.2;
+      list.push({ kind: next++ % 5, p: 0, v: 0, x: CX - 160 + random() * 320, y: 90, vx: 0, vy: 0, a: 0, on: false, gone: false });
+      j.sono.jouer("glisse", { vol: 0.4, rate: 1.5 });
+    }
+    if (t > wall && !done && t < S - 3) {
+      const haut = random() < 0.5;
+      wall = t + 4.6 - t * 0.035;
+      obstacles.push({ x: 1700, haut, y: haut ? 430 + random() * 60 : 560 - random() * 60, hit: false });
+    }
+    for (const o of obstacles) {
+      o.x -= dt * 300;
+      if (o.hit || o.x < CX - DEMI || o.x > CX + DEMI) continue;
+      const here = lerp(y[0], y[1], (o.x - CX + DEMI) / (DEMI * 2));
+      if (o.haut ? here < o.y + 26 : here > o.y - 6) {
+        o.hit = true;
+        bump = 1;
+        j.scene.secousse = 0.5;
+        j.sono.jouer("casse", { vol: 0.35, rate: 1.3 });
+        for (const c of list) if (c.on) c.v += (random() < 0.5 ? -1 : 1) * (0.5 + random() * 0.5);
+      }
+    }
+    for (const c of list) {
+      if (c.gone) continue;
+      if (c.on) {
+        // The round ones roll, the others drag their feet.
+        const drag = c.kind === 3 ? 0.25 : 1.1;
+        c.v += (slope * 3.2 - c.v * drag) * dt;
+        c.p += c.v * dt;
+        c.x = CX + c.p * DEMI;
+        c.y = lerp(y[0], y[1], (c.p + 1) / 2);
+        if (c.kind === 3) c.a += (c.v * DEMI * dt) / 30;
+        if (Math.abs(c.p) > 1.02) (c.on = false), (c.vx = c.v * DEMI), (c.vy = -80);
+      } else {
+        c.vy += 900 * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.a += c.vx * dt * 0.01;
+        const p = (c.x - CX) / DEMI, top = lerp(y[0], y[1], (p + 1) / 2);
+        if (!c.vx && Math.abs(p) < 1 && c.y > top && c.y < top + 90) {
+          Object.assign(c, { on: true, p, v: slope * 0.4, a: 0 });
+          j.sono.jouer("carte", { vol: 0.7, rate: 1.2 });
+        } else if (c.y > 800) {
+          c.gone = true;
+          broken++;
+          j.sono.jouer("casse");
+          j.scene.eclat(c.x, 790, ["#ffffff", "#ff5d8f", "#ffd23f", "#ff9f1c", "#a5e0ff"][c.kind], 18);
+          j.marcel.fait("secoue");
+          DEUX.forEach((i) => j.signe(i, "non"));
+          if (broken < LIVES && !j.sono.parole) void j.dire(j.une("casse"), "choc");
+        }
+      }
+    }
+  };
+  const thing = (g: G, c: Chose) => {
+    g.save();
+    g.translate(c.x, c.y);
+    g.rotate(c.on ? Math.atan2(y[1] - y[0], DEMI * 2) + (c.kind === 3 ? c.a : clamp(c.v * 0.3, -0.3, 0.3)) : c.a);
+    if (c.kind === 0) {
+      g.fillStyle = "rgba(255,255,255,.75)";
+      g.beginPath();
+      for (const [x, z] of [[-34, -96], [34, -96], [4, -46], [4, -6], [24, 0], [-24, 0], [-4, -6], [-4, -46]]) g.lineTo(x, z);
+      g.fill();
+      g.fillStyle = "#ff5d8f";
+      g.beginPath();
+      for (const [x, z] of [[-26, -86], [26, -86], [2, -50], [-2, -50]]) g.lineTo(x, z);
+      g.fill();
+    } else if (c.kind === 1) {
+      g.fillStyle = "#8d5a3b";
+      box(g, -46, -46, 92, 46, 8);
+      g.fill();
+      g.fillStyle = "#ffd6e6";
+      box(g, -50, -66, 100, 30, 14);
+      g.fill();
+      g.fillStyle = "#ff3355";
+      disc(g, 0, -76, 13);
+      g.fill();
+    } else if (c.kind === 2) {
+      g.fillStyle = "#ffd98a";
+      g.beginPath();
+      for (const [x, z] of [[-34, -56], [34, -56], [48, 0], [-48, 0]]) g.lineTo(x, z);
+      g.fill();
+      g.fillStyle = "#b3541e";
+      box(g, -38, -64, 76, 20, 8);
+      g.fill();
+    } else if (c.kind === 3) {
+      g.translate(0, -30);
+      g.fillStyle = "#ff9f1c";
+      disc(g, 0, 0, 30);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,.45)";
+      disc(g, -11, -11, 8);
+      g.fill();
+      g.fillStyle = "#2ec4a6";
+      disc(g, 12, -24, 11, 5, 0.6);
+      g.fill();
+    } else bouteille(g, { couleur: "verte", forme: "longue", signe: "cactus" }, 0, 0, 118);
+    g.restore();
+  };
+  const at = j.temps;
+  j.tableau((g) => {
+    const dt = min(0.05, j.temps - last);
+    last = j.temps;
+    if (dt > 0) step(dt);
+    g.save();
+    box(g, 610, 40, 960, 770, 34);
+    g.fillStyle = "rgba(0,0,0,.3)";
+    g.fill();
+    g.clip();
+    // The corridor goes by.
+    for (let i = 0; i < 8; i++) {
+      const x = 610 + ((i * 190 - dist * 0.45) % 1140 + 1140) % 1140 - 90;
+      g.fillStyle = "rgba(255,255,255,.045)";
+      box(g, x, 130, 104, 170, 52);
+      g.fill();
+    }
+    g.fillStyle = j.tons.carte;
+    g.fillRect(610, 796, 960, 20);
+    for (const o of obstacles) {
+      if (o.x < 560) continue;
+      if (o.haut) {
+        g.strokeStyle = "#1a0c22";
+        g.lineWidth = 7;
+        g.beginPath();
+        g.moveTo(o.x, 30);
+        g.lineTo(o.x, o.y - 60);
+        g.stroke();
+        g.fillStyle = "rgba(255,226,140,.13)";
+        g.beginPath();
+        g.moveTo(o.x - 40, o.y);
+        g.lineTo(o.x + 40, o.y);
+        g.lineTo(o.x + 150, 800);
+        g.lineTo(o.x - 150, 800);
+        g.fill();
+        g.fillStyle = o.hit ? j.tons.vif : j.tons.or;
+        g.beginPath();
+        g.moveTo(o.x - 54, o.y);
+        g.quadraticCurveTo(o.x - 40, o.y - 66, o.x, o.y - 68);
+        g.quadraticCurveTo(o.x + 40, o.y - 66, o.x + 54, o.y);
+        g.fill();
+        g.fillStyle = "#fff6d8";
+        disc(g, o.x, o.y, 24, 11);
+        g.fill();
+      } else {
+        g.fillStyle = o.hit ? j.tons.vif : "#2ec4a6";
+        box(g, o.x - 24, o.y, 48, 760 - o.y, 24);
+        g.fill();
+        box(g, o.x - 62, o.y + 60, 30, 74, 15);
+        g.fill();
+        g.fillRect(o.x - 46, o.y + 108, 40, 26);
+        box(g, o.x + 32, o.y + 36, 30, 74, 15);
+        g.fill();
+        g.fillRect(o.x + 6, o.y + 84, 40, 26);
+        g.fillStyle = "#c9672b";
+        box(g, o.x - 48, 742, 96, 60, 8);
+        g.fill();
+      }
+    }
+    for (const c of list) if (!c.gone) thing(g, c);
+    // The tray, and the two who hold it.
+    g.lineCap = "round";
+    g.strokeStyle = "rgba(0,0,0,.35)";
+    g.lineWidth = 24;
+    g.beginPath();
+    g.moveTo(CX - DEMI, y[0] + 16);
+    g.lineTo(CX + DEMI, y[1] + 16);
+    g.stroke();
+    g.strokeStyle = bump ? "#fff" : j.tons.or;
+    g.lineWidth = 17;
+    g.beginPath();
+    g.moveTo(CX - DEMI, y[0] + 10);
+    g.lineTo(CX + DEMI, y[1] + 10);
+    g.stroke();
+    DEUX.forEach((i) => tete(g, j.nom(i), CX + (i ? 1 : -1) * (DEMI + 46), y[i] + 18, 52, { t: j.scene.t, joie: broken > 1 ? -0.5 : 0.4 }));
+    g.restore();
+    for (let i = 0; i < LIVES; i++) {
+      g.globalAlpha = i < LIVES - broken ? 1 : 0.22;
+      g.fillStyle = i < LIVES - broken ? "#fff" : j.tons.vif;
+      disc(g, 670 + i * 52, 92, 20, 20);
+      g.fill();
+      g.fillStyle = "rgba(0,0,0,.18)";
+      disc(g, 670 + i * 52, 92, 11);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  });
+  j.tous((i) => ({ t: "penche", cote: i ? "droite" : "gauche" }));
+  j.ecoute = (i, r) => r.r === "penche" && Number.isFinite(r.y) && (tilt[i] = clamp(r.y, -1, 1));
+  j.compte(S);
+  await j.jusqua(() => broken >= LIVES, S);
+  done = true;
+  j.ecoute = null;
+  j.compte(null);
+  const ok = broken < LIVES;
+  regardezLeMur(j, ok ? "Service parfait" : "Du cristal…");
+  await j.attendre(0.7);
+  return { ok, note: ok ? 1 - broken / 4 : 0 };
+}
+
+// --- Faces of marble ---------------------------------------------------------------------------
+async function rire(j: Jeu) {
+  const trace: [number[], number[]] = [[], []], e = [0, 0], base = [0.12, 0.12], calm = [0, 0], got: { i: Qui; at: number }[] = [], MAX = 3;
+  let live = false, sample = 0;
+  const heard = (i: Qui) => {
+    if (!live || j.temps < calm[i] || got.length >= MAX) return;
+    calm[i] = j.temps + 4;
+    got.push({ i, at: j.temps });
+    j.joie[i] = 1;
+    j.sono.jouer("faux", { vol: 0.6 });
+    j.signe(i, "non");
+    j.marcel.humeur = "joie";
+  };
+  j.tableau((g, u) => {
+    if (u - sample > 0.05) {
+      sample = u;
+      DEUX.forEach((i) => (trace[i].push(e[i]), trace[i].length > 130 && trace[i].shift(), (e[i] *= 0.7)));
+    }
+    enonce(g, j, live ? "Interdit de rire" : "Téléphone sur le ventre", u, 150, 78);
+    DEUX.forEach((i) => {
+      const y = 350 + i * 215, caught = got.filter((x) => x.i === i), hot = caught.some((x) => j.temps - x.at < 1.4);
+      carte(g, CX, y, 880, 185, u - i * 0.12, hot ? j.tons.vif : j.tons.carte, () => {
+        tete(g, j.nom(i), -350, 0, 66, { t: j.scene.t, joie: hot ? 1 : -0.05 });
+        g.strokeStyle = "rgba(255,255,255,.14)";
+        g.lineWidth = 2;
+        for (let k = 0; k < 12; k++) g.beginPath(), g.moveTo(-250 + k * 58, -66), g.lineTo(-250 + k * 58, 66), g.stroke();
+        g.strokeStyle = hot ? "#fff" : j.tons.frais;
+        g.lineWidth = 6;
+        g.lineJoin = "round";
+        g.beginPath();
+        trace[i].forEach((v, k) => g.lineTo(-250 + k * 5, clamp(v, 0, 1.4) * 58 * sin(k * 1.7 + i) * (1 + 0.3 * sin(k * 0.6))));
+        g.stroke();
+      });
+    });
+    for (let k = 0; k < MAX; k++) {
+      g.globalAlpha = k < got.length ? 1 : 0.25;
+      embleme(g, "rire", CX - 80 + k * 80, 752, 30, k < got.length ? u : 0);
+    }
+    g.globalAlpha = 1;
+  });
+  j.tous({ t: "calme", mot: "Posez-moi sur votre ventre, et ne riez pas." });
+  j.ecoute = (i, r) => {
+    if (r.r !== "bouge" || !Number.isFinite(r.e)) return;
+    e[i] = max(e[i], clamp(r.e, 0, 3));
+    // Breathing is not laughing: it learns what calm looks like, then waits for more.
+    if (!live) base[i] = lerp(base[i], clamp(r.e, 0.03, 0.45), 0.08);
+    else if (r.e > max(0.34, base[i] * 2.6)) heard(i);
+  };
+  j.compte(6);
+  await j.attendre(6);
+  j.compte(null);
+  live = true;
+  for (let n = 0; n < 4 && got.length < MAX; n++) {
+    const before = got.length;
+    await j.dire(`blague.${j.tire("blague", BLAGUES)}`, "doute");
+    j.sono.jouer("roule", { vol: 0.5 });
+    await j.attendre(2.6);
+    if (got.length > before && got.length < MAX) await j.dire(j.une("ri"), "joie", "rit"), await j.attendre(1.4);
+  }
+  live = false;
+  j.ecoute = null;
+  const ok = got.length < MAX;
+  regardezLeMur(j, ok ? "Du marbre." : "Vous avez ri.");
+  return { ok, note: 1 - got.length / MAX };
+}
+
+// --- Words given to one hand -------------------------------------------------------------------
+async function cartes(j: Jeu, words: string[], pile: string, S: number, but: number, view: (i: Qui, mot: string) => void, draw: (g: G, u: number, who: Qui, n: number) => void, hooks: { trait?: (r: { c: number; w: number; p: number[]; f: boolean }) => void; efface?: () => void; trouve?: (mot: string) => void } = {}) {
+  let n = 0, who: Qui = pick(DEUX), word = "", said = "", when = -9, given = 0;
+  const next = () => {
+    given = j.temps;
+    word = words[j.tire(pile, words)];
+    view(who, word);
+  };
+  j.tableau((g, u) => {
+    draw(g, u, who, n);
+    const s = j.temps - when;
+    if (s < 1.3) {
+      g.globalAlpha = 1 - smooth((s - 0.9) * 2.5);
+      write(g, said, CX, 420 - s * 30, { w: 880, size: 110 * back(s * 3), rows: 2, ...(pile === "dessin" ? { color: "#127a55", shade: "#fffaf0" } : { color: j.tons.frais, shade: "rgba(0,0,0,.6)" }) });
+      g.globalAlpha = 1;
+    }
+  });
+  for (let turn = 0; turn < 2; turn++) {
+    j.compte(S);
+    j.montre(autre(who), { t: "mur", mot: "Devinez à voix haute !" });
+    next();
+    j.ecoute = (i, r) => {
+      if (i !== who) return;
+      if (r.r === "trait") hooks.trait?.(r);
+      else if (r.r === "efface") hooks.efface?.();
+      else if (r.r === "carte") {
+        // A finger that taps twice has not found two words.
+        if (j.temps - given < 0.7) return;
+        if (r.ok) {
+          n++;
+          [said, when] = [word[0].toUpperCase() + word.slice(1), j.temps];
+          j.sono.jouer("bon", { rate: 1 + n * 0.04 });
+          j.signe(autre(who), "oui");
+          hooks.trouve?.(word);
+        } else j.sono.jouer("glisse", { vol: 0.6 });
+        hooks.efface?.();
+        next();
+      }
+    };
+    await j.jusqua(() => j.reste <= 0, S + 1);
+    j.ecoute = null;
+    j.sono.jouer("gong");
+    hooks.efface?.();
+    if (turn) break;
+    j.compte(null);
+    regardezLeMur(j, "On inverse");
+    who = autre(who);
+    await j.dire(j.une("encore"), "joie", "montre");
+    await j.attendre(1.2);
+  }
+  j.compte(null);
+  regardezLeMur(j, `${n} trouvé${n > 1 ? "s" : ""}`);
+  return { ok: n >= but, note: clamp(n / (but * 1.6)) };
+}
+const compteur = (g: G, j: Jeu, n: number, but: number, y: number) => {
+  const all = min(12, max(but, n));
+  for (let i = 0; i < all; i++) {
+    const x = CX + (i - (all - 1) / 2) * 56;
+    g.fillStyle = i < n ? (i < but ? j.tons.frais : j.tons.or) : "rgba(255,255,255,.18)";
+    disc(g, x, y, i < n ? 20 : 13);
+    g.fill();
+  }
+};
+const mime = (j: Jeu) =>
+  cartes(j, MIMES, "mime", 45, 6, (i, mot) => j.montre(i, { t: "carte", mot, reste: j.reste }), (g, u, who, n) => {
+    // A spotlight, and the one who has to stand in it.
+    g.fillStyle = "rgba(255,246,216,.13)";
+    g.beginPath();
+    g.moveTo(CX - 60, -10);
+    g.lineTo(CX + 60, -10);
+    g.lineTo(CX + 330, 690);
+    g.lineTo(CX - 330, 690);
+    g.fill();
+    g.fillStyle = "rgba(255,246,216,.3)";
+    disc(g, CX, 690, 330, 46);
+    g.fill();
+    tete(g, j.nom(who), CX + sin(u * 3) * 26, 430 - Math.abs(sin(u * 6)) * 26, 150, { t: j.scene.t, joie: 0.9, rond: false });
+    write(g, `${nomDe(j, who)[0].toUpperCase()}${nomDe(j, who).slice(1)} mime`, CX, 170, { size: 76, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
+    compteur(g, j, n, 6, 762);
+  });
+const feuille = (g: G, x: number, y: number, w: number, h: number) => {
+  g.fillStyle = "rgba(0,0,0,.35)";
+  g.fillRect(x + 8, y + 14, w, h);
+  g.fillStyle = "#fffaf0";
+  g.fillRect(x, y, w, h);
+};
+async function dessin(j: Jeu, garde: (s: Souvenir) => void) {
+  let ink: Trait[] = [], open = { on: false };
+  return cartes(j, DESSINS, "dessin", 50, 4, (i, mot) => j.montre(i, { t: "dessin", mot, part: "tout", reste: j.reste }), (g, u, who, n) => {
+    const k = back(u * 2), w = 760 * k, h = 570 * k;
+    feuille(g, CX - w / 2, 420 - h / 2, w, h);
+    traits(g, ink, CX - w / 2, 420 - h / 2, w, h);
+    tete(g, j.nom(who), CX - 380, 150, 58, { t: j.scene.t, joie: 0.8 });
+    compteur(g, j, n, 4, 762);
+  }, {
+    trait: (r) => {
+      if (!open.on) j.sono.jouer("craie", { vol: 0.25, rate: 0.9 + random() * 0.3 });
+      recoitTrait(ink, open, r);
+    },
+    efface: () => ((ink = []), (open = { on: false })),
+    trouve: (mot) => ink.length && garde({ tout: ink, mot: mot[0].toUpperCase() + mot.slice(1) }),
+  });
+}
+
+// --- Which one of us ---------------------------------------------------------------------------
+async function nous(j: Jeu) {
+  const score: (boolean | null)[] = [null, null, null, null], names = DEUX.map((i) => nomDe(j, i)).map((n) => n[0].toUpperCase() + n.slice(1));
+  for (let n = 0; n < 4; n++) {
+    const q = j.tire("qui", NOUS, (x) => (n > 1 && j.epice ? !!x.epice : !x.epice)), { dit } = NOUS[q];
+    let got: [number, number] | null = null, shown = 0;
+    j.joie = [0.3, 0.3];
+    j.tableau((g, u) => {
+      points(g, j, score);
+      enonce(g, j, dit, u, 210, 74);
+      if (!got) shown = u;
+      DEUX.forEach((i) => {
+        const x = CX + (i ? 215 : -215), votes = got ? got.filter((v) => v === i).length : 0, rise = got ? (votes - 1) * 46 * back((u - shown) * 1.8) : 0, k = back(u * 2.2 - 0.2 - i * 0.15);
+        if (k <= 0) return;
+        g.fillStyle = votes === 2 ? j.tons.or : j.tons.carte;
+        box(g, x - 130, 610 - rise, 260, 260 + rise, 18);
+        g.fill();
+        tete(g, j.nom(i), x, 505 - rise, 104 * k, { t: j.scene.t, joie: votes === 2 ? -0.5 : 0.4 });
+        if (votes === 2) {
+          const c = back((u - shown) * 2.4 - 0.6);
+          g.save();
+          g.translate(x, 395 - rise - (1 - c) * 200);
+          embleme(g, "nous", 0, 0, 62 * max(0, min(1.2, c)), 0);
+          g.restore();
+        }
+        // Who said so.
+        if (got) DEUX.filter((v) => got![v] === i).forEach((v, k2, l) => tete(g, j.nom(v), x + (k2 - (l.length - 1) / 2) * 92, 700 - rise, 38 * back((u - shown) * 3 - k2 * 0.3), { t: j.scene.t, joie: 0.6 }));
+      });
+    });
+    const talk = j.dire(`qui.${q}`, "doute", "montre"), wait = choisir(j, dit, names, 14, { tetes: DEUX.map(j.nom) });
+    await talk;
+    const r = await wait;
+    got = r;
+    const ok = r[0] >= 0 && r[0] === r[1];
+    j.sono.jouer("revele");
+    await j.attendre(0.6);
+    score[n] = ok;
+    await revele(j, ok);
+    if (n < 3 || !ok) await j.dire(j.une(ok ? "pareil" : "different"));
+    await j.attendre(0.9);
+  }
+  const n = score.filter(Boolean).length;
+  return { ok: n >= 3, note: n / 4 };
+}
+
+// --- True, or tall -----------------------------------------------------------------------------
+async function flan(j: Jeu) {
+  const score: (boolean | null)[] = [null, null, null];
+  for (let n = 0; n < 3; n++) {
+    const q = j.tire("fait", FLAN), f = FLAN[q];
+    let shown = 1e9, truth = false;
+    j.joie = [0.3, 0.3];
+    j.tableau((g, u) => {
+      points(g, j, score);
+      const flip = truth ? clamp((u - (shown = min(shown, u))) * 2.4) : 0, k = Math.abs(cos(flip * PI));
+      g.save();
+      g.translate(CX, 410);
+      g.scale(max(0.02, k), 1);
+      carte(g, 0, 0, 860, 430, u, flip > 0.5 ? (f.vrai ? j.tons.frais : j.tons.vif) : j.tons.carte, () => {
+        if (flip > 0.5) {
+          write(g, f.vrai ? "Vrai" : "Flan", 0, 10, { size: 210, color: j.tons.nuit });
+        } else write(g, f.dit, 0, 0, { w: 760, size: 68, rows: 5, color: j.tons.texte });
+      }, -0.015);
+      g.restore();
+      if (flip < 0.5) embleme(g, "flan", CX + 360, 620, 62, u);
+    });
+    await j.dire(`fait.${q}`, pick(["fier", "calme", "doute"] as const));
+    let r = await choisir(j, f.dit, ["Vrai", "Flan"], 25, { oui: true });
+    if (r[0] !== r[1] && r[0] >= 0 && r[1] >= 0) {
+      await j.dire("accord.0", "doute");
+      r = await choisir(j, f.dit, ["Vrai", "Flan"], 20, { oui: true });
+    }
+    const ok = r[0] === r[1] && r[0] === (f.vrai ? 0 : 1);
+    j.sono.jouer("roule");
+    await j.attendre(1.3);
+    truth = true;
+    j.sono.jouer("revele");
+    await j.attendre(0.5);
+    score[n] = ok;
+    await revele(j, ok);
+    await j.dire(`suite.${q}`);
+    await j.attendre(0.6);
+  }
+  const n = score.filter(Boolean).length;
+  return { ok: n >= 2, note: n / 3 };
+}
+
+// --- Half a monster each -----------------------------------------------------------------------
+async function monstre(j: Jeu, garde: (s: Souvenir) => void) {
+  const ink: [Trait[], Trait[]] = [[], []], open = [{ on: false }, { on: false }], haut: Qui = pick(DEUX), S = 60, over = [false, false], busy = [0, 0];
+  let phase = 0, since = 0;
+  j.tableau((g, u) => {
+    if (!phase) {
+      enonce(g, j, "Chacun sa moitié", u, 140, 78);
+      DEUX.forEach((i) => {
+        const top = i === haut, y = top ? 330 : 595;
+        carte(g, CX, y, 640, 240, u - (top ? 0 : 0.15), "#fffaf0", () => {
+          // Only the noise of the pen is seen.
+          g.strokeStyle = "rgba(43,18,48,.13)";
+          g.lineWidth = 9;
+          g.beginPath();
+          for (let x = -230; x <= 100; x += 10) g.lineTo(x, 60 * sin(x * 0.03 + i * 2 + busy[i]) * cos(x * 0.011 + busy[i] * 0.4));
+          g.stroke();
+          tete(g, j.nom(i), 220, 0, 64, { t: j.scene.t, joie: over[i] ? 1 : 0.3 });
+          write(g, top ? "le haut" : "le bas", -20, 0, { size: 62, color: "#2b1230" });
+        }, top ? -0.02 : 0.02);
+      });
+      return;
+    }
+    // Unfolded.
+    const v = j.temps - since, k = smooth(v * 1.1), w = 560, h = 350;
+    feuille(g, CX - w / 2, 420 - h * k, w, h * 2 * k);
+    g.save();
+    g.translate(CX, 420);
+    g.scale(1, max(0.01, k));
+    traits(g, ink[haut], -w / 2, -h, w, h);
+    traits(g, ink[autre(haut)], -w / 2, 0, w, h);
+    g.restore();
+    if (k < 1) (g.fillStyle = `rgba(0,0,0,${0.3 * (1 - k)})`), g.fillRect(CX - w / 2, 420 - 4, w, h * k);
+  });
+  j.tous((i) => ({ t: "dessin", mot: i === haut ? "Le haut du monstre" : "Le bas du monstre", part: i === haut ? "haut" : "bas", reste: S }));
+  j.ecoute = (i, r) => {
+    if (r.r === "trait") recoitTrait(ink[i], open[i], r), (busy[i] += 0.06), r.f && random() < 0.4 && j.sono.jouer("craie", { ...son(i), vol: 0.2 });
+    else if (r.r === "efface") (ink[i] = []), (open[i] = { on: false });
+    else if (r.r === "ok") (over[i] = j.fait[i] = true), j.montre(i, { t: "mur", mot: "Pas de triche…" });
+  };
+  j.compte(S);
+  await j.jusqua(() => over[0] && over[1], S);
+  j.compte(null);
+  j.ecoute = null;
+  j.fait = [false, false];
+  regardezLeMur(j);
+  j.sono.jouer("roule");
+  await j.attendre(1.4);
+  phase = 1;
+  since = j.temps;
+  j.sono.jouer("papier");
+  await j.attendre(1.1);
+  j.joie = [1, 1];
+  j.sono.jouer("applaudit", { vol: 0.8 });
+  j.scene.fete(CX, 300, 60);
+  const n = j.tire("nom", MONSTRES);
+  await j.dire(`nom.${n}`, "choc", "montre");
+  if (ink[0].length + ink[1].length) garde({ haut: ink[haut], bas: ink[autre(haut)], mot: LEGENDES[n] });
+  await j.attendre(3);
+  return { ok: true, note: 1 };
+}
+
+// --- Breathe -----------------------------------------------------------------------------------
+async function souffle(j: Jeu) {
+  // The moon of the pond itself comes closer.
+  const MX = 1120, MY = 300, IN = 4.4, OUT = 5.6, N = 5, bas = [false, false], well = [0, 0], glow = [0, 0];
+  let total = 0, last = j.temps, start = 0;
+  const phase = (t: number) => {
+    const u = ((t % (IN + OUT)) + IN + OUT) % (IN + OUT);
+    return u < IN ? { up: true, k: smooth(u / IN) } : { up: false, k: 1 - smooth((u - IN) / OUT) };
+  };
+  j.tableau((g, u) => {
+    const t = j.temps, dt = min(0.05, t - last), { up, k } = start ? phase(t - start) : { up: true, k: 0.12 };
+    last = t;
+    if (start) total += dt;
+    DEUX.forEach((i) => {
+      const ok = bas[i] === up;
+      if (start && ok) well[i] += dt;
+      glow[i] = lerp(glow[i], bas[i] ? 1 : 0, 1 - exp(-dt * 4));
+    });
+    const r = 174 + k * 100, both = start && bas[0] === bas[1] && bas[0] === up;
+    for (let i = 0; i < 5; i++) {
+      g.globalAlpha = (both ? 0.13 : 0.06) * smooth(u);
+      g.fillStyle = both ? "#ffe9a8" : "#7be0a6";
+      disc(g, MX, MY, r * (1.15 + i * 0.22) + 12 * sin(t * 0.9 + i));
+      g.fill();
+    }
+    g.globalAlpha = smooth(u);
+    g.fillStyle = "#fff2c9";
+    disc(g, MX, MY, r);
+    g.fill();
+    g.fillStyle = "rgba(214,190,130,.45)";
+    for (const [x, y, q] of [[-0.29, -0.29, 0.2], [0.23, 0.17, 0.27], [-0.17, 0.47, 0.13], [0.41, -0.41, 0.1], [-0.47, 0.17, 0.08]]) disc(g, MX + x * r, MY + y * r, q * r), g.fill();
+    write(g, !start ? "Posez votre pouce" : up ? "Inspirez" : "Relâchez", MX, 690, { size: 66, color: j.tons.texte });
+    DEUX.forEach((i) => {
+      const x = MX + (i ? 368 : -368);
+      g.globalAlpha = 0.2 + glow[i] * 0.4;
+      g.fillStyle = "#ffe9a8";
+      disc(g, x, 440, 70 + glow[i] * 24);
+      g.fill();
+      g.globalAlpha = 1;
+      tete(g, j.nom(i), x, 440, 62, { t: t * 0.6, joie: 0.9 });
+    });
+  });
+  j.tous({ t: "pouce" });
+  j.ecoute = (i, r) => r.r === "pouce" && (bas[i] = !!r.bas);
+  await j.jusqua(() => bas[0] && bas[1], 25);
+  await j.attendre(0.4);
+  start = j.temps;
+  for (let n = 0; n < N; n++) {
+    j.sono.jouer("inspire", { vol: 0.8 });
+    await j.attendre(IN);
+    j.sono.jouer("expire", { vol: 0.8 });
+    await j.attendre(OUT);
+  }
+  j.ecoute = null;
+  start = 0;
+  const note = min(...well) / max(1, total);
+  regardezLeMur(j, "Voilà.");
+  return { ok: note > 0.55, note };
+}
+
+// --- A great question --------------------------------------------------------------------------
+async function question(j: Jeu) {
+  const q = j.tire("grande", QUESTIONS), { dit, camps } = QUESTIONS[q], camp: [number, number] = random() < 0.5 ? [0, 1] : [1, 0];
+  let parle: Qui | -1 = -1, got: [number, number] | null = null, shown = 0;
+  const S = 30;
+  j.tableau((g, u) => {
+    enonce(g, j, dit, u, 190, 66);
+    if (!got) shown = u;
+    DEUX.forEach((i) => {
+      const x = CX + (i ? 230 : -230), on = parle === i, votes = got ? got.filter((v) => v === camp[i]).length : 0;
+      carte(g, x, 530, 420, 360, u - 0.2 - i * 0.12, on || votes === 2 ? j.tons.or : j.tons.carte, () => {
+        g.globalAlpha = parle >= 0 && !on ? 0.5 : 1;
+        tete(g, j.nom(i), 0, -66 - (on ? Math.abs(sin(u * 7)) * 10 : 0), 84, { t: j.scene.t, joie: on ? 1 : 0.2 });
+        write(g, camps[camp[i]], 0, 100, { w: 370, size: 50, rows: 2, color: on || votes === 2 ? j.tons.nuit : j.tons.texte });
+        g.globalAlpha = 1;
+      }, (i ? 0.02 : -0.02) + (on ? 0.015 * sin(u * 5) : 0));
+      if (got) DEUX.filter((v) => got![v] === camp[i]).forEach((v, k, l) => tete(g, j.nom(v), x + (k - (l.length - 1) / 2) * 96, 726, 42 * back((u - shown) * 3), { t: j.scene.t, joie: 0.8 }));
+    });
+  });
+  j.tous((i) => ({ t: "camp", camp: camps[camp[i]], parle: false, reste: 0 }));
+  await j.dire(`grande.${q}`, "fier", "montre");
+  let first: Qui = pick(DEUX);
+  for (let n = 0; n < 2; n++, first = autre(first)) {
+    parle = first;
+    await j.dire(n ? "chute.1" : "chute.0", "calme");
+    j.tous((i) => ({ t: "camp", camp: camps[camp[i]], parle: i === first, reste: S }));
+    j.compte(S);
+    let stop = false;
+    j.ecoute = (_, r) => r.r === "ok" && (stop = true);
+    await j.jusqua(() => stop, S);
+    j.ecoute = null;
+    j.compte(null);
+    j.sono.jouer("gong");
+    await j.attendre(0.6);
+  }
+  parle = -1;
+  await j.dire("chute.2", "fier");
+  const r = await choisir(j, "Alors, qui a raison ?", [...camps], 20), ok = r[0] >= 0 && r[0] === r[1];
+  got = r;
+  j.sono.jouer("revele");
+  await j.attendre(0.7);
+  await revele(j, ok);
+  await j.dire(j.une(ok ? "pareil" : "different"));
+  return { ok, note: ok ? 1 : 0.3 };
+}
+
+// --- A word for you ----------------------------------------------------------------------------
+async function mot(j: Jeu, garde: (s: Souvenir) => void) {
+  const q = j.tire("petit", MOTS, (x) => (j.epice ? random() < 0.6 === !!x.epice : !x.epice)), { dit } = MOTS[q], said = ["", ""];
+  let show: Qui | -1 = -1, since = 0;
+  j.tableau((g, u) => {
+    if (show < 0) {
+      enonce(g, j, dit, u, 260, 78);
+      DEUX.forEach((i) => {
+        const x = CX + (i ? 190 : -190);
+        embleme(g, "mot", x, 545 + (j.fait[i] ? 0 : 6 * sin(u * 5 + i)), 100, u);
+        tete(g, j.nom(i), x - 90, 480, 44, { t: j.scene.t, joie: j.fait[i] ? 1 : 0.2 });
+      });
+      return;
+    }
+    const v = j.temps - since, i = show as Qui, text = said[i], n = Math.floor(v * 16);
+    write(g, dit, CX, 130, { w: 860, size: 40, rows: 2, color: j.tons.texte });
+    carte(g, CX, 440, 880, 460, v, "#fff6e2", () => {
+      // It writes itself, at the pace of a hand that hesitates.
+      font(g, 84);
+      let size = 84;
+      while (size > 30 && (font(g, size), lines(g, text, 760).length * size * 1.15 > 360)) size *= 0.92;
+      const l = lines(g, text, 760);
+      let left = n;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillStyle = "#b3243f";
+      l.forEach((s, k) => {
+        const w = g.measureText(s).width;
+        if (left > 0) g.fillText(s.slice(0, left), -w / 2, (k - (l.length - 1) / 2) * size * 1.15);
+        left -= s.length + 1;
+      });
+    }, i ? 0.02 : -0.02);
+    tete(g, j.nom(i), CX - 400, 640, 70, { t: j.scene.t, joie: 0.9 });
+  });
+  void j.dire(`petit.${q}`, "tendre");
+  j.tous({ t: "ecrit", dit });
+  j.ecoute = (i, r) => {
+    if (r.r !== "ecrit") return;
+    said[i] = String(r.mot).replace(/\s+/g, " ").trim().slice(0, 140);
+    j.fait[i] = true;
+    j.sono.jouer("pop", son(i));
+    j.montre(i, { t: "mur", mot: "Regardez le mur" });
+  };
+  j.compte(75);
+  await j.jusqua(() => j.fait[0] && j.fait[1], 75);
+  j.compte(null);
+  j.ecoute = null;
+  j.fait = [false, false];
+  regardezLeMur(j);
+  for (const i of shuffle(DEUX)) {
+    if (!said[i]) continue;
+    show = i;
+    since = j.temps;
+    j.sono.jouer("papier", { vol: 0.7 });
+    j.joie[autre(i)] = 1;
+    j.marcel.humeur = "tendre";
+    const s = said[i].length / 16;
+    for (let k = 0; k < s * 7; k++) j.sono.jouer("craie", { vol: 0.12, rate: 1.1 + random() * 0.5, apres: k / 7 });
+    garde({ mot: said[i] });
+    await j.attendre(s + 4);
+  }
+  return { ok: true, note: said[0] && said[1] ? 1 : 0.4 };
+}
+
+export const MANCHES: Record<Ronde, Manche> = {
+  telepathie: { titre: "Télépathie", regle: "La même réponse, sans vous parler.", joue: telepathie },
+  shaker: { titre: "Le shaker piégé", regle: "L’un verse, l’autre lit. Ne montrez pas votre écran : parlez !", joue: shaker },
+  plateau: { titre: "Le plateau", regle: "Chacun tient un bout. Penchez pour monter ou descendre.", joue: plateau },
+  rire: { titre: "Interdit de rire", regle: "Allongez-vous, téléphone sur le ventre. Trois fous rires, et c’est perdu.", joue: rire },
+  mime: { titre: "Le mime", regle: "Un mot, aucun bruit. Six à trouver, à vous deux.", joue: mime },
+  nous: { titre: "Qui de nous deux ?", regle: "Répondez en secret. Soyez d’accord trois fois sur quatre.", joue: nous },
+  flan: { titre: "Vrai ou flan ?", regle: "Discutez, puis donnez la même réponse.", joue: flan },
+  monstre: { titre: "Le monstre", regle: "Chacun dessine sa moitié, sans regarder l’autre.", joue: monstre },
+  dessin: { titre: "Dessin éclair", regle: "L’un dessine, l’autre devine. Quatre à trouver.", joue: dessin },
+  souffle: { titre: "Le souffle", regle: "Appuyez quand la lune grandit, relâchez quand elle rétrécit.", joue: souffle },
+  question: { titre: "La grande question", regle: "Trente secondes chacun pour convaincre. Puis votez pareil.", joue: question },
+  mot: { titre: "Petit mot", regle: "Finissez la phrase, pour l’autre.", joue: mot },
+};
+/** What is played in each mood. The first ones break the ice. */
+export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
+  verre: { debut: ["telepathie", "nous", "flan"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot"] },
+  nuage: { debut: ["telepathie", "flan", "monstre"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin"] },
+  eau: { debut: ["telepathie", "nous", "flan"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot"] },
+};

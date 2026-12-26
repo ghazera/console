@@ -1,7 +1,7 @@
 // Everything brief: turns what happened in the world into smoke, sparks and light.
 import * as THREE from "three";
 import { CREATURES, type Species } from "../data/creatures";
-import { TINTS } from "../data/looks";
+import { tintOf } from "../data/looks";
 import { piece, type PieceId } from "../data/pieces";
 import type { Happening, World } from "../sim/state";
 import { output } from "../sim/power";
@@ -507,7 +507,7 @@ export class Effects {
     // --- Marks and lights -------------------------------------------------------------------------------
     this.omens.begin();
     if (falling) this.omens.decal(e.x, w.land.soil(e.x, e.z) + 0.25, e.z, 5, [1, 0.4, 0.15], (e.t - 3.6) / 2.9);
-    for (const p of w.pins) this.omens.beam(p.x, p.y, p.z, 0.55, 26, new THREE.Color(TINTS[(w.heroes[p.by]?.look.tint ?? 0) % TINTS.length]), 1.2);
+    for (const p of w.pins) this.omens.beam(p.x, p.y, p.z, 0.55, 26, new THREE.Color(tintOf((w.heroes[p.by] ?? w.heroes[0]).look)), 1.2);
     if (w.capsule) this.omens.beam(w.capsule.x, w.capsule.y, w.capsule.z, 2, 170, new THREE.Color("#7fe0ff"), 0.9);
     this.omens.update(w, (k, i) => (k === "titan" ? (actors.keepers.titan?.hands[i % 2] ?? null) : k === "mother" ? (actors.keepers.mother?.heart ?? null) : (actors.keepers.king?.heart ?? null)));
     this.flames.flush();

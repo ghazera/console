@@ -4,6 +4,7 @@ import { ITEMS, isItem, type ItemId } from "../data/items";
 import { PIECES, type PieceId } from "../data/pieces";
 import type { Rules } from "../data/rules";
 import { packStory, type SavedStory } from "./story";
+import { whole } from "../data/looks";
 import { zeroSkills, type Hero, type Look, type Slots, type Stack, type World } from "./state";
 
 export const VERSION = 1;
@@ -86,7 +87,7 @@ export function packHero(h: Hero): SavedHero {
   };
 }
 export function unpackHero(h: Hero, s: SavedHero) {
-  h.look = s.look;
+  h.look = whole(s.look);
   [h.x, h.y, h.z, h.yaw] = s.at;
   h.eyeYaw = h.yaw;
   h.airFrom = h.y;

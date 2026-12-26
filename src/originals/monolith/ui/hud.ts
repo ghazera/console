@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Icons, Seat } from "../../common/pads";
 import { CREATURES } from "../data/creatures";
 import { item, type ItemId } from "../data/items";
-import { TINTS } from "../data/looks";
+import { tintOf } from "../data/looks";
 import { piece } from "../data/pieces";
 import { glyph, type Binds, type Part } from "../input";
 import { costText } from "../sim/build";
@@ -37,7 +37,7 @@ const html = (e: HTMLElement & { was?: string }, text: string) => {
 };
 const picture = (key: Picture, cls = "") => `<i class="mono-pic ${cls}" style='${cutText(key)}'></i>`;
 const safe = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const tintOf = (h: Hero) => TINTS[h.look.tint % TINTS.length];
+const hueOf = (h: Hero) => tintOf(h.look);
 interface Flag {
   e: HTMLElement;
   seen: number;
@@ -255,13 +255,13 @@ export class Half {
     for (const g of w.graves) if (g.owner === h.look.name) put(to(g), mark("grave"), "grave");
     if (w.capsule) put(to(w.capsule), mark("capsule"), "fall");
     if (w.twister) put(to(w.twister), mark("danger"), "danger");
-    for (const p of w.pins) put(to(p), `<em style="color:${TINTS[(w.heroes[p.by]?.look.tint ?? 0) % TINTS.length]}">${mark("pin")}</em>`, "pin");
+    for (const p of w.pins) put(to(p), `<em style="color:${tintOf((w.heroes[p.by] ?? w.heroes[0]).look)}">${mark("pin")}</em>`, "pin");
     for (const b of w.beasts) if (b.pet?.mode === "stay" && near(b, h) > 12) put(to(b), mark("paw"), "home");
     for (const r of w.rigs) if (near(r, h) > 8 && near(r, h) < 500) put(to(r), mark("wheel"), "home");
     for (const o of w.heroes) if (o.here && o !== h) put(to(o), mark("pair"), "mate");
     html(this.strip, parts.join(""));
     const mate = w.heroes.find((o) => o.here && o !== h);
-    if (mate) this.strip.style.setProperty("--mate", tintOf(mate));
+    if (mate) this.strip.style.setProperty("--mate", hueOf(mate));
   }
   private count(w: World, h: Hero, dt: number) {
     html(this.when, `<span>Jour ${Math.floor(w.day) + 1}</span><span>${hourText(w)}</span><span>${skyName(w, h)}</span><span>${feltText(w, h)}</span>`);
@@ -324,9 +324,9 @@ export class Half {
     const mate = w.heroes.find((o) => o.here && o !== h);
     if (mate && mate.state !== "dead") {
       const d = near(mate, h), hurt = mate.state === "down";
-      if (d > 9 || hurt) this.point(stage, view, "mate", mate.x, mate.y + (hurt ? 0.9 : 2.25), mate.z, `${hurt ? mark("danger") : ""}<span>${safe(mate.look.name)}</span><small>${round(d)} m</small>`, hurt ? "#e8503a" : tintOf(mate));
+      if (d > 9 || hurt) this.point(stage, view, "mate", mate.x, mate.y + (hurt ? 0.9 : 2.25), mate.z, `${hurt ? mark("danger") : ""}<span>${safe(mate.look.name)}</span><small>${round(d)} m</small>`, hurt ? "#e8503a" : hueOf(mate));
     }
-    for (const p of w.pins) if (w.heroes[p.by]?.here || p.by === h.id) this.point(stage, view, `pin-${p.by}`, p.x, p.y + 0.6, p.z, `${mark("pin")}<small>${round(near(p, h))} m</small>`, tintOf(w.heroes[p.by]));
+    for (const p of w.pins) if (w.heroes[p.by]?.here || p.by === h.id) this.point(stage, view, `pin-${p.by}`, p.x, p.y + 0.6, p.z, `${mark("pin")}<small>${round(near(p, h))} m</small>`, hueOf(w.heroes[p.by]));
     const lock = lockPoint(w, h);
     if (lock) {
       const p = stage.project(view, lock.x, lock.y, lock.z, this.at);

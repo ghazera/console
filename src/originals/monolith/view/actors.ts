@@ -88,6 +88,7 @@ export class Actors {
         this.folk.set(h, (f = new Folk(h, this.shelf, this.lamps)));
         this.group.add(f.root);
       }
+      if (f.outfit !== h.look) f.wear(h.look);
       f.update(w, traces.of(h), dt, ground);
     }
     for (const [h, f] of this.folk) if (!h.here) {

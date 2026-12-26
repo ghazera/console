@@ -18,7 +18,7 @@ const REACH: Partial<Record<Cue, number>> = {
 };
 /** The least time between two of the same, so that a crowd does not become a wall. */
 const GAP: Partial<Record<Cue, number>> = { wing: 0.3, growl: 0.12, collapse: 0.05, stagbeat: 0.1, step: 0.04, crash: 0.07, slagfall: 0.12, drill: 0.1, turret: 0.05, wspit: 0.06, wrise: 0.08, whisper: 4, spore: 0.15, wburst: 0.08 };
-export type Ui = "move" | "open" | "close" | "tab" | "pick" | "drop" | "no" | "ok" | "start";
+export type Ui = "clay" | "move" | "open" | "close" | "tab" | "pick" | "drop" | "no" | "ok" | "start";
 export class Sound {
   private audio: AudioContext | null = null;
   private s: Synth | null = null;
@@ -128,6 +128,7 @@ export class Sound {
     else if (name === "pick") tap(980, 0.07);
     else if (name === "drop") s.thud({ gain: 0.16, wet: 0.03 }, 150, 0.08);
     else if (name === "no") s.tone({ gain: 0.09, wet: 0.02 }, 165, 140, 0.13, "square", 0.003, 900);
+    else if (name === "clay") s.burst({ gain: 0.045, wet: 0.02 }, "bandpass", 240 + Math.random() * 160, 190 + Math.random() * 90, 0.13, 2.2, 0.04);
     else if (name === "ok") [0, 0.05].forEach((at, i) => tap(780 * (1 + i * 0.5), 0.07, at));
     else if (name === "start") {
       s.thud({ gain: 0.7, wet: 1 }, 44, 1.2);

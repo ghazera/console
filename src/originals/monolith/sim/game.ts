@@ -24,6 +24,7 @@ import { newGrid, tickPower } from "./power";
 import { newRig, RIGS, tickRigs, type RigKind } from "./rigs";
 import { LOADS, tickPets } from "./tame";
 import { newStory, tickStory, unpackStory } from "./story";
+import { whole, type OldLook } from "../data/looks";
 import { airAt, CHART, DT, idle, type Built, type Happening, type Hero, type Intent, type Look, type World } from "./state";
 import { tickWorksites } from "./works";
 import { SEASONS } from "../data/climate";
@@ -108,8 +109,8 @@ export class Game {
     return packWorld(this.world, this.away);
   }
   /** A player takes a place, at any moment. A new face starts beside the other one. */
-  join(i: number, look: Look): Hero {
-    const w = this.world, c = w.land.site("cradle"), kept = this.away[i], mate = w.heroes.find((h) => h.here && h.id !== i && h.state !== "dead");
+  join(i: number, as: Look | OldLook): Hero {
+    const look = whole(as), w = this.world, c = w.land.site("cradle"), kept = this.away[i], mate = w.heroes.find((h) => h.here && h.id !== i && h.state !== "dead");
     const side = i ? 1.3 : -1.3, at = { x: c.x + side * cos(c.yaw) + 8.6 * sin(c.yaw), y: c.level + 0.1, z: c.z - side * sin(c.yaw) + 8.6 * cos(c.yaw), yaw: c.yaw };
     const h = newHero(i, look, at);
     if (kept) {

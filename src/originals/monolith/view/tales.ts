@@ -11,7 +11,8 @@ import { newHero } from "../sim/hero";
 import type { Hero, World } from "../sim/state";
 import { giftOf, newsAt, omen, stageOf } from "../sim/story";
 import { PITCH, type Fixture } from "../world/kit";
-import { atan2, cos, hypot, max, min, sin } from "../world/noise";
+import { atan2, cos, hash, hypot, max, min, sin } from "../world/noise";
+import { stranger } from "../data/looks";
 import { Folk } from "./folk";
 import type { Lamp, Lamps } from "./lamps";
 import { costume, matter, type Costume } from "./matter";
@@ -172,8 +173,9 @@ export class Tales {
       }
       this.ghosts = [];
       this.playing = now?.id ?? "";
+      let roll = 0;
       if (now) for (const f of echo(now.id).cast) {
-        const like = f.like === undefined ? null : w.heroes[f.like] ?? w.heroes[0], hero = newHero(60 + this.ghosts.length, like?.look ?? { ...w.heroes[0].look, hair: (this.ghosts.length * 5 + 2) % 6, suit: (this.ghosts.length % 3) + 1 }, { x: 0, y: 0, z: 0, yaw: 0 }), folk = new Folk(hero, this.shelf, DARK);
+        const like = f.like === undefined ? null : w.heroes[f.like] ?? w.heroes[0], hero = newHero(60 + this.ghosts.length, like?.look ?? stranger(() => hash(++roll, now.id.length, 77), ""), { x: 0, y: 0, z: 0, yaw: 0 }), folk = new Folk(hero, this.shelf, DARK);
         folk.root.scale.setScalar(f.size ?? 1);
         folk.root.traverse((o) => (o.castShadow = o.receiveShadow = false));
         this.group.add(folk.root);

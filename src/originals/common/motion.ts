@@ -222,6 +222,12 @@ export class Feet {
           f.from.copy(f.at);
         }
       }
+      // A leg is only so long: pushed against a wall or carried along, the foot slides after the body.
+      const ox = f.at.x - hx, oz = f.at.z - hz, far = hypot(ox, oz), most = span * 0.58 + 0.02;
+      if (far > most) {
+        f.at.x = hx + (ox / far) * most;
+        f.at.z = hz + (oz / far) * most;
+      }
     }
     this.fresh = false;
   }

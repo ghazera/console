@@ -1,7 +1,7 @@
 // Pieces shared by the menus.
 import type { CSSProperties, ReactNode } from "react";
 import type { Icons, Seat } from "../../common/pads";
-import { TINTS } from "../data/looks";
+import { tintOf } from "../data/looks";
 import { glyph, type Binds, type Part } from "../input";
 import type { Look } from "../sim/state";
 import { seatName } from "./words";
@@ -17,7 +17,7 @@ export function Crew({ seats, busy, icons, binds, looks, wide }: { seats: Seat[]
   return (
     <div className="mono-crew" data-wide={wide || undefined}>
       {seats.map((seat, i) => (
-        <section key={i} data-busy={busy[i] || undefined} style={{ "--tint": TINTS[looks[i].tint % TINTS.length] } as CSSProperties} aria-label={`${looks[i].name}, ${seatName(seat)}`}>
+        <section key={i} data-busy={busy[i] || undefined} style={{ "--tint": tintOf(looks[i]) } as CSSProperties} aria-label={`${looks[i].name}, ${seatName(seat)}`}>
           <h3>{looks[i].name}<small>{seatName(seat)}</small></h3>
           {wide && <dl>{TAUGHT.map(([part, label]) => <div key={part}><dt><Glyph seat={seat} part={part} icons={icons[i]} binds={binds} /></dt><dd>{label}</dd></div>)}</dl>}
         </section>

@@ -1,5 +1,7 @@
 // The state of a game in progress, and the few helpers every system shares.
 // Systems only know this file and the data: none of them imports the game itself.
+import type { Look } from "../data/looks";
+export type { Look };
 import type { Species } from "../data/creatures";
 import { CREATURES } from "../data/creatures";
 import type { Sky } from "../data/climate";
@@ -30,13 +32,6 @@ export interface Stack {
 }
 export type Slots = (Stack | null)[];
 
-export interface Look {
-  name: string;
-  suit: number;
-  skin: number;
-  hair: number;
-  tint: number;
-}
 /** What one player wants during one step. */
 export interface Intent {
   mx: number;

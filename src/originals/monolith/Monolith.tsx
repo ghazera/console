@@ -11,6 +11,7 @@ import { usePreferences } from "../../preferences";
 import { toast } from "../../toast";
 import hero from "../art/monolith-hero.webp";
 import { seatPad, seatsFor } from "../common/pads";
+import type { Look } from "./data/looks";
 import type { Rules } from "./data/rules";
 import { Sound } from "./audio/sound";
 import { Hand } from "./input";
@@ -36,9 +37,9 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
   useHardwareDialog();
   useControllers();
   const prefs = usePreferences(), [library] = useState(() => new Library(localStorage)), [phase, setPhase] = useState<Phase>("loading"), [settings, setSettings] = useState(loadSettings), [worlds, setWorlds] = useState<Entry[]>(() => library.list());
-  const [share, setShare] = useState(0), [busy, setBusy] = useState<boolean[]>([]), [shelf, setShelf] = useState<Shelf | null>(null), [, redraw] = useState(0), [reason, setReason] = useState("");
+  const [share, setShare] = useState(0), [busy, setBusy] = useState<boolean[]>([]), [shelf, setShelf] = useState<Shelf | null>(null), [held] = useState(() => new Set<string>()), [, redraw] = useState(0), [reason, setReason] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
-  const live = useRef({ phase: "loading" as Phase, session: null as Session | null, settings, held: new Set<string>(), hands: [] as Hand[] });
+  const live = useRef({ phase: "loading" as Phase, session: null as Session | null, settings, held, hands: [] as Hand[] });
   const [session, setSession] = useState<Session | null>(null);
   const loud = soundEnabled ? prefs.volume / 100 : 0;
   const audible = useCallback((s: Settings): Settings => ({ ...s, sound: s.sound * loud, music: s.music * loud }), [loud]);
@@ -140,6 +141,12 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     }
     resume();
   };
+  /** An explorer takes a new shape, here and in the worlds to come. */
+  const remake = (n: number, look: Look) => {
+    const l = live.current, mine = l.session?.world.heroes[n];
+    if (mine) mine.look = look;
+    change({ looks: l.settings.looks.map((o, k) => (k === n ? look : o)) as [Look, Look] });
+  };
   const quit = () => originals.show(null);
   const calls = useRef({ go, resume });
   useLayoutEffect(() => {
@@ -224,18 +231,19 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     if (phase !== "play") panel.current?.querySelector<HTMLElement>("[data-nav-initial]")?.focus({ preventScroll: true });
   }, [phase]);
 
-  const outside = OUTSIDE.includes(phase) || !session, home = () => go(session ? "pause" : "title"), latest = worlds[0], crew = { seats, busy, icons: settings.icons, binds: settings.binds, looks: session ? session.halves.map((h) => session.world.heroes[h.hero].look) : settings.looks };
+  const outside = !session || (OUTSIDE.includes(phase) && phase !== "people"), home = () => go(session ? "pause" : "title"), latest = worlds[0], crew = { seats, busy, icons: settings.icons, binds: settings.binds, looks: session ? session.halves.map((h) => session.world.heroes[h.hero].look) : settings.looks };
   return createPortal(
     <FocusScope
       id="monolith" label="Monolith" modal priority={30} className="mono" animateExit={false}
       onAction={(a) => {
-        if (phase === "entering") return true;
+        // In the workshop, each pad speaks for its own half.
+        if (phase === "entering" || phase === "people") return true;
         if (a === "back") {
           if (phase === "pause") resume();
           else if (phase === "remap") go("options");
           else if (phase === "create") go(worlds.length ? "worlds" : "title");
           else if (phase === "options") home();
-          else if (phase === "worlds" || phase === "people") go("title");
+          else if (phase === "worlds") go("title");
           else quit();
           return true;
         }
@@ -275,7 +283,15 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
           )}
           {phase === "worlds" && <Worlds list={worlds} open={open} create={() => go("create")} back={() => go("title")} remove={(e) => { library.remove(e.id); setWorlds(library.list()); }} />}
           {phase === "create" && <Create begin={begin} back={() => go(worlds.length ? "worlds" : "title")} />}
-          {phase === "people" && shelf && <People looks={settings.looks} shelf={shelf} change={(looks) => change({ looks })} back={() => go("title")} />}
+          {phase === "people" && shelf && (
+            <People
+              makers={seats.map((seat, i) => {
+                const n = session ? session.halves[i].hero : i;
+                return { hero: n, seat, icons: settings.icons[n], look: session ? session.world.heroes[n].look : settings.looks[n] };
+              })}
+              shelf={shelf} binds={settings.binds} held={held} sound={settings.sound * loud} rumble={settings.rumble} save={remake} done={() => { session?.save(); home(); }}
+            />
+          )}
           {phase === "options" && <Options value={settings} seats={seats} grade={session?.grade} change={change} remap={() => go("remap")} back={home} />}
           {phase === "remap" && <Remap value={settings} seats={seats} change={change} back={() => go("options")} />}
           {phase === "pause" && session && (
@@ -286,6 +302,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
                 <button className="main" data-nav-initial onClick={resume}>Reprendre</button>
                 <button onClick={() => session.save() && toast.show("Partie sauvegardée")}>Sauvegarder</button>
                 <button onClick={company}>{session.hands.length > 1 ? `${session.world.heroes[session.halves[1].hero].look.name} s’en va` : "Jouer à deux"}</button>
+                <button onClick={() => go("people")}>{seats.length > 1 ? "Explorateurs" : "Explorateur"}</button>
                 <button onClick={() => go("options")}>Réglages</button>
                 <button data-sound="back" onClick={leave}>Sauvegarder et quitter</button>
               </div>

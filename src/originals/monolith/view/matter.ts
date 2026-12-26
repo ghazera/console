@@ -1,6 +1,7 @@
 // The surfaces of the world. One lit shader with a few dialects: objects, bodies,
 // plants, built blocks and ground. They share light, shadows, rain and haze.
 import * as THREE from "three";
+import { SKIN, SKIN_GLOW, SKIN_HEAD, type Paints } from "./skin";
 import grainUrl from "../../mortes-eaux/assets/grain.webp?url";
 import rippleUrl from "../../mortes-eaux/assets/water-relief.webp?url";
 import leavesUrl from "../assets/leaves.webp?url";
@@ -204,7 +205,7 @@ vec3 sway(vec3 root, vec3 p, float supple, float flutter) {
   return o;
 }`;
 
-type Kind = "thing" | "body" | "flora" | "block" | "ground" | "grass";
+type Kind = "thing" | "body" | "folk" | "flora" | "block" | "ground" | "grass";
 export interface Costume {
   suit: { value: THREE.Color };
   skin: { value: THREE.Color };
@@ -220,13 +221,15 @@ export interface Costume {
   /** More than 0: not a body, only what remains of one. */
   ghost: { value: number };
 }
+/** A costume, and everything drawn on the one who wears it. */
+export type Dressed = Costume & { paints?: Paints };
 export const costume = (suit = "#ffffff", skin = "#ffffff", hair = "#ffffff"): Costume => ({ suit: { value: new THREE.Color(suit) }, skin: { value: new THREE.Color(skin) }, hair: { value: new THREE.Color(hair) }, sore: { value: 0 }, alarm: { value: new THREE.Color(1, 1, 1) }, spark: { value: 1 }, fade: { value: 0 }, heat: { value: 0 }, ghost: { value: 0 } });
 /** Distances at which a crowd of plants appears and leaves, for this set. */
 export interface Band {
   value: THREE.Vector4;
 }
 export interface MatterOptions extends THREE.MeshStandardMaterialParameters {
-  look?: Costume;
+  look?: Dressed;
   band?: Band;
   supple?: number;
 }
@@ -249,6 +252,7 @@ float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .0
 const VERTEX: Record<Kind, [head: string, body: string]> = {
   thing: ["", ""],
   body: ["", ""],
+  folk: ["attribute vec3 rest; varying vec3 vRest;", "vRest = rest;"],
   flora: [`${SWAY}\nuniform float uSupple; uniform vec4 uBand; varying float vSeen; varying float vWhim;`, `${PLANT}
     float away = distance(root.xz, cameraPosition.xz);
     vSeen = smoothstep(uBand.x, uBand.y, away) * (1. - smoothstep(uBand.z, uBand.w, away));
@@ -260,7 +264,7 @@ attribute vec4 blade; attribute vec4 spot; attribute vec4 way; uniform vec4 uFee
     float grown = spot.w * (1. - smoothstep(uReach.x, uReach.y, away)) * step(blade.w * .5 - .5, way.w * 4.);
     // What would stand right in front of the lens lies down: petals first, then blades.
     float lens = distance(cameraPosition, spot.xyz + vec3(0., .6 * spot.w, 0.));
-    grown *= blade.w > 1.5 ? smoothstep(1.3, 2.6, lens) : smoothstep(.45, 1.5, lens);
+    grown *= blade.w > 1.5 ? smoothstep(1.3, 2.6, lens) : (.12 + .88 * smoothstep(1.1, 4.4, lens)) * smoothstep(.45, 1., lens);
     float inBloom = step(.02, way.w);
     if (blade.w > 1.5) grown *= inBloom;
     // Far tufts are fewer but wider.
@@ -285,7 +289,7 @@ const GRAIN = /* glsl */ `
   vec2 slope = vec2(0.), at = vMetres;
   vec3 base = vTint.rgb;
   if (code > .5 && code < 5.5 && glow < .3) {
-    vec4 mask = code < 1.5 ? vec4(1., 0., 0., 0.) : code < 2.5 || code > 4.5 ? vec4(0., 1., 0., 0.) : code < 3.5 ? vec4(0., 0., 1., 0.) : vec4(0., 0., 0., 1.);
+    vec4 mask = code < 1.5 || (code > 4.5 && glow > .08 && glow < .17) ? vec4(1., 0., 0., 0.) : code < 2.5 || code > 4.5 ? vec4(0., 1., 0., 0.) : code < 3.5 ? vec4(0., 0., 1., 0.) : vec4(0., 0., 0., 1.);
     vec2 k = vMetres * (mask.y > .5 ? 1.9 : 1.1);
     float h = dot(texture2D(uGrain, k), mask), e = 1.6 / 512.;
     slope = vec2(h - dot(texture2D(uGrain, k + vec2(e, 0.)), mask), h - dot(texture2D(uGrain, k + vec2(0., e)), mask)) * (mask.y > .5 ? 1.1 : mask.w > .5 ? .4 : mask.x > .5 ? .8 : 1.4);
@@ -311,6 +315,7 @@ const SURFACE: Record<Kind, string> = {
     if (code > 4.5 && code < 5.5) base *= uSuit;
     else if (code > 5.5 && code < 6.5) base *= uSkin;
     else if (code > 6.5) base *= uHair;`,
+  folk: `${GRAIN}\n${SKIN}`,
   flora: /* glsl */ `
     if (vSeen < 1.) { float d0 = dither(gl_FragCoord.xy); if ((uBand.x > 0. ? 1. - d0 : d0) > vSeen) discard; }
     float rough = vFx.x, metal = 0., glow = 0., code = floor(vFx.w * 8. + .5);
@@ -449,7 +454,7 @@ const SURFACE: Record<Kind, string> = {
       }
     }`,
 };
-const AFTER: Record<Kind, string> = { thing: "", body: "", flora: "", grass: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
+const AFTER: Record<Kind, string> = { thing: "", body: "", folk: "", flora: "", grass: "", block: "", ground: "rough = mix(rough, .06, puddle);" };
 const LEAF_LIGHT = /* glsl */ `
   if (LEAFY) {
     // Light comes through leaves when the sun is behind them.
@@ -467,12 +472,12 @@ const GHOST = /* glsl */ `
 /** A lit material. `kind` says which attributes the geometry carries. */
 export function matter(kind: Kind, options: MatterOptions = {}) {
   const { look, band, supple = 0.0016, ...rest } = options, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...(kind === "flora" || kind === "grass" ? { side: THREE.DoubleSide } : {}), ...rest });
-  const own = look ?? costume(), uBand = band ?? { value: new THREE.Vector4(-2, -1, 9998, 9999) }, uSupple = { value: supple }, uReach = { value: new THREE.Vector2(24, 40) };
+  const own: Dressed = look ?? costume(), uBand = band ?? { value: new THREE.Vector4(-2, -1, 9998, 9999) }, uSupple = { value: supple }, uReach = { value: new THREE.Vector2(24, 40) };
   m.userData.reach = uReach;
   m.customProgramCacheKey = () => `mono-${kind}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uHeat: own.heat, uGhost: own.ghost, uBand, uSupple, uReach });
-    const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "flora";
+    Object.assign(s.uniforms, scape, season, { uSuit: own.suit, uSkin: own.skin, uHair: own.hair, uSore: own.sore, uAlarm: own.alarm, uSpark: own.spark, uFade: own.fade, uHeat: own.heat, uGhost: own.ghost, uBand, uSupple, uReach }, own.paints);
+    const [head, body] = VERTEX[kind], modelled = kind === "thing" || kind === "body" || kind === "folk" || kind === "flora";
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `${modelled ? "attribute vec4 tint; attribute vec4 fx; varying vec4 vTint; varying vec4 vFx; varying vec2 vMetres;" : ""} varying vec3 vWorld; ${head}\n#include <common>`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${body}`)
@@ -493,6 +498,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         uniform sampler2D uGrain, uRipple, uLeaves, uMist;
         uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason, uLight, uGlowTint, uSoilTint;
         uniform float uGlow, uNet, uSore, uSpark, uFade, uHeat, uGhost, uWet, uLamps, uSeasonal;
+        ${kind === "folk" ? SKIN_HEAD : ""}
         ${kind === "flora" ? "uniform vec4 uBand; varying float vSeen; varying float vWhim;" : ""}
         ${kind === "block" ? "varying vec3 vCube; varying vec4 vSize; varying vec3 vFace;" : ""}
         ${kind === "ground" ? "varying vec4 vMixA; varying vec4 vMixB;" : ""}
@@ -515,8 +521,8 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
           vec3 nx = face.y > .5 || face.z > .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.), ny = face.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
           normal = bend(normal, slope, metres);
         }` : kind === "grass" ? "normal = normalize(mix(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz, .8));" : kind === "flora" ? "if (!leafy) normal = bend(normal, slope, at); else normal = normalize(mix(normal, normalize(vNormal), .85));" : "normal = bend(normal, slope, at);"}`)
-      .replace("#include <emissivemap_fragment>", kind === "thing" || kind === "body"
-        ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));" + (kind === "body" ? HOT : "")
+      .replace("#include <emissivemap_fragment>", kind === "thing" || kind === "body" || kind === "folk"
+        ? "totalEmissiveRadiance = base * glow * 3.4 * uSpark * (glow > .5 ? uAlarm : vec3(.25 + .75 * uLamps)); totalEmissiveRadiance += vec3(.9, .2, .1) * uSore * (.15 + .5 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.));" + (kind === "body" ? HOT : kind === "folk" ? HOT + SKIN_GLOW : "")
         : kind === "block" ? "totalEmissiveRadiance = base * glow * 3. * uLamps;" : kind === "flora" ? "totalEmissiveRadiance = base * glow * 2.4 * (.35 + .65 * uLamps);" : kind === "ground" ? "totalEmissiveRadiance = uGlowTint * glow;" : "")
       .replace("#include <lights_fragment_begin>", lights(kind === "flora" ? LEAF_LIGHT.replace("LEAFY", "vFx.w > .8") : kind === "grass" ? LEAF_LIGHT.replace("LEAFY", "vBlade.x > -1.") : ""))
       .replace("#include <aomap_fragment>", /* glsl */ `
@@ -525,7 +531,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
           reflectedLight.indirectDiffuse *= ambient;
           reflectedLight.indirectSpecular *= ambient * ambient;
         #endif`)
-      .replace("#include <opaque_fragment>", `#include <opaque_fragment>${kind === "body" ? GHOST : ""}\ngl_FragColor.rgb = min(haze(gl_FragColor.rgb, vWorld), vec3(48.));`)
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>${kind === "body" || kind === "folk" ? GHOST : ""}\ngl_FragColor.rgb = min(haze(gl_FragColor.rgb, vWorld), vec3(48.));`)
       .replace("#include <fog_fragment>", "");
   };
   return m;

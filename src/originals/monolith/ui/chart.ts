@@ -2,7 +2,7 @@
 import type { Land } from "../world/land";
 import { HALLS, regionAt, sasAt } from "../world/land";
 import { hypot } from "../world/noise";
-import { TINTS } from "../data/looks";
+import { tintOf } from "../data/looks";
 import { CHART, type World } from "../sim/state";
 import { pathOf, type Mark } from "./marks";
 
@@ -123,7 +123,7 @@ export class Chart {
     if (w.trouble?.kind === "raid") dot(w.trouble.x, w.trouble.z, "danger", "#f1ebdc", "#a8352a", 1.2);
     for (const p of w.pins) {
       const [u, v] = at(p.x, p.z), r = unit * 0.7;
-      g.fillStyle = TINTS[(w.heroes[p.by]?.look.tint ?? 0) % TINTS.length];
+      g.fillStyle = tintOf((w.heroes[p.by] ?? w.heroes[0]).look);
       g.strokeStyle = "#101716";
       g.lineWidth = unit * 0.12;
       g.beginPath();
@@ -145,7 +145,7 @@ export class Chart {
       g.lineTo(0, r * 0.42);
       g.lineTo(-r * 0.72, r * 0.8);
       g.closePath();
-      g.fillStyle = TINTS[h.look.tint % TINTS.length];
+      g.fillStyle = tintOf(h.look);
       g.strokeStyle = h.id === who ? "#fffaf0" : "#101716";
       g.lineWidth = unit * 0.16;
       g.stroke();

@@ -45,6 +45,9 @@ export class Hand {
   steady = false;
   /** A free point, for the map. */
   readonly drift = { x: 0, y: 0, zoom: 0 };
+  /** Both sticks and the cross as they are, for the workshop; there the left stick chooses nothing. */
+  readonly raw = { x: 0, y: 0, lookX: 0, lookY: 0, crossX: 0, crossY: 0 };
+  shaping = false;
   private was = new Set<string>();
   private latched = new Set<Edge>();
   private pressed: Press[] = [];
@@ -123,8 +126,8 @@ export class Hand {
         lx = rx * curve;
         ly = ry * curve;
       }
-      wx = Number(hit(15)) - Number(hit(14)) || (Math.abs(n.mx) > 0.55 && Math.abs(n.mx) > Math.abs(n.my) ? Math.sign(n.mx) : 0);
-      wy = Number(hit(12)) - Number(hit(13)) || (Math.abs(n.my) > 0.55 && Math.abs(n.my) >= Math.abs(n.mx) ? Math.sign(n.my) : 0);
+      wx = Number(hit(15)) - Number(hit(14)) || (!this.shaping && Math.abs(n.mx) > 0.55 && Math.abs(n.mx) > Math.abs(n.my) ? Math.sign(n.mx) : 0);
+      wy = Number(hit(12)) - Number(hit(13)) || (!this.shaping && Math.abs(n.my) > 0.55 && Math.abs(n.my) >= Math.abs(n.mx) ? Math.sign(n.my) : 0);
     }
     // One press of the stick runs until it is let go.
     if (seat.kind === "pad") {
@@ -156,6 +159,7 @@ export class Hand {
       this.pressed.push(to);
     }
     Object.assign(this.drift, { x: n.mx || lx, y: -n.my || ly, zoom: Number(menu("more")) - Number(menu("less")) });
+    Object.assign(this.raw, { x: seat.kind === "pad" ? n.mx : 0, y: seat.kind === "pad" ? n.my : 0, lookX: lx, lookY: ly, crossX: wx, crossY: wy });
     const slow = this.steady ? 0.5 : 1;
     this.rate = { x: this.rate.x + (-lx * 3.3 * slow - this.rate.x) * 0.45, y: this.rate.y + (-ly * 2.1 * slow - this.rate.y) * 0.45 };
     return true;

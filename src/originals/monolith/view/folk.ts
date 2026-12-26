@@ -3,12 +3,14 @@
 import * as THREE from "three";
 import { clamp, Feet, mix, noise, pulse, ramp, Rig, Spring, stand, type Gait } from "../../common/motion";
 import { item, type ItemId, type Swing } from "../data/items";
-import { hairOf, SKINS, TINTS } from "../data/looks";
+import type { Look } from "../data/looks";
 import { lampOn } from "../sim/bag";
 import type { Hero, World } from "../sim/state";
 import type { Lamp, Lamps } from "./lamps";
-import { costume, matter, type Costume } from "./matter";
+import { costume, matter, type Dressed } from "./matter";
+import { Mould, moved } from "./mould";
 import { shades, type Shelf } from "./shelf";
+import { dye, paints } from "./skin";
 import type { Pose as Trace } from "./traces";
 
 const { sin, cos, PI, hypot, max, min, abs, floor } = Math;
@@ -48,10 +50,18 @@ function stroke(keys: Key[], at: number): Key {
 const GAITS: Record<"walk" | "run" | "sprint" | "sneak", Gait> = { walk: { length: 1.5, duty: 0.6, lift: 0.09 }, run: { length: 2.5, duty: 0.42, lift: 0.17 }, sprint: { length: 3.5, duty: 0.33, lift: 0.26 }, sneak: { length: 1.05, duty: 0.66, lift: 0.1 } };
 const q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
 
+const HATS = ["", "hat-1", "hat-2", "hat-3", "hat-4", "hat-5", "hat-6"];
+const ARMOUR: Record<string, string> = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", ashsuit: "w-ash-chest", silksuit: "w-silk-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head", ashhood: "w-ash-head", lamphelm: "w-lamp-head" };
+/** Hair under a hat lies flat on the skull. `line` is where the hat begins. */
+const squash = (line: number) => (p: THREE.Vector3) => {
+  const x = p.x / 0.085, y = (p.y - 1.704) / 0.097, z = (p.z + 0.018) / 0.104, r = hypot(x, y, z), k = ramp(line - 0.012, line + 0.012, p.y - max(0, p.z) * 0.05), flat = min(1, 1.02 / max(r, 0.01));
+  p.set(p.x * mix(1, flat, k), 1.704 + (p.y - 1.704) * mix(1, flat, k), -0.018 + (p.z + 0.018) * mix(1, flat, k));
+};
+const PRESSED: Record<number, (p: THREE.Vector3) => void> = { 1: squash(1.706), 2: squash(1.733), 4: squash(1.738) };
 export class Folk {
   readonly rig: Rig;
   readonly root: THREE.SkinnedMesh;
-  readonly look: Costume;
+  readonly look: Dressed;
   /** Where the tip of what it holds is, in the world: flames, sparks, trails. */
   readonly tip = V();
   readonly hand = V();
@@ -59,10 +69,14 @@ export class Folk {
   private off = new THREE.Group();
   private arrow = new THREE.Group();
   private wing: THREE.Mesh;
-  private pack: THREE.Mesh;
-  private hair: THREE.Mesh;
-  private extra: THREE.Mesh | null = null;
-  private worn: Record<"body" | "head", { id: string; mesh: THREE.Mesh | null }> = { body: { id: "", mesh: null }, head: { id: "", mesh: null } };
+  private body: THREE.MeshStandardMaterial;
+  private clay: Mould;
+  /** Everything it carries on itself: what for, which model, and the clay it is made of. */
+  private pieces = new Map<string, { name: string; mould: Mould; mesh: THREE.Mesh }>();
+  private worn = { body: "", head: "" };
+  /** How much higher than usual its hips and ankles are. */
+  private tall = 0;
+  private ankle = 0.1;
   private holding = "";
   private guarding = "";
   private feet = new Feet([[0.12, 0, 0], [-0.12, 0, 0.5]]);
@@ -86,26 +100,24 @@ export class Folk {
   private beam: Lamp[];
   private night = 0;
   readonly hero: Hero;
+  /** What it wears right now. */
+  outfit: Look | null = null;
   constructor(hero: Hero, shelf: Shelf, lamps: Lamps) {
     this.hero = hero;
+    this.blink = 1.4 + hero.id * 1.7;
     this.shelf = shelf;
-    const { look } = hero, hair = hairOf(look.hair);
-    this.look = costume(TINTS[look.tint % TINTS.length], SKINS[look.skin % SKINS.length], hair.color);
-    const body = matter("body", { look: this.look });
-    this.rig = new Rig(shelf.model("explorer"), shelf.shape("explorer"), body);
+    this.look = { ...costume(), paints: paints() };
+    this.body = matter("folk", { look: this.look });
+    const model = shelf.model("explorer");
+    this.clay = new Mould(shelf.shape("explorer"), V());
+    this.rig = new Rig(model, this.clay.geometry, this.body);
     this.root = this.rig.mesh;
     shades(this.root, false);
-    const on = (name: string, bone: string, x = 0, y = 0, z = 0) => {
-      const m = shades(new THREE.Mesh(shelf.shape(name), body), false);
-      m.position.set(x, y, z);
-      this.rig.get(bone).add(m);
-      return m;
-    };
-    this.hair = on(`hair-${hair.style}`, "head");
-    this.pack = on("pack", "chest");
-    this.wing = on("wing", "chest", 0, 0.62, -0.05);
+    this.wing = this.put("wing", "wing", "chest", this.body).mesh;
+    this.wing.position.set(0, 0.62, -0.05);
     this.wing.visible = false;
-    if (look.suit) this.extra = on(`suit-${look.suit}`, "chest");
+    this.put("pack", "pack", "chest", this.body);
+    this.wear(hero.look);
     this.root.add(this.grip, this.off, this.arrow);
     this.torch = lamps.fixed({ x: 0, y: -99, z: 0, color: "#ff9a48", power: 17, reach: 19, on: () => (this.holding === "torch" ? 0.9 + 0.1 * noise(performance.now() / 90, hero.id) : 0) });
     this.lantern = lamps.fixed({ x: 0, y: -99, z: 0, color: "#ffe2b8", power: 4.2, reach: 11, on: (n) => (this.night = n) * (this.holding === "torch" ? 0.25 : 1) * (hero.state === "dead" ? 0 : 1) });
@@ -115,7 +127,74 @@ export class Folk {
     lamps.remove(this.torch);
     lamps.remove(this.lantern);
     this.beam.forEach((l) => lamps.remove(l));
+    this.pieces.forEach((p) => p.mould.dispose());
+    this.clay.dispose();
+    this.body.dispose();
     this.rig.dispose(true);
+  }
+  /** Puts a model on a joint, or takes it off when `name` is empty. */
+  private put(slot: string, name: string, bone: string, material?: THREE.Material, press?: (p: THREE.Vector3) => void) {
+    const old = this.pieces.get(slot), key = `${name}${press ? this.hero.look.pick.hat : ""}`;
+    if (old && old.name === key) return old;
+    if (old) {
+      old.mesh.removeFromParent();
+      old.mould.dispose();
+      this.pieces.delete(slot);
+    }
+    if (!name || !this.shelf.has(name)) return null!;
+    // Long clothes bend with the legs: they share the bones of the body.
+    const bends = !!this.shelf.model(name).bones, mould = new Mould(this.shelf.shape(name), bends ? V() : this.joint(bone), press);
+    const mesh = bends ? new THREE.SkinnedMesh(mould.geometry, material ?? this.shelf.thing) : new THREE.Mesh(mould.geometry, material ?? this.shelf.thing), piece = { name: key, mould, mesh };
+    if (mesh instanceof THREE.SkinnedMesh) {
+      mesh.bind(this.root.skeleton, new THREE.Matrix4());
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+    } else this.rig.get(bone).add(mesh);
+    shades(mesh, false);
+    mould.shape(this.hero.look.form);
+    this.pieces.set(slot, piece);
+    return piece;
+  }
+  /** Where a joint was before anybody pulled on it. */
+  private joint(name: string) {
+    const b = this.shelf.model("explorer").bones!.find((o) => o.name === name)!;
+    return V(b.x, b.y, b.z);
+  }
+  /** Takes a new look, at any time: only what changed is made again. */
+  wear(look: Look) {
+    const { pick, form } = look;
+    this.hero.look = this.outfit = look;
+    dye(this.look.paints!, look);
+    const bones = this.shelf.model("explorer").bones!, at = bones.map((b) => moved(form, V(b.x, b.y, b.z)));
+    bones.forEach((b, i) => {
+      const bone = this.rig.get(b.name), up = b.parent >= 0 ? at[b.parent] : V(), rest = this.rig.rest.get(b.name)!.copy(at[i]).sub(up);
+      bone.position.copy(rest);
+      this.root.skeleton.boneInverses[i].makeTranslation(-at[i].x, -at[i].y, -at[i].z);
+    });
+    this.tall = at[0].y - 0.95;
+    this.ankle = at[bones.findIndex((b) => b.name === "footL")].y;
+    this.clay.shape(form);
+    const hat = HATS[pick.hat];
+    this.put("hair", pick.hair ? `hair-${pick.hair}` : "", "head", this.body, PRESSED[pick.hat]);
+    this.put("beard", pick.beard > 1 ? `beard-${pick.beard}` : "", "head", this.body);
+    this.put("hat", hat, "head", this.body);
+    this.put("glasses", pick.glasses ? `glasses-${pick.glasses}` : "", "head", this.body);
+    this.put("rings", pick.rings ? `rings-${pick.rings}` : "", "head", this.body);
+    this.put("suit", pick.suit ? `suit-${pick.suit}` : "", "chest", this.body);
+    this.pieces.forEach((p) => p.mould.shape(form));
+    this.cover();
+  }
+  /** What armour hides. */
+  private cover() {
+    const { head, body } = this.worn, show = (slot: string, on: boolean) => {
+      const p = this.pieces.get(slot);
+      if (p) p.mesh.visible = on;
+    };
+    show("hair", !head || head === "mask");
+    show("hat", !head);
+    show("glasses", !head);
+    show("beard", head !== "mask");
+    show("suit", !body);
   }
   /** A blow taken: the body gives in the direction it came from. */
   struck(from: number, power: number) {
@@ -142,15 +221,11 @@ export class Folk {
       if (arm) this.off.add(shades(this.shelf.mesh(`i-${arm}`), false));
     }
     for (const slot of ["body", "head"] as const) {
-      const g = h.gear[slot]?.id ?? "", w = this.worn[slot];
-      if (w.id === g) continue;
-      w.id = g;
-      w.mesh?.removeFromParent();
-      const name = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", ashsuit: "w-ash-chest", silksuit: "w-silk-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head", ashhood: "w-ash-head", lamphelm: "w-lamp-head" }[g as string];
-      w.mesh = name ? shades(this.shelf.mesh(name), false) : null;
-      if (w.mesh) this.rig.get(slot === "body" ? "chest" : "head").add(w.mesh);
-      if (slot === "head") this.hair.visible = !g || g === "mask";
-      else if (this.extra) this.extra.visible = !g;
+      const g = h.gear[slot]?.id ?? "";
+      if (this.worn[slot] === g) continue;
+      this.worn[slot] = g;
+      this.put(`gear-${slot}`, ARMOUR[g] ?? "", slot === "body" ? "chest" : "head");
+      this.cover();
     }
   }
   /** `ground` gives the height of whatever a foot can stand on. */
@@ -418,6 +493,8 @@ export class Folk {
     now.chest = now.chest.map((v, i) => to(v, goal.chest[i]));
     // --- Bones -------------------------------------------------------------------------------
     const hips = rig.get("hips"), rest = rig.rest.get("hips")!, lean = this.lean.x;
+    // Longer legs do not lift anybody off a chair or a bed.
+    if (!feet && (s === "sit" || s === "sleep" || mount || this.fallen > 0)) height -= this.tall * (this.fallen > 0 ? this.fallen : 1);
     this.spin = pitch === 0 ? this.spin * (1 - ease(10)) : mix(this.spin, pitch, ease(7));
     hips.position.set(rest.x + now.hips[2], rest.y + now.hips[0] + height + clamp(this.drop.x, -0.3, 0.06), rest.z + now.hips[1]);
     hips.quaternion.setFromEuler(e0.set(now.hips[3] + lean * 0.5 + this.spin, now.hips[4] + this.twist.x * 0.3, now.hips[5] + this.side.x, "YXZ"));
@@ -444,6 +521,10 @@ export class Folk {
     if (this.blink < -0.13) this.blink = 1.6 + 3.4 * abs(noise(t, h.id + 3));
     const lid = s === "sleep" || s === "dead" ? 1.15 : this.blink < 0 ? 1.15 : 0;
     for (const side of ["L", "R"]) rig.turn(`lid${side}`, lid, 0, 0, ease(60));
+    // Eyes never rest: they jump, and hold.
+    const spot = floor(t * 0.9 + h.id * 0.37), look = this.look.paints!.uGaze.value, wide = gaze ? 1 : 0;
+    look.x += (noise(spot * 3.7, h.id + 9) * 0.3 * wide - look.x) * ease(26);
+    look.y += (noise(spot * 5.3, h.id + 21) * 0.13 * wide - look.y) * ease(26);
     // --- Legs ------------------------------------------------------------------------------------
     if (feet > 0.02) {
       const calm = up && speed < 0.15;
@@ -451,7 +532,11 @@ export class Folk {
       this.feet.feet[1].hx = calm ? -0.13 : -0.1;
       this.feet.feet[0].hz = h.guarding || drawing ? 0.16 : 0;
       this.feet.feet[1].hz = h.guarding || drawing ? -0.16 : 0;
-      this.feet.update({ x: p.x, y: p.y, z: p.z }, vx, vz, p.yaw, this.cycles, gait, (x, q) => ground(x, q, p.y), dt);
+      this.feet.update({ x: p.x, y: p.y, z: p.z }, vx, vz, p.yaw, this.cycles, gait, (x, q) => {
+        // A foot does not climb what a step would not.
+        const y = ground(x, q, p.y);
+        return y > p.y + 0.34 ? p.y : y;
+      }, dt);
     } else this.feet.reset();
     if (feet < 0.98) {
       const kick = s === "swim" ? sin(t * 7) * 0.35 * clamp(speed / 2 + 0.3) : 0, fall = this.air * clamp(-h.vy / 8), soft = ease(16);
@@ -462,7 +547,7 @@ export class Folk {
         rig.turn(`foot${side}`, s === "swim" || s === "glide" ? 0.8 : 0.25, 0, 0, soft);
       }
     }
-    if (feet > 0.02) stand(rig, this.feet, 0.1, feet, 0.22, 0.12);
+    if (feet > 0.02) stand(rig, this.feet, this.ankle, feet, 0.22, 0.12);
     // --- Hands -------------------------------------------------------------------------------------
     const chest = rig.get("chest"), cp = V(), cq = new THREE.Quaternion();
     rig.frame(chest, cp, cq);
@@ -503,7 +588,6 @@ export class Folk {
       if (this.guarding) this.off.quaternion.copy(cq).multiply(q0.setFromEuler(e0.set(0, h.guarding ? 0.1 : 0.9, 0)));
     }
     this.wing.visible = s === "glide";
-    this.pack.visible = true;
     // --- What others need to know ----------------------------------------------------------------------
     const long = id && this.shelf.has(`i-${id}`) ? this.shelf.model(`i-${id}`).high.y * 0.94 : 0.5;
     this.root.updateMatrixWorld();

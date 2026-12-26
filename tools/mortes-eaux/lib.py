@@ -322,6 +322,8 @@ def finish(model, samples=48):
         # Box projection in metres: every surface shares the same grain scale.
         ax = np.abs(fn).argmax(1)
         uv = np.where(ax[:, None] == 0, pos[:, [1, 2]], np.where(ax[:, None] == 1, pos[:, [0, 2]], pos[:, [0, 1]]))
+        if "uvs" in p:  # a grain that follows the shape, given point by point
+            uv = p["uvs"][v]
         shade = ao[first:first + nv]
         tint = p["paint"].copy() if "paint" in p and len(p["paint"]) == nv else np.repeat(p["tint"][None], nv, 0)
         grime = np.array([noise.noise(Vector(c) * 2.3) * 0.5 + noise.noise(Vector(c) * 7.1) * 0.3 for c in co])

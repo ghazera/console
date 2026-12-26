@@ -14,6 +14,8 @@ import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
 import { LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
+import { MORCEAU } from "../src/soiree/couteau";
+import { Morceaux } from "../src/soiree/morceaux";
 import type { Bouteille } from "../src/soiree/vues";
 
 /** Reads the page aloud like a person would: the first true sentence says what to pour. */
@@ -302,6 +304,23 @@ test("la fête foraine : une guimauve se tourne, un visage se compare, un saut m
     if (n * fois === PLAFOND[mode]) expect(d).toBeNull();
     else expect(pese(d!)).toBeGreaterThan(n * fois), expect(pese(d!)).toBeLessThanOrEqual(PLAFOND[mode]);
   }
+});
+
+test("les sons arrivent en morceaux : perdus, tronqués ou dans le désordre, il ne manque pas un octet", async () => {
+  const pack = new Uint8Array(MORCEAU * 3 + 1234).map((_, i) => (i * 31 + (i >> 9)) & 255);
+  let demandes = 0;
+  const m = new Morceaux({ "voix.bin": pack.length }, async (url) => {
+    const i = Number(/-(\d+)\.bin$/.exec(url)![1]), k = ++demandes;
+    await new Promise((yes) => setTimeout(yes, (k * 7) % 20));
+    if (k % 3 === 1) throw new Error("coupé");
+    return pack.slice(i * MORCEAU, (i + 1) * MORCEAU - (k % 5 === 2 ? 9 : 0)).buffer;
+  });
+  expect(m.la("voix.bin", 0, 10)).toBe(false);
+  m.range([["voix.bin", 2]]);
+  // Across two pieces, across all of them, and the last bytes.
+  for (const [at, n] of [[MORCEAU - 50, 100], [10, pack.length - 20], [pack.length - 7, 7]]) expect(Buffer.compare(Buffer.from(await m.prend("voix.bin", at, n)), Buffer.from(pack.slice(at, at + n)))).toBe(0);
+  expect(m.recu).toBe(m.total);
+  expect(demandes).toBeGreaterThan(4);
 });
 
 // --- With the relay, a wall and two telephones --------------------------------------------------
@@ -971,6 +990,34 @@ test.describe("la soirée", () => {
     }, x);
     expect(await paie({ k: "marcel", n: 3 })).toEqual([3, [2, 1]]);
     expect(await paie({ k: "double" })).toEqual([3, [2, 2]]);
+  });
+  test("la voix reste coincée : la musique joue, la soirée avance, et rien ne se recharge deux fois", async ({ browser }) => {
+    const c = await browser.newContext({ viewport: { width: 640, height: 360 } }), wall = await c.newPage(), demandes: string[] = [];
+    let coince = true;
+    watch(wall);
+    await c.route(/(voix|sons)-.*\.bin$/, async (r) => {
+      demandes.push(r.request().url());
+      // The way it was seen on a projector: no answer, and no refusal either.
+      if (!coince || !/voix/.test(r.request().url())) await r.continue();
+    });
+    const sono = <T>(read: string) => wall.evaluate((r) => new Function("s", `return ${r}`)((window as any).soiree.jeu.sono), read) as Promise<T>;
+    await wall.goto(`http://${base}/soiree/`);
+    await wall.waitForFunction(() => (window as any).soiree);
+    await wall.keyboard.press("Enter");
+    await expect.poll(() => sono("s.entend && s.track && s.track.name"), { timeout: 8000 }).toBe("apero");
+    // Nothing to hear: it is read, and the show goes on.
+    expect(await wall.evaluate(() => Promise.race([(window as any).soiree.jeu.sono.dire("attente.0").then(() => "dit"), new Promise((yes) => setTimeout(() => yes("bloqué"), 14000))]))).toBe("dit");
+    expect(await sono("s.arrive.part")).toBeLessThan(0.3);
+    coince = false;
+    await expect.poll(() => sono("s.arrive.part"), { timeout: 25000 }).toBe(1);
+    void sono('void s.dire("attente.1")');
+    await expect.poll(() => sono("!!s.now && !!s.now.source"), { timeout: 3000 }).toBe(true);
+    await wall.waitForTimeout(400);
+    demandes.length = 0;
+    await wall.reload();
+    await expect.poll(() => sono("s.arrive.part"), { timeout: 15000 }).toBe(1);
+    expect(demandes).toEqual([]);
+    await c.close();
   });
   test("le relais ne laisse entrer que ceux de la salle", async ({ page }) => {
     await page.goto(`http://${base}/soiree/t`);

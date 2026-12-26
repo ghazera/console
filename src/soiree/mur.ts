@@ -9,7 +9,7 @@ import { box, font, TEXTE, write } from "./pinceau";
 const canvas = document.getElementById("mur") as HTMLCanvasElement;
 /** The room survives a reload, and a browser that falls asleep. */
 const salle = kept("soiree.salle", () => secret(10)) ?? secret(10), cle = kept("soiree.cle", () => secret(24)) ?? secret(24);
-let fil: Fil | null = null, open = false, refused = 0, loaded = 0;
+let fil: Fil | null = null, open = false, refused = 0;
 const jeu = new Jeu(canvas, (lettre, text) => fil?.say(`${lettre}|${text}`));
 const soiree = new Soiree(jeu, `${location.origin}/soiree/t#${salle}`);
 fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
@@ -30,19 +30,26 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
 // Any key of the remote, any click: the browser then lets Marcel speak.
 for (const kind of ["keydown", "pointerdown", "click"]) addEventListener(kind, () => jeu.sono.start());
 jeu.sono.start();
-void jeu.sono.charge((x) => (loaded = x)).then(() => (loaded = 1), () => (loaded = -1));
+jeu.sono.charge();
 const wake = () => !document.hidden && void (navigator as { wakeLock?: { request(k: "screen"): Promise<unknown> } }).wakeLock?.request("screen").catch(() => 0);
 document.addEventListener("visibilitychange", wake);
 wake();
 jeu.enPlus = (g) => {
-  const say = !open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : loaded < 0 ? "Les sons n’ont pas pu être chargés" : loaded < 1 ? `Marcel s’échauffe la voix… ${Math.round(loaded * 100)} %` : !jeu.sono.entend ? "Appuyez sur OK pour le son" : "";
+  const son = jeu.sono.arrive;
+  const say = !open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : son.perime ? "Nouvelle version : rechargez la page" : !jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "";
   if (!say) return;
-  font(g, 26, TEXTE, 650);
-  const w = g.measureText(say).width + 48;
-  g.fillStyle = "rgba(0,0,0,.62)";
-  box(g, 800 - w / 2, 18, w, 50, 25);
+  // Without that key there is no sound at all: this one is not whispered.
+  const muet = say.indexOf("OK") > 0, size = muet ? 32 : 26;
+  font(g, size, TEXTE, 650);
+  const w = g.measureText(say).width + size * 2;
+  g.save();
+  g.translate(800, 42);
+  if (muet) g.scale(1 + 0.03 * Math.sin(performance.now() / 160), 1 + 0.03 * Math.sin(performance.now() / 160));
+  g.fillStyle = muet ? jeu.tons.or : "rgba(0,0,0,.62)";
+  box(g, -w / 2, -size, w, size * 2, size);
   g.fill();
-  write(g, say, 800, 44, { size: 26, family: TEXTE, weight: 650, color: "#fff" });
+  write(g, say, 0, 2, { size, family: TEXTE, weight: 650, color: muet ? "#2b1230" : "#fff" });
+  g.restore();
 };
 let last = performance.now();
 const loop = (now: number) => {

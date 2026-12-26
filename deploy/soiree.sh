@@ -6,7 +6,7 @@
 # Monolith. Les autres sites ne sont pas touchés, et tout est remis comme avant si l'un d'eux change.
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
-SOMME="${SOMME:-529718600df209d2fd52a02c1c2e3aa02ed4140d8ef4a7c4637bd851417a86bf}"
+SOMME="${SOMME:-d46c218cf90cf13ad5f32c83316a0c9aa9665ed7a649ac4c1bd65c93bbabd8bf}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d
@@ -170,6 +170,8 @@ vu() { curl -sk --noproxy '*' -m 15 --resolve "$NOM:443:127.0.0.1" --resolve "$N
 vu "$ADRESSE/" | grep -q 'La Nuit du Flamant' || { revenir; non "la page ne répond pas. Tout est remis comme avant."; }
 LIEN=$(vu -o /dev/null -w '%{http_code}' --http1.1 -m 3 -H 'Upgrade: websocket' -H 'Connection: Upgrade' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==' "$ADRESSE/ws?salle=verification&jeton=verification" || true)
 [ "$LIEN" = 101 ] || { revenir; non "le lien avec les téléphones ne passe pas ($LIEN). Tout est remis comme avant."; }
+VOIX=$(cd "$DOSSIER/jeu/soiree/s" && ls voix-*-000.bin)
+[ "$(vu "$ADRESSE/s/$VOIX" | wc -c)" = "$(wc -c < "$DOSSIER/jeu/soiree/s/$VOIX")" ] || { revenir; non "la voix de Marcel n'arrive pas entière. Tout est remis comme avant."; }
 rm -rf "$DOSSIER/ancien"
 dire "C'est prêt."
 printf '\n  Sur le vidéoprojecteur : %s\n  Sur les téléphones     : visez le carré affiché au mur\n\n' "$ADRESSE"

@@ -1,6 +1,7 @@
-import { renameSync } from 'node:fs'
+import { readFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
+import { MORCEAU, nomMorceau } from './src/soiree/couteau.ts'
 
 const out = process.env.SORTIE || 'dist-soiree'
 /** /soiree/ is the wall, /soiree/t is a phone. */
@@ -12,11 +13,30 @@ const pages = (): Plugin => ({
     renameSync(join(out, 'soiree-tel.html'), join(out, 't.html'))
   },
 })
+/** The voice and the noises travel in pieces: a projector's connection may be slow, or break. */
+const morceaux = (): Plugin => ({
+  name: 'soiree-morceaux',
+  generateBundle(_, tout) {
+    for (const [nom, f] of Object.entries(tout)) {
+      if (f.type !== 'asset' || !/\/(voix|sons)-[^/]+\.bin$/.test(nom)) continue
+      const b = f.source as Uint8Array
+      for (let i = 0; i * MORCEAU < b.length; i++) this.emitFile({ type: 'asset', fileName: nomMorceau(nom, i), source: b.slice(i * MORCEAU, (i + 1) * MORCEAU) })
+      delete tout[nom]
+    }
+  },
+  configureServer(s) {
+    s.middlewares.use((q, r, next) => {
+      const [, nom, i] = /\/src\/soiree\/(voix|sons)-(\d{3})\.bin/.exec(q.url ?? '') ?? []
+      if (!nom) return next()
+      r.end(readFileSync(`src/soiree/${nom}.bin`).subarray(Number(i) * MORCEAU, (Number(i) + 1) * MORCEAU))
+    })
+  },
+})
 // La Nuit du Flamant: npm run build:soiree. The wall may be an old browser in a projector.
 export default defineConfig({
   base: '/soiree/',
   publicDir: false,
-  plugins: [pages()],
+  plugins: [morceaux(), pages()],
   server: { proxy: { '/soiree/ws': { target: 'ws://127.0.0.1:8791', ws: true } } },
   build: { outDir: out, assetsDir: 's', target: ['chrome80', 'safari15'], rollupOptions: { input: ['soiree-mur.html', 'soiree-tel.html'] } },
 })

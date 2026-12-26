@@ -18,8 +18,8 @@ export interface Souvenir {
 export interface Manche {
   titre: string;
   regle: string;
-  /** Won, lost; how brilliantly, for the prizes: 0..1. */
-  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number }>;
+  /** Won, lost; how brilliantly, for the prizes: 0..1; and whether Marcel pays more than once. */
+  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
 export const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;
@@ -86,7 +86,7 @@ export function reponses(g: G, j: Jeu, choix: readonly string[], u: number, got:
     }, (i - 1.5) * 0.012 + (hot ? 0.03 * sin((u - depuis) * 9) : 0));
     here.forEach((k) => {
       const b = back((u - depuis) * 3 - k * 0.5);
-      if (b > 0) tete(g, j.nom(k), x + (k ? 175 : -175), at - 62, 44 * b, { t: j.scene.t, joie: hot ? 1 : -0.4 });
+      if (b > 0) tete(g, j.nom(k), x + (k ? 188 : -188), at - 88, 42 * b, { t: j.scene.t, joie: hot ? 1 : -0.4 });
     });
   });
 }

@@ -41,7 +41,7 @@ export class Jeu {
   /** What the round draws, with the seconds since it was hung. */
   private peint: ((g: G, u: number) => void) | null = null;
   pendu = 0;
-  chrono: { fin: number; total: number } | null = null;
+  chrono: { fin: number; total: number; cache: boolean } | null = null;
   /** -1..1: how each of you takes it. */
   joie: [number, number] = [0.3, 0.3];
   fait: [boolean, boolean] = [false, false];
@@ -102,6 +102,8 @@ export class Jeu {
   }
   renvoie(i: Qui) {
     const t = this.tels[i];
+    // A clock that is sent again must be right now, not as it was.
+    if ("reste" in t.vue && this.chrono) t.vue = { ...t.vue, reste: this.reste } as Vue;
     if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode } satisfies Ordre));
   }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
@@ -130,7 +132,8 @@ export class Jeu {
     this.tampon = null;
     this.montreTetes = false;
     this.niveau = 0;
-    this.scene.verres = 0;
+    this.scene.bu = this.scene.but = 0;
+    this.marcel.suie = 0;
     this.scene.place = { x: 300, y: 812, k: 0.98 };
     this.marcel.releve();
     this.marcel.humeur = "calme";
@@ -170,8 +173,9 @@ export class Jeu {
     this.sono.tais();
     w.forEach((x) => x.no(new Fini()));
   }
-  compte(total: number | null) {
-    this.chrono = total === null ? null : { fin: this.temps + total, total };
+  /** `cache`: the round has a clock of its own to show. */
+  compte(total: number | null, cache = false) {
+    this.chrono = total === null ? null : { fin: this.temps + total, total, cache };
     this.tick = 0;
   }
   get reste() {
@@ -218,7 +222,7 @@ export class Jeu {
       else this.waits.push(w);
     }
     const left = Math.ceil(this.reste);
-    if (this.chrono && left < 6 && left > 0 && left !== this.tick) this.sono.jouer("tic", { vol: 0.7, rate: left % 2 ? 1 : 0.84 });
+    if (this.chrono && !this.chrono.cache && left < 6 && left > 0 && left !== this.tick) this.sono.jouer("tic", { vol: 0.7, rate: left % 2 ? 1 : 0.84 });
     this.tick = left;
     // While a film is on, the projector needs its strength for the film.
     if (this.ecran.etat === "vide" || ++this.image_ % 3 === 0) this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
@@ -240,7 +244,7 @@ export class Jeu {
       tete(g, id, x, y, 47, { t, joie: this.joie[i] });
       g.globalAlpha = 1;
     }
-    if (this.chrono) {
+    if (this.chrono && !this.chrono.cache) {
       const u = clamp(this.reste / this.chrono.total), x = 1500, y = 118, hot = this.reste < 6;
       g.lineWidth = 13;
       g.strokeStyle = "rgba(0,0,0,.4)";

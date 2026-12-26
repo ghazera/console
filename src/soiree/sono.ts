@@ -209,6 +209,10 @@ export class Sono {
       source.start(a.currentTime + apres);
     });
   }
+  /** The music hurries, and climbs a little. */
+  presse(rate: number) {
+    if (this.track && this.a) this.track.source.playbackRate.setTargetAtTime(rate, this.a.currentTime, 0.6);
+  }
   /** `net`: it stops at once, for those who must freeze. */
   musique(name: string | null, net = false) {
     this.wanted = name;

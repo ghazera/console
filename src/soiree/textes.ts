@@ -2,7 +2,7 @@
 // a line is known by its place here ("gagne.3"), so its recording and its text stay together.
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin";
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -44,11 +44,20 @@ export const DIT = {
   louche: ["À la louche ! Un chiffre chacun. Moi, je fais la moyenne de vos erreurs.", "Des chiffres ! Personne ne sait. C'est là que ça devient beau."],
   detecteur: ["Vrai, ou pipeau ? L'un raconte, l'autre renifle le mensonge.", "Le détecteur de mensonges ! Il est tout neuf. Enfin, il est à moi, donc il est cassé."],
   coussin: ["Le coussin péteur ! Un mot chacun, à tour de rôle. Si vous traînez, il explose.", "Un thème, un coussin, et la honte au bout. Parlez vite !"],
+  bombe: ["Une bombe ! L'un l'a sous les yeux, l'autre a le journal. Personne ne montre son écran. Parlez, vite, et ne coupez pas n'importe quoi !", "On a livré un colis. Il fait tic tac. L'un le tient, l'autre lit le journal. Mettez-vous dos à dos. Moi, je serai derrière le rideau."],
+  buffet: ["Touche pas au buffet ! Tout le marais a faim, et ça arrive par le chemin. Posez vos pièges, ensemble. Sauvez le saucisson !", "On attaque le pique-nique ! Chacun ses pièges, une seule caisse. Et je ne vous parle pas du gros, à la fin."],
+  // --- What is at stake ----------------------------------------------------------------------
+  double: ["Attention ! Celle-là compte double.", "Double mise ! Je sens que je vais le regretter.", "On double ! C'est écrit en tout petit dans mon contrat."],
+  triple: ["Fois trois ! Qui a signé ça ?", "Triple ! Prévenez ma mère."],
+  derniere: ["Dernière épreuve ! Et elle compte double."],
+  gorgee: ["Une gorgée chacun. Une vraie, pas une piscine.", "Deux gorgées chacun. Et on trinque !", "Trois gorgées chacun ! Trinquez, doucement, c'est cher.", "Quatre gorgées chacun. Des petites !", "Cinq gorgées chacun. Je compte.", "Six gorgées chacun ! Prenez votre temps, la nuit est longue."],
+  bouffee: ["Une taffe chacun, si le cœur vous en dit. Sinon, un gage. Personne ne juge, ici.", "Deux taffes chacun. Tranquillement. Ou un gage. C'est vous qui voyez.", "Trois taffes chacun. On respire entre les deux. Entre les trois."],
+  quitte: ["Quitte, ou double ? Vous effacez tout, ou vous prenez deux fois plus.", "Je vous propose un marché. Quitte, ou double !"],
+  quitte_oui: ["Quitte ! Je n'ai rien vu.", "Effacé ! Quel sang-froid."],
+  quitte_non: ["Et voilà. Ça double.", "Double ! Ne dites pas que je ne vous avais pas prévenus."],
   // --- After ---------------------------------------------------------------------------------
   gagne: ["Bravo ! C'est pour moi.", "Bien joué. Je bois, puisqu'il le faut.", "Mais c'est qu'ils sont forts, ces deux-là !", "Vous avez triché. Je ne sais pas comment, mais avec élégance.", "Quelle équipe ! J'en ai la plume qui frise.", "D'accord. D'accord, d'accord, d'accord. À la vôtre.", "Magnifique ! Je suis vexé.", "Réussi ! Qui a autorisé ça ?", "Sublime. On dirait moi, jeune."],
   perdu: ["Oh là là. Oh là là là là.", "C'est raté ! Mais c'était beau.", "Perdu ! Ne vous regardez pas comme ça, c'est de votre faute à tous les deux.", "Aïe. Même moi, j'ai eu mal.", "Raté ! On en rira demain. Moi, j'en ris maintenant.", "C'est non. Un non tendre, mais un non.", "Bon. On dira que c'était l'échauffement.", "Perdu. Ensemble. C'est ça, l'amour."],
-  trinquez: ["Une gorgée chacun. Et on trinque avec les téléphones ! Doucement, c'est cher.", "Petite gorgée, les amis. Trois, deux, un, tchin !", "Allez, on trinque ! Une gorgée. Une vraie, pas une piscine."],
-  bouffee: ["Une petite taffe, si le cœur vous en dit. Sinon, un gage. Personne ne juge, ici.", "C'est le moment de faire tourner. Ou pas. C'est vous qui voyez."],
   gage_annonce: ["Pour vous, ce sera un gage.", "J'ai un gage. Il est petit, mais il est vicieux.", "Un gage ! Je l'ai choisi avec amour."],
   pause: ["Pause ! Un grand verre d'eau pour tout le monde. Ce n'est pas une question.", "On s'arrête une minute. De l'eau. Je suis un oiseau des marais, je sais de quoi je parle.", "De l'eau, et un truc à grignoter. Marcel prend soin de vous. Marcel est formidable."],
   // --- As the night goes on -------------------------------------------------------------------
@@ -58,7 +67,7 @@ export const DIT = {
   nuage_1: ["C'est joli, le silence. Oh pardon, je l'ai cassé.", "J'ai les plumes qui font des petites vagues.", "Vous avez remarqué que la lune, elle nous regarde aussi ?"],
   nuage_2: ["Attendez. Si je suis sur une patte... l'autre, elle est où ?", "J'ai oublié ce que je disais. C'était magnifique.", "Je pensais à un truc. Et le truc pensait à moi.", "Un nénuphar, est-ce que ça sait que ça flotte ?"],
   nuage_3: ["Je crois que je suis un étang.", "Le temps, c'est juste des moments qui font la queue.", "J'ai faim. J'ai faim depuis mille neuf cent quatre-vingt-sept.", "Chut. Écoutez. C'est mon genou. Il chante."],
-  eau_1: ["Je me sens hydraté comme jamais.", "Trois verres d'eau. Je fais flic floc quand je marche."],
+  eau_1: ["Je me sens hydraté comme jamais.", "Que de l'eau, ce soir. Je fais flic floc quand je marche."],
   eau_2: ["Je suis un aquarium avec un nœud papillon.", "Il faudra que je m'absente un instant. Un long instant."],
   eau_3: ["Si on me secoue, il pleut.", "Je ne marche plus, je clapote."],
   // --- Small words during a round -------------------------------------------------------------
@@ -67,6 +76,16 @@ export const DIT = {
   vite: ["Plus que dix secondes !", "Vite, vite, vite !", "Dépêchez-vous, ça chauffe !"],
   encore: ["On inverse !", "Échangez les rôles !"],
   accord: ["Mettez-vous d'accord. Je peux attendre. J'ai une patte de rechange."],
+  echange: ["On échange ! Et celle-ci est plus grosse.", "Deuxième colis ! Changez de place. Moi, je garde mon rideau."],
+  faute: ["Non ! Pas ça !", "Ça a fait bip. Ça ne devait pas faire bip.", "Moins dix secondes ! Bravo.", "Je crois que c'était important, ça."],
+  presse: ["Trente secondes ! Je ne dis pas ça pour vous presser. Si.", "Ça va sauter ! Je tiens à mes plumes !", "Trente secondes ! Respirez ! Mais vite !"],
+  desamorce: ["Un drapeau ? J'ai eu peur d'un drapeau ? Bravo !", "Désamorcée ! Je peux rouvrir les yeux ?", "Elle ne fait plus tic. Elle ne fait plus tac. Vous êtes des génies !"],
+  saute: ["J'ai perdu mes sourcils. J'en avais, des sourcils ?", "Voilà. Je suis cuit. À point.", "Tout va bien. Ça sent juste un peu le poulet."],
+  gros: ["Oh non. Il a senti la pizza.", "Cachez le fromage ! C'est lui !", "Astérion ! On avait dit : pas ce soir !"],
+  vague: ["Il y en a d'autres !", "Ça continue !", "Regardez-moi ces petites pattes."],
+  mange: ["Mon saucisson !", "Pas la tarte !", "Ils ont pris mon sandwich !"],
+  buffet_oui: ["Le buffet est sauf ! Qui veut une chips ?", "Tout est là ! Même l'olive !"],
+  buffet_non: ["Il ne reste que la nappe.", "Tout. Ils ont tout mangé. Même les serviettes."],
   casse: ["Ça, c'était un cadeau.", "Oups !", "Du cristal !", "Personne n'a rien vu."],
   explose: ["Boum ! J'en ai partout."],
   reussi_shaker: ["Ah ! C'est imbuvable. J'adore."],
@@ -89,6 +108,8 @@ export const DIT = {
   mino_secours: ["Y a quelqu'un ? Y a plus de papier !", "Dépêchez-vous ! J'ai les sabots qui gonflent !", "Je suis assis là depuis l'Antiquité !", "Je sens que vous approchez. Enfin, je sens surtout moi."],
   mino_merci: ["Merci ! Vous êtes des héros. Ne respirez pas.", "Triple épaisseur ! Vous me gâtez."],
   mino_vu: ["Toi ! Tu as bougé !", "J'ai vu une fesse !", "Une statue, ça ne transpire pas !", "Hop hop hop ! On recule !"],
+  mino_faim: ["Ça sent la pizza ! C'est pour qui ?", "Je viens juste goûter !"],
+  mino_repart: ["D'accord, d'accord ! Je vais commander.", "Aïe ! Bon. Je n'avais pas si faim."],
   mino_vole: ["Ma pizza ! ... Bon. D'accord. Mais on partage."],
   // --- The end ---------------------------------------------------------------------------------
   fin_verre: ["Stop ! Je me rends. Vous m'avez vidé, au sens propre. Vous avez gagné. Vous êtes la meilleure équipe de ce canapé.", "C'est fini. C'est moi qui gagne, et ce n'est pas glorieux. Dernier gage, le grand, pour vous deux."],
@@ -303,6 +324,8 @@ export const PRIX = {
   espions: { titre: "Agents secrets", dit: "Prix du secret : silencieux, mais redoutables." },
   savants: { titre: "Grosses têtes", dit: "Prix de la science : vous savez des choses inutiles, et c'est magnifique." },
   mannequins: { titre: "Top modèles", dit: "Prix de beauté : le miroir a demandé une pause." },
+  demineurs: { titre: "Démineurs", dit: "Prix du sang-froid : le quartier vous remercie. Il ne saura jamais pourquoi." },
+  gardiens: { titre: "Gardiens du buffet", dit: "Prix du buffet : pas une miette aux fourmis. Le saucisson vous embrasse." },
   courage: { titre: "Prix du courage", dit: "Prix du courage : vous avez tout raté, mais ensemble." },
 } as const;
 

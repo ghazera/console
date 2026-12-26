@@ -32,6 +32,8 @@ export class Marcel {
   private geste: Geste | null = null;
   private depuis = 0;
   private suite: Geste[] = [];
+  /** Something exploded near him: 1, then it wears off. */
+  suie = 0;
   private smoke: Fumee[] = [];
   private fume = 0;
   private clin = 2;
@@ -134,6 +136,8 @@ export class Marcel {
       f.x += sin(f.age * 3 + f.life * 9) * 14 * dt;
     }
     this.smoke = this.smoke.filter((f) => f.age < f.life);
+    this.suie = max(0, this.suie - dt / 11);
+    if (this.suie > 0.35 && random() < dt * 9) this.smoke.push({ x: h.x - 30 + random() * 40, y: h.y - 60, vx: 10 - random() * 20, vy: -70, r: 7, age: 0, life: 1.7 });
     // The joint burns by itself.
     if (this.mode === "nuage" && ge !== "tombe" && random() < dt * 5) this.smoke.push({ x: this.hand.x + 34, y: this.hand.y - 12, vx: 6 - random() * 12, vy: -46, r: 3, age: 0, life: 1.6 });
   }
@@ -151,7 +155,7 @@ export class Marcel {
     return { x: -14 + s.bx.x, y: -292 + s.hipY.x + s.by.x };
   }
   draw(g: G) {
-    const { s, t } = this, n = this.niveau, fall = s.fall.x, hy = s.hipY.x;
+    const c = this.teinte, { s, t } = this, n = this.niveau, fall = s.fall.x, hy = s.hipY.x;
     g.save();
     // Asleep on his side.
     g.translate(fall * -40, fall * -46);
@@ -159,8 +163,8 @@ export class Marcel {
     g.lineCap = g.lineJoin = "round";
     // --- Legs ----------------------------------------------------------------------------------
     const up = s.leg.x, hip = -196 + hy;
-    this.leg(g, -16, hip, lerp(-24, 34, up), lerp(0, -150, up), OMBRE, up);
-    this.leg(g, 14, hip, 12, 0, "#f2638a", 0);
+    this.leg(g, -16, hip, lerp(-24, 34, up), lerp(0, -150, up), c(OMBRE), up);
+    this.leg(g, 14, hip, 12, 0, c("#f2638a"), 0);
     g.save();
     g.translate(0, -250 + hy);
     g.rotate(s.lean.x * 0.6);
@@ -169,7 +173,7 @@ export class Marcel {
       g.save();
       g.translate(-78, -12);
       g.rotate(-2.62 + i * 0.24 + sin(t * 2 + i * 0.5) * 0.05 + s.wide.x * (i - 2) * 0.08);
-      g.fillStyle = i % 2 ? VIF : OMBRE;
+      g.fillStyle = i % 2 ? c(VIF) : c(OMBRE);
       g.beginPath();
       g.moveTo(0, -12);
       g.quadraticCurveTo(66, -30, 104 - abs(i - 2) * 10, 0);
@@ -179,11 +183,11 @@ export class Marcel {
     }
     // The far wing comes forward to bring something to the beak.
     const near = this.geste === "phone" || ((this.geste === "boit" || this.geste === "eau" || this.geste === "tire") && this.depuis < 2.4);
-    if (!near) this.wing(g, -14, -42, s.bx.x, s.by.x, OMBRE, "b");
+    if (!near) this.wing(g, -14, -42, s.bx.x, s.by.x, c(OMBRE), "b");
     // --- Body, and the waistcoat of a man who has known better days --------------------------------
     const skin = g.createLinearGradient(-40, -90, 40, 90);
-    skin.addColorStop(0, "#ff97b2");
-    skin.addColorStop(1, VIF);
+    skin.addColorStop(0, c("#ff97b2"));
+    skin.addColorStop(1, c(VIF));
     g.fillStyle = skin;
     g.beginPath();
     g.moveTo(-122, -26);
@@ -227,7 +231,7 @@ export class Marcel {
       left.push([x - (ty / l) * w, y + (tx / l) * w]);
       right.push([x + (ty / l) * w, y - (tx / l) * w]);
     }
-    g.fillStyle = ROSE;
+    g.fillStyle = c(ROSE);
     g.beginPath();
     left.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
     [...right].reverse().forEach(([x, y]) => g.lineTo(x, y));
@@ -260,8 +264,8 @@ export class Marcel {
     g.fill();
     g.restore();
     this.face(g, h.x, h.y);
-    this.wing(g, 26, -286 + hy, s.ax.x, s.ay.x, VIF, "a");
-    if (near) this.wing(g, -14, -292 + hy, s.bx.x, s.by.x, OMBRE, "b");
+    this.wing(g, 26, -286 + hy, s.ax.x, s.ay.x, c(VIF), "a");
+    if (near) this.wing(g, -14, -292 + hy, s.bx.x, s.by.x, c(OMBRE), "b");
     g.restore();
     // --- Smoke stays where it is ---------------------------------------------------------------
     for (const f of this.smoke) {
@@ -280,6 +284,13 @@ export class Marcel {
     }
     g.globalAlpha = 1;
   }
+  /** His colours, and those of a flamingo well done. */
+  private teinte = (color: string) => {
+    const u = clamp(this.suie * 2.4) * 0.84;
+    if (u < 0.02) return color;
+    const n = parseInt(color.slice(1), 16), mix = (a: number, b: number) => Math.round(lerp(a, b, u));
+    return `rgb(${mix(n >> 16, 44)},${mix((n >> 8) & 255, 34)},${mix(n & 255, 42)})`;
+  };
   private leg(g: G, x: number, y: number, fx: number, fy: number, color: string, up: number) {
     const kx = lerp((x + fx) / 2 - 6, x - 74, up), ky = lerp((y + fy) / 2, y + 84, up);
     g.strokeStyle = color;
@@ -430,7 +441,7 @@ export class Marcel {
     g.restore();
   }
   private face(g: G, x: number, y: number) {
-    const { s, t } = this, n = this.niveau, open = clamp(s.beak.x), smile = s.smile.x;
+    const c = this.teinte, { s, t } = this, n = this.niveau, open = clamp(s.beak.x), smile = s.smile.x;
     g.save();
     g.translate(x, y);
     g.rotate(s.headR.x);
@@ -439,7 +450,7 @@ export class Marcel {
       g.save();
       g.translate(-22 + i * 9, -44);
       g.rotate(-0.95 + i * 0.3 + sin(t * 2.2 + i) * 0.05 - s.headY.v * 0.0006 - n * 0.5);
-      g.fillStyle = i % 2 ? OMBRE : VIF;
+      g.fillStyle = i % 2 ? c(OMBRE) : c(VIF);
       g.beginPath();
       g.moveTo(-9, 6);
       g.quadraticCurveTo(-24, -34, 4, -64 + i * 7);
@@ -471,7 +482,7 @@ export class Marcel {
       g.fill();
     }
     g.restore();
-    g.fillStyle = ROSE;
+    g.fillStyle = c(ROSE);
     disc(g, 0, -2, 56, 50);
     g.fill();
     disc(g, 6, -26, 46, 34);
@@ -533,10 +544,10 @@ export class Marcel {
       g.beginPath();
       g.rect(ex - R - 2, ey - R - 2, R * 2 + 4, R * 2 * lid + 1);
       g.fill();
-      g.fillStyle = OMBRE;
+      g.fillStyle = c(OMBRE);
       g.fillRect(ex - R - 2, ey - R - 1 + R * 2 * lid, R * 2 + 4, 3.5);
       const low = max(0, smile - 0.55) * 0.5;
-      g.fillStyle = ROSE;
+      g.fillStyle = c(ROSE);
       disc(g, ex, ey + R * 1.9 - low * R * 1.2, R * 1.3, R);
       g.fill();
       g.restore();
@@ -548,7 +559,7 @@ export class Marcel {
       g.quadraticCurveTo(ex, ey - R - 17 - b, ex + 16, ey - R - 9 - b - k * min(0, b) * 0.9);
       g.stroke();
     }
-    g.fillStyle = PALE;
+    g.fillStyle = c(PALE);
     g.globalAlpha = 0.5;
     disc(g, -30, -8, 7, 12, 0.4);
     g.fill();

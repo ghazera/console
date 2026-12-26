@@ -1,4 +1,6 @@
 // The first twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { buffet } from "./buffet";
+import { bombe } from "./explosif";
 import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
 import { bruiteur, clown, coussin, detecteur, envers, labyrinthe, louche, memory, photo, prout, soleil, zapping } from "./farces";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
@@ -918,10 +920,12 @@ export const MANCHES: Record<Ronde, Manche> = {
   louche: { titre: "À la louche", regle: "Un chiffre chacun. C’est votre moyenne qui compte.", joue: louche },
   detecteur: { titre: "Vrai ou pipeau", regle: "L’un raconte, l’autre renifle le mensonge. Trois sur quatre.", joue: detecteur },
   coussin: { titre: "Le coussin péteur", regle: "Un mot chacun, à tour de rôle. Quatorze avant qu’il explose.", joue: coussin },
+  bombe: { titre: "La bombe", regle: "L’un a la bombe, l’autre a le journal. Parlez, sans rien montrer !", joue: bombe },
+  buffet: { titre: "Touche pas au buffet", regle: "Posez vos pièges sur le chemin. Une seule caisse pour deux.", joue: buffet },
 };
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet"] },
 };

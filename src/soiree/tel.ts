@@ -8,6 +8,9 @@ import { dessineMode, NOMS } from "./modes";
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
 import { OVALE } from "./corps";
 import { pas } from "./dedale";
+import { panier } from "./panier";
+import { gazette, mallette, type Main } from "./mallette";
+import { gobelet, joint, unite } from "./mises";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
 import { tete } from "./tetes";
@@ -22,7 +25,7 @@ if (salle) try {
   // A private window: the address is enough.
 }
 const sens = new Capteurs();
-let n = -1, vue: Vue | null = null, moi: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [];
+let n = -1, vue: Vue | null = null, moi: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [], suite: ((v: Vue) => void) | null = null;
 const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
   if (m === "!+" || m === "!-") {
     mur = m === "!+";
@@ -58,8 +61,11 @@ const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A canvas that knows its size, drawn once or again and again. */
 function toile(draw: (g: G, w: number, h: number, t: number) => void, live = false, cls = "") {
   const c = el("canvas", { class: cls }), g = c.getContext("2d")!, t0 = performance.now();
-  let id = 0;
+  let id = 0, la = false;
   const frame = () => {
+    // Taken off the page, it rests: tabs come and go.
+    if (!c.isConnected && la) return;
+    la = c.isConnected;
     const k = Math.min(3, devicePixelRatio), w = c.clientWidth, h = c.clientHeight;
     if (w && (c.width !== Math.round(w * k) || c.height !== Math.round(h * k))) (c.width = Math.round(w * k)), (c.height = Math.round(h * k));
     g.setTransform(k, 0, 0, k, 0, 0);
@@ -87,9 +93,9 @@ function bip(f: number, d = 0.09, type: OscillatorType = "triangle", to = f) {
   o.stop(t + d + 0.02);
 }
 /** A very small wind, for a very small loudspeaker. */
-function pet() {
+function pet(long?: number) {
   if (!audio || audio.state !== "running") return;
-  const t = audio.currentTime, d = 0.16 + Math.random() * 0.2, f = 90 + Math.random() * 90, o = audio.createOscillator(), w = audio.createOscillator(), k = audio.createGain(), a = audio.createGain(), l = audio.createBiquadFilter();
+  const t = audio.currentTime, d = long ?? 0.16 + Math.random() * 0.2, f = 90 + Math.random() * 90, o = audio.createOscillator(), w = audio.createOscillator(), k = audio.createGain(), a = audio.createGain(), l = audio.createBiquadFilter();
   o.type = "sawtooth";
   o.frequency.setValueAtTime(f, t);
   o.frequency.linearRampToValueAtTime(f * (0.7 + Math.random() * 0.8), t + d);
@@ -156,13 +162,15 @@ function recois(o: Ordre) {
   moi = o.qui ?? moi;
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
-  if ((!same || o.v.t === "plan" || o.v.t === "fleches") && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
+  if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
   // Something said again after a broken thread must not wipe out a drawing.
-  if (same && GARDE.has(o.v.t)) return void (vue = o.v);
+  if (same && GARDE.has(o.v.t)) return (vue = o.v), suite?.(o.v);
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege"]);
+/** A mistake costs time: their clock is set again each time. */
+const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
 function voile() {
   document.querySelector(".voile:not(.feuille)")?.remove();
   if (salle && relie && mur) return;
@@ -200,6 +208,7 @@ function montre(v: Vue) {
   else if (liste) (liste = null), document.querySelector(".feuille")?.remove();
   stop.forEach((f) => f());
   stop = [];
+  suite = null;
   sens.choc = sens.secoue = null;
   const temps = el("span", { class: "temps" });
   if ("reste" in v && v.reste > 0) {
@@ -222,6 +231,7 @@ const milieu = (...kids: Enfant[]) => el("div", { class: "milieu" }, ...kids);
 const gros = (text: string, act: () => void, cls = "") => el("button", { class: `gros ${cls}`, onclick: act }, text);
 const petit = (text: string, act: () => void) => el("button", { class: "petit", onclick: act }, text);
 const passe = () => dis({ r: "passe" });
+const main: Main = { el, toile, dis, bip, pet, vibre, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
@@ -241,7 +251,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],
   pret: (v) => [
-    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle)),
+    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), el("p", { class: "enjeu" }, v.enjeu)),
     gros(v.fait ? "On attend l’autre…" : "Prêt !", () => !v.fait && dis({ r: "ok" }), v.fait ? "vert enfonce" : ""),
     v.fait ? null : petit("Une autre épreuve", passe),
   ],
@@ -413,6 +423,9 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   },
   photo: (v) => appareil(v),
   tampon: (v) => [el("p", { style: "text-align:center" }, v.dit), v.actif ? el("button", { class: "tampon", onclick: () => (vibre(30), dis({ r: "ok" })) }, el("span", {}, "Un mot…"), "puis ici !") : milieu(el("h1", {}, "À l’autre !"), el("p", {}, "Cherchez déjà votre mot."))],
+  bombe: (v) => mallette(main, v),
+  journal: (v) => gazette(main, v),
+  siege: (v) => panier(main, v),
   dessin: (v) => dessin(v),
   ecrit: (v) => {
     const t = el("textarea", { maxlength: 140, rows: 3, placeholder: "…", enterkeyhint: "done" });
@@ -428,12 +441,12 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     return [z];
   },
   bouteilles: (v) => [
-    el("div", { class: "tour" }, `Verre ${v.tour}`),
+    el("div", { class: "tour" }, `Cocktail ${v.tour}`),
     el("div", { class: "bouteilles" }, ...v.rang.map((b, i) => el("button", { "aria-label": `${b.couleur}, ${b.forme}, ${b.signe}`, onclick: () => dis({ r: "verse", i }) }, toile((g, w, h) => bouteille(g, b, w / 2, h - 14, Math.min(h - 34, w * 1.15))), el("b", {}, String(i + 1))))),
     el("p", { style: "text-align:center" }, "Décrivez-les, puis touchez la bonne."),
   ],
   livre: (v) => [
-    el("div", { class: "tour" }, `Verre ${v.tour}`),
+    el("div", { class: "tour" }, `Cocktail ${v.tour}`),
     milieu(el("ol", {}, ...v.regles.map((r) => {
       const [a, b] = r.split(" : ");
       return el("li", {}, `${a} : `, el("b", {}, b));
@@ -454,7 +467,23 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     return [zone];
   },
   camp: (v) => [milieu(el("p", {}, v.parle ? "Défendez, haut et fort" : v.reste ? "Écoutez. Ou faites semblant." : "Votre camp"), el("h1", {}, v.camp)), v.parle && petit("J’ai fini", () => dis({ r: "ok" }))],
-  peine: (v) => [milieu(el("h1", {}, v.mot), el("p", {}, "Si le cœur vous en dit. Personne ne juge.")), gros("Avec plaisir", () => dis({ r: "peine", oui: true }), "vert"), gros(v.non, () => dis({ r: "peine", oui: false }))],
+  gorgees: (v) => {
+    const reste = v.n - v.bu, fume = v.mode === "nuage";
+    let vu = (reste + (v.bu ? 1 : 0)) / v.n, tire = v.bu ? 1 : 0;
+    if (!reste) return [milieu(el("h1", {}, fume ? "Aaah…" : "Santé !"))];
+    return [
+      el("h2", {}, v.bu ? `Encore ${reste}` : `${v.n} ${unite(v.mode, v.n)}`),
+      el("button", { class: "avale", "aria-label": `Une ${unite(v.mode, 1)}`, onclick: () => (vibre(35), dis({ r: "gorgee" })) }, toile((g, w, h, t) => {
+        vu += (reste / v.n - vu) * 0.1;
+        tire *= 0.96;
+        if (fume) joint(g, w / 2, h * 0.58, w * 0.8, vu, t, -0.5, tire);
+        else gobelet(g, w / 2, h / 2, Math.min(h * 0.86, w * 1.02), vu * 0.94, t, moi ? "#5cc9ff" : "#ff5d8f", tire);
+      }, true)),
+      el("p", {}, `Touchez à chaque ${unite(v.mode, 1)}`),
+      petit(v.non, passe),
+    ];
+  },
+  stop: () => [milieu(el("button", { class: "arret", onclick: (e: Event) => ((e.currentTarget as HTMLButtonElement).disabled = true, vibre(50), bip(330, 0.12, "square"), dis({ r: "stop" })) }, "Stop"))],
   trinque: (v) => {
     const hit = () => {
       vibre(50);
@@ -463,7 +492,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
       dis({ r: "toc" });
     };
     sens.choc = hit;
-    return [milieu(el("h1", {}, "Trinquez !"), el("p", {}, sens.ok === false ? "Appuyez tous les deux en même temps." : "Une gorgée, puis cognez doucement vos téléphones. Ou appuyez ensemble.")), gros("Tchin !", hit), petit(v.non, passe)];
+    return [milieu(el("h1", {}, "Trinquez !"), el("p", {}, sens.ok === false ? "Appuyez tous les deux en même temps." : "Cognez doucement vos téléphones. Ou appuyez ensemble.")), gros("Tchin !", hit), petit(v.non, passe)];
   },
   mur: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.6, oeil: Math.sin(t * 0.7) }), true, "embleme petite"), el("h1", {}, v.mot)), v.ok && gros(v.ok, () => dis({ r: "ok" }), "vert"), v.non && petit(v.non, passe)],
   fin: () => [

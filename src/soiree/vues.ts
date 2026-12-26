@@ -1,5 +1,7 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
 import type { Clip } from "./clips";
+import type { Geste, Journal, Module } from "./engin";
+import type { Piege } from "./siege";
 import type { Mode, Ronde, Tete } from "./textes";
 
 export interface Bouteille {
@@ -11,7 +13,7 @@ export type Vue =
   | { t: "attente"; mot: string }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
   | { t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; clips?: Clip[] }
-  | { t: "pret"; ronde: Ronde; titre: string; regle: string; fait?: boolean }
+  | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
   | { t: "calme"; mot: string; non?: string }
@@ -26,6 +28,11 @@ export type Vue =
   | { t: "nombre"; dit: string; max: number; unite: string }
   | { t: "photo"; dit: string }
   | { t: "tampon"; actif: boolean; dit: string }
+  /** The bomb in your hands. `gaz`: seconds before the valve gives way, and how many it had. */
+  | { t: "bombe"; modules: Module[]; fait: boolean[]; fautes: number; gaz?: [number, number]; reste: number }
+  | { t: "journal"; journal: Journal; reste: number }
+  /** The picnic. `postes`: what stands where, and its level; `sup`: seconds before the great idea is ready again. */
+  | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
   | { t: "ecrit"; dit: string }
   | { t: "pouce" }
@@ -33,7 +40,9 @@ export type Vue =
   | { t: "secoue"; reste: number }
   | { t: "livre"; regles: string[]; tour: string; reste: number }
   | { t: "camp"; camp: string; parle: boolean; reste: number }
-  | { t: "peine"; mot: string; non: string }
+  /** One tap, one sip. */
+  | { t: "gorgees"; mode: Mode; n: number; bu: number; non: string }
+  | { t: "stop" }
   | { t: "trinque"; non: string }
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean };
@@ -58,10 +67,15 @@ export type Reponse =
   | { r: "prout"; n: number }
   | { r: "va"; n: number; d: number }
   | { r: "nombre"; n: number; v: number }
+  /** `m`: which module; `v`: which wire, key, station, or the seconds shown; `d`: how long it was held. */
+  | { r: "bombe"; n: number; m: number; a: Geste | "purge"; v?: number; d?: number }
+  /** `c`: which place. */
+  | { r: "siege"; n: number; a: "vise" | "pose" | "monte" | "super"; c?: number; k?: Piege }
   /** A face, in pieces. */
   | { r: "photo"; n: number; k: number; sur: number; d: string }
   | { r: "clip"; n: number; lien?: string; ote?: number }
-  | { r: "peine"; n: number; oui: boolean }
+  | { r: "gorgee"; n: number }
+  | { r: "stop"; n: number }
   | { r: "toc"; n: number }
   | { r: "passe"; n: number }
   | { r: "capteurs"; n: number; ok: boolean }

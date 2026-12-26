@@ -375,6 +375,27 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     for (const k of [-1, 1]) fill("#fff", k * 26, -20, 15), fill(INK, k * 26, -18, 7);
     rect("#ffb48f", -10, -4, 66 + 22 * beat + 22, 21, 10);
     arc(INK, 7, -8, 32, 16, 0.2, PI - 0.6);
+  } else if (r === "bombe") {
+    arc("#c9a26a", 9, 34, -66, 34, PI, PI * 1.62);
+    for (let i = 0; i < 8; i++) (g.globalAlpha = 0.5 + 0.5 * abs(sin(t * 21 + i * 2))), arc(i % 2 ? "#ffd23f" : "#ff8a3d", 6, 46 + cos(i * 0.785) * 17, -98 + sin(i * 0.785) * 17, 1, 0, 7);
+    g.globalAlpha = 1;
+    rect("#4a3b52", -20, -76, 40, 24, 6);
+    fill("#231829", 0, 14, 68 + beat);
+    fill("rgba(255,255,255,.28)", -26, -14, 17, 11, -0.7);
+    for (const k of [-1, 1]) fill("#fff", k * 20, 10, 13, 16), fill(INK, k * 20 + 3, 13, 6);
+    arc("#fff", 6, 0, 46, 13, PI + 0.3, -0.3);
+  } else if (r === "buffet") {
+    rect("#fff6e2", -92, 18, 184, 58, 8);
+    for (let i = 0; i < 6; i++) rect(i % 2 ? "#ff5d6f" : "#fff6e2", -92 + i * 30.7, 18, 30.7, 58, 0);
+    rect("#b8443f", -70, -16, 92, 34, 17);
+    for (let i = 0; i < 4; i++) fill("#ffd7c2", -52 + i * 19, 1, 4);
+    fill("#ffd23f", 54, 4, 30, 24);
+    fill("#ff9f1c", 54, 0, 22, 9);
+    for (let i = 0; i < 3; i++) {
+      const ax = -66 + i * 58 + beat * 5, ay = -52 - abs(sin(t * 7 + i)) * 7;
+      for (const q of [-13, 0, 13]) fill(INK, ax + q, ay, q ? 9 : 8);
+      for (const q of [-9, 0, 9]) arc(INK, 3, ax + q, ay + 8, 8, 0.4, 2.2);
+    }
   } else if (r === "coussin") {
     coussinPeteur(g, 0, -10, 66 + beat * 7, "Prout");
   } else {

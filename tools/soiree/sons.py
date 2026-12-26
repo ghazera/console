@@ -656,10 +656,162 @@ def danse():
     return b.mixe(1.0)
 
 
+# --- La bombe, le buffet, les gorgées ------------------------------------------------------------------
+def s_gorgee(b):
+    y = glissando(210, 520, 0.13, 1.7)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.7, 0, 0, 0.85, 0.12)
+    y = glissando(170, 300, 0.07, 1.2)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))), 0.15, 0, 0.45, 0.12)
+    b.pose(filtre(bruit(3000), 300, 1400) * np.hanning(3000), 0.08, 0, 0.12, 0.1)
+def s_bouffee(b):
+    y = balaye(800, 2400, 0.42, 0.8)
+    b.pose(y * np.linspace(0.2, 1, len(y)) * env(len(y), 0.1, 0.05), 0, 0, 0.6, 0.15)
+    for _ in range(9):
+        b.pose(filtre(bruit(500), 2500, 9000) * np.exp(-np.arange(500) / 60), rng.random() * 0.4, rng.random() - 0.5, 0.18 * rng.random(), 0.1)
+    y = balaye(1500, 520, 0.62, 0.9)
+    b.pose(y * env(len(y), 0.05, 0.45), 0.46, 0, 0.7, 0.4)
+def s_double(b):
+    for i, m in enumerate((72, 76, 79, 84, 88)):
+        b.pose(cuivre(m, 0.1 if i < 4 else 0.5, 0.9), i * 0.075, -0.3 + i * 0.15, 0.4, 0.4)
+        b.pose(vibra(m + 12, 0.2, 0.7), i * 0.075, 0.3 - i * 0.15, 0.3, 0.5)
+    b.pose(filtre(bruit(int(0.9 * SR)), 5000) * np.exp(-temps(0.9) * 5), 0.3, 0, 0.3, 0.4)
+def s_bip(b):
+    t = temps(0.085)
+    y = np.sign(np.sin(TAU * 1960 * t)) * 0.25 + np.sin(TAU * 1960 * t) * 0.7
+    b.pose(y * env(len(t), 0.002, 0.012), 0, 0, 0.6, 0.22)
+def s_biiip(b):
+    t = temps(0.9)
+    y = np.sign(np.sin(TAU * 1960 * t)) * 0.25 + np.sin(TAU * 1960 * t) * 0.7
+    b.pose(y * env(len(t), 0.002, 0.01), 0, 0, 0.6, 0.25)
+def s_coupe(b):
+    for at in (0, 0.055):
+        b.pose(filtre(bruit(1200), 2600, 11000) * np.exp(-np.arange(1200) / 130), at, 0, 0.9, 0.2)
+        b.pose(verre_(3900, 0.12, 0.5), at, 0.1, 0.5, 0.2)
+    b.pose(glissando(900, 240, 0.12) * env(int(0.12 * SR), 0.002, 0.08), 0.07, 0, 0.25, 0.2)
+def s_alarme(b):
+    for k in range(2):
+        t = temps(0.28)
+        y = sum(np.sin(h * TAU * np.cumsum(620 - 230 * t / 0.28) / SR) / h for h in range(1, 9))
+        b.pose(filtre(y, 300, 3800) * env(len(t), 0.004, 0.03), k * 0.34, 0, 0.55, 0.3)
+def s_kaboum(b):
+    b.pose(frappe(210, 24, 6, 2.4, 0.8), 0, 0, 1.6, 0.4)
+    b.pose(filtre(bruit(int(3.2 * SR)), haut=900) * np.exp(-temps(3.2) * 1.9), 0, 0, 1.7, 0.7)
+    b.pose(filtre(bruit(int(0.5 * SR)), 900, 9000) * np.exp(-temps(0.5) * 13), 0, 0, 1.0, 0.8)
+    for _ in range(34):
+        at = 0.35 + rng.random() ** 1.5 * 2.4
+        b.pose(frappe(260 + rng.random() * 700, 170, 60, 0.09, 0.5), at, rng.random() * 1.8 - 0.9, 0.3 * (1 - at / 3.2), 0.5)
+    # Un oiseau qui siffle, une oreille qui chante.
+    t = temps(2.4)
+    b.pose(np.sin(TAU * 3150 * t) * env(len(t), 0.5, 1.6), 0.7, 0, 0.035, 0.1)
+    b.pose(verre_(1500, 0.9, 0.5), 2.55, 0.4, 0.3, 0.5)
+def s_desarme(b):
+    t = temps(1.15)
+    f = 760 * np.exp(-t * 2.9) + 40
+    y = sum(np.sin(h * TAU * np.cumsum(f) / SR) / h for h in range(1, 10))
+    b.pose(filtre(y, haut=2600) * env(len(t), 0.004, 0.5), 0, 0, 0.42, 0.3)
+    b.pose(baguette(0.8), 1.25, 0, 0.6, 0.4)
+def s_cloque(b):
+    # Une soupape, et ce qui en sort.
+    y = balaye(5200, 1400, 0.7, 0.9)
+    b.pose(y * env(len(y), 0.01, 0.5), 0, 0, 0.8, 0.25)
+    b.pose(vent(((0, 210), (0.5, 260), (1, 170)), 0.55, 0.3, 0.04, air=0.2), 0.02, 0, 0.45, 0.15)
+def s_piece(b):
+    for i, m in enumerate((88, 95)):
+        b.pose(vibra(m, 0.12, 0.7), i * 0.06, 0.1, 0.5, 0.25)
+def s_pose(b):
+    b.pose(frappe(260, 85, 40, 0.2, 0.7), 0, 0, 0.9, 0.2)
+    b.pose(glissando(260, 620, 0.12, 0.7) * env(int(0.12 * SR), 0.004, 0.06), 0.06, 0, 0.4, 0.2)
+def s_tape(b):
+    b.pose(filtre(bruit(2600), 700, 5200) * np.exp(-np.arange(2600) / 330), 0, 0, 1.0, 0.15)
+    b.pose(frappe(240, 70, 60, 0.12, 0.6), 0, 0, 0.8, 0.1)
+def s_crache(b):
+    b.pose(glissando(900, 260, 0.075, 0.6) * env(int(0.075 * SR), 0.002, 0.03), 0, 0, 0.7, 0.1)
+    b.pose(filtre(bruit(900), 1200, 5000) * np.exp(-np.arange(900) / 170), 0, 0, 0.4, 0.1)
+def s_spray(b):
+    y = balaye(3600, 5200, 0.45, 0.9)
+    b.pose(y * env(len(y), 0.02, 0.3), 0, 0, 0.8, 0.2)
+def s_croque(b):
+    for k in range(5):
+        b.pose(filtre(bruit(1500), 900, 6500) * np.exp(-np.arange(1500) / (150 + 90 * rng.random())), k * 0.105 + rng.random() * 0.02, 0, 0.8, 0.1)
+        b.pose(frappe(330, 160, 50, 0.06, 0.4), k * 0.105, 0, 0.4, 0.1)
+def s_vague(b):
+    for k, (m, d) in enumerate(((60, 0.16), (60, 0.16), (67, 0.7))):
+        for h in (0, 4, 7):
+            b.pose(cuivre(m + h - 12, d, 0.9), k * 0.2, (h - 4) / 9, 0.4, 0.45)
+        b.pose(caisse(0.8), k * 0.2, 0, 0.45, 0.2)
+def s_flac(b):
+    b.pose(filtre(bruit(3200), 300, 2600) * np.exp(-np.arange(3200) / 420), 0, 0, 0.9, 0.15)
+    b.pose(glissando(420, 130, 0.12) * env(int(0.12 * SR), 0.002, 0.06), 0, 0, 0.5, 0.1)
+
+
+def bombe():
+    """Un cœur, une horloge, et quelque chose qui monte : 128, sans jamais se poser."""
+    q = 60 / 128 / 2
+    b = Bande(16 * 8 * q)
+    basse = [36, 36, 36, 39, 36, 36, 34, 35, 36, 36, 36, 39, 41, 40, 39, 35]
+    for mes in range(16):
+        t0, r, fort = mes * 8 * q, basse[mes], mes >= 8
+        for k in range(8):
+            t = t0 + k * q
+            note(b, pizz, t, r + 12 + (12 if k in (3, 6) else 0), 0.25, 0.72 if k % 4 == 0 else 0.5, -0.12, 0.62, 0.12)
+            b.pose(baguette(0.95 if k % 2 == 0 else 0.5), t, 0.5 if k % 2 else -0.5, 0.24, 0.35)
+            if fort:
+                b.pose(charley(0.5, 0.04), t + q / 2, 0.35, 0.3, 0.1)
+        # Le cœur : deux coups, un vide.
+        for k in (0, 1.2, 4, 5.2):
+            b.pose(frappe(96, 40, 22, 0.42, 0.05) * (1 if k % 4 == 0 else 0.7), t0 + k * q, 0, 0.85, 0.12)
+        note(b, contrebasse, t0, r, 3.5 * q, 0.8, 0, 0.5, 0.05)
+        for i, m in enumerate((r + 24, r + 27, r + 30)):
+            b.pose(nappe(m, 8 * q, 0.5 + 0.03 * mes), t0, (i - 1) * 0.5, 0.42, 0.4)
+        if mes % 4 == 3:
+            for k in range(8):
+                note(b, vibra, t0 + k * q, 72 + k + (3 if fort else 0), 0.1, 0.4 + 0.05 * k, 0.45 - 0.1 * k, 0.24, 0.5)
+        if fort and mes % 2 == 0:
+            for k in (2.5, 3, 6.5):
+                note(b, bouchee, t0 + k * q, r + 30, q * 0.45, 0.75, 0.25, 0.42, 0.35)
+                note(b, bouchee, t0 + k * q, r + 36, q * 0.45, 0.7, -0.25, 0.42, 0.35)
+        if mes % 8 == 7:
+            for k in range(16):
+                b.pose(caisse(0.2 + 0.035 * k), t0 + (4 + k / 4) * q, 0.1, 0.36, 0.2)
+    return b.mixe(1.2)
+
+
+def buffet():
+    """Une marche de pique-nique, 138 : tuba, xylophone, clarinette, et beaucoup trop de sérieux."""
+    q = 60 / 138 / 2
+    b = Bande(16 * 8 * q)
+    acc = [(41, (57, 60, 65)), (41, (57, 60, 65)), (36, (55, 58, 64)), (41, (57, 60, 65)), (38, (57, 62, 65)), (43, (55, 58, 62)), (36, (55, 58, 64)), (41, (57, 60, 65)), (46, (58, 62, 65)), (46, (58, 61, 65)), (41, (57, 60, 65)), (38, (57, 60, 66)), (43, (58, 62, 67)), (36, (58, 60, 64)), (41, (57, 60, 65)), (36, (55, 58, 64))]
+    air = [[(0, 72, 1), (1, 77, 1), (2, 81, 1), (3, 77, 1), (4, 84, 2), (6, 81, 1)], [(0, 82, 1), (1, 81, 1), (2, 79, 1), (3, 77, 1), (4, 81, 2)], [(0, 79, 1), (1, 76, 1), (2, 79, 1), (3, 82, 1), (4, 88, 2), (6, 84, 1)], [(0, 86, 1), (1, 84, 1), (2, 82, 1), (3, 79, 1), (4, 81, 2)], [(0, 81, 1), (1, 86, 1), (2, 85, 1), (3, 86, 1), (4, 89, 2), (6, 86, 1)], [(0, 82, 1), (1, 86, 1), (2, 85, 1), (3, 86, 1), (4, 91, 2)], [(0, 88, 1), (1, 86, 1), (2, 84, 1), (3, 82, 1), (4, 79, 1), (5, 76, 1), (6, 74, 1), (7, 76, 1)], [(0, 77, 2), (2, 72, 1), (4, 77, 2)]]
+    for mes in range(16):
+        t0, (r, v) = mes * 8 * q, acc[mes]
+        for k in (0, 4):
+            m = r if k == 0 else r - 5 if r > 40 else r + 7
+            b.pose(souffle_(m, 1.5 * q, 0.95, [1, 0.62, 0.4, 0.22, 0.12, 0.06], 0.02, 5, 0.003, 0.02), t0 + k * q, 0, 0.62, 0.12)
+            b.pose(grosse(0.9), t0 + k * q, 0, 0.6, 0.05)
+        for k in (2, 6):
+            for i, m in enumerate(v):
+                note(b, bouchee, t0 + k * q, m, 0.8 * q, 0.6, -0.35 + i * 0.1, 0.3, 0.2)
+            b.pose(caisse(0.7), t0 + k * q, 0.1, 0.42, 0.15)
+        for k in range(8):
+            b.pose(charley(0.5 if k % 2 else 0.3, 0.05), t0 + k * q, 0.4, 0.34, 0.1)
+        if mes % 4 == 3:
+            for k in range(6):
+                b.pose(caisse(0.3 + 0.06 * k), t0 + (6 + k / 3) * q, 0.1, 0.3, 0.15)
+        for pos, m, d in air[mes % 8]:
+            if mes < 8:
+                y = vibra(m, 0.1, 0.9)[: int(0.35 * SR)]
+                b.pose(y * np.exp(-temps(len(y) / SR)[: len(y)] * 9), t0 + pos * q, 0.25, 0.62, 0.25)
+            else:
+                note(b, clarinette, t0 + pos * q, m - 12, d * q * 0.8, 0.75, -0.2, 0.5, 0.25)
+                note(b, flute, t0 + pos * q, m, d * q * 0.7, 0.6, 0.25, 0.32, 0.3)
+    return b.mixe(0.9)
+
+
 BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3,
               pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
-              tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse)
+              tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
+              gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet)
 
 
 def fin(x, rms=None, crete=0.89):

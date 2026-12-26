@@ -1,7 +1,8 @@
 // Where it happens: a cabaret for the glass and the water, a pond under the moon for after midnight.
-import { abs, clamp, cos, disc, exp, floor, lerp, max, min, PI, random, sin, smooth, TAU, type G } from "./pinceau";
+import { abs, clamp, cos, disc, exp, floor, lerp, max, min, PI, random, sin, TAU, type G } from "./pinceau";
 import { Asterion, Nuage, type Allure } from "./asterion";
 import { Marcel } from "./marcel";
+import { reserve } from "./mises";
 import type { Mode } from "./textes";
 
 export const W = 1600, H = 900;
@@ -46,8 +47,9 @@ export class Scene {
   /** Where Marcel stands, and how big. */
   place = { x: 300, y: 812, k: 0.98 };
   private at = { ...this.place };
-  /** Glasses emptied, or water lilies opened. */
-  verres = 0;
+  /** What he has had, and how much it takes to lay him down. 0: nothing is being counted. */
+  bu = 0;
+  but = 0;
   private shown = 0;
   /** 0: the decor alone. 1: something is played in front of it. */
   sombre = 0;
@@ -117,7 +119,7 @@ export class Scene {
     at.y = lerp(at.y, place.y, k);
     at.k = lerp(at.k, place.k, k);
     this.dim = lerp(this.dim, this.sombre, 1 - exp(-dt * 5));
-    this.shown = this.shown < this.verres ? min(this.verres, this.shown + dt * 1.6) : this.verres;
+    this.shown = this.bu > this.shown ? min(this.bu, this.shown + dt * 4) : this.bu;
     this.secousse = max(0, this.secousse - dt * 2.2);
     this.marcel.step(dt);
     this.vent.step(dt);
@@ -174,7 +176,7 @@ export class Scene {
       g.fillRect(-W, -H, W * 3, H * 3);
       g.globalAlpha = 1;
     }
-    this.trophies(g);
+    this.reserve(g);
     g.save();
     g.translate(this.at.x, this.at.y);
     g.scale(this.at.k, this.at.k);
@@ -402,45 +404,9 @@ export class Scene {
     }
     g.globalAlpha = 1;
   }
-  /** What has been won is there, at his feet. */
-  private trophies(g: G) {
-    for (let i = 0; i < this.shown; i++) {
-      const u = smooth(clamp(this.shown - i)), row = floor(i / 6), x = 500 + (i % 6) * 66 + row * 33 - (i % 2) * 6, y = 846 + row * 24 - (i % 2) * 8;
-      g.save();
-      g.translate(x, y);
-      g.scale(u, u);
-      if (this.mode === "nuage") {
-        g.translate(0, sin(this.t * 1.1 + i) * 3);
-        g.fillStyle = "#1f7d5c";
-        disc(g, 0, 6, 34, 10);
-        g.fill();
-        for (let k = 0; k < 7; k++) {
-          const a = PI + (k / 6) * PI;
-          g.fillStyle = k % 2 ? "#ffd6e6" : "#ffffff";
-          disc(g, cos(a) * 11, -6 + sin(a) * 10, 7, 15, a + PI / 2);
-          g.fill();
-        }
-        g.fillStyle = "#ffd23f";
-        disc(g, 0, -6, 6);
-        g.fill();
-      } else {
-        g.fillStyle = "rgba(255,255,255,.32)";
-        g.rotate(i % 3 === 2 ? 0.12 : 0);
-        if (this.mode === "verre") {
-          g.beginPath();
-          g.moveTo(-25, -62);
-          g.lineTo(25, -62);
-          g.lineTo(3, -30);
-          g.lineTo(3, -4);
-          g.lineTo(-3, -4);
-          g.lineTo(-3, -30);
-          g.fill();
-          disc(g, 0, -2, 16, 5);
-          g.fill();
-        } else g.fillRect(-15, -52, 30, 52);
-      }
-      g.restore();
-    }
+  /** What is left for him to drink, at his feet, and how much he has had. */
+  private reserve(g: G) {
+    if (this.but) reserve(g, this.mode, 478, 852, 1 - this.shown / this.but, this.bu, this.t);
   }
 }
 const round8 = (x: number) => max(16, floor(x / 8) * 8);

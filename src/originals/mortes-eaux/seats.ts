@@ -1,5 +1,5 @@
 import { correctedAxis } from "../../controllers";
-import { seatPad, seatsFor, type Seat } from "../common/pads";
+import { seatPad, seatsFor, type Wired as Seat } from "../common/pads";
 import { buttonsOf } from "./glyphs";
 import { DT, idle, type Intent } from "./sim";
 

@@ -10,11 +10,12 @@ import { originals } from "../../originals";
 import { usePreferences } from "../../preferences";
 import { toast } from "../../toast";
 import hero from "../art/monolith-hero.webp";
-import { seatPad, seatsFor } from "../common/pads";
+import { seatPad } from "../common/pads";
+import { touch } from "../common/touch";
 import type { Look } from "./data/looks";
 import type { Rules } from "./data/rules";
 import { Sound } from "./audio/sound";
-import { Hand } from "./input";
+import { Hand, placesFor } from "./input";
 import { Options, Remap } from "./menus/Options";
 import { Crew } from "./menus/parts";
 import { People } from "./menus/People";
@@ -33,10 +34,13 @@ type Phase = "loading" | "failed" | "title" | "worlds" | "create" | "people" | "
 /** Screens over the picture of the title rather than over a stopped game. */
 const OUTSIDE: Phase[] = ["loading", "failed", "title", "worlds", "create", "people", "entering"];
 
-export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
+const newId = () => crypto.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
+
+/** `phone` is the page made for one player holding a phone; it follows the game through `watch`. */
+export default function Monolith({ soundEnabled, phone, watch }: { soundEnabled: boolean; phone?: boolean; watch?: (s: Session | null, loaded: boolean) => void }) {
   useHardwareDialog();
   useControllers();
-  const prefs = usePreferences(), [library] = useState(() => new Library(localStorage)), [phase, setPhase] = useState<Phase>("loading"), [settings, setSettings] = useState(loadSettings), [worlds, setWorlds] = useState<Entry[]>(() => library.list());
+  const prefs = usePreferences(), [library] = useState(() => new Library(localStorage)), [phase, setPhase] = useState<Phase>("loading"), [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(phone ? { crew: 1 as const } : {}) })), [worlds, setWorlds] = useState<Entry[]>(() => library.list());
   const [share, setShare] = useState(0), [busy, setBusy] = useState<boolean[]>([]), [shelf, setShelf] = useState<Shelf | null>(null), [held] = useState(() => new Set<string>()), [, redraw] = useState(0), [reason, setReason] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
   const live = useRef({ phase: "loading" as Phase, session: null as Session | null, settings, held, hands: [] as Hand[] });
@@ -90,6 +94,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
         },
         changed: () => redraw((n) => n + 1),
         knock: (seat) => {
+          if (phone) return live.current.session!.seat([seat]);
           const g = live.current.session!, free = g.world.heroes.findIndex((h) => !h.here), i = free < 0 ? 1 : free;
           g.join(i, live.current.settings.looks[i], seat);
           change({ crew: 2 });
@@ -112,8 +117,8 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
       l.session = null;
       go("failed");
     }
-  }, [audible, change, go, library, shelf]);
-  const begin = (name: string, seed: number, rules: Rules) => void enter(crypto.randomUUID().slice(0, 8), Game.create(name, seed, rules));
+  }, [audible, change, go, library, phone, shelf]);
+  const begin = (name: string, seed: number, rules: Rules) => void enter(newId(), Game.create(name, seed, rules));
   const open = (e: Entry) => {
     const found = library.read(e.id);
     if (!found) return void toast.show("Ce monde est illisible.", "error");
@@ -125,7 +130,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     if (!g) return;
     const seats = g.hands.map((h) => h.seat);
     // Somebody may have changed pads, places or commands while it was stopped.
-    g.seat(seats.every((s) => s.kind === "keys" || seatPad(s).pad) && seats.some((s) => s.kind === "pad") === seatsFor(seats.length).some((s) => s.kind === "pad") ? (g.swapped === l.settings.swap || seats.length < 2 ? seats : seats.toReversed()) : undefined);
+    g.seat(seats.every((s) => s.kind === "keys" || seatPad(s).pad) && seats.some((s) => s.kind === "pad") === placesFor(seats.length).some((s) => s.kind === "pad") ? (g.swapped === l.settings.swap || seats.length < 2 ? seats : seats.toReversed()) : undefined);
     setReason("");
     go("play");
   }, [go]);
@@ -148,16 +153,28 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     change({ looks: l.settings.looks.map((o, k) => (k === n ? look : o)) as [Look, Look] });
   };
   const quit = () => originals.show(null);
-  const calls = useRef({ go, resume });
+  // The memory of a phone is short: a picture that was taken away ends the visit, not the world.
+  const lost = () => {
+    const l = live.current;
+    if (!phone || !l.session) return;
+    l.session.save();
+    l.session.dispose();
+    l.session = null;
+    setSession(null);
+    setReason("Le téléphone a repris la mémoire de l’image. Votre monde est sauvegardé.");
+    go("failed");
+  };
+  const calls = useRef({ go, resume, lost });
   useLayoutEffect(() => {
-    calls.current = { go, resume };
+    calls.current = { go, resume, lost };
   });
+  useEffect(() => watch?.(session, !!shelf), [watch, session, shelf]);
 
   useEffect(() => {
     let closed = false;
     const l = live.current;
     // A turn later, so that opening and closing at once does not read everything twice.
-    const timer = setTimeout(() => void Shelf.load().then((s) => {
+    const timer = setTimeout(() => void Shelf.load((k) => !closed && setShare(k)).then((s) => {
       if (closed) return;
       setShelf(s);
       calls.current.go("title");
@@ -170,6 +187,11 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
       l.session!.save();
       calls.current.go("pause");
     }, hidden = () => document.visibilityState === "hidden" && pause(), last = () => l.session?.save();
+    const view = canvas.current!, gone = () => calls.current.lost();
+    // A phone held upright shows nothing of the game: the world waits.
+    const upright = matchMedia("(orientation: portrait) and (max-width: 700px)"), stand = () => touch.on && upright.matches && pause();
+    upright.addEventListener("change", stand);
+    view.addEventListener("webglcontextlost", gone);
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("mousedown", press, true);
@@ -184,6 +206,8 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     return () => {
       closed = true;
       clearTimeout(timer);
+      upright.removeEventListener("change", stand);
+      view.removeEventListener("webglcontextlost", gone);
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("mousedown", press, true);
@@ -217,7 +241,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
     };
   }, [menus, tune]);
   // While a menu is open, light up whoever presses something.
-  const count = session ? session.hands.length : settings.crew, seats = session ? session.hands.map((h) => h.seat) : seatsFor(count, settings.swap && count > 1), key = JSON.stringify(seats);
+  const count = session ? session.hands.length : settings.crew, seats = session ? session.hands.map((h) => h.seat) : placesFor(count, settings.swap && count > 1), key = JSON.stringify(seats);
   useEffect(() => {
     if (!["title", "pause", "options"].includes(phase)) return;
     const l = live.current, hands = (JSON.parse(key) as typeof seats).map((s) => new Hand(s, l.settings.binds));
@@ -234,7 +258,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
   const outside = !session || (OUTSIDE.includes(phase) && phase !== "people"), home = () => go(session ? "pause" : "title"), latest = worlds[0], crew = { seats, busy, icons: settings.icons, binds: settings.binds, looks: session ? session.halves.map((h) => session.world.heroes[h.hero].look) : settings.looks };
   return createPortal(
     <FocusScope
-      id="monolith" label="Monolith" modal priority={30} className="mono" animateExit={false}
+      id="monolith" label="Monolith" modal priority={30} className={touch.on ? "mono touched" : "mono"} animateExit={false}
       onAction={(a) => {
         // In the workshop, each pad speaks for its own half.
         if (phase === "entering" || phase === "people") return true;
@@ -244,7 +268,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
           else if (phase === "create") go(worlds.length ? "worlds" : "title");
           else if (phase === "options") home();
           else if (phase === "worlds") go("title");
-          else quit();
+          else if (!phone) quit();
           return true;
         }
         if (a === "home" && phase === "pause") {
@@ -260,11 +284,11 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
       {phase !== "play" && (
         <div className={`mono-screen mono-at-${phase}`} ref={panel} data-over={!outside || undefined}>
           {(phase === "loading" || phase === "entering" || phase === "title" || phase === "failed") && <h1>Monolith<small>Beyond the Structure</small></h1>}
-          {phase === "entering" && <div className="mono-share" role="progressbar" aria-label="Ouverture du monde" aria-valuenow={Math.round(share * 100)}><i style={{ scale: `${share} 1` }} /></div>}
+          {(phase === "entering" || (phase === "loading" && share > 0)) && <div className="mono-share" role="progressbar" aria-label={phase === "entering" ? "Ouverture du monde" : "Chargement"} aria-valuenow={Math.round(share * 100)}><i style={{ scale: `${share} 1` }} /></div>}
           {phase === "failed" && (
             <>
-              <p>Le moteur 3D n’a pas pu démarrer sur cet appareil.</p>
-              <div className="mono-actions"><button className="main" data-nav-initial data-sound="back" onClick={quit}>Quitter</button></div>
+              <p>{reason || "Le moteur 3D n’a pas pu démarrer sur cet appareil."}</p>
+              <div className="mono-actions">{phone ? <button className="main" data-nav-initial onClick={() => location.reload()}>Recharger</button> : <button className="main" data-nav-initial data-sound="back" onClick={quit}>Quitter</button>}</div>
             </>
           )}
           {phase === "title" && (
@@ -273,12 +297,12 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
                 {latest && <button className="main" data-nav-initial data-sound="launch" onClick={() => open(latest)}>Continuer<small>{latest.name}, {summary(latest).toLowerCase()}</small></button>}
                 <button className={latest ? "" : "main"} data-nav-initial={!latest || undefined} data-sound="confirm" onClick={() => go("create")}>Nouveau monde</button>
                 {latest && <button onClick={() => go("worlds")}>Mondes</button>}
-                <button onClick={() => change({ crew: settings.crew > 1 ? 1 : 2 })}>Joueurs<b>{settings.crew}</b></button>
-                <button onClick={() => go("people")}>Explorateurs</button>
+                {!phone && <button onClick={() => change({ crew: settings.crew > 1 ? 1 : 2 })}>Joueurs<b>{settings.crew}</b></button>}
+                <button onClick={() => go("people")}>{phone ? "Explorateur" : "Explorateurs"}</button>
                 <button onClick={() => go("options")}>Réglages</button>
-                <button data-sound="back" onClick={quit}>Quitter</button>
+                {!phone && <button data-sound="back" onClick={quit}>Quitter</button>}
               </div>
-              <Crew {...crew} />
+              {!phone && <Crew {...crew} />}
             </>
           )}
           {phase === "worlds" && <Worlds list={worlds} open={open} create={() => go("create")} back={() => go("title")} remove={(e) => { library.remove(e.id); setWorlds(library.list()); }} />}
@@ -292,7 +316,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
               shelf={shelf} binds={settings.binds} held={held} sound={settings.sound * loud} rumble={settings.rumble} save={remake} done={() => { session?.save(); home(); }}
             />
           )}
-          {phase === "options" && <Options value={settings} seats={seats} grade={session?.grade} change={change} remap={() => go("remap")} back={home} />}
+          {phase === "options" && <Options value={settings} seats={seats} grade={session?.grade} change={change} remap={() => go("remap")} back={home} phone={phone} />}
           {phase === "remap" && <Remap value={settings} seats={seats} change={change} back={() => go("options")} />}
           {phase === "pause" && session && (
             <>
@@ -301,7 +325,7 @@ export default function Monolith({ soundEnabled }: { soundEnabled: boolean }) {
               <div className="mono-actions column">
                 <button className="main" data-nav-initial onClick={resume}>Reprendre</button>
                 <button onClick={() => session.save() && toast.show("Partie sauvegardée")}>Sauvegarder</button>
-                <button onClick={company}>{session.hands.length > 1 ? `${session.world.heroes[session.halves[1].hero].look.name} s’en va` : "Jouer à deux"}</button>
+                {!phone && <button onClick={company}>{session.hands.length > 1 ? `${session.world.heroes[session.halves[1].hero].look.name} s’en va` : "Jouer à deux"}</button>}
                 <button onClick={() => go("people")}>{seats.length > 1 ? "Explorateurs" : "Explorateur"}</button>
                 <button onClick={() => go("options")}>Réglages</button>
                 <button data-sound="back" onClick={leave}>Sauvegarder et quitter</button>

@@ -1,7 +1,8 @@
 // The panel of one player, drawn from its desk. A mouse may point at anything; a pad moves
 // the same cursor.
-import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Icons, Seat } from "../../common/pads";
+import { touch } from "../../common/touch";
 import { CREATURES, type Species } from "../data/creatures";
 import { item, ITEMS, type Harm, type ItemId } from "../data/items";
 import { plateOf, sign, type SignId, wordOf } from "../data/signs";
@@ -24,7 +25,15 @@ import { passage } from "./glyphs";
 import { burdens, feltText, goal, hourText, seasonName } from "./text";
 
 const Pic = ({ of, cls = "" }: { of: Picture; cls?: string }) => <i className={`mono-pic ${cls}`} style={cut(of)} />;
+/** A mouse points before it clicks. A finger cannot: its first tap points, the second acts. */
+const over = (point: () => void) => (e: PointerEvent) => !(touch.on && e.pointerType === "touch") && point();
+const tap = (on: boolean, point: () => void, act: () => void) => () => {
+  if (!on) point();
+  if (on || !touch.on) act();
+};
 const HARMS: Record<Harm, string> = { blunt: "Contondant", slash: "Tranchant", pierce: "Perçant", shock: "Électrique" };
+/** What a finger does where it stands, without a button for it. */
+const BY_HAND = new Set<Press | "move" | "zoom">(["move", "zoom", "left", "right", "up", "down"]);
 interface Props {
   desk: Desk;
   seat: Seat;
@@ -35,7 +44,7 @@ interface Props {
 function Slot({ s, on, up, onPoint, onClick, onUse }: { s: Stack | null; on: boolean; up: boolean; onPoint: () => void; onClick: () => void; onUse: () => void }) {
   const d = s && item(s.id), full = d?.wear ?? d?.drink;
   return (
-    <div className={`mono-slot${on ? " on" : ""}${up ? " up" : ""}`} onPointerMove={onPoint} onClick={onClick} onContextMenu={(e) => { e.preventDefault(); onUse(); }}>
+    <div className={`mono-slot${on ? " on" : ""}${up ? " up" : ""}`} onPointerMove={over(onPoint)} onClick={onClick} onContextMenu={(e) => { e.preventDefault(); onUse(); }}>
       {s && <Pic of={`i-${s.id}`} />}
       {s && s.n > 1 && <b>{s.n}</b>}
       {s && full && s.wear !== undefined && (s.wear < full || d?.drink) && <u style={{ "--k": (s.wear / full) * 100 } as CSSProperties} className={s.wear / full < 0.2 ? "low" : ""} />}
@@ -64,7 +73,7 @@ function Facts({ id, wear }: { id: ItemId; wear?: number }) {
 function Bag({ desk }: { desk: Desk }) {
   const { hero: h, world: w, at, chest, lifted } = desk, s = desk.stackAt(at), top = most(h);
   const cell = (where: Where, i: number, o: Stack | null) => (
-    <Slot key={`${where}${i}`} s={o} on={at.where === where && at.i === i} up={lifted?.where === where && lifted.i === i} onPoint={() => desk.point(where, i)} onClick={() => { desk.point(where, i); desk.press("ok"); }} onUse={() => { desk.point(where, i); desk.press("use"); }} />
+    <Slot key={`${where}${i}`} s={o} on={at.where === where && at.i === i} up={lifted?.where === where && lifted.i === i} onPoint={() => desk.point(where, i)} onClick={tap(!!lifted || (at.where === where && at.i === i), () => desk.point(where, i), () => { desk.point(where, i); desk.press("ok"); })} onUse={() => { desk.point(where, i); desk.press("use"); }} />
   );
   return (
     <div className="mono-bagpage">
@@ -99,7 +108,7 @@ function Tiles({ groups, at, pick, point }: { groups: Group[]; at: number; pick:
           {g.title && <h3>{g.title}</h3>}
           <div>{g.cells.map((c, j) => {
             const i = starts[k] + j;
-            return <div key={c.key} className={`mono-tile${i === at ? " on" : ""}${c.dim ? " dim" : ""}${c.known ? "" : " blank"}`} onPointerMove={() => i !== at && point(i)} onClick={() => { point(i); pick(c); }}><Pic of={c.picture} /></div>;
+            return <div key={c.key} className={`mono-tile${i === at ? " on" : ""}${c.dim ? " dim" : ""}${c.known ? "" : " blank"}`} onPointerMove={over(() => i !== at && point(i))} onClick={tap(i === at, () => point(i), () => { point(i); pick(c); })}><Pic of={c.picture} /></div>;
           })}</div>
         </section>
       ))}
@@ -143,8 +152,18 @@ function MapPage({ desk, chart }: { desk: Desk; chart: Chart }) {
     draw();
     return () => cancelAnimationFrame(frame);
   }, [desk, chart]);
+  // One finger, or the mouse, pulls the map; two spread it.
+  const grip = useRef(new Map<number, { x: number; y: number }>()), drop = (e: PointerEvent) => void grip.current.delete(e.pointerId);
+  const drag = (e: PointerEvent) => {
+    const all = grip.current, was = all.get(e.pointerId);
+    if (!was) return;
+    const other = [...all].find(([id]) => id !== e.pointerId)?.[1], gap = (p: { x: number; y: number }) => Math.max(20, Math.hypot(p.x - other!.x, p.y - other!.y)), now = { x: e.clientX, y: e.clientY }, share = 1 / all.size;
+    if (other) desk.scale(gap(now) / gap(was));
+    desk.slide((now.x - was.x) * share, (now.y - was.y) * share);
+    all.set(e.pointerId, now);
+  };
   return (
-    <div className="mono-map" onWheel={(e) => desk.scale(e.deltaY < 0 ? 1.15 : 0.87)} onPointerMove={(e) => e.buttons & 1 && desk.slide(e.movementX, e.movementY)}>
+    <div className="mono-map" onWheel={(e) => desk.scale(e.deltaY < 0 ? 1.15 : 0.87)} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); grip.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
       <canvas ref={ref} />
       <svg className="mono-cross" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6M12 15v6M3 12h6M15 12h6" /></svg>
     </div>
@@ -203,7 +222,7 @@ function Words({ desk, cells, at }: { desk: Desk; cells: Cell[]; at: number }) {
   useEffect(() => void box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [at]);
   return <div className="mono-words" ref={box} style={{ "--n": TILES } as CSSProperties}>{cells.map((c, i) => {
     const id = c.key as SignId;
-    return <div key={id} className={`${i === at ? "on" : ""}${desk.world.story.dried.has(id) ? " dry" : ""}`} onPointerMove={() => i !== at && desk.aim("signs", i)} onClick={() => desk.press("ok")}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>;
+    return <div key={id} className={`${i === at ? "on" : ""}${desk.world.story.dried.has(id) ? " dry" : ""}`} onPointerMove={over(() => i !== at && desk.aim("signs", i))} onClick={tap(i === at, () => desk.aim("signs", i), () => desk.press("ok"))}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>;
   })}</div>;
 }
 /** A wall, read by one player with the words of that player. */
@@ -211,7 +230,7 @@ function PlatePage({ desk }: { desk: Desk }) {
   const list = plateOf(desk.plate!), { story } = desk.world;
   return (
     <div className="mono-plate">
-      <div className="mono-said">{list.map((id, i) => <div key={i} className={`${i === desk.sign ? "on" : ""}${story.dried.has(id) ? " dry" : ""}`} onPointerMove={() => i !== desk.sign && ((desk.sign = i), desk.touch())}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>)}</div>
+      <div className="mono-said">{list.map((id, i) => <div key={i} className={`${i === desk.sign ? "on" : ""}${story.dried.has(id) ? " dry" : ""}`} onPointerMove={() => i !== desk.sign && ((desk.sign = i), desk.touch())} onClick={() => i !== desk.sign && ((desk.sign = i), desk.touch())}><Glyph id={id} /><span>{wordOf(desk.hero.lexicon, id) ?? ""}</span></div>)}</div>
       <Senses desk={desk} id={list[desk.sign]} onPick={(i) => desk.mean(desk.sign, i)} />
     </div>
   );
@@ -246,7 +265,7 @@ export function Panel({ desk, seat, binds, icons, chart }: Props) {
       {desk.tab === "build" && <Plans desk={desk} />}
       {desk.tab === "map" && <MapPage desk={desk} chart={chart} />}
       {desk.tab === "journal" && <Journal desk={desk} />}
-      <footer>{desk.legend().map(([p, text]) => <span key={p} onClick={() => p !== "move" && p !== "zoom" && desk.press(p as Press)}>{key(p)}{text}</span>)}</footer>
+      <footer>{desk.legend().filter(([p]) => !touch.on || !BY_HAND.has(p)).map(([p, text]) => <span key={p} onClick={() => p !== "move" && p !== "zoom" && desk.press(p as Press)}>{key(p)}{text}</span>)}</footer>
     </div>
   );
 }

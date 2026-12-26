@@ -35,9 +35,26 @@ interface Entry {
   wide?: 1;
   bones?: [string, number, number, number, number][];
 }
+/** A whole file, telling how much of it came, 0..1. The phone page packs it with gzip. */
+async function whole(url: string, tell?: (share: number) => void): Promise<ArrayBuffer> {
+  const r = await fetch(url), total = Number(r.headers.get("content-length"));
+  if (!r.ok) throw new Error(`${url} : ${r.status}`);
+  if (!tell || !r.body) return r.arrayBuffer();
+  const parts: Uint8Array<ArrayBuffer>[] = [], reader = r.body.getReader();
+  for (let got = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (total) tell(Math.min(1, got / total));
+  }
+  const file = new Blob(parts), packed = parts[0]?.[0] === 0x1f && parts[0][1] === 0x8b;
+  parts.length = 0;
+  return packed ? new Response(file.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : file.arrayBuffer();
+}
 /** Reads the file written by tools/mortes-eaux/lib.py. */
-export async function readModels(url: string): Promise<Library> {
-  const buffer = await (await fetch(url)).arrayBuffer(), size = new DataView(buffer).getUint32(0, true);
+export async function readModels(url: string, tell?: (share: number) => void): Promise<Library> {
+  const buffer = await whole(url, tell), size = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) as Entry[], base = 4 + size;
   const library: Library = new Map();
   for (const e of head) {

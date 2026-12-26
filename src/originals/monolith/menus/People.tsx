@@ -1,7 +1,7 @@
 // The workshop: both explorers are made at the same time, each on its own half, with its own pad.
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
 import { DYES, FACES, PARTS, PICKS, SWATCHES, tintOf, type Look } from "../data/looks";
-import { keyGlyph, type Binds, type Part } from "../input";
+import { keyGlyph, type Binds, type Part, type Press } from "../input";
 import { BENCH_TABS, fieldColour, LETTERS, TABS, type Bench, type Row } from "../ui/bench";
 import { Workshop, type Maker } from "../ui/workshop";
 import type { Shelf } from "../view/shelf";
@@ -24,10 +24,18 @@ const still = (e: MouseEvent) => e.preventDefault();
 /** Nothing here keeps the focus: the keys belong to whoever is modelling. */
 const free = (e: FocusEvent) => (e.target as HTMLElement).blur();
 
+/** Done with a finger, right where it is. */
+const BY_HAND = new Set<Part>(["ok", "move", "look"]);
 function Value({ row, bench }: { row: Row; bench: Bench }) {
   const { look } = bench;
   if (row.kind === "pick") return <b>{PICKS[row.id][look.pick[row.id]]}</b>;
-  if (row.kind === "mark") return <b className="mono-gauge"><i style={{ width: `${look.mark[row.id] * 100}%` }} /></b>;
+  // The gauge follows the mouse or the finger.
+  const slide = (e: PointerEvent) => {
+    if (row.kind !== "mark" || !(e.buttons & 1)) return;
+    const b = e.currentTarget.getBoundingClientRect(), v = Math.round(Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * 20) / 20;
+    if (v !== look.mark[row.id]) bench.turn(row, 0, v);
+  };
+  if (row.kind === "mark") return <b className="mono-gauge" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); slide(e); }} onPointerMove={slide}><i style={{ width: `${look.mark[row.id] * 100}%` }} /></b>;
   if (row.kind === "dye") return <b className="mono-dot" style={tint(look.dye[row.id] || look.dye.hair)} />;
   if (row.kind === "face") return <b className="mono-trio">{(["skin", "hair", "coat"] as const).map((k) => <i key={k} style={tint(FACES[row.at].dye[k])} />)}</b>;
   return row.kind === "name" ? <b>{look.name}</b> : null;
@@ -57,8 +65,9 @@ function Colours({ bench, shop, who }: { bench: Bench; shop: Workshop; who: numb
   );
 }
 function Half({ shop, who, binds }: { shop: Workshop; who: number; binds: Binds }) {
-  const bench = shop.benches[who], maker = shop.makers[who], { look, tab, typing, ready } = bench, keys = maker.seat.kind === "keys", held = bench.held;
-  const hint = (part: Part, label: string, second?: Part) => <span key={part}><Glyph seat={maker.seat} part={part} binds={binds} icons={maker.icons} panel />{second && <Glyph seat={maker.seat} part={second} binds={binds} icons={maker.icons} panel />}{label}</span>;
+  const bench = shop.benches[who], maker = shop.makers[who], { look, tab, typing, ready } = bench, keys = maker.seat.kind === "keys", held = bench.held, bare = maker.seat.kind === "touch";
+  // Without buttons to name, the words are the buttons.
+  const hint = (part: Part, label: string, second?: Part) => bare ? !BY_HAND.has(part) && <button key={part} tabIndex={-1} onMouseDown={still} onClick={() => bench.press(part as Press)}>{label}</button> : <span key={part}><Glyph seat={maker.seat} part={part} binds={binds} icons={maker.icons} panel />{second && <Glyph seat={maker.seat} part={second} binds={binds} icons={maker.icons} panel />}{label}</span>;
   const typed = (code: string, label: string) => <span key={code}><span dangerouslySetInnerHTML={{ __html: keyGlyph(code) }} />{label}</span>;
   const shaping = bench.modelling || held?.kind === "dye", list = useRef<HTMLDivElement>(null), { row } = bench;
   useEffect(() => {
@@ -110,6 +119,7 @@ function Half({ shop, who, binds }: { shop: Workshop; who: number; binds: Binds 
             {hint("use", "Hasard")}
             {hint("alt", "Remettre")}
             {hint("less", "Annuler", "more")}
+            {bare && hint("more", "Rétablir")}
             {hint("back", "Prêt")}
           </>
         )}

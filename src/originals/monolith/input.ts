@@ -1,7 +1,8 @@
 // Turns pads, keys and mice into what a hero wants to do, and into presses for the panels.
 // Every action can be moved to another button; menus keep the console's own buttons.
 import { controllers, correctedAxis } from "../../controllers";
-import { button, cap, cross, familyOf, menuButtons, mouse, SIDES, seatPad, stick, type Icons, type Seat } from "../common/pads";
+import { button, cap, cross, familyOf, menuButtons, mouse, SIDES, seatPad, seatsFor, stick, type Icons, type Seat } from "../common/pads";
+import { touch } from "../common/touch";
 import { DT, idle, type Intent } from "./sim/state";
 
 export const ACTIONS = {
@@ -23,6 +24,11 @@ export const DEFAULTS: Binds = {
     forward: "KeyW", backward: "KeyS", left: "KeyA", right: "KeyD", jump: "Space", dodge: "KeyQ", use: "KeyE", bag: "Tab", light: "Mouse0", heavy: "Mouse2", guard: "KeyC", aim: "KeyV", sprint: "ShiftLeft",
     lock: "Mouse1", ping: "KeyT", crouch: "ControlLeft", back: "KeyZ", next: "KeyX", map: "KeyM", pause: "Escape",
   },
+};
+/** On a phone: a pad when there is one, otherwise fingers. */
+export const placesFor = (count: number, swapped = false): Seat[] => {
+  const seats = seatsFor(touch.on ? 1 : count, swapped);
+  return touch.on && seats[0].kind !== "pad" ? [{ kind: "touch" }] : seats;
 };
 /** The second pair of hands on one keyboard: arrows and the number pad. */
 const ARROWS: Record<Action, string[]> = {
@@ -109,6 +115,13 @@ export class Hand {
         wy = n.my;
         menu = (p) => !!{ ok: on("Enter", "NumpadEnter"), back: on("Numpad3") || (this.shared ? 0 : on("Escape")), use: on("Numpad5"), alt: on("Numpad9"), prev: on("Numpad4"), next: on("Numpad6"), less: on("Numpad1"), more: on("Numpad2"), bag: on("NumpadAdd"), map: on("NumpadDivide"), pause: 0 }[p as "ok"];
       }
+    } else if (seat.kind === "touch") {
+      down = (a) => touch.held.has(a);
+      // Panels are tapped where they stand.
+      menu = () => false;
+      n.mx = touch.x;
+      n.my = touch.y;
+      this.move(touch.dx * 3.4, touch.dy * 2.7);
     } else {
       const { pad, device } = seatPad(seat);
       if (!pad || !device) return false;
@@ -136,7 +149,7 @@ export class Hand {
       if (down("sprint")) this.sprint = true;
       if (Math.hypot(n.mx, n.my) < 0.35) this.sprint = false;
       n.run = this.sprint;
-    } else n.run = down("sprint");
+    } else n.run = seat.kind === "touch" ? touch.run : down("sprint");
     n.guard = down("guard");
     n.heavy = down("heavy");
     n.aim = down("aim");
@@ -150,6 +163,7 @@ export class Hand {
     for (const e of EDGES) edge(e, down(e), () => this.latched.add(e));
     for (const p of ONCE) edge(`p-${p}`, menu(p), () => this.pressed.push(p));
     for (const p of ["bag", "map", "pause"] as const) edge(`g-${p}`, down(p), () => !this.pressed.includes(p) && this.pressed.push(p));
+    if (seat.kind === "touch") touch.read();
     // Directions repeat, slowly at first.
     const to = wy > 0 ? "up" : wy < 0 ? "down" : wx > 0 ? "right" : wx < 0 ? "left" : "";
     if (to !== this.way.at) {
@@ -196,6 +210,7 @@ export class Hand {
   }
   busy(held: ReadonlySet<string>) {
     if (this.seat.kind === "keys") return this.seat.hand === "arrows" ? Object.values(ARROWS).flat().some((c) => held.has(c)) : Object.values(this.binds.keys).some((c) => held.has(c));
+    if (this.seat.kind === "touch") return touch.held.size > 0 || !!touch.x || !!touch.y;
     const { pad } = seatPad(this.seat);
     return !!pad && (pad.buttons.some((b) => b.pressed) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.5));
   }
@@ -236,8 +251,19 @@ const PANEL_KEYS: Record<"mouse" | "arrows", Partial<Record<Press, string>>> = {
   mouse: { ok: "Space", back: "Escape", use: "KeyR", alt: "KeyG", prev: "KeyQ", next: "KeyE", less: "PageUp", more: "PageDown" },
   arrows: { ok: "NumpadEnter", back: "Numpad3", use: "Numpad5", alt: "Numpad9", prev: "Numpad4", next: "Numpad6", less: "Numpad1", more: "Numpad2" },
 };
+/** What fingers see on the glass: one plain drawing per command, 24 units wide. */
+export const SIGNS: Partial<Record<Part, string>> = {
+  light: '<path d="M8.200 15.800 20 4M5.600 13.200l5.200 5.200M7.800 16.200 4 20"/>', heavy: '<path d="M12 2.800v9.700M7.400 8.200l4.600 4.600 4.600-4.600M3.500 19.500h17M6.600 15.400l-2.200-1.700M17.400 15.400l2.200-1.700"/>',
+  jump: '<path d="M12 16.500V4.500M6.800 9.600 12 4.400l5.200 5.200M6 20.500h12"/>', dodge: '<path d="m4.500 5.500 6.500 6.500-6.500 6.500M12.500 5.500 19 12l-6.500 6.500"/>', guard: '<path d="m12 3 7.500 2.800v5.700c0 4.700-3.200 7.900-7.500 9.500-4.300-1.600-7.500-4.800-7.500-9.500V5.800z"/>',
+  use: '<path d="M8 13V5.700a1.500 1.500 0 0 1 3 0V11M11 11V4.500a1.500 1.500 0 0 1 3 0V11M14 11V6.200a1.500 1.500 0 0 1 3 0v8.300c0 4-2.300 6.500-5.700 6.500-2.600 0-4-1.200-5.300-3.400l-2.100-3.600c-.8-1.500 1.200-2.700 2.200-1.400L8 14.800"/>',
+  aim: '<circle cx="12" cy="12" r="6"/><path d="M12 2.800v5M12 16.200v5M2.800 12h5M16.200 12h5"/>', lock: '<path d="M4 8.500V4h4.500M15.500 4H20v4.500M20 15.500V20h-4.500M8.500 20H4v-4.500"/><circle cx="12" cy="12" r="1.600"/>', crouch: '<path d="m6 8.500 6 6 6-6M6 19.500h12"/>',
+  bag: '<path d="M6 10a6 6 0 0 1 12 0v10.500H6zM9.500 4.500v-1.500h5v1.500M9 14.500h6"/>', map: '<path d="m3.800 6.500 5.400-2.500 5.600 2.500L20.200 4v13.500l-5.400 2.500-5.600-2.500L3.800 20zM9.200 4v13.500M14.800 6.500V20"/>', pause: '<path d="M8.500 5v14M15.500 5v14"/>',
+  move: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.200"/>', sprint: '<circle cx="12" cy="14.500" r="6.500"/><path d="m8.500 5.500 3.500-3 3.500 3"/><circle cx="12" cy="11.500" r="2"/>', look: '<path d="M3 12h18M6.500 8.500 3 12l3.500 3.500M17.500 8.500 21 12l-3.500 3.500"/>', belt: '<path d="M2.500 8.500h19v7h-19zM8.800 8.500v7M15.200 8.500v7"/>',
+};
 /** The drawing of one command, as markup. `panel` asks for what it does inside panels. */
 export function glyph(seat: Seat, part: Part, binds: Binds, icons: Icons = "auto", panel = false): string {
+  // Inside panels the words themselves are pressed.
+  if (seat.kind === "touch") return !panel && SIGNS[part] ? `<span class="pad-key mono-touched" role="img" aria-label="${part in ACTIONS ? ACTIONS[part as Action] : ""}"><svg viewBox="0 0 24 24" aria-hidden="true">${SIGNS[part]}</svg></span>` : "";
   if (seat.kind === "keys") {
     if (part === "move") return seat.hand === "mouse" ? cap(["forward", "left", "backward", "right"].map((k) => keyName(binds.keys[k as Way])).join("")) : cap("↑ ↓");
     if (part === "look") return seat.hand === "mouse" ? mouse : cap("← →");

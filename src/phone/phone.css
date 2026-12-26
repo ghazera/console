@@ -1,0 +1,44 @@
+/* What the phone page adds around the game. */
+html, body { position: fixed; inset: 0; overscroll-behavior: none; background: #0f1514; -webkit-text-size-adjust: 100%; }
+.phone-rate, .phone-tip, .phone-sheet, .phone-toasts, .phone-turn { font-family: "Archivo Variable", system-ui, sans-serif; color: #ece6d6; -webkit-tap-highlight-color: transparent; }
+.phone-rate { position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 14px); min-width: 34px; padding: 8px 12px; border-radius: 8px; background: #0f1514a6; font-size: 13px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+/* While playing it hides between the buttons and the words, small but within reach. */
+.phone-rate[data-playing] { right: calc(env(safe-area-inset-right, 0px) * .7 + 176px); top: calc(env(safe-area-inset-top, 0px) + 18px); padding: 6px 8px; font-size: 12px; color: #b5d98a; background: #0f151466; }
+.phone-rate[data-slow] { color: #ff9d83; }
+body:has(.mono-half.open, .mono-at-people) .phone-rate { display: none; }
+/* Only under the title. */
+body:not(:has(.mono-at-title)) .phone-tip { display: none; }
+.phone-tip { position: fixed; z-index: 70; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); translate: -50% 0; display: flex; align-items: center; gap: 6px; max-width: 92vw; padding: 4px 4px 4px 16px; border-radius: 10px; background: #222b29f2; font-size: 14px;
+  & p { margin: 0; white-space: nowrap; }
+  & svg { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  & button { width: 40px; height: 40px; display: grid; place-items: center; }
+}
+.phone-sheet { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #0f1514b8;
+  & > div { width: min(430px, 90vw); max-height: 94vh; overflow: hidden auto; padding: 18px 22px 16px; border-radius: 12px; background: #1a2221; }
+  & h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.1; font-weight: 750; font-stretch: 118%; }
+  & p { margin: 0 0 8px; font-size: 14px; color: #b9b7a8; }
+  & .phone-cut { color: #ff9d83; }
+  & dl { margin: 0; display: grid; gap: 3px; font-size: 14.5px; & div { display: flex; justify-content: space-between; gap: 16px; } & dt { color: #b9b7a8; } & dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; } }
+  & footer { display: flex; gap: 8px; margin-top: 14px; & button { flex: 1; min-height: 42px; border-radius: 8px; background: #2c3735; font-weight: 650; text-align: center; &:first-child:not(:last-child) { background: #ef7a30; color: #0f1514; } } }
+}
+.phone-toasts { position: fixed; z-index: 95; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); translate: -50% 0; display: grid; gap: 6px; justify-items: center; pointer-events: none;
+  & p { margin: 0; padding: 8px 14px; border-radius: 8px; background: #ece6d6; color: #0f1514; font-size: 14px; font-weight: 600; &[data-kind="error"] { background: #e8503a; color: #fff; } }
+}
+.phone-turn { position: fixed; inset: 0; z-index: 99; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; background: #0f1514;
+  & svg { width: 96px; fill: none; stroke: #ef7a30; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: phone-turn 2.6s ease-in-out infinite; }
+  & p { margin: 8px 0 0; font-size: 22px; font-weight: 720; font-stretch: 116%; }
+  & small { color: #b9b7a8; font-size: 14px; max-width: 26ch; }
+}
+@keyframes phone-turn { 0%, 25% { rotate: 0deg; } 60%, 85% { rotate: 90deg; } 100% { rotate: 0deg; } }
+@media (orientation: portrait) and (max-width: 700px) { .phone-turn { display: flex; } }
+/* The keyboard of the console, small enough to leave room for what is written. */
+.osk-overlay { padding: 6px calc(env(safe-area-inset-right, 0px) + 6px) calc(env(safe-area-inset-bottom, 0px) * .6 + 6px) calc(env(safe-area-inset-left, 0px) + 6px); background: #0f1514e8; color: #ece6d6; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.osk { width: min(640px, 100%); padding: 10px 16px; border: 0; border-radius: 12px; background: #1a2221; font-family: "Archivo Variable", system-ui, sans-serif;
+  & .osk-head { font-size: 13px; }
+  /* Never the keyboard of the phone: in this position it would hide everything. */
+  & input.osk-text { font-size: 20px; padding: 2px 0 4px; margin: 2px 0 8px; min-height: 0; pointer-events: none; border-color: #ef7a30; }
+  & .osk-rows, & .osk-row { gap: 5px; }
+  & .osk-key { height: min(42px, 11vh); max-width: 58px; border-radius: 7px; background: #2c3735; font-size: 17px; &:focus { transform: none; box-shadow: none; background: #ece6d6; color: #0f1514; } &.wide { max-width: none; font-size: 14px; } &.on { box-shadow: inset 0 -3px 0 #ef7a30; } }
+  & .osk-actions { margin: 8px 0 0; gap: 8px; & .btn { min-height: min(42px, 11vh); padding: 0 18px; border-radius: 8px; background: #2c3735; color: #ece6d6; font-weight: 650; &.accent { background: #ef7a30; color: #0f1514; } } }
+  & > .small { display: none; }
+}

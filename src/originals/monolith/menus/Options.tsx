@@ -12,7 +12,7 @@ const pct = (v: number) => (v ? `${Math.round(v * 100)} %` : "Coupé");
 const LEVELS = [0, 0.15, 0.3, 0.5, 0.7, 0.9, 1];
 const step = (v: number) => LEVELS.find((o) => o > v + 0.01) ?? 0;
 const yes = (v: boolean) => (v ? "Oui" : "Non");
-export function Options({ value: s, seats, grade, change, remap, back }: { value: Settings; seats: Seat[]; grade?: string; change: (part: Partial<Settings>) => void; remap: () => void; back: () => void }) {
+export function Options({ value: s, seats, grade, change, remap, back, phone }: { value: Settings; seats: Seat[]; grade?: string; change: (part: Partial<Settings>) => void; remap: () => void; back: () => void; phone?: boolean }) {
   const at = <T,>(pair: [T, T], i: number, v: T) => pair.map((o, k) => (k === i ? v : o)) as [T, T];
   return (
     <>
@@ -21,7 +21,7 @@ export function Options({ value: s, seats, grade, change, remap, back }: { value
         <section>
           <h3>Image</h3>
           <Dial initial name="Qualité" onClick={() => change({ grade: cycle(["auto", "low", "medium", "high", "ultra"] as const, s.grade) })}>{GRADES[s.grade]}{s.grade === "auto" && grade ? `, ${GRADES[grade as Grade].toLowerCase()}` : ""}</Dial>
-          <Dial name="Écran partagé" onClick={() => change({ split: s.split === "vertical" ? "horizontal" : "vertical" })}>{s.split === "vertical" ? "Côte à côte" : "L’un sur l’autre"}</Dial>
+          {!phone && <Dial name="Écran partagé" onClick={() => change({ split: s.split === "vertical" ? "horizontal" : "vertical" })}>{s.split === "vertical" ? "Côte à côte" : "L’un sur l’autre"}</Dial>}
           <Dial name="Luminosité" onClick={() => change({ bright: cycle([0.8, 1, 1.2, 1.4], s.bright) })}>{pct(s.bright)}</Dial>
           <Dial name="Secousses" onClick={() => change({ sway: cycle([0, 0.5, 1], s.sway) })}>{pct(s.sway)}</Dial>
           <Dial name="Images par seconde" onClick={() => change({ cap: s.cap ? 0 : 30 })}>{s.cap || "Écran"}</Dial>
@@ -32,8 +32,8 @@ export function Options({ value: s, seats, grade, change, remap, back }: { value
           <Dial name="Musique" onClick={() => change({ music: step(s.music) })}>{pct(s.music)}</Dial>
           <h3>Jeu</h3>
           <Dial name="Conseils" onClick={() => change({ hints: !s.hints })}>{yes(s.hints)}</Dial>
-          <Dial name="Vibrations" onClick={() => change({ rumble: !s.rumble })}>{yes(s.rumble)}</Dial>
-          <Dial name="Places inversées" onClick={() => change({ swap: !s.swap })}>{yes(s.swap)}</Dial>
+          {!phone && <Dial name="Vibrations" onClick={() => change({ rumble: !s.rumble })}>{yes(s.rumble)}</Dial>}
+          {!phone && <Dial name="Places inversées" onClick={() => change({ swap: !s.swap })}>{yes(s.swap)}</Dial>}
         </section>
         {seats.map((seat, i) => (
           <section key={i}>
@@ -45,7 +45,7 @@ export function Options({ value: s, seats, grade, change, remap, back }: { value
         ))}
       </div>
       <div className="mono-actions">
-        <button onClick={remap}>Commandes</button>
+        {seats.some((o) => o.kind !== "touch") && <button onClick={remap}>Commandes</button>}
         <button data-sound="back" onClick={back}>Retour</button>
       </div>
     </>

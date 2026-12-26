@@ -4,10 +4,12 @@ import { inputPads, type InputPad } from "../../inputPads";
 import { detectPadKind } from "../../useConsoleInput";
 
 /** Where a player takes orders from. */
-export type Seat = { kind: "pad"; index: number; name: string } | { kind: "keys"; hand: "mouse" | "arrows" };
-export function seatsFor(count: number, swapped = false): Seat[] {
-  const pads: Seat[] = controllers.get().pads.filter((p) => p.connected).sort((a, b) => a.player - b.player).map((p) => ({ kind: "pad", index: p.index, name: p.name }));
-  const spare: Seat[] = [{ kind: "keys", hand: "mouse" }, { kind: "keys", hand: "arrows" }];
+export type Wired = { kind: "pad"; index: number; name: string } | { kind: "keys"; hand: "mouse" | "arrows" };
+/** Fingers on the glass only exist on the phone page. */
+export type Seat = Wired | { kind: "touch" };
+export function seatsFor(count: number, swapped = false): Wired[] {
+  const pads: Wired[] = controllers.get().pads.filter((p) => p.connected).sort((a, b) => a.player - b.player).map((p) => ({ kind: "pad", index: p.index, name: p.name }));
+  const spare: Wired[] = [{ kind: "keys", hand: "mouse" }, { kind: "keys", hand: "arrows" }];
   const seats = [...pads, ...spare].slice(0, count);
   return swapped ? seats.reverse() : seats;
 }

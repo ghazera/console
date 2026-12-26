@@ -17,8 +17,8 @@ export class Shelf {
   constructor(library: Library) {
     this.library = library;
   }
-  static async load() {
-    return new Shelf(await readModels(url));
+  static async load(tell?: (share: number) => void) {
+    return new Shelf(await readModels(url, tell));
   }
   model(name: string): Model {
     const m = this.library.get(name);

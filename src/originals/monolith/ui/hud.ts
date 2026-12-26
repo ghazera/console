@@ -2,6 +2,7 @@
 // only what changed is written again.
 import * as THREE from "three";
 import type { Icons, Seat } from "../../common/pads";
+import { touch } from "../../common/touch";
 import { CREATURES } from "../data/creatures";
 import { item, type ItemId } from "../data/items";
 import { tintOf } from "../data/looks";
@@ -50,6 +51,8 @@ const riding = (w: World, h: Hero) => {
 export interface Who {
   seat: Seat;
   icons: Icons;
+  /** A finger on a slot of the belt. */
+  choose?: (slot: number) => void;
 }
 export class Half {
   readonly root: HTMLElement;
@@ -90,6 +93,7 @@ export class Half {
   private down: HTMLElement;
   private tick = 0;
   private at = new THREE.Vector3();
+  private asked: Part = "use";
   constructor(parent: Element, hero: number, who: Who, binds: Binds) {
     this.hero = hero;
     this.who = who;
@@ -122,6 +126,16 @@ export class Half {
     this.down = el(r, "mono-down");
     this.down.innerHTML = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle class="k" cx="32" cy="32" r="28" pathLength="100"/></svg><p></p>`;
     this.slot = el(r, "mono-sheet");
+    if (!touch.on) return;
+    this.slots.forEach((s, i) => s.addEventListener("pointerdown", () => who.choose?.(i)));
+    // What is offered is also the button for it.
+    this.prompt.addEventListener("pointerdown", (e) => {
+      const part = this.asked;
+      this.prompt.setPointerCapture(e.pointerId);
+      touch.press(part);
+      this.prompt.addEventListener("lostpointercapture", () => touch.release(part), { once: true });
+    });
+    this.prompt.addEventListener("touchstart", (e) => e.cancelable && e.preventDefault(), { passive: false });
   }
   set(who: Who, binds: Binds) {
     this.who = who;
@@ -130,7 +144,7 @@ export class Half {
     this.hinted = null;
   }
   place(b: Box, w: number, h: number, count: number) {
-    const pw = b.w * w, ph = b.h * h, u = min(Math.sqrt(pw * ph) * (count > 1 ? 0.0195 : 0.0163), ph / (count > 1 ? 30 : 38), pw / 44);
+    const pw = b.w * w, ph = b.h * h, u = min(Math.sqrt(pw * ph) * (count > 1 ? 0.0195 : 0.0163), ph / (count > 1 ? 30 : 38), pw / 44) * (touch.on ? 1.3 : 1);
     Object.assign(this.root.style, { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, fontSize: `${max(9, u).toFixed(2)}px` });
     this.root.dataset.shape = pw / ph > 2.2 ? "wide" : pw / ph < 1.25 ? "tall" : "full";
   }
@@ -319,7 +333,7 @@ export class Half {
     this.prompt.classList.toggle("on", !!p);
     if (!p) return;
     const ally = h.target?.kind === "ally" ? w.heroes[h.target.id].revive : 0, k = ally || (need ? min(1, max(0, h.holding) / need) : 0);
-    html(this.prompt, `<span class="mono-hold ${need || ally ? "long" : ""}">${this.key(h.state === "up" || h.state === "ride" ? "use" : "jump")}<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></span><strong>${safe(p.text)}</strong>${p.note ? `<span>${safe(p.note)}</span>` : ""}`);
+    html(this.prompt, `<span class="mono-hold ${need || ally ? "long" : ""}">${this.key((this.asked = h.state === "up" || h.state === "ride" ? "use" : "jump"))}<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></span><strong>${safe(p.text)}</strong>${p.note ? `<span>${safe(p.note)}</span>` : ""}`);
     this.prompt.style.setProperty("--k", (k * 100).toFixed(1));
   }
   private world(w: World, h: Hero, stage: Stage, view: number) {

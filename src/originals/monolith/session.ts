@@ -2,10 +2,11 @@
 // keeps the time. React only opens and closes it.
 import { controllers } from "../../controllers";
 import { playRumble } from "../../rumble";
-import { seatPad, seatsFor, type Seat } from "../common/pads";
+import { seatPad, type Seat } from "../common/pads";
+import { touch } from "../common/touch";
 import { Sound } from "./audio/sound";
 import { feel } from "./feel";
-import { Hand, knocking, type Press } from "./input";
+import { Hand, knocking, placesFor, type Press } from "./input";
 import type { Grade, Settings } from "./settings";
 import { Game } from "./sim/game";
 import type { Library } from "./sim/save";
@@ -13,6 +14,7 @@ import { DT, emit, held as heldBy, idle, type Look, type World } from "./sim/sta
 import { item } from "./data/items";
 import { Chart } from "./ui/chart";
 import { Desk } from "./ui/desk";
+import { Fingers } from "./ui/fingers";
 import { forgetHints } from "./ui/hints";
 import { Half } from "./ui/hud";
 import { boxes, QUALITIES, Stage } from "./view/stage";
@@ -50,6 +52,8 @@ export class Session {
   hands: Hand[] = [];
   halves: Half[] = [];
   desks: Desk[] = [];
+  /** Only on a phone, and only while no pad is held. */
+  fingers: Fingers | null = null;
   running = false;
   /** Whether places are the other way round, as they were last given. */
   swapped = false;
@@ -99,7 +103,7 @@ export class Session {
   }
   /** Who holds what: one hand and one half for every hero in the game. */
   seat(seats?: Seat[]) {
-    const { world: w, settings: s } = this, here = w.heroes.filter((h) => h.here), found = seats ?? seatsFor(here.length, s.swap && here.length > 1);
+    const { world: w, settings: s } = this, here = w.heroes.filter((h) => h.here), found = seats ?? placesFor(here.length, s.swap && here.length > 1);
     this.swapped = s.swap;
     this.halves.forEach((h) => h.remove());
     this.hands = here.map((h, i) => {
@@ -110,7 +114,9 @@ export class Session {
       hand.reset();
       return hand;
     });
-    this.halves = here.map((h, i) => new Half(this.host.overlay, h.id, { seat: found[i], icons: s.icons[h.id] }, s.binds));
+    this.halves = here.map((h, i) => new Half(this.host.overlay, h.id, { seat: found[i], icons: s.icons[h.id], choose: (k) => this.hands[i].type(`Digit${k + 1}`) }, s.binds));
+    this.fingers?.remove();
+    this.fingers = found.some((o) => o.kind === "touch") ? new Fingers(this.host.overlay) : null;
     this.desks = here.map((h) => {
       const old = this.desks.find((d) => d.hero === h), d = old ?? new Desk(w, h);
       d.sound = (name) => this.sound.ui(name);
@@ -136,7 +142,8 @@ export class Session {
     const { canvas } = this.host, { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     // Beyond 1440p the eye gains nothing from the couch.
-    const k = Math.min(devicePixelRatio || 1, Math.sqrt((2560 * 1440) / (w * h)));
+    // Nor from the third pixel in each direction of a phone.
+    const k = Math.min(devicePixelRatio || 1, touch.on ? 2 : 9, Math.sqrt((2560 * 1440) / (w * h)));
     this.stage.resize(w * k, h * k);
     const list = boxes(this.halves.length, this.settings.split);
     this.halves.forEach((o, i) => o.place(list[i], w, h, this.halves.length));
@@ -173,6 +180,7 @@ export class Session {
     cancelAnimationFrame(this.frame);
     this.sound.pause();
     this.held.clear();
+    this.fingers?.drop();
     if (document.pointerLockElement) document.exitPointerLock();
   }
   save(): boolean {
@@ -185,6 +193,7 @@ export class Session {
     this.stop();
     this.observer.disconnect();
     this.halves.forEach((h) => h.remove());
+    this.fingers?.remove();
     this.sound.close();
     this.stage.dispose();
     if (import.meta.env.DEV) delete (window as { monolith?: unknown }).monolith;
@@ -283,6 +292,7 @@ export class Session {
       h.update(w, stage, i, dt, this.settings.hints, this.desks[i].open);
       this.desks[i].tick(dt, this.hands[i].drift);
     });
+    if (this.fingers) this.fingers.update(w, this.desks[0].hero, this.desks[0].open);
     this.sound.tick(w, dt);
     this.chart.work(0.6);
     if ((this.saveIn -= dt) <= 0) this.save();

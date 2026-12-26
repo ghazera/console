@@ -20,6 +20,10 @@ const REACH: Partial<Record<Cue, number>> = {
 /** The least time between two of the same, so that a crowd does not become a wall. */
 const GAP: Partial<Record<Cue, number>> = { wing: 0.3, growl: 0.12, collapse: 0.05, stagbeat: 0.1, step: 0.04, crash: 0.07, slagfall: 0.12, drill: 0.1, turret: 0.05, wspit: 0.06, wrise: 0.08, whisper: 4, spore: 0.15, wburst: 0.08 };
 export type Ui = "clay" | "move" | "open" | "close" | "tab" | "pick" | "drop" | "no" | "ok" | "start";
+/** Everything that should be heard right now. */
+const wanted = new Set<Sound>();
+/** Phones only let sound start, or start again after a call, under a finger. */
+export const wakeSounds = () => wanted.forEach((s) => s.wake());
 export class Sound {
   private audio: AudioContext | null = null;
   private s: Synth | null = null;
@@ -35,6 +39,7 @@ export class Sound {
   }
   /** Browsers only allow sound after a button was pressed. */
   start(context?: BaseAudioContext) {
+    wanted.add(this);
     if (this.audio) return void this.audio.resume().catch(() => {});
     try {
       this.audio = (context ?? new AudioContext()) as AudioContext;
@@ -45,10 +50,15 @@ export class Sound {
       this.audio = this.s = null; // Silence never stops the game.
     }
   }
+  wake() {
+    if (this.audio && this.audio.state !== "running" && this.audio.state !== "closed") void this.audio.resume?.().catch(() => {});
+  }
   pause() {
+    wanted.delete(this);
     void this.audio?.suspend?.().catch(() => {});
   }
   close() {
+    wanted.delete(this);
     void this.audio?.close?.().catch(() => {});
     this.audio = this.s = null;
   }

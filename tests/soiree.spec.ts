@@ -534,6 +534,9 @@ test.describe("la soirée", () => {
       { t: "grille", trouve: [true, false, false, true, false, false, false, false, false, false], vus: [2], actif: true }, { t: "plan", l: 7, murs: "12301230123012301230123012301230123", ici: 3, but: 30, trous: [8, 20], papier: false, reste: 99 }, { t: "fleches", reste: 99 }, { t: "danse" }, { t: "nombre", dit: "Combien de litres de salive avale-t-on dans une vie ?", max: 90000, unite: "litres" },
       { t: "photo", dit: "Quelqu’un qui a marché dans quelque chose" }, { t: "oeil", quoi: "visage", dit: "Votre tête, c’est la manette" }, { t: "oeil", quoi: "mains", dit: "Montrez vos mains" }, { t: "micro", jeu: "moteur", dit: "Vrrrr…", actif: true }, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false }, { t: "tampon", actif: true, dit: "Des endroits où il ne faut pas péter." }, { t: "tampon", actif: false, dit: "Des endroits où il ne faut pas péter." }, { t: "secoue", reste: 14 }, { t: "camp", camp: "Une très bonne chaise", parle: true, reste: 30 }, { t: "gorgees", mode: "nuage", n: 3, bu: 1, non: "Plutôt un gage" }, { t: "gorgees", mode: "verre", n: 6, bu: 0, non: "Plutôt un gage" }, { t: "stop" }, { t: "cartes", dit: "Où est la chaussette ?", n: 12, ote: Array.from({ length: 12 }, (_, i) => i === 3), pris: 2, autre: 5 }, { t: "saute" }, { t: "lifting", part: 0, p: Array(16).fill(0.3), dit: "", reste: 22 }, { t: "lifting", part: 1, p: Array(16).fill(-0.7), dit: "", reste: 22 }, { t: "broche", reste: 30 }, { t: "levier" }, { t: "lance" },
       ...["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "tourne", "boulettes", "chips"].map((k) => ({ t: "ordre", k, n: k === "coups" ? 5 : 0, s: 60, moi: true })), { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, { t: "bombe", modules: e.modules, fait: e.fait, fautes: 1, gaz: [9, 14], reste: 94 }, { t: "journal", journal: e.journal, reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
+      { t: "reglages", mode: "verre", duree: 10, epice: true, camp: "duel", prets: [false, true], moi: 0 }, { t: "degaine", dit: "Pouce sur l’étui !", pret: true }, { t: "colle", graine: 0.4, niveau: 2, actif: true }, { t: "vole", role: "main" }, { t: "vole", role: "tape" },
+      { t: "boites", dit: "Laquelle ?" }, { t: "boites", dit: "Baratinez !", dedans: ["slip", "crevette"] }, { t: "patate", moi: true, dit: "Des excuses pour ne pas faire la vaisselle.", jokers: 2 }, { t: "patate", moi: false, dit: "Des mots doux qui ne sont pas « chéri ».", jokers: 0 },
+      ...["gorgee", "taffe", "gage"].flatMap((quoi) => ["lance", "pare", "attend"].map((role) => ({ t: "envoi", role, quoi }))),
     ];
     for (const v of vues) {
       await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, v), v);
@@ -562,6 +565,11 @@ test.describe("la soirée", () => {
       const suite = nuit.indexOf(r, i + 1);
       if (suite > 0) expect(suite - i, r).toBeGreaterThan(15);
     }
+    // One in three is a duel; one warms up together first, and nobody fights twice in a row.
+    const duels = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette"], ou = nuit.flatMap((r, i) => (duels.includes(r) ? [i] : []));
+    expect(ou.length).toBe(8);
+    expect(ou[0]).toBeGreaterThan(0);
+    ou.slice(1).forEach((x, i) => expect(x - ou[i]).toBeGreaterThan(1));
     // Standing up is for the other evenings.
     for (const r of ["shaker", "plateau", "soleil", "coussin"]) expect(nuit).not.toContain(r);
   });
@@ -1018,6 +1026,107 @@ test.describe("la soirée", () => {
     await expect.poll(() => sono("s.arrive.part"), { timeout: 15000 }).toBe(1);
     expect(demandes).toEqual([]);
     await c.close();
+  });
+  /** Holds, slides, lets go: what a thumb does. */
+  const pouce = (t: Page, type: "pointerdown" | "pointermove" | "pointerup", y = 300) => t.locator(".pave").dispatchEvent(type, { pointerId: 1, clientX: 160, clientY: y, bubbles: true });
+  test("en duel : partir trop tôt perd, tirer au signal gagne, et le perdant reçoit les gorgées, une par une", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser, { hasard: 0.25 });
+    await commence(wall, tels, "Alcool", ["western", "mot"]);
+    await prets(tels);
+    for (let n = 0; n < 3; n++) {
+      await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.().phase === "pose", null, { timeout: 25000 });
+      for (const t of tels) await pouce(t, "pointerdown");
+      await wall.waitForFunction((k) => (window as any).soiree.jeu.temoin?.().phase === k, n ? "feu" : "attend", { timeout: 25000 });
+      await pouce(tels[n ? 0 : 1], "pointerup");
+      await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.phase !== "feu");
+      await pouce(tels[n ? 1 : 0], "pointerup");
+    }
+    await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 15000 }).toEqual([1, 0]);
+    // The winner sends; what is slapped in time comes back.
+    for (let n = 0; n < 2; n++) {
+      await expect(tels[0].getByRole("heading", { name: "Envoyez !" })).toBeVisible({ timeout: 20000 });
+      await pouce(tels[0], "pointerdown", 420), await pouce(tels[0], "pointermove", 300), await pouce(tels[0], "pointerup", 300);
+      await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.balle, null, { timeout: 15000 });
+      if (n) continue;
+      await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.balle?.dans < 0.1);
+      await pouce(tels[1], "pointerdown");
+    }
+    // Two were at stake: two are drunk, whoever they fell upon, and Marcel gets none.
+    await expect.poll(async () => {
+      for (const t of tels) await t.getByRole("button", { name: "Une gorgée" }).tap({ timeout: 300 }).catch(() => 0);
+      return etat(wall, "s.p.nous[0] + s.p.nous[1]");
+    }, { timeout: 30000 }).toBe(2);
+    expect(await etat(wall, "[s.p.marcel, s.p.n, s.but(s.p)]")).toEqual([0, expect.any(Number), 2]);
+  });
+  test("l’un contre l’autre : que des duels, une couronne à la fin, et le gage est choisi par qui la porte", async ({ browser }) => {
+    test.setTimeout(100000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await tels[0].getByRole("button", { name: "À l’eau" }).tap();
+    await tels[0].getByRole("button", { name: "Normale" }).tap();
+    await tels[1].getByRole("button", { name: "L’un contre l’autre" }).tap();
+    await expect(tels[0].getByRole("button", { name: "L’un contre l’autre" })).toHaveAttribute("aria-pressed", "true");
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p);
+    const nuit = await etat<string[]>(wall, "s.p.ordre");
+    expect(nuit.length).toBe(10);
+    expect(new Set(nuit.slice(0, 8)).size).toBe(8);
+    nuit.forEach((r, i) => i && expect(r).not.toBe(nuit[i - 1]));
+    // The last one, already won by the one on the right. Without alcohol, what is sent is always a dare.
+    await wall.evaluate(() => {
+      const { soiree, manches } = (window as any).soiree;
+      soiree.p.ordre = ["boites"], (soiree.p.mises = [[2, 1]]);
+      manches.boites.joue = async () => ({ ok: true, note: 1, duel: 1 });
+    });
+    await prets(tels);
+    for (const fois of ["envoi", "trône"]) {
+      await expect(tels[1].getByRole("heading", { name: "Son gage ?" }), fois).toBeVisible({ timeout: 40000 });
+      await tels[1].locator(".choix button").first().tap();
+      // Whoever must do it may always ask for another.
+      if (fois === "envoi") await tels[0].getByRole("button", { name: "Un autre" }).tap({ timeout: 15000 }), await tels[1].locator(".choix:not(.fini) button").first().tap({ timeout: 15000 });
+      await tels[0].getByRole("button", { name: "C’est fait" }).tap({ timeout: 15000 });
+    }
+    await expect(tels[0].locator(".v-fin")).toBeVisible({ timeout: 40000 });
+  });
+  test("l’appli : elle s’installe, retrouve la salle toute seule, et se passe de réseau pour s’ouvrir", async ({ browser }) => {
+    test.setTimeout(60000);
+    const { wall, tels, salle } = await ouvre(browser), t = tels[0], url = `http://${base}/soiree/`;
+    // The wall is never behind a worker; the telephones are, and it keeps no voice.
+    await t.evaluate(() => navigator.serviceWorker.ready);
+    expect(await wall.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.scope))).toBeUndefined();
+    for (const f of ["mur", "manette"]) {
+      const m = await (await wall.request.get(`${url}${f}.json`)).json();
+      expect(m.start_url).toBe(f === "mur" ? "/soiree/" : "/soiree/t");
+      for (const i of m.icons) expect((await wall.request.get(`http://${base}${i.src}`)).headers()["content-type"]).toBe("image/png");
+    }
+    await t.reload();
+    await t.getByRole("button", { name: "La Loutre" }).tap();
+    await expect.poll(() => etat(wall, "j.tels.filter((x) => x.id === 'loutre').length")).toBe(1);
+    await t.context().setOffline(true);
+    await t.reload();
+    await expect(t.getByText("Pas de réseau, pour l’instant.")).toBeVisible();
+    const garde = await t.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat());
+    expect(garde.some((u) => u.endsWith("/soiree/t"))).toBe(true);
+    expect(garde.filter((u) => /voix-|sons-|wasm/.test(u) && !u.endsWith(".js"))).toEqual([]);
+    // Opened from the home screen: no address, no memory but a cookie, and the same person all the same.
+    const { cookies } = await t.context().storageState();
+    expect(cookies.map((c) => [c.name, c.path])).toEqual([["soiree", "/soiree/"]]);
+    await t.close();
+    const appli = await (await browser.newContext({ viewport: { width: 393, height: 700 }, hasTouch: true, isMobile: true, storageState: { cookies, origins: [] } })).newPage();
+    watch(appli);
+    await appli.goto(`${url}t`);
+    await expect(appli.locator(".voile")).toHaveCount(0);
+    await expect(appli.locator(".tete canvas")).toBeVisible();
+    expect(await etat(wall, "j.tels.filter((x) => x.id === 'loutre').length")).toBe(1);
+    // And with nothing at all, it asks to be aimed at the wall.
+    const vide = await (await browser.newContext({ viewport: { width: 320, height: 540 } })).newPage();
+    await vide.goto(`${url}t`);
+    await expect(vide.getByRole("button", { name: "Viser" })).toBeVisible();
+    await vide.goto(`${url}t#${salle}`);
+    await vide.reload();
+    await expect(vide.locator(".voile")).toHaveCount(0);
   });
   test("le relais ne laisse entrer que ceux de la salle", async ({ page }) => {
     await page.goto(`http://${base}/soiree/t`);

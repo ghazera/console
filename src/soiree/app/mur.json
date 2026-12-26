@@ -1,0 +1,19 @@
+{
+  "id": "/soiree/",
+  "name": "La Nuit du Flamant, le mur",
+  "short_name": "Le mur",
+  "description": "L’écran de la soirée. Les téléphones font le reste.",
+  "lang": "fr",
+  "start_url": "/soiree/",
+  "scope": "/soiree/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#1d0a22",
+  "theme_color": "#1d0a22",
+  "icons": [
+    { "src": "/soiree/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/soiree/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/soiree/icone-masque.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

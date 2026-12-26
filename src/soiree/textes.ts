@@ -1,11 +1,16 @@
 // Everything Marcel says, and everything he asks. Read aloud ahead of time by tools/soiree/voix.py:
 // a line is known by its place here ("gagne.3"), so its recording and its text stay together.
 
+import { CONNAIS, DIT_DUELS, GAGES_DUEL, PATATES } from "./mots-duels.ts";
+
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel";
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | Duel;
+/** One against the other. */
+export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette";
 
 /** What he says, by occasion. */
 export const DIT = {
+  ...DIT_DUELS,
   ouverture_verre: [
     "Bonsoir ! Moi, c'est Marcel. Flamant rose, animateur, légende. Ce soir, c'est vous deux contre moi. Vous réussissez, je bois. Vous ratez, vous trinquez. Que le meilleur foie gagne !",
     "Bonsoir bonsoir ! Marcel, pour vous servir. J'avais demandé une salle pleine. On m'a donné un canapé. Tant pis ! Vous jouez ensemble. Vous réussissez, je bois. Vous ratez, vous trinquez.",
@@ -467,6 +472,7 @@ export const PRIX = {
   divas: { titre: "Voix d'or", dit: "Prix de la chanson : les voisins ont voté. Contre." },
   forains: { titre: "Rois de la foire", dit: "Prix de la foire : vous repartez avec un poisson rouge. Il s'appelle Marcel." },
   soldats: { titre: "Feuille d'honneur", dit: "Prix du soldat : le colonel vous a décorés. Puis il a oublié pourquoi." },
+  rivaux: { titre: "Meilleurs ennemis", dit: "Prix des meilleurs ennemis : vous vous êtes tout fait. Et vous êtes encore là." },
   courage: { titre: "Prix du courage", dit: "Prix du courage : vous avez tout raté, mais ensemble." },
 } as const;
 
@@ -604,5 +610,8 @@ export function repliques(): Record<string, string> {
   list("col_fait", CHANVRE);
   CHANVRE.forEach((f, i) => (out[`col_suite.${i}`] = f.suite));
   list("col_mission", ORDRES);
+  list("connais_q", CONNAIS);
+  list("patate_mot", PATATES);
+  list("gage_duel", GAGES_DUEL);
   return out;
 }

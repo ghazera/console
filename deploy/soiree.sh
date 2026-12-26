@@ -6,7 +6,7 @@
 # Monolith. Les autres sites ne sont pas touchés, et tout est remis comme avant si l'un d'eux change.
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
-SOMME="${SOMME:-d46c218cf90cf13ad5f32c83316a0c9aa9665ed7a649ac4c1bd65c93bbabd8bf}"
+SOMME="${SOMME:-b99d1dce026cda0846306b4428ed5cd5b944a8917f867e09a94c8a68617001a6}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d
@@ -172,6 +172,7 @@ LIEN=$(vu -o /dev/null -w '%{http_code}' --http1.1 -m 3 -H 'Upgrade: websocket' 
 [ "$LIEN" = 101 ] || { revenir; non "le lien avec les téléphones ne passe pas ($LIEN). Tout est remis comme avant."; }
 VOIX=$(cd "$DOSSIER/jeu/soiree/s" && ls voix-*-000.bin)
 [ "$(vu "$ADRESSE/s/$VOIX" | wc -c)" = "$(wc -c < "$DOSSIER/jeu/soiree/s/$VOIX")" ] || { revenir; non "la voix de Marcel n'arrive pas entière. Tout est remis comme avant."; }
+[ "$(vu -o /dev/null -w '%{http_code}' "$ADRESSE/sw.js")$(vu -o /dev/null -w '%{http_code}' "$ADRESSE/manette.json")" = 200200 ] || { revenir; non "l'application pour téléphone ne répond pas. Tout est remis comme avant."; }
 rm -rf "$DOSSIER/ancien"
 dire "C'est prêt."
-printf '\n  Sur le vidéoprojecteur : %s\n  Sur les téléphones     : visez le carré affiché au mur\n\n' "$ADRESSE"
+printf '\n  Sur le vidéoprojecteur : %s\n  Sur les téléphones     : visez le carré affiché au mur\n  Pour garder l’appli    : sur le téléphone, « Installer l’appli »\n\n' "$ADRESSE"

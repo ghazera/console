@@ -5,6 +5,9 @@ import type { Piege } from "./siege";
 import type { Vu } from "./signes";
 import type { Mode, Ronde, Tete } from "./textes";
 
+/** Against Marcel, against each other, or a little of both. */
+export type Camp = "marcel" | "melange" | "duel";
+
 export interface Bouteille {
   couleur: "rouge" | "jaune" | "bleue" | "verte";
   forme: "ronde" | "longue" | "carrée";
@@ -15,7 +18,7 @@ export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "
 export type Vue =
   | { t: "attente"; mot: string }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
-  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; clips?: Clip[] }
+  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; camp?: Camp; prets: boolean[]; moi: number; clips?: Clip[] }
   | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
@@ -48,6 +51,18 @@ export type Vue =
   | { t: "lifting"; part: 0 | 1; p: number[]; dit: string; reste: number }
   /** A skewer to turn, over the fire as long as it is held. */
   | { t: "broche"; reste: number }
+  /** The holster: a thumb on it, and off when he says so. */
+  | { t: "degaine"; dit: string; pret: boolean }
+  /** A circle to follow, always the same for the same `graine`. */
+  | { t: "colle"; graine: number; niveau: number; actif: boolean }
+  /** The sausage: the hand that takes it, or the one with the slipper. */
+  | { t: "vole"; role: "main" | "tape" }
+  /** Two boxes. `dedans`: only for the one who knows. */
+  | { t: "boites"; dit: string; dedans?: ("crevette" | "slip")[] }
+  /** `jokers`: how many times one may still send it back without a word. */
+  | { t: "patate"; moi: boolean; dit: string; jokers: number }
+  /** What one sends the other: a finger upwards; or a slap, at the right time. */
+  | { t: "envoi"; role: "lance" | "pare" | "attend"; quoi: "gorgee" | "taffe" | "gage" }
   /** An order. `n`: how many times; `s`: in how many seconds; `moi`: it is in your hands. */
   | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
   | { t: "levier"; tire?: boolean }
@@ -72,7 +87,7 @@ export type Reponse =
   | { r: "ok"; n: number }
   | { r: "choix"; n: number; i: number }
   | { r: "tete"; n: number; id: Tete }
-  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; pret?: boolean }
+  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; camp?: Camp; pret?: boolean }
   | { r: "penche"; n: number; y: number }
   | { r: "bouge"; n: number; e: number }
   | { r: "carte"; n: number; ok: boolean }
@@ -92,6 +107,9 @@ export type Reponse =
   | { r: "broche"; n: number; d: number; p: boolean }
   | { r: "ordre"; n: number; ok: boolean }
   | { r: "levier"; n: number }
+  | { r: "gant"; n: number; a: "feinte" | "vol" | "tape" | "conteste" | "envoie" | "pare" }
+  /** Is the finger in the circle, where the circle is, and how near the edge the finger is. */
+  | { r: "colle"; n: number; la: boolean; x: number; y: number; d: number }
   /** How hard, 0..1. */
   | { r: "lance"; n: number; v: number }
   | { r: "nombre"; n: number; v: number }

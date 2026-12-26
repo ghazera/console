@@ -893,6 +893,90 @@ def fete():
     return b.mixe(0.9)
 
 
+# --- L'un contre l'autre --------------------------------------------------------------------------
+def siffle(m, d, v=1.0, monte=0.05):
+    """Une bouche en cul de poule, au coucher du soleil."""
+    t = temps(d + 0.12)
+    f = hz(m) * (1 + 0.011 * np.sin(TAU * 5.6 * t) * np.clip(t * 4 - 0.6, 0, 1) - 0.05 * np.exp(-t * 26))
+    ph = TAU * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.05 * np.sin(2 * ph) + 0.09 * filtre(bruit(len(t)), hz(m) * 0.9, hz(m) * 1.4)) * env(len(t), monte, 0.14) * v
+def guimbarde(m, d, v=1.0, ouvre=1.0):
+    t = temps(d)
+    y = sum(np.sin(TAU * hz(m) * h * t) / h ** 0.35 for h in range(1, 24))
+    b = 700 + 1500 * ouvre * np.exp(-t * 5)
+    ph = TAU * np.cumsum(b) / SR
+    return filtre(y * (0.55 + 0.45 * np.sin(ph * 0.02)), 260, 2600) * np.exp(-t * 7) * v * 0.12
+def cloche_(m, d, v=1.0):
+    t, f = temps(d), hz(m)
+    return sum(a * np.sin(TAU * f * h * t) * np.exp(-t * k) for h, a, k in ((0.5, 0.5, 0.9), (1, 1, 1.3), (1.19, 0.6, 1.9), (1.5, 0.4, 2.4), (2, 0.6, 3), (2.74, 0.3, 4.4), (4.1, 0.16, 8))) * env(len(t), 0.002, 0.4) * v * 0.5
+def s_sifflote(b):
+    # Quatre notes, et le vent répond.
+    for at, m, d in ((0, 86, 0.13), (0.15, 81, 0.13), (0.3, 86, 0.13), (0.45, 81, 0.13), (0.62, 77, 0.95)):
+        b.pose(siffle(m, d), at, -0.15, 0.5, 0.7)
+    b.pose(cuivre(53, 0.9, 0.7), 1.6, 0.2, 0.4, 0.6)
+    b.pose(balaye(500, 900, 1.6, 0.4) * env(int(1.6 * SR), 0.6, 0.8), 0.7, 0.3, 0.12, 0.5)
+def s_cloche(b):
+    b.pose(cloche_(67, 2.2), 0, 0, 0.9, 0.5)
+    b.pose(frappe(900, 420, 90, 0.05, 0.6), 0, 0, 0.4, 0.1)
+def s_claque(b):
+    b.pose(filtre(bruit(3400), 900, 7500) * np.exp(-np.arange(3400) / 210), 0, 0, 1.0, 0.35)
+    b.pose(filtre(bruit(3400), 300, 1500) * np.exp(-np.arange(3400) / 420), 0.002, 0, 0.8, 0.25)
+    b.pose(frappe(420, 120, 70, 0.09, 0.4), 0, 0, 0.6, 0.1)
+def s_fouet(b):
+    y = balaye(500, 3400, 0.2, 0.7)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y)) ** 1.7) ** 1.4, 0, 0, 0.9, 0.15)
+def s_ressort(b):
+    t = temps(0.75)
+    y = np.sin(TAU * np.cumsum(150 + 120 * np.exp(-t * 3) + (70 * np.exp(-t * 3.2)) * np.sin(TAU * 13 * t)) / SR)
+    b.pose((y + 0.4 * np.sign(y) * np.exp(-t * 8)) * np.exp(-t * 5.5), 0, 0, 0.7, 0.2)
+def s_meche(b):
+    n = int(2.2 * SR)
+    y = filtre(bruit(n), 3000, 9500) * (0.35 + 0.65 * (rng.random(n) > 0.995).astype(float).cumsum() % 2) * 0.4
+    b.pose(y * env(n, 0.05, 1.4), 0, 0, 0.6, 0.1)
+def s_retour(b):
+    # Une balle de raquette, et une petite gamme qui remonte.
+    b.pose(filtre(bruit(1800), 700, 4800) * np.exp(-np.arange(1800) / 160), 0, 0, 0.9, 0.2)
+    b.pose(frappe(700, 310, 60, 0.1, 0.5), 0, 0, 0.9, 0.2)
+    for k, m in enumerate((76, 81, 88)):
+        b.pose(vibra(m, 0.05, 0.8), 0.03 + k * 0.05, (k - 1) * 0.4, 0.45, 0.35)
+def s_etoiles(b):
+    for k in range(9):
+        b.pose(vibra(84 + (0, 4, 7, 11)[k % 4] + (k // 4) * 5, 0.05, 0.5), k * 0.09, np.sin(k * 1.9) * 0.7, 0.3, 0.5)
+
+
+def duel():
+    """Midi, une rue vide, 104 : guimbarde, sifflet, contretemps, et une trompette qui se prend pour un film."""
+    q = 60 / 104 / 2
+    b = Bande(16 * 8 * q)
+    acc = [(38, (57, 62, 65)), (38, (57, 62, 65)), (34, (58, 62, 65)), (36, (55, 60, 64)), (38, (57, 62, 65)), (43, (58, 62, 67)), (34, (58, 62, 65)), (33, (57, 61, 64))]
+    air = [[(0, 74, 1), (1, 69, .5), (1.5, 74, .5), (2, 77, 4)], [(0, 76, 1), (1, 74, 1), (2, 69, 4)], [(0, 74, 1), (1, 70, .5), (1.5, 74, .5), (2, 77, 3), (6, 79, 1)], [(0, 79, 1), (1, 77, 1), (2, 76, 4)], [(0, 81, 1), (1, 77, .5), (1.5, 81, .5), (2, 86, 4)], [(0, 84, 1), (1, 82, 1), (2, 79, 3), (6, 81, 1)], [(0, 82, 1.5), (2, 81, 1), (3, 77, 1), (4, 74, 2)], [(0, 76, 2), (3, 73, 1), (4, 69, 3)]]
+    for mes in range(16):
+        t0, (r, v) = mes * 8 * q, acc[mes % 8]
+        # Le cheval : tagada, tagada.
+        for k in (0, 1.5, 2, 4, 5.5, 6):
+            b.pose(conga(150 if k in (0, 4) else 210, 0.8 if k in (0, 4) else 0.45), t0 + k * q, -0.3, 0.42, 0.15)
+        for k, m, d in ((0, r, 1.4), (3, r + 7, .8), (4, r, 1.4), (7, r + (5 if mes % 2 else 7), .8)):
+            b.pose(filtre(contrebasse(m, d * q, 0.95), haut=1100), t0 + k * q, 0, 0.75, 0.04)
+        for k in range(8):
+            b.pose(guimbarde(38, 0.3, 0.9 if k % 4 == 0 else 0.55, 1.0 if k % 2 else 0.3), t0 + k * q, 0.35, 0.5, 0.12)
+        for k in (2, 6):
+            for i, m in enumerate(v):
+                b.pose(guitare(m, 0.3, 0.85), t0 + k * q + i * 0.012, -0.45, 0.3, 0.3)
+            b.pose(caisse(0.5), t0 + k * q, 0.15, 0.26, 0.4)
+        if mes % 4 == 0:
+            b.pose(cloche_(50, 3.2), t0, 0.1, 0.42, 0.6)
+        for pos, m, d in air[mes % 8]:
+            if mes < 8:
+                b.pose(siffle(m + 12, d * q * 0.92), t0 + pos * q, -0.1, 0.3, 0.75)
+            else:
+                note(b, cuivre, t0 + pos * q, m, d * q * 0.9, 0.85, 0.15, 0.42, 0.5)
+                b.pose(siffle(m + 12, d * q * 0.92), t0 + pos * q, -0.3, 0.13, 0.75)
+        if mes % 8 == 7:
+            for k in range(9):
+                b.pose(baguette(0.3 + 0.06 * k), t0 + (5 + k / 3) * q, 0.4, 0.4, 0.3)
+    return b.mixe(1.5)
+
+
 def marche():
     """La fanfare du colonel, 92 : une marche au pas, mais tout le monde s'est arrêté sur les contretemps."""
     q = 60 / 92 / 2
@@ -997,8 +1081,9 @@ BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinq
               tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
               gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35,
               sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4,
-              bond=0.35, plouf=1.0, coule=1.3, tire=0.5, gresille=0.65, flambe=1.2, levier=0.9, cran=0.12, rouleau=0.6, jackpot=3.4, clairon=1.7, gronde=1.2)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche)
+              bond=0.35, plouf=1.0, coule=1.3, tire=0.5, gresille=0.65, flambe=1.2, levier=0.9, cran=0.12, rouleau=0.6, jackpot=3.4, clairon=1.7, gronde=1.2,
+              sifflote=3.0, cloche=2.4, claque=0.45, fouet=0.35, ressort=0.9, meche=2.3, retour=0.9, etoiles=1.8)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel)
 
 
 def fin(x, rms=None, crete=0.89):

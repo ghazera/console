@@ -1,11 +1,12 @@
 // Marcel: a flamingo on springs. He is told what to feel; how it looks is decided here.
+import { chapeau } from "./accessoires";
 import { abs, atan2, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, random, Ressort, sin, smooth, TAU, type G } from "./pinceau";
 import type { Mode } from "./textes";
 
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
 export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse";
 /** Dressed for a number. */
-export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne";
+export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre";
 const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
@@ -791,6 +792,24 @@ export class Marcel {
       g.fill();
       g.fillStyle = "#ffd08a";
       box(g, -10, -56, 20, 52, 9);
+      g.fill();
+      g.restore();
+    }
+    if (tenue === "cowboy") g.save(), g.translate(-6, -48 - (1 - k) * 160), g.rotate(-0.14), g.scale(pop, pop), chapeau(g, 0, 0, 78, "#c98a4a"), g.restore();
+    if (tenue === "arbitre") {
+      // A visor, and the authority that comes with it.
+      g.save();
+      g.translate(-4, -46 - (1 - k) * 160);
+      g.rotate(-0.12);
+      g.scale(pop, pop);
+      g.fillStyle = "#1d1420";
+      g.beginPath();
+      g.arc(0, 0, 50, PI, TAU);
+      g.fill();
+      g.fillStyle = "#fff";
+      for (const q of [-30, -8, 14]) g.beginPath(), g.moveTo(q, -Math.sqrt(2500 - q * q)), g.lineTo(q + 11, -Math.sqrt(max(0, 2500 - (q + 11) ** 2))), g.lineTo(q + 11, 0), g.lineTo(q, 0), g.fill();
+      g.fillStyle = "#ff3355";
+      box(g, -54, -8, 126, 15, 7);
       g.fill();
       g.restore();
     }

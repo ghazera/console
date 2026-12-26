@@ -1,4 +1,6 @@
 // The first twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { boites, saucissonnade, sumo, western } from "./duels";
+import { barbichette, colle, connais, patate } from "./duels-mots";
 import { guimauve, lifting } from "./atelier";
 import { buffet } from "./buffet";
 import { colonel } from "./colonel";
@@ -12,7 +14,7 @@ import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
 import { autre, blague, choisir, compteur, CX, enonce, feuille, nomDe, points, regardezLeMur, reponses, revele, son, Ventres, type Manche, type Souvenir } from "./outils";
 import { page } from "./recette";
 import { tete } from "./tetes";
-import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Ronde } from "./textes";
+import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Duel, type Ronde } from "./textes";
 import { gobe, regard, signes, sourire } from "./visages";
 
 // --- Same question, same answer ---------------------------------------------------------------
@@ -938,7 +940,19 @@ export const MANCHES: Record<Ronde, Manche> = {
   lifting: { titre: "Le lifting", regle: "Tirez sur sa figure : l’un en haut, l’autre en bas. Comme le modèle.", joue: lifting },
   guimauve: { titre: "La guimauve", regle: "Tournez-la au-dessus du feu. Dorée partout, cramée nulle part.", joue: guimauve },
   colonel: { titre: "Garde à vous !", regle: "Le colonel ordonne, vous obéissez. Vite.", joue: colonel },
+  // One against the other.
+  western: { titre: "Prout Corral", regle: "Pouce sur l’étui. Lâchez au vrai signal.", joue: western },
+  sumo: { titre: "Sumo sur pizza", regle: "Glissez le doigt pour foncer. Poussez l’autre à l’eau.", joue: sumo },
+  colle: { titre: "Le doigt collé", regle: "Suivez le rond sans lâcher. L’autre main a tous les droits.", joue: colle },
+  saucisson: { titre: "Le dernier saucisson", regle: "L’un vole, l’autre tape. Méfiez-vous des feintes.", joue: saucissonnade },
+  boites: { titre: "La crevette ou le slip", regle: "L’un sait, et peut mentir. L’autre choisit une boîte.", joue: boites },
+  connais: { titre: "Tu me connais ?", regle: "Répondez sur vous. Devinez pour l’autre.", joue: connais },
+  patate: { titre: "La patate chaude", regle: "Un mot du thème, et on la lance. Elle explose quand elle veut.", joue: patate },
+  barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
+/** Those where there is one winner. */
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette"];
+export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
   verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve"] },

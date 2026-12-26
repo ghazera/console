@@ -1,4 +1,5 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
+import { boite, chapeau, gant as gantelet, nuee, PAPIERS, petoire, pomme, saucisson } from "./accessoires";
 import { masque, neutre, poignee } from "./masque";
 import { chanvre } from "./pictos";
 import { abs, box, cos, disc, lerp, max, PI, sin, smooth, TAU, write, type G } from "./pinceau";
@@ -477,6 +478,41 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     poly("#46602b", -44, -22, -54, -48, 54, -48, 44, -22), rect("#8e1c2f", -44, -28, 88, 10, 2), fill("#ffc531", 0, -36, 9);
     for (const k of [-1, 1]) fill("#ffe4df", k * 13, 2, 10, 9), fill(INK, k * 12, 4, 4), poly("#e6d3b4", k * 2, -8, k * 25, -8, k * 25, 0, k * 2, 0);
     poly("#cfc8c4", 0, 18, 26, 16, 44, 6 - 4 * beat, 36, 32, 0, 28, -36, 32, -44, 6 - 4 * beat, -26, 16);
+  } else if (r === "western") {
+    nuee(g, 74, 26, 40, t, 0.9);
+    petoire(g, -34, 42, 1.25, -0.08 - 0.1 * beat, 1);
+    chapeau(g, -4, -42, 74, "#8a4a2a", -0.08 + 0.04 * beat);
+  } else if (r === "sumo") {
+    fill("#1b7f9c", 0, 26, 98, 58), fill("#8a4a1c", 0, 32, 80, 44), fill("#e39a3f", 0, 22, 80, 44), fill("#ffcf5c", 0, 22, 68, 36);
+    for (const [ax, ay] of [[-34, 36], [6, 44], [40, 30], [0, 4]]) fill("#c93a2c", ax, ay, 9, 6);
+    for (const [k, c, d] of [[-1, "#ff5d8f", "#ffd9c2"], [1, "#5cc9ff", "#e8b890"]] as const) {
+      const ax = k * (26 + 12 * (1 - beat));
+      fill(d, ax, -8, 27, 23), fill(c, ax, 0, 27, 14), fill(d, ax, -38, 19);
+      fill(INK, ax - k * 5, -40, 3), fill(INK, ax - k * 13, -40, 3), arc(INK, 3, ax - k * 8, -28, 5, PI + 0.3, TAU - 0.3);
+    }
+  } else if (r === "colle") {
+    fill("rgba(255,255,255,.16)", 0, -10, 82 + 6 * beat), fill("#2ec4a6", 0, -10, 58), arc("#fff", 7, 0, -10, 58, 0, TAU);
+    rect("#ffd9c2", -20, -24, 40, 118, 20), rect("#ffb9a6", -13, -19, 26, 28, 12);
+    for (let i = 0; i < 3; i++) fill("#9fe3ff", -34 + i * 34, 28 + ((t * 40 + i * 24) % 54), 5, 8);
+  } else if (r === "saucisson") {
+    rect("#c98f52", -92, -4, 184, 62, 26);
+    saucisson(g, 0, 12, 0.72, 0.03 * beat, t);
+    gantelet(g, 24 + 12 * beat, -48, 0.62, PI * 0.72, 0.4 * beat, "#ff5d8f");
+  } else if (r === "boites") {
+    for (const k of [0, 1]) boite(g, k ? 50 : -50, 10 + (k ? 10 : 0), 0.42, PAPIERS[k], k ? 0 : 0.25 + 0.2 * beat, t, false);
+    write(g, "?", 50, 26, { size: 62, color: "#fff6e2" });
+  } else if (r === "connais") {
+    for (const [k, c] of [[-1, "#ff5d8f"], [1, "#5cc9ff"]] as const) fill(c, k * 42, 44, 46, 34), fill(c, k * 42, -8, 34), fill("#fff", k * 32, -12, 9), fill(INK, k * 32 - k * 3, -12, 4.5);
+    fill("#fff6e2", 0, -62, 34, 28), poly("#fff6e2", -14, -42, 14, -42, 26, -22);
+    write(g, "?", 0, -60, { size: 48 + 5 * beat, color: INK });
+  } else if (r === "patate") {
+    pomme(g, 0, 12, 76, t, 0.6 + 0.4 * beat, 0.5, 0.08 * sin(t * 6));
+  } else if (r === "barbichette") {
+    fill("#ffd9c2", 0, -18, 66, 62);
+    for (const k of [-1, 1]) fill(INK, k * 22, -28, 6), rect(INK, k * 22 - 13, -46 - 4 * beat, 26, 6, 3);
+    arc(INK, 5, 0, -4 + 10 * (1 - beat), 14, 0.2, PI - 0.2);
+    poly("#8a4a2a", -28, 30, 0, 40, 28, 30, 18, 58, 26 + 14 * beat, 94, -6, 66);
+    gantelet(g, 40 + 10 * beat, 88, 0.42, PI * 1.02, 0.9, "#5cc9ff");
   } else {
     poly("#fff1d6", -72, -44, 72, -44, 72, 48, -72, 48);
     poly("#ffdfa8", -72, -44, 72, -44, 0, 14);

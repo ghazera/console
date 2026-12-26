@@ -13,6 +13,7 @@ import { prepare } from "./vision";
 import { panier } from "./panier";
 import { gazette, mallette, type Main } from "./mallette";
 import { broche, cartes, lance, levier, lifting, ordre, saute } from "./manettes";
+import { boites, colle, degaine, envoi, patate, vole } from "./gants";
 import { gobelet, joint, unite } from "./mises";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
@@ -21,8 +22,11 @@ import { TETES, type Mode, type Tete } from "./textes";
 import { ENCRES, type Ordre, type Reponse, type Vue } from "./vues";
 
 type Sans<T> = T extends unknown ? Omit<T, "n"> : never;
-const racine = document.getElementById("tel")!, salle = location.hash.slice(1).match(/^[A-Za-z0-9]{8,40}/)?.[0] ?? kept("soiree.ma-salle") ?? "", jeton = kept(`soiree.jeton.${salle}`, () => secret(24)) ?? secret(24);
+// An application on the home screen may start with an empty memory: a cookie travels better than the rest.
+const vieux = /(?:^|; )soiree=([A-Za-z0-9]{8,40})\.([A-Za-z0-9]{8,40})/.exec(document.cookie) ?? [];
+const racine = document.getElementById("tel")!, salle = location.hash.slice(1).match(/^[A-Za-z0-9]{8,40}/)?.[0] ?? kept("soiree.ma-salle") ?? vieux[1] ?? "", jeton = kept(`soiree.jeton.${salle}`, () => (salle === vieux[1] ? vieux[2] : secret(24))) ?? secret(24);
 if (salle) try {
+  document.cookie = `soiree=${salle}.${jeton};path=/soiree/;max-age=15552000;samesite=strict${location.protocol === "https:" ? ";secure" : ""}`;
   localStorage.setItem("soiree.ma-salle", salle);
 } catch {
   // A private window: the address is enough.
@@ -172,17 +176,52 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle"]);
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
 function voile() {
   document.querySelector(".voile:not(.feuille)")?.remove();
   if (salle && relie && mur) return;
-  const [a, b] = !salle ? ["Visez le mur", "Le carré affiché par le vidéoprojecteur ouvre cette page au bon endroit."] : code === 4409 ? ["Ouvert ailleurs", "Cette page est déjà ouverte dans un autre onglet."] : code === 4404 || (relie && !mur) ? ["Le mur est éteint", "Rallumez-le : on reprend où vous étiez."] : code === 4429 ? ["C’est complet", "Réessayez dans un instant."] : ["On se connecte…", ""];
-  racine.after(el("div", { class: "voile" }, el("h1", {}, a), b && el("p", {}, b), code === 4409 && el("button", { class: "gros", onclick: () => location.reload() }, "Jouer ici")));
+  const [a, b] = !salle ? ["Visez le mur", "Le carré affiché par le vidéoprojecteur ouvre cette page au bon endroit."] : code === 4409 ? ["Ouvert ailleurs", "Cette page est déjà ouverte dans un autre onglet."] : code === 4404 || (relie && !mur) ? ["Le mur est éteint", "Rallumez-le : on reprend où vous étiez."] : code === 4429 ? ["C’est complet", "Réessayez dans un instant."] : ["On se connecte…", navigator.onLine ? "" : "Pas de réseau, pour l’instant."];
+  racine.after(el("div", { class: "voile" }, el("h1", {}, a), b && el("p", {}, b), code === 4409 && el("button", { class: "gros", onclick: () => location.reload() }, "Jouer ici"), !salle && el("button", { class: "gros", onclick: vise }, "Viser"), code === 4404 && el("button", { class: "petit", onclick: vise }, "Viser un autre mur")));
 }
+/** The square on the wall, read from inside the application. */
+function vise() {
+  const film = el("video", {}), dit = el("small", {}, ""), v = el("div", { class: "voile feuille visee" }, el("h2", {}, "Visez le carré"), el("div", { class: "oeilleton" }, film), dit, el("button", { class: "petit", onclick: () => (stop?.(), v.remove()) }, "Retour"));
+  let stop: (() => void) | null = null;
+  document.body.append(v);
+  void import("./visee").then((m) => m.vise(film, (text) => {
+    const [, ou, la] = /^(https?:\/\/[^/]+)\/soiree\/t#([A-Za-z0-9]{8,40})$/.exec(text) ?? [];
+    if (ou !== location.origin) return !(dit.textContent = "Ce carré-là mène ailleurs.");
+    vibre(60);
+    location.hash = la;
+    location.reload();
+    return true;
+  })).then((f) => (v.isConnected ? (stop = f) : f()), () => (dit.textContent = "Il me faut l’appareil photo. Ou visez avec celui du téléphone."));
+}
+// --- On the home screen ------------------------------------------------------------------------
+type Demande = Event & { prompt(): Promise<unknown> };
+const pomme = "standalone" in navigator, posee = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || !!(navigator as { standalone?: boolean }).standalone;
+let demande: Demande | null = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  demande = e as Demande;
+});
+// An iPhone keeps the address as it is, with the room in it, as long as no manifest says otherwise.
+if (!pomme) document.head.append(el("link", { rel: "manifest", href: `${import.meta.env.BASE_URL}manette.json` }));
+if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: `${import.meta.env.BASE_URL}t` }).catch(() => 0);
+function pose() {
+  if (demande) return void demande.prompt();
+  const v = el("div", { class: "voile" }, el("img", { src: `${import.meta.env.BASE_URL}icone-192.png`, alt: "", class: "icone" }), el("h2", {}, "Marcel, à portée de pouce"), el("ol", { class: "etapes" }, el("li", {}, el("span", {}, pomme ? "Dans Safari : Partager" : "Le menu du navigateur"), pomme && partage()), el("li", {}, el("span", {}, pomme ? "Sur l’écran d’accueil" : "Installer l’application"))), el("button", { class: "gros", onclick: () => v.remove() }, "Compris"));
+  document.body.append(v);
+}
+const partage = () => toile((g, w, h) => {
+  g.strokeStyle = "#5cd6ff", (g.lineWidth = w * 0.08), (g.lineCap = g.lineJoin = "round");
+  g.beginPath(), g.moveTo(w * 0.34, h * 0.4), g.lineTo(w * 0.2, h * 0.4), g.lineTo(w * 0.2, h * 0.9), g.lineTo(w * 0.8, h * 0.9), g.lineTo(w * 0.8, h * 0.4), g.lineTo(w * 0.66, h * 0.4), g.stroke();
+  g.beginPath(), g.moveTo(w * 0.5, h * 0.64), g.lineTo(w * 0.5, h * 0.1), g.moveTo(w * 0.33, h * 0.26), g.lineTo(w * 0.5, h * 0.1), g.lineTo(w * 0.67, h * 0.26), g.stroke();
+}, false, "partage");
 function menu() {
-  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"));
+  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
   document.body.append(v);
 }
 /** The list of clips, while it is open. */
@@ -249,17 +288,25 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   ordre: (v) => ordre(main, v, sens),
   levier: (v) => levier(main, v),
   lance: () => lance(main),
+  degaine: (v) => degaine(main, v),
+  colle: (v) => colle(main, v),
+  vole: (v) => vole(main, v),
+  boites: (v) => boites(main, v),
+  patate: (v) => patate(main, v),
+  envoi: (v) => envoi(main, v),
   micro: (v) => ecoute(main, v),
   attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot))],
   tete: (v) => [
     el("h1", {}, "Qui êtes-vous ?"),
     el("div", { class: "tetes" }, ...TETES.map((t) => el("button", { disabled: v.prises.includes(t.id), onclick: () => dis({ r: "tete", id: t.id }) }, toile((g, w, _, u) => tete(g, t.id, w / 2, w / 2, w / 2, { t: u, joie: 0.6 }), true), el("span", {}, maj(t.nom))))),
     el("small", {}, "Le téléphone va demander s’il peut sentir vos mouvements : dites oui, le jeu s’en sert."),
+    !posee && petit("Installer l’appli", pose),
   ],
   reglages: (v) => [
     el("h2", {}, "Ce soir, c’est…"),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
     el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
+    el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
     el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
     el("button", { class: "epice", onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋")),
     milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),

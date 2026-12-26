@@ -28,6 +28,16 @@ FAMILLES = {
     "[relieved, exhausted]": "fin_verre fin_eau",
     "[fatherly]": "fils",
     "[friendly]": "gorgee bouffee gage grand_gage de_memoire num_laurent",
+    # L'un contre l'autre : il arbitre, et il s'amuse beaucoup.
+    "[theatrical, mischievous]": "western sumo colle saucisson boites connais patate barbichette ouverture_duel duel fin_duel",
+    "[excited, amused]": "point balle rallye renvoi chipe lache",
+    "[shouting, sharp]": "degaine leurre",
+    "[laughing]": "duel_gagne ironie puree rigole bluff_slip",
+    "[teasing]": "envoi_gorgee envoi_taffe envoi_gage avale a_toi a_vous_deux choisis colle_dit connais_non timide faux_depart tape duel_nul champion champion_nul deja",
+    "[flirty, amused]": "colle_epice connais_q",
+    "[touched, amused]": "connais_oui bluff_or",
+    "[suspicious]": "tient face",
+    "[playful, quick]": "patate_mot gage_duel",
     # Le colonel ne parle pas : il commande.
     "[shouting like a drill sergeant]": "col_entre col_secoue col_statue col_retourne col_debout col_coups col_rien col_feuille col_roule col_tourne col_boulettes col_chips col_chacun col_non col_vite col_quiz col_faux col_ordre col_fait col_suite col_mission col_taffe col_perdu",
     "[shouting proudly]": "col_oui col_juste col_gagne",

@@ -1,4 +1,5 @@
-import { readFileSync, renameSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { MORCEAU, nomMorceau } from './src/soiree/couteau.ts'
@@ -11,6 +12,9 @@ const pages = (): Plugin => ({
   writeBundle() {
     renameSync(join(out, 'soiree-mur.html'), join(out, 'index.html'))
     renameSync(join(out, 'soiree-tel.html'), join(out, 't.html'))
+    // A new page means a new worker, which throws away what the last one kept.
+    const sw = join(out, 'sw.js'), version = createHash('sha256').update(readFileSync(join(out, 't.html'))).digest('hex').slice(0, 10)
+    writeFileSync(sw, readFileSync(sw, 'utf8').replace('__VERSION__', version))
   },
 })
 /** The voice and the noises travel in pieces: a projector's connection may be slow, or break. */
@@ -35,7 +39,7 @@ const morceaux = (): Plugin => ({
 // La Nuit du Flamant: npm run build:soiree. The wall may be an old browser in a projector.
 export default defineConfig({
   base: '/soiree/',
-  publicDir: false,
+  publicDir: 'src/soiree/app',
   plugins: [morceaux(), pages()],
   server: { proxy: { '/soiree/ws': { target: 'ws://127.0.0.1:8791', ws: true } } },
   build: { outDir: out, assetsDir: 's', target: ['chrome80', 'safari15'], rollupOptions: { input: ['soiree-mur.html', 'soiree-tel.html'] } },

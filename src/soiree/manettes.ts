@@ -15,7 +15,7 @@ const doigt = (c: HTMLElement, e: PointerEvent) => {
   const b = c.getBoundingClientRect();
   return [e.clientX - b.left, e.clientY - b.top, b.width, b.height] as const;
 };
-const surZone = (k: Main, z: HTMLElement, o: { bas?: (e: PointerEvent) => void; bouge?: (e: PointerEvent) => void; haut?: (e: PointerEvent) => void }) => {
+export const surZone = (k: Main, z: HTMLElement, o: { bas?: (e: PointerEvent) => void; bouge?: (e: PointerEvent) => void; haut?: (e: PointerEvent) => void }) => {
   z.addEventListener("pointerdown", (e) => {
     try {
       z.setPointerCapture(e.pointerId);

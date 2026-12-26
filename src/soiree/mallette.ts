@@ -2,6 +2,7 @@
 import { horloge, type Geste, type Journal, type Module } from "./engin";
 import { glyphe, segments, TEINTES } from "./rebus";
 import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, sin, type G } from "./pinceau";
+import type { Tete } from "./textes";
 import type { Reponse, Vue } from "./vues";
 
 type Enfant = Node | string | null | false | undefined;
@@ -12,6 +13,8 @@ export interface Main {
   el: <K extends keyof HTMLElementTagNameMap>(tag: K, props?: Record<string, unknown>, ...kids: Enfant[]) => HTMLElementTagNameMap[K];
   toile: (draw: (g: G, w: number, h: number, t: number) => void, live?: boolean, cls?: string) => HTMLCanvasElement;
   dis: (r: SansN<Reponse>) => void;
+  /** Whose telephone it is. */
+  moi: () => Tete | null;
   bip: (f: number, d?: number, type?: OscillatorType, to?: number) => void;
   pet: (d?: number) => void;
   /** The sound card, once a finger has woken it. */

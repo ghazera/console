@@ -5,6 +5,7 @@ import { DEUX, type Jeu, type Qui } from "./jeu";
 import { affiche, NUMEROS, numero, type Dire, type Numero } from "./numeros";
 import { oeilGeant } from "./oeil-geant";
 import { autre, CX, enonce, son, vies } from "./outils";
+import { miam, type Miam } from "./pictos";
 import { gant, NOMS_SIGNES, SIGNES, vaut, type Signe, type Vu } from "./signes";
 import { tete, TEINTES } from "./tetes";
 
@@ -160,43 +161,7 @@ export async function regard(j: Jeu) {
 }
 
 // --- Swallow everything ----------------------------------------------------------------------------
-type Miam = "cacahuete" | "crevette" | "fromage" | "or" | "slip" | "chaussette" | "poisson";
 const BON: Miam[] = ["cacahuete", "crevette", "fromage"], MAUVAIS: Miam[] = ["slip", "slip", "chaussette", "poisson"];
-function miam(g: G, k: Miam, x: number, y: number, r: number, a: number) {
-  const f = (c: string, ...p: [number, number, number, number?, number?]) => ((g.fillStyle = c), disc(g, ...p), g.fill()), poly = (c: string, ...p: number[]) => {
-    g.fillStyle = c;
-    g.beginPath();
-    for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-    g.closePath();
-    g.fill();
-  };
-  g.save();
-  g.translate(x, y);
-  g.rotate(a);
-  g.scale(r / 50, r / 50);
-  if (k === "cacahuete" || k === "or") {
-    const [c, d] = k === "or" ? ["#ffd23f", "#fff3b0"] : ["#d9a05a", "#eec38a"];
-    f(c, -20, 0, 27, 23), f(c, 21, 0, 30, 25), f(d, -24, -8, 9, 6), f(d, 17, -9, 11, 7);
-    if (k === "or") for (let i = 0; i < 4; i++) f("#fff", cos(i * 1.6 + a * 3) * 58, sin(i * 1.6 + a * 3) * 44, 5);
-  } else if (k === "crevette") {
-    g.lineCap = "round";
-    for (const [c, w] of [["#ff8a6b", 27], ["#ffb8a0", 11]] as const) (g.strokeStyle = c), (g.lineWidth = w), g.beginPath(), g.arc(0, 6, 27, -2.8, 1.5), g.stroke();
-    poly("#ff6f52", 4, 34, -22, 24, -20, 50), f("#2b1230", -22, -8, 4);
-  } else if (k === "fromage") poly("#ffcf3f", -46, 24, 46, 24, 40, -26), poly("#f0ad1f", -46, 24, 46, 24, 46, 38, -46, 38), f("#f0ad1f", 14, 4, 8), f("#f0ad1f", -10, 16, 6), f("#f0ad1f", 30, -6, 5);
-  else if (k === "slip") {
-    poly("#fff6e2", -52, -28, 52, -28, 48, 0, 16, 34, -16, 34, -48, 0), poly("#ff5d8f", -52, -28, 52, -28, 51, -17, -51, -17);
-    g.fillStyle = "#ff3b5c";
-    for (const [a1, b1] of [[-22, 0], [20, -4], [0, 16]]) f("#ff3b5c", a1 - 4, b1, 6), f("#ff3b5c", a1 + 4, b1, 6), poly("#ff3b5c", a1 - 9, b1 + 3, a1 + 9, b1 + 3, a1, b1 + 13);
-  } else if (k === "chaussette") poly("#8fa3b8", -20, -48, 16, -48, 16, 10, 46, 22, 44, 42, -8, 42, -20, 22), poly("#ff5d8f", -20, -48, 16, -48, 16, -34, -20, -34), f("#5f7288", 34, 32, 12), f("rgba(140,220,90,.6)", -34 + 5 * sin(a * 9), -14, 8), f("rgba(140,220,90,.5)", 34, -20, 6);
-  else {
-    // A herring with an opinion.
-    f("#7fb2c9", 0, 0, 44, 20), poly("#7fb2c9", 34, 0, 62, -20, 62, 20), f("#fff", -26, -4, 7), poly("#5f8ea6", -8, -18, 12, -34, 20, -16);
-    g.strokeStyle = "#2b1230";
-    g.lineWidth = 3;
-    for (const d of [-1, 1]) g.beginPath(), g.moveTo(-26 - 4, -4 - 4 * d), g.lineTo(-26 + 4, -4 + 4 * d), g.stroke();
-  }
-  g.restore();
-}
 /** A head with a mouth one could park in. */
 function gueule(g: G, j: Jeu, i: Qui, x: number, y: number, r: number, open: number, { mal = 0, joie = 0.5, plein = 0 }) {
   tete(g, j.nom(i), x, y, r, { t: j.scene.t, joie: mal ? -1 : joie });

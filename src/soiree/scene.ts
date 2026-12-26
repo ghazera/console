@@ -3,7 +3,9 @@ import { abs, clamp, cos, disc, exp, floor, lerp, max, min, PI, random, sin, TAU
 import { Asterion, Nuage, type Allure } from "./asterion";
 import { Marcel } from "./marcel";
 import { reserve } from "./mises";
+import { chanvre } from "./pictos";
 import { etiquette, Poussin } from "./poussin";
+import { Colonel } from "./toncar";
 import type { Mode } from "./textes";
 
 export const W = 1600, H = 900;
@@ -32,7 +34,7 @@ interface Bit {
   age: number;
   life: number;
   color: string;
-  shape: 0 | 1 | 2;
+  shape: 0 | 1 | 2 | 3;
   g: number;
 }
 export class Scene {
@@ -46,6 +48,11 @@ export class Scene {
   fils: Poussin | null = null;
   /** What he does once he is there. */
   minoFait: Allure = "pose";
+  /** The colonel, and where he is posted. */
+  readonly colonel = new Colonel();
+  readonly ici = { x: 1900, y: 838, k: 0.94, to: 1900, vite: 420 };
+  /** Hung behind everybody, for a while. */
+  derriere: ((g: G, t: number) => void) | null = null;
   mode: Mode = "verre";
   /** Where Marcel stands, and how big. */
   place = { x: 300, y: 812, k: 0.98 };
@@ -66,6 +73,8 @@ export class Scene {
   private slow = 0;
   private frames = 0;
   private flies = Array.from({ length: 22 }, () => ({ a: random() * TAU, x: random() * W, y: 330 + random() * 430, s: 0.4 + random() }));
+  /** What the wind brings, in this pond. */
+  private feuilles = Array.from({ length: 5 }, (_, i) => ({ a: random() * TAU, x: random() * W, p: i / 5 + random() * 0.1, s: 0.7 + random() * 0.6 }));
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = canvas.getContext("2d", { alpha: false })!;
@@ -106,7 +115,7 @@ export class Scene {
     const { vif, or, frais, texte } = this.tons, c = [vif, or, frais, texte];
     for (let i = 0; i < n; i++) {
       const a = random() * TAU, v = 200 + random() * 620;
-      this.bits.push({ x, y, vx: cos(a) * v, vy: sin(a) * v - 260, r: 7 + random() * 9, a, va: (random() - 0.5) * 14, age: 0, life: 1.8 + random() * 1.4, color: c[i % 4], shape: this.mode === "nuage" ? 1 : 0, g: this.mode === "nuage" ? 160 : 760 });
+      this.bits.push({ x, y, vx: cos(a) * v, vy: sin(a) * v - 260, r: 7 + random() * 9, a, va: (random() - 0.5) * 14, age: 0, life: 1.8 + random() * 1.4, color: c[i % 4], shape: this.mode === "nuage" ? (i % 3 ? 1 : 3) : 0, g: this.mode === "nuage" ? 160 : 760 });
     }
   }
   eclat(x: number, y: number, color: string, n = 16, v = 320) {
@@ -130,6 +139,9 @@ export class Scene {
     const { la } = this, far = la.to - la.x;
     la.x += min(abs(far), la.vite * dt) * (far < 0 ? -1 : 1);
     if (this.minoLa) (this.mino.allure = abs(far) > 2 ? "marche" : this.minoFait), this.mino.step(dt);
+    const { ici } = this, loin = ici.to - ici.x;
+    ici.x += min(abs(loin), ici.vite * dt) * (loin < 0 ? -1 : 1);
+    if (this.colonelLa) (this.colonel.marche = abs(loin) > 2), this.colonel.step(dt);
     if (this.bits.length > 260) this.bits.splice(0, this.bits.length - 260);
     for (const b of this.bits) {
       b.age += dt;
@@ -149,6 +161,9 @@ export class Scene {
   }
   get minoLa() {
     return this.la.x > -220 && this.la.x < W + 220;
+  }
+  get colonelLa() {
+    return this.ici.x > -220 && this.ici.x < W + 200;
   }
   /** Astérion where one wants him: in front of what is played, or behind it. */
   dessineMino(g: G) {
@@ -185,6 +200,7 @@ export class Scene {
       g.fillRect(-W, -H, W * 3, H * 3);
       g.globalAlpha = 1;
     }
+    this.derriere?.(g, t);
     this.reserve(g);
     g.save();
     g.translate(this.at.x, this.at.y);
@@ -195,6 +211,17 @@ export class Scene {
     this.marcel.draw(g);
     g.restore();
     if (!this.sombre) this.dessineMino(g);
+    if (this.colonelLa) {
+      const { ici } = this;
+      g.save();
+      g.translate(ici.x, ici.y);
+      g.scale(ici.k, ici.k);
+      g.fillStyle = "rgba(0,0,0,.28)";
+      disc(g, 0, 4, 96, 13);
+      g.fill();
+      this.colonel.draw(g);
+      g.restore();
+    }
     if (this.fils) this.fils.draw(g), this.fils.nom && etiquette(g, this.fils.nom, this.fils.x, 872);
     this.vent.draw(g);
     if (this.mode === "nuage") this.ripple(g);
@@ -203,7 +230,10 @@ export class Scene {
       g.globalAlpha = clamp((b.life - b.age) * 2.4);
       g.fillStyle = b.color;
       if (b.shape === 2) disc(g, b.x, b.y, b.r * clamp((b.life - b.age) * 3)), g.fill();
-      else if (b.shape === 1) disc(g, b.x + sin(b.age * 4 + b.r) * 16, b.y, b.r, b.r * 0.5, b.a), g.fill();
+      else if (b.shape === 3) {
+        const d = b.r * 2.1;
+        g.save(), g.translate(b.x + sin(b.age * 4 + b.r) * 16, b.y), g.rotate(b.a), g.scale(1, cos(b.age * 5 + b.r)), g.drawImage(feuille(), -d, -d, d * 2, d * 2), g.restore();
+      } else if (b.shape === 1) disc(g, b.x + sin(b.age * 4 + b.r) * 16, b.y, b.r, b.r * 0.5, b.a), g.fill();
       else {
         g.save();
         g.translate(b.x, b.y);
@@ -267,6 +297,32 @@ export class Scene {
       water.addColorStop(1, "#052431");
       g.fillStyle = water;
       g.fillRect(0, 638, W, H - 638);
+      // A constellation the Greeks did not dare to name.
+      g.save();
+      g.translate(640, 246);
+      g.strokeStyle = "rgba(223,252,240,.2)";
+      g.lineWidth = 1.6;
+      const pointes = [-3, -2, -1, 0, 1, 2, 3].map((i) => [sin(i * 0.65) * (120 - 26 * abs(i) + 6 * (i % 2)), -cos(i * 0.65) * (120 - 26 * abs(i) + 6 * (i % 2))]);
+      for (const [x, y] of pointes) {
+        g.beginPath(), g.moveTo(0, 0), g.lineTo(x * 0.5 - y * 0.09, y * 0.5 + x * 0.09), g.lineTo(x, y), g.lineTo(x * 0.5 + y * 0.09, y * 0.5 - x * 0.09), g.lineTo(0, 0), g.stroke();
+        g.fillStyle = "rgba(255,240,190,.28)", disc(g, x, y, 7), g.fill();
+        g.fillStyle = "#fff6da", disc(g, x, y, 2.8), g.fill();
+      }
+      g.beginPath(), g.moveTo(0, 0), g.lineTo(3, 44), g.stroke();
+      g.fillStyle = "#fff6da", disc(g, 3, 44, 2.4), disc(g, 0, 0, 3), g.fill();
+      g.restore();
+      // Somebody has been gardening on both banks.
+      for (const [x, y, h, c] of [[104, 800, 390, "#0c4038"], [1508, 806, 420, "#0c4038"], [30, 850, 470, "#13584a"], [1580, 856, 500, "#13584a"]] as const) {
+        g.strokeStyle = c;
+        g.lineCap = "round";
+        g.lineWidth = 11;
+        g.beginPath(), g.moveTo(x, y + 60), g.quadraticCurveTo(x + 8, y - h * 0.5, x - 4, y - h), g.stroke();
+        for (let k = 0; k < 6; k++) {
+          const v = k / 5, py = y - h * (0.16 + v * 0.8), r = lerp(118, 52, v), px = x + 6 * sin(v * 3);
+          for (const s of [-1, 1]) chanvre(g, px + s * r * 0.34, py + 14, r, s * (1.12 - v * 0.42), c, "rgba(150,240,190,.16)");
+        }
+        chanvre(g, x - 4, y - h + 12, 62, 0, c, "rgba(150,240,190,.16)");
+      }
       return;
     }
     const wall = g.createRadialGradient(W * 0.5, 380, 80, W * 0.5, 420, 1000);
@@ -375,6 +431,18 @@ export class Scene {
       g.stroke();
     }
     g.globalAlpha = 1;
+    // Leaves, in no hurry at all.
+    for (const f of this.feuilles) {
+      const v = (t * 0.021 * f.s + f.p) % 1, x = f.x + sin(t * 0.5 * f.s + f.a) * 120 + v * 160, d = 44 * f.s;
+      g.save();
+      g.translate(((x + 60) % (W + 120)) - 60, -40 + v * 780);
+      g.rotate(f.a + sin(t * 0.7 + f.a) * 0.9);
+      g.scale(1, 0.35 + 0.65 * abs(cos(t * 0.6 * f.s + f.a)));
+      g.globalAlpha = 0.7 * min(1, v * 8, (1 - v) * 5);
+      g.drawImage(feuille(), -d, -d, d * 2, d * 2);
+      g.restore();
+    }
+    g.globalAlpha = 1;
     for (const side of [0, 1]) for (let i = 0; i < 7; i++) {
       const x = side ? W - 20 - i * 26 : 6 + i * 20, h = 250 + ((i * 97) % 170), bend = sin(t * 0.7 + i * 0.8 + side) * 14;
       g.strokeStyle = i % 2 ? "#0b3b3e" : "#0f4d49";
@@ -420,3 +488,12 @@ export class Scene {
   }
 }
 const round8 = (x: number) => max(16, floor(x / 8) * 8);
+let sprite: HTMLCanvasElement | null = null;
+/** One leaf, painted once: it has many teeth. */
+function feuille() {
+  if (sprite) return sprite;
+  sprite = document.createElement("canvas");
+  sprite.width = sprite.height = 128;
+  chanvre(sprite.getContext("2d")!, 64, 78, 66, 0, "#4fae72", "rgba(6,60,40,.45)");
+  return sprite;
+}

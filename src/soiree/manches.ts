@@ -1,7 +1,10 @@
 // The first twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { guimauve, lifting } from "./atelier";
 import { buffet } from "./buffet";
+import { colonel } from "./colonel";
 import { bombe } from "./explosif";
 import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
+import { cartes as crevettes, nenuphars } from "./fete";
 import { bruiteur, clown, coussin, detecteur, envers, labyrinthe, louche, memory, photo, prout, soleil, zapping } from "./farces";
 import { chante, louvre } from "./bruits";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
@@ -930,10 +933,15 @@ export const MANCHES: Record<Ronde, Manche> = {
   sourire: { titre: "Qui rit, boit", regle: "La caméra surveille vos bouches. Deux sourires, et c’est le vestiaire.", joue: sourire },
   louvre: { titre: "Le casse du Louvre", regle: "Vous êtes le moteur. « Vrrr » ensemble, pareil, et sans réveiller le gardien.", joue: louvre },
   chante: { titre: "La grosse voix", regle: "Suivez la ligne, avec la voix. Deux retournements sur trois.", joue: chante },
+  cartes: { titre: "Où est la crevette ?", regle: "Regardez bien, retenez tout. Puis trouvez-en une chacun.", joue: crevettes },
+  nenuphars: { titre: "Tous au nénuphar", regle: "Marcel crie, vous sautez. Les autres feuilles coulent !", joue: nenuphars },
+  lifting: { titre: "Le lifting", regle: "Tirez sur sa figure : l’un en haut, l’autre en bas. Comme le modèle.", joue: lifting },
+  guimauve: { titre: "La guimauve", regle: "Tournez-la au-dessus du feu. Dorée partout, cramée nulle part.", joue: guimauve },
+  colonel: { titre: "Garde à vous !", regle: "Le colonel ordonne, vous obéissez. Vite.", joue: colonel },
 };
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve"] },
 };

@@ -10,6 +10,8 @@ export interface Bouteille {
   forme: "ronde" | "longue" | "carrée";
   signe: "lune" | "étoile" | "cactus" | "moustache" | "poisson" | "cœur";
 }
+/** What the colonel may ask of a telephone. */
+export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 export type Vue =
   | { t: "attente"; mot: string }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
@@ -38,6 +40,18 @@ export type Vue =
   | { t: "oeil"; quoi: "visage" | "mains"; dit: string }
   /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
   | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number }
+  /** Cards, face down. `ote`: found already; `pris`, `autre`: yours, and the other one's. */
+  | { t: "cartes"; dit: string; n: number; ote: boolean[]; pris: number; autre: number }
+  /** A finger that slides: a hop that way. */
+  | { t: "saute" }
+  /** Half a face to pull. `p`: x and y of each handle, -1..1. */
+  | { t: "lifting"; part: 0 | 1; p: number[]; dit: string; reste: number }
+  /** A skewer to turn, over the fire as long as it is held. */
+  | { t: "broche"; reste: number }
+  /** An order. `n`: how many times; `s`: in how many seconds; `moi`: it is in your hands. */
+  | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
+  | { t: "levier"; tire?: boolean }
+  | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
   | { t: "ecrit"; dit: string }
   | { t: "pouce" }
@@ -71,6 +85,15 @@ export type Reponse =
   | { r: "secoue"; n: number }
   | { r: "prout"; n: number }
   | { r: "va"; n: number; d: number }
+  /** Which way, in radians. */
+  | { r: "saute"; n: number; a: number }
+  | { r: "tire"; n: number; h: number; x: number; y: number }
+  /** Turned by `d`; held or not. */
+  | { r: "broche"; n: number; d: number; p: boolean }
+  | { r: "ordre"; n: number; ok: boolean }
+  | { r: "levier"; n: number }
+  /** How hard, 0..1. */
+  | { r: "lance"; n: number; v: number }
   | { r: "nombre"; n: number; v: number }
   /** `m`: which module; `v`: which wire, key, station, or the seconds shown; `d`: how long it was held. */
   | { r: "bombe"; n: number; m: number; a: Geste | "purge"; v?: number; d?: number }

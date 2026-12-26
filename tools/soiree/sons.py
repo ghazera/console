@@ -777,6 +777,158 @@ def s_piou(b):
         b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.6, at, 0, 0.6, 0.2)
 
 
+# --- La fête foraine et le colonel --------------------------------------------------------------------
+def s_bond(b):
+    y = glissando(240, 780, 0.19, 0.7)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.5, 0, 0, 0.45, 0.12)
+    b.pose(filtre(bruit(1800), 500, 3000) * np.exp(-np.arange(1800) / 260), 0, 0, 0.35, 0.1)
+def s_plouf(b):
+    n = int(0.7 * SR)
+    b.pose(filtre(bruit(n), 250, 3800) * np.exp(-np.arange(n) / (0.12 * SR)), 0, 0, 0.8, 0.25)
+    b.pose(frappe(170, 60, 22, 0.35, 0.2), 0, 0, 0.7, 0.1)
+    for k in range(9):
+        f = 380 + 900 * rng.random()
+        y = glissando(f, f * 1.7, 0.07, 0.8)
+        b.pose(y * env(len(y), 0.006, 0.04), 0.14 + 0.07 * k + 0.03 * rng.random(), rng.random() - 0.5, 0.2, 0.2)
+def s_coule(b):
+    for k in range(12):
+        f = 620 - 32 * k + 90 * rng.random()
+        y = glissando(f, f * 1.5, 0.08, 0.8)
+        b.pose(y * env(len(y), 0.01, 0.04), 0.09 * k, rng.random() - 0.5, 0.3 - 0.015 * k, 0.25)
+    y = glissando(330, 85, 1.0, 0.7)
+    b.pose(y * env(len(y), 0.05, 0.4), 0, 0, 0.32, 0.2)
+def s_tire(b):
+    # Du caoutchouc qui grince, puis qui lâche.
+    t = temps(0.2)
+    f = np.interp(t / 0.2, (0, 0.7, 1), (300, 640, 760)) * (1 + 0.05 * np.sign(np.sin(TAU * 61 * t)))
+    y = np.sin(TAU * np.cumsum(f) / SR) + 0.4 * np.sin(2 * TAU * np.cumsum(f) / SR)
+    b.pose(filtre(y, 260, 2600) * env(len(t), 0.02, 0.04), 0, 0, 0.4, 0.06)
+    t = temps(0.24)
+    y = np.sin(TAU * np.cumsum(210 + 120 * np.sin(TAU * 24 * t) * np.exp(-t * 12)) / SR) * np.exp(-t * 13)
+    b.pose(y, 0.2, 0, 0.6, 0.1)
+def s_gresille(b):
+    n = int(0.6 * SR)
+    b.pose(filtre(bruit(n), 3200, 9500) * (0.35 + 0.3 * filtre(np.abs(bruit(n)), haut=30)) * env(n, 0.08, 0.25), 0, 0, 0.3, 0.05)
+    for _ in range(16):
+        k = int(60 + 160 * rng.random())
+        b.pose(filtre(bruit(k * 6), 1400, 8000) * np.exp(-np.arange(k * 6) / k), 0.5 * rng.random(), rng.random() - 0.5, 0.25 + 0.4 * rng.random(), 0.05)
+def s_flambe(b):
+    n = int(1.0 * SR)
+    t = np.linspace(0, 1, n)
+    y = filtre(bruit(n), 90, 1300) + 0.5 * filtre(bruit(n), 1300, 5000) * np.exp(-t * 5)
+    b.pose(y * np.clip(t * 14, 0, 1) * np.exp(-t * 3.6) * (1 + 0.35 * np.sin(TAU * 17 * t + 2 * np.sin(TAU * 5 * t))), 0, 0, 0.95, 0.15)
+    b.pose(frappe(95, 38, 9, 0.6, 0.1), 0.02, 0, 0.8, 0.1)
+def s_levier(b):
+    for k in range(7):
+        b.pose(frappe(900 + 60 * k, 480, 90, 0.05, 0.6), 0.045 * k, 0, 0.35 + 0.03 * k, 0.1)
+    b.pose(frappe(150, 62, 26, 0.3, 0.5), 0.36, 0, 0.95, 0.15)
+    for k in range(4):
+        t = temps(0.3)
+        b.pose(np.sin(TAU * (2100 + 830 * k) * t) * np.exp(-t * 16), 0.37 + 0.02 * k, 0.1 * k, 0.12, 0.2)
+def s_cran(b):
+    # Le petit cuir qui claque contre un clou.
+    b.pose(frappe(1500, 760, 160, 0.035, 0.7), 0, 0, 0.6, 0.05)
+    b.pose(frappe(420, 260, 120, 0.05, 0.2), 0.002, 0, 0.5, 0.05)
+def s_rouleau(b):
+    b.pose(frappe(230, 92, 40, 0.18, 0.6), 0, 0, 0.9, 0.12)
+    for h, m in enumerate((76, 83)):
+        note(b, vibra, 0.02 + 0.05 * h, m, 0.35, 0.7, 0.1, 0.4, 0.3)
+def s_jackpot(b):
+    for tour in range(3):
+        for k, m in enumerate((72, 76, 79, 84, 88)):
+            note(b, vibra, 0.075 * (k + 5 * tour), m + (0, 2, 4)[tour], 0.3, 0.75, -0.4 + 0.2 * k, 0.4, 0.3)
+    for h in (0, 4, 7, 12):
+        b.pose(cuivre(64 + h, 1.4, 0.9), 1.16, (h - 6) / 14, 0.34, 0.45)
+    b.pose(caisse(0.9), 1.16, 0, 0.5, 0.3)
+    for _ in range(46):
+        t = temps(0.22)
+        f = 2600 + 2600 * rng.random()
+        b.pose((np.sin(TAU * f * t) + 0.6 * np.sin(TAU * f * 1.47 * t)) * np.exp(-t * 24), 0.9 + 2.2 * rng.random() ** 1.3, rng.random() * 1.6 - 0.8, 0.13, 0.25)
+def s_clairon(b):
+    # Tout ce qu'il sait jouer.
+    for at, m, d in ((0, 67, 0.12), (0.15, 67, 0.12), (0.3, 72, 0.2), (0.53, 67, 0.12), (0.68, 72, 0.12), (0.83, 76, 0.62)):
+        b.pose(cuivre(m, d, 0.95), at, 0.05, 0.6, 0.35)
+        b.pose(cuivre(m - 12, d, 0.6), at, -0.2, 0.25, 0.35)
+def s_gronde(b):
+    # Une roue de bois qui prend de la vitesse.
+    n = int(1.1 * SR)
+    t = np.linspace(0, 1, n)
+    b.pose(filtre(bruit(n), 70, 520) * np.sin(np.pi * t) ** 0.8, 0, 0, 0.8, 0.15)
+    b.pose(balaye(500, 1700, 1.0, 0.8) * 0.8, 0, 0, 0.3, 0.2)
+
+
+def fete():
+    """La fête foraine, 132 : xylophone, flûte et cuivres qui rebondissent, et des mains qui claquent."""
+    q = 60 / 132 / 2
+    b = Bande(16 * 8 * q)
+    acc = [(43, (59, 62, 67)), (43, (59, 62, 67)), (40, (59, 64, 67)), (40, (59, 64, 67)), (36, (60, 64, 67)), (36, (60, 63, 67)), (38, (60, 62, 66)), (38, (60, 62, 66)), (43, (59, 62, 67)), (47, (59, 62, 67)), (36, (60, 64, 67)), (37, (58, 64, 67)), (38, (59, 62, 67)), (40, (59, 62, 68)), (45, (60, 64, 67)), (38, (60, 62, 66))]
+    air = [[(0, 79, 1), (1.5, 79, .5), (2, 83, 1), (3, 86, 1), (5, 83, 1), (6, 81, 1), (7, 79, 1)], [(1, 74, 1), (2, 79, 1), (4, 81, 1), (5, 83, 2)], [(0, 88, 1), (1.5, 88, .5), (2, 86, 1), (3, 83, 1), (5, 79, 1), (6, 83, 1)], [(0, 81, 1), (1, 79, 1), (3, 76, 1), (4, 79, 3)], [(0, 76, 1), (1, 79, 1), (2, 84, 1), (3, 88, 1), (5, 86, 1), (6, 84, 1)], [(0, 87, 1), (1, 84, 1), (3, 79, 1), (4, 75, 2)], [(0, 78, 1), (1, 81, 1), (2, 84, 1), (3, 86, 1), (4, 90, 1), (5, 86, 1), (6, 84, 1), (7, 81, 1)], [(0, 79, 1), (2, 74, 1), (3, 76, 1), (4, 78, 1), (6, 81, 1)]]
+    for mes in range(16):
+        t0, (r, v), haut = mes * 8 * q, acc[mes], mes >= 8
+        for k, m in ((0, r), (3, r + 7), (4, r), (6, r + 7), (7, r + 12)):
+            note(b, contrebasse, t0 + k * q, m, q * 0.9, 0.85, 0, 0.6, 0.04)
+        for k in range(8):
+            b.pose(grains(0.8 if k % 2 else 0.5), t0 + k * q, 0.45, 0.4, 0.1)
+            b.pose(charley(0.3, 0.04), t0 + (k + 0.5) * q, -0.4, 0.22, 0.08)
+        for k in (0, 3, 4) if mes % 2 else (0, 4, 5.5):
+            b.pose(grosse(0.95), t0 + k * q, 0, 0.62, 0.02)
+        for k in (2, 6):
+            b.pose(doigts(1.0), t0 + k * q, 0.1, 0.6, 0.35)
+            b.pose(caisse(0.6), t0 + k * q, 0, 0.34, 0.15)
+        for k in (1, 3, 5, 7):
+            for i, m in enumerate(v):
+                b.pose(guitare(m + 12, 0.1, 0.65), t0 + k * q + i * 0.002, -0.45, 0.22, 0.12)
+        for pos, m, d in air[mes % 8]:
+            y = vibra(m, 0.1, 0.95)[: int(0.32 * SR)]
+            b.pose(y * np.exp(-temps(len(y) / SR)[: len(y)] * 10), t0 + pos * q, 0.25, 0.62, 0.22)
+            if haut:
+                note(b, flute, t0 + pos * q, m, d * q * 0.8, 0.65, 0.35, 0.32, 0.3)
+        if haut:
+            for k in (1.5, 3.5) if mes % 2 else (0, 1.5, 5):
+                for i, m in enumerate(v):
+                    note(b, cuivre, t0 + k * q, m + 12, q * 0.42, 0.75, -0.3 + 0.2 * i, 0.22, 0.25)
+        if mes % 8 == 7:
+            for k in range(8):
+                b.pose(conga(180 + 22 * k, 0.8), t0 + (4 + k / 2) * q, -0.3 + 0.08 * k, 0.4, 0.2)
+    return b.mixe(0.9)
+
+
+def marche():
+    """La fanfare du colonel, 92 : une marche au pas, mais tout le monde s'est arrêté sur les contretemps."""
+    q = 60 / 92 / 2
+    b = Bande(16 * 8 * q)
+    acc = [(33, (57, 60, 64)), (33, (57, 60, 64)), (38, (57, 62, 65)), (33, (57, 60, 64)), (29, (57, 60, 65)), (31, (55, 59, 62)), (28, (56, 59, 64)), (28, (56, 59, 62))]
+    air = [[(0, 69, 1), (1.5, 69, .5), (2, 69, 1), (3, 72, 1), (4, 76, 3)], [(0, 74, 1), (1, 72, 1), (2, 71, 1), (4, 69, 2)], [(0, 74, 1), (1.5, 74, .5), (2, 74, 1), (3, 77, 1), (4, 81, 3)], [(0, 79, 1), (1, 77, 1), (2, 76, 3)], [(0, 77, 1), (1.5, 77, .5), (2, 76, 1), (3, 74, 1), (4, 72, 2), (6, 74, 1)], [(0, 74, 1), (1.5, 74, .5), (2, 72, 1), (3, 71, 1), (4, 79, 3)], [(0, 76, 1), (1, 74, 1), (2, 71, 1), (3, 68, 1), (4, 71, 1), (5, 74, 1), (6, 76, 1)], [(0, 76, 2), (4, 64, 1), (6, 68, 1)]]
+    for mes in range(16):
+        t0, (r, v) = mes * 8 * q, acc[mes % 8]
+        # La basse prend son temps : elle a oublié le premier temps.
+        for k, m, d in ((1, r + 12, 1), (2, r + 12, 1), (3.5, r + 19, .5), (4, r + 12, 1.6), (6, r + 15 if mes % 8 in (0, 1, 3) else r + 16, 1), (7, r + 7, 1)):
+            b.pose(filtre(contrebasse(m, d * q, 0.95), haut=900), t0 + k * q, 0, 0.85, 0.02)
+        # Orgue et guitare, à contretemps.
+        for k in (1, 3, 5, 7):
+            for i, m in enumerate(v):
+                b.pose(guitare(m + 12, 0.11, 0.8), t0 + k * q + i * 0.002, -0.4, 0.3, 0.25)
+                note(b, bouchee, t0 + k * q, m, q * 0.35, 0.5, 0.35, 0.16, 0.2)
+        # Une seule grosse caisse, sur le trois ; et la caisse claire du régiment.
+        b.pose(grosse(1.0), t0 + 4 * q, 0, 0.8, 0.03)
+        b.pose(baguette(0.9), t0 + 4 * q, 0.1, 0.4, 0.4)
+        for k in (0, 0.5, 1, 2, 3, 3.5, 4, 5, 6, 6.5, 7, 7.5):
+            b.pose(caisse(0.5 if k % 2 == 0 else 0.28), t0 + k * q, 0.25, 0.22, 0.12)
+        for k in range(8):
+            b.pose(charley(0.45 if k % 2 else 0.25, 0.05), t0 + (k + 0.16 * (k % 2)) * q, 0.45, 0.28, 0.08)
+        for pos, m, d in air[mes % 8]:
+            if mes < 8:
+                note(b, cuivre, t0 + pos * q, m, d * q * 0.8, 0.8, 0.1, 0.42, 0.35)
+                note(b, cuivre, t0 + pos * q, m - 12, d * q * 0.8, 0.6, -0.15, 0.26, 0.35)
+            else:
+                note(b, flute, t0 + pos * q, m + 12, d * q * 0.8, 0.7, 0.3, 0.34, 0.4)
+                note(b, clarinette, t0 + pos * q, m, d * q * 0.85, 0.7, -0.2, 0.36, 0.35)
+        if mes % 4 == 3:
+            for k in range(6):
+                b.pose(caisse(0.35 + 0.08 * k), t0 + (6 + k / 3) * q, 0.2, 0.34, 0.2)
+    return b.mixe(1.3)
+
+
 def bombe():
     """Un cœur, une horloge, et quelque chose qui monte : 128, sans jamais se poser."""
     q = 60 / 128 / 2
@@ -844,8 +996,9 @@ BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinq
               pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
               tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
               gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35,
-              sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet)
+              sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4,
+              bond=0.35, plouf=1.0, coule=1.3, tire=0.5, gresille=0.65, flambe=1.2, levier=0.9, cran=0.12, rouleau=0.6, jackpot=3.4, clairon=1.7, gronde=1.2)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche)
 
 
 def fin(x, rms=None, crete=0.89):

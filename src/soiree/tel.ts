@@ -12,6 +12,7 @@ import { ecoute, regarde } from "./sens";
 import { prepare } from "./vision";
 import { panier } from "./panier";
 import { gazette, mallette, type Main } from "./mallette";
+import { broche, cartes, lance, levier, lifting, ordre, saute } from "./manettes";
 import { gobelet, joint, unite } from "./mises";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
@@ -171,7 +172,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre"]);
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
 function voile() {
@@ -236,11 +237,18 @@ const milieu = (...kids: Enfant[]) => el("div", { class: "milieu" }, ...kids);
 const gros = (text: string, act: () => void, cls = "") => el("button", { class: `gros ${cls}`, onclick: act }, text);
 const petit = (text: string, act: () => void) => el("button", { class: "petit", onclick: act }, text);
 const passe = () => dis({ r: "passe" });
-const main: Main = { el, toile, dis, bip, pet, vibre, son: () => audio, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
+const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () => audio, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   oeil: (v) => regarde(main, v),
+  cartes: (v) => cartes(main, v),
+  saute: () => saute(main),
+  lifting: (v) => lifting(main, v),
+  broche: () => broche(main),
+  ordre: (v) => ordre(main, v, sens),
+  levier: (v) => levier(main, v),
+  lance: () => lance(main),
   micro: (v) => ecoute(main, v),
   attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot))],
   tete: (v) => [

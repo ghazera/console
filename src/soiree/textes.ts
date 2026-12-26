@@ -2,7 +2,7 @@
 // a line is known by its place here ("gagne.3"), so its recording and its text stay together.
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante";
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -53,6 +53,66 @@ export const DIT = {
   sourire: ["Qui rit, boit ! Je vous surveille dans le téléphone. Un sourire, un carton. Et j'ai préparé des numéros.", "Faites la gueule ! La caméra regarde vos bouches. Et moi, je vais être très drôle. C'est mathématique."],
   louvre: ["Le casse du Louvre ! Le monte-meuble marche à la voix. Faites : vrrr. Ensemble, pareil, et pas trop fort. Le gardien dort.", "On va chercher ma couronne ! Vous êtes les moteurs. Vrrr, chacun son côté. Et si je dis chut... plus un souffle."],
   chante: ["La grosse voix ! Je vous tourne le dos. Chantez, en suivant la ligne. Si c'est beau, je me retourne.", "Un fauteuil rouge, une ligne à suivre, et votre dignité. Chantez !"],
+  // --- As at the fair --------------------------------------------------------------------------------
+  cartes: ["Le grand bonneteau ! Regardez bien les cartes. Elles se retournent, elles se mélangent, et moi, je ricane.", "Des cartes ! Retenez tout. Ensuite, je triche. Mais avec élégance."],
+  nenuphars: ["Tous sur le bon nénuphar ! J'annonce, vous sautez, et le reste coule. Vous aussi, si vous traînez.", "Le grand plouf ! Écoutez bien, sautez vite. L'eau est froide, et elle est habitée."],
+  lifting: ["Le lifting ! Voilà le modèle, voilà ma tête. Tirez-moi la peau, jusqu'à ce que ça se ressemble.", "On me refait le visage ! Chacun sa moitié. Sans anesthésie. Et sans rire, si possible."],
+  guimauve: ["Soirée guimauve ! Tournez la broche, tout doucement. Dorée, oui. Cramée, non.", "Le feu de camp ! Une guimauve chacun. Et si ça flambe, vous lâchez tout !"],
+  colonel: ["Euh... J'ai un invité. Il est petit, il est roulé, et il crie. Voici le colonel Toncar.", "Je vous laisse avec le colonel. Faites tout ce qu'il dit. Moi, j'ai fait mon service dans un cendrier."],
+  melange: ["Je mélange. Suivez bien ma plume.", "Et hop ! Et hop ! Et re-hop !", "Celle-ci passe là. Ou là. Je ne sais plus.", "Abracadabra ! C'est tout ce que je connais."],
+  oeil: ["Quel œil !", "Quelle mémoire ! Moi, j'ai oublié la question.", "Les deux ! Vous avez marqué mes cartes ?", "Je suis ruiné. Bravo."],
+  oeil_non: ["Perdu ! Elle était juste à côté.", "Non. Mais elle est jolie aussi.", "C'est ce que je voulais que vous pensiez."],
+  plouf: ["Plouf !", "Elle est bonne ?", "Ne buvez pas la tasse. Pas celle-là.", "Mais non, ce n'est pas profond. Enfin, un peu."],
+  accelere: ["On accélère !", "Plus vite ! Sans réfléchir ! Comme d'habitude !", "Attention, je deviens vicieux."],
+  chacun: ["Un seul par nénuphar ! Séparez-vous. C'est temporaire."],
+  tire_moi: ["Aïe ! Pas le bec !", "Ça tire ! Ça tire !", "Doucement ! C'est de la vraie peau !", "Je sens que je rajeunis. D'un seul côté."],
+  lifte: ["C'est moi ! C'est tout moi !", "Magnifique. Je me demande en mariage.", "On dirait mon passeport."],
+  lifte_non: ["Qui est ce monsieur ?", "On dirait ma tante. Celle qu'on n'invite plus.", "Appelez un chirurgien. Un vrai."],
+  de_memoire: ["Et le dernier... de mémoire !"],
+  flambe: ["Attention, ça va flamber !", "Oups ! J'ai remis de l'huile. Lâchez !", "Je sens que ça monte !"],
+  dore: ["Dorée ! Comme moi, en août.", "Croustillante dehors, émue dedans.", "Parfaite. Je peux goûter ?"],
+  crame: ["Ça sent le pneu.", "Ce n'est plus une guimauve. C'est un fusain.", "Repose en paix, petit nuage."],
+  vent: ["Tiens, le vent se lève. Je dis ça, je ne dis rien."],
+  // --- Chance ----------------------------------------------------------------------------------------
+  machine: ["Une machine à sous ! Elle est à moi. Elle est truquée. Tirez !", "Qui veut jouer au bandit manchot ? C'est comme moi, sans les plumes."],
+  machine_rien: ["Rien du tout ! La maison vous remercie.", "Perdu ! Rassurez-vous, elle a déjà mangé mon salaire."],
+  machine_encore: ["Encore ! Elle a presque dit oui."],
+  roue: ["La roue de l'infortune ! Lancez-la, tous les deux. Fort !", "On fait tourner ! ... La roue. Je parlais de la roue."],
+  lot_marcel: ["C'est pour moi. Évidemment, que c'est pour moi.", "Cette machine ne m'aime pas.", "Encore moi ? Je demande un nouveau tirage !"],
+  lot_vous: ["C'est pour vous ! Félicitations. Ou pardon.", "Ah ! Pour une fois que ce n'est pas moi !"],
+  lot_tous: ["Tournée générale ! Personne n'est puni, tout le monde y passe."],
+  lot_double: ["La prochaine épreuve compte double ! Ce n'est pas moi qui décide. Enfin, si."],
+  lot_prout: ["Trois prouts ! Chez moi, c'est le gros lot."],
+  lot_mino: ["Trois Minotaures ! Oh non. Il a entendu."],
+  lot_gage: ["Un gage ! Le destin a parlé. Il a un petit cheveu sur la langue."],
+  lot_rien: ["Rien ! C'est reposant, aussi, rien."],
+  jackpot: ["Jackpot ! Non ! Mes économies ! Mes crevettes !"],
+  apres_colonel: ["Il est parti ? ... Il me doit vingt euros.", "C'est un grand soldat. Il mesure neuf centimètres.", "Il s'est consumé trois fois pour la France."],
+  // --- Colonel Toncar, a rolled one: another voice again ----------------------------------------------
+  col_entre: ["Garde à vous ! Colonel Toncar ! Trente ans de feuilles, et toujours debout !", "Repos ! Non ! Pas repos ! Qui a dit repos ?", "Soldats ! Vous êtes tout mous ! C'est bien ! Continuez, mais au pas !"],
+  col_sort: ["Rompez ! ... Non, revenez ! ... Non, rompez !", "Je vous laisse. J'ai une guerre à finir. Contre un paquet de chips.", "Repos ! Et aérez-moi cette pièce !"],
+  col_secoue: ["Secouez-moi ça !"],
+  col_statue: ["Plus un geste !"],
+  col_retourne: ["Face contre terre ! Le téléphone ! Pas vous !"],
+  col_debout: ["Garde à vous ! Téléphone debout !"],
+  col_coups: ["Deux coups ! Pas trois !", "Trois coups ! Pas quatre !", "Cinq coups !"],
+  col_rien: ["Ne touchez à rien !"],
+  col_feuille: ["Trouvez-moi la feuille !"],
+  col_roule: ["Roulez !"],
+  col_tourne: ["Faites tourner !"],
+  col_boulettes: ["Alerte ! Boulettes sur le canapé !"],
+  col_chips: ["Ravitaillement ! Des chips !"],
+  col_chacun: ["Chacun sa mission !"],
+  col_oui: ["Bien !", "Exécution parfaite !", "Pas mal, les mollusques !", "J'ai une larme. C'est la fumée."],
+  col_non: ["Zéro pointé, soldats !", "Lamentable !", "J'ai connu des plantes vertes plus rapides !", "Au trou ! ... On a un trou ?"],
+  col_vite: ["Plus vite, les mollusques !", "On accélère ! Au pas de course ! Assis !"],
+  col_gagne: ["Soldats ! Je vous remets la feuille d'honneur ! Ne la roulez pas."],
+  col_perdu: ["Débandade ! Tous au canapé ! ... Vous y êtes déjà. C'est bien."],
+  col_quiz: ["Instruction militaire ! Vrai, ou faux ?", "Question de culture ! Et de cultures !"],
+  col_juste: ["Exact, soldat !", "Bonne réponse ! Marcel, une taffe ! C'est un ordre !"],
+  col_faux: ["Négatif !", "Faux ! Vous me copierez cent fois : je suis un mollusque !"],
+  col_ordre: ["Ordre du jour !", "Soldats, une mission !"],
+  col_taffe: ["Une taffe, soldats ! Tranquille ! Ou un gage. Je ne juge pas. Enfin, si.", "Deux taffes ! Et entre les deux, on respire ! C'est l'air qui fait les hommes !", "Trois taffes ! Lentement ! Le premier arrivé n'a rien gagné !"],
   refus_camera: ["Pas de caméra ? D'accord. Je ferme les yeux, on fait autre chose."],
   refus_micro: ["Pas de micro ? Très bien. On va jouer sans vos cris."],
   cherche: ["Approchez. Encore. Je veux voir vos deux têtes.", "Je ne vois rien ! Allumez une petite lumière."],
@@ -62,7 +122,7 @@ export const DIT = {
   miam: ["Quel appétit !", "On dirait moi, à Noël.", "Et ça mâche, au moins ?"],
   beurk: ["Pas le slip !", "C'était à Astérion, ça.", "Recrachez !"],
   signe_oui: ["Marcel a dit : pouce en l'air !", "Marcel a dit : le V de la victoire !", "Marcel a dit : un doigt en l'air. Pas n'importe lequel !", "Marcel a dit : du métal !", "Marcel a dit : allô ?", "Marcel a dit : tope là !", "Marcel a dit : le poing !", "Marcel a dit : le signe de Jul ! Une moitié chacun.", "Marcel a dit : parfait !", "Marcel a dit : un cœur ! À deux, une main chacun, devant le même téléphone."],
-  signe_non: ["Pouce en l'air !", "Le V de la victoire !", "Un doigt en l'air !", "Du métal !", "Allô ?", "Tope là !", "Le poing !", "Le signe de Jul !", "Parfait !", "Un cœur, vite !"],
+  signe_non: ["Pouce en l'air !", "Le V de la victoire !", "Un doigt en l'air !", "Du métal !", "Allô ?", "Allez, tope là !", "Le poing !", "Le signe de Jul !", "Parfait !", "Un cœur, vite !"],
   piege: ["Je n'ai pas dit : Marcel a dit !", "Perdu ! C'était un piège. Il était gros, en plus."],
   resiste: ["Bien. Vous écoutez. C'est rare.", "Même pas une phalange ! Bravo."],
   doigt: ["Pardon ? Ce doigt-là ? À moi ?", "Oh ! Devant ma mère !"],
@@ -405,8 +465,46 @@ export const PRIX = {
   gloutons: { titre: "Grandes bouches", dit: "Prix de la grande bouche. Dans tous les sens du terme." },
   voleurs: { titre: "Cambrioleurs", dit: "Prix du casse : le Louvre a changé son mot de passe. C'est Louvre deux." },
   divas: { titre: "Voix d'or", dit: "Prix de la chanson : les voisins ont voté. Contre." },
+  forains: { titre: "Rois de la foire", dit: "Prix de la foire : vous repartez avec un poisson rouge. Il s'appelle Marcel." },
+  soldats: { titre: "Feuille d'honneur", dit: "Prix du soldat : le colonel vous a décorés. Puis il a oublié pourquoi." },
   courage: { titre: "Prix du courage", dit: "Prix du courage : vous avez tout raté, mais ensemble." },
 } as const;
+
+/** What is on the cards, on the lily pads, on the reels: its name, as he calls it. */
+export const NOMS_PICTOS = { crevette: "La crevette !", slip: "Le slip !", moustache: "La moustache !", pizza: "La pizza !", cactus: "Le cactus !", canard: "Le canard !", fromage: "Le fromage !", couronne: "La couronne !", chaussette: "La chaussette !", lune: "La lune !" } as const;
+export const COULEURS_EAU = [["rouge", "#ff4358"], ["bleu", "#3d8bff"], ["vert", "#2fc46b"], ["jaune", "#ffcc2e"], ["violet", "#a56bff"]] as const;
+/** What the wheel decides, until the next round. */
+export const DECRETS = ["Jusqu'à la prochaine épreuve, interdit de dire oui.", "Jusqu'à la prochaine épreuve, parlez comme quelqu'un de très important.", "Jusqu'à la prochaine épreuve, vous n'avez plus de pouces.", "Jusqu'à la prochaine épreuve, chuchotez. Le canapé dort.", "Appelez-moi Majesté. Jusqu'à la prochaine épreuve, au moins.", "Échangez vos places. Et vos caractères.", "Tenez-vous la main jusqu'à la prochaine épreuve. Même si ça gratte.", "Jusqu'à la prochaine épreuve, toutes vos phrases sont des questions. D'accord ?"] as const;
+/** The colonel's lessons. Every one of them was looked up. */
+export const CHANVRE: { dit: string; vrai: boolean; suite: string }[] = [
+  { dit: "Le houblon de la bière est un cousin du cannabis.", vrai: true, suite: "Vrai ! Même famille ! Les repas de Noël sont très longs." },
+  { dit: "La France est le premier producteur de chanvre d'Europe.", vrai: true, suite: "Vrai ! Pour des cordes, du papier, des maisons ! Pas pour toi, soldat !" },
+  { dit: "Quatre heures vingt, c'était un code de la police.", vrai: false, suite: "Faux ! C'était un rendez-vous de lycéens, en Californie, en mille neuf cent soixante et onze ! Ils cherchaient un champ ! Ils ne l'ont jamais trouvé !" },
+  { dit: "Baudelaire et Dumas fréquentaient le club des Haschischins.", vrai: true, suite: "Vrai ! À Paris ! On y mangeait de la confiture verte ! Et après, on écrivait !" },
+  { dit: "Votre cerveau fabrique son propre petit cannabis.", vrai: true, suite: "Vrai ! Ça s'appelle l'anandamide ! Ça vient du sanskrit ! Ça veut dire : la joie !" },
+  { dit: "On en a retrouvé des traces dans des tombes de deux mille cinq cents ans.", vrai: true, suite: "Vrai ! Dans les montagnes du Pamir ! On cherche encore le briquet !" },
+  { dit: "Les cordages des vaisseaux du roi étaient en chanvre.", vrai: true, suite: "Vrai ! Toute la marine tenait à un fil !" },
+  { dit: "Une souris qui en a pris sent mieux l'odeur de la nourriture.", vrai: true, suite: "Vrai ! Des chercheurs de Bordeaux l'ont montré ! La souris a repris du fromage !" },
+  { dit: "Une feuille de cannabis a toujours sept doigts.", vrai: false, suite: "Faux ! Cinq, sept, neuf, ça dépend ! Comme mes hommes, au retour des manœuvres !" },
+  { dit: "Un joint, ça ne fait pas de goudron.", vrai: false, suite: "Faux ! Ça en fait plein ! C'est de la fumée, soldat, pas du parfum !" },
+  { dit: "Une heure après un joint, on peut conduire.", vrai: false, suite: "Faux ! Personne ne conduit ! Ce soir, la seule route, c'est celle du frigo !" },
+  { dit: "Le mot canevas vient du mot chanvre.", vrai: true, suite: "Vrai ! La toile des peintres était en chanvre ! Voilà pourquoi les montres sont molles !" },
+  { dit: "Les graines de chanvre font planer.", vrai: false, suite: "Faux ! Ça se met dans la salade ! Déception générale !" },
+];
+/** His orders of the day: how many puffs, if any. */
+export const ORDRES: { dit: string; taffes: number }[] = [
+  { dit: "Une taffe chacun ! De l'autre main ! Celle qui ne sait rien faire !", taffes: 1 },
+  { dit: "Une taffe chacun, les yeux dans les yeux ! Le premier qui rit fait la vaisselle !", taffes: 1 },
+  { dit: "Concours de ronds de fumée ! Le plus raté a gagné !", taffes: 1 },
+  { dit: "Une taffe silencieuse ! Pas un mot tant que la fumée est là !", taffes: 1 },
+  { dit: "Une taffe, le petit doigt en l'air ! On est des gens bien !", taffes: 1 },
+  { dit: "Hydratation ! Un grand verre d'eau chacun ! Ce n'est pas une question !", taffes: 0 },
+  { dit: "Ravitaillement ! Que quelqu'un rapporte à manger ! Et sans dire : c'est ton tour !", taffes: 0 },
+  { dit: "Inspection des coussins ! Secouez-les tous ! J'ai perdu mon briquet !", taffes: 0 },
+  { dit: "Ouvrez une fenêtre ! On ne voit plus le général !", taffes: 0 },
+  { dit: "Rampez jusqu'au frigo ! Et revenez avec du butin !", taffes: 0 },
+  { dit: "Trois grandes respirations ! Par le ventre ! Doucement... Voilà. J'ai failli pleurer.", taffes: 0 },
+];
 
 /** Not read aloud: only one of the two may see them. */
 export const MIMES = "un flamant rose|une perceuse|un bébé qui a faim|un karaoké|une pieuvre|un selfie raté|un toboggan|un vampire|une moustache|un barbecue|un moustique|une trottinette|un DJ|un yaourt|la statue de la Liberté|un escargot|un parapluie retourné|un haltérophile|la tondeuse|un crabe|un paparazzi|un ascenseur|le sable brûlant|un spaghetti trop long|un kangourou|un chewing-gum sous la chaussure|un chef d'orchestre|une valise trop pleine|un éternuement|un cow-boy|la machine à laver|un surfeur|un robot sans batterie|une girafe|un gardien de but|un tatoueur|le dentiste|un fantôme|un œuf au plat|un photographe de mariage|une poule|un astronaute|un marteau piqueur|une sirène|un livreur perdu|un hamster dans sa roue|une douche froide|un ninja|une danseuse étoile|un camembert|un zombie|un skieur débutant|un magicien|un pingouin|un hélicoptère|le métro bondé|un popcorn|un lutteur de sumo|un chat qui juge|une guitare|un pirate|un volcan|une crêpe|un détective|une limace|un Minotaure|quelqu'un qui retient un prout|un caleçon trop petit|une vache timide|un flamant qui glisse|un vendeur de vide-grenier|les toilettes occupées|un taureau amoureux|une danse en chaussettes|un canard fâché|un chewing-gum dans les cheveux|un coussin péteur|un casse au Louvre|un col roulé trop serré|un influenceur sur l’Everest|un appel pour le compte formation".split("|");
@@ -475,6 +573,8 @@ export const CHIFFRES: { dit: string; vrai: number; max: number; unite: string; 
 
 /** Who speaks: Astérion has a voice of his own. */
 export const estMino = (id: string) => id.startsWith("mino_");
+/** So has the colonel. */
+export const estColonel = (id: string) => id.startsWith("col_");
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));
@@ -497,5 +597,12 @@ export function repliques(): Record<string, string> {
   list("bizarre", BIZARRE);
   list("chiffre", CHIFFRES);
   CHIFFRES.forEach((c, i) => (out[`reponse.${i}`] = c.suite));
+  for (const [name, dit] of Object.entries(NOMS_PICTOS)) out[`picto.${name}`] = dit;
+  list("teinte", COULEURS_EAU.map(([c]) => `Le ${c} !`));
+  list("sauf", COULEURS_EAU.map(([c]) => `Tout, sauf le ${c} !`));
+  list("decret", DECRETS);
+  list("col_fait", CHANVRE);
+  CHANVRE.forEach((f, i) => (out[`col_suite.${i}`] = f.suite));
+  list("col_mission", ORDRES);
   return out;
 }

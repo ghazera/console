@@ -9,6 +9,13 @@ export const PLAFOND: Record<Mode, number> = { verre: 6, nuage: 3, eau: 6 };
 export const vaut = ([n, fois]: Mise) => n * fois;
 export const but = (l: Mise[]) => Math.ceil(l.reduce((s, m) => s + vaut(m), 0) * 0.6);
 export const unite = (mode: Mode, n: number) => (mode === "nuage" ? "taffe" : "gorgée") + (n > 1 ? "s" : "");
+/** Twice as much, or as near as the ceiling allows; nothing if it is already there. */
+export function double(m: Mise | undefined, mode: Mode): Mise | null {
+  if (!m) return null;
+  const but = min(PLAFOND[mode], vaut(m) * 2), all: Mise[] = [];
+  for (const fois of [2, 3]) for (let n = 1; n * fois <= but; n++) if (n * fois > vaut(m)) all.push([n, fois]);
+  return all.sort((a, b) => vaut(b) - vaut(a) || a[1] - b[1])[0] ?? null;
+}
 /** One for each round. The first is small, the last counts double, and one of the others at least does too. */
 export function tireMises(mode: Mode, combien: number): Mise[] {
   const base = mode === "nuage" ? [1, 1, 2] : [1, 2, 2, 3], juste = (n: number, fois: number): Mise => [max(1, min(n, Math.floor(PLAFOND[mode] / fois))), fois];

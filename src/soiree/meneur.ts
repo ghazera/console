@@ -7,29 +7,31 @@ import { gardeClips, lisLien, MAX_CLIPS, mesClips } from "./clips";
 import { HT, L } from "./corps";
 import { MANCHES, SOIREES } from "./manches";
 import { affiche, NUMEROS, numero } from "./numeros";
-import { but, gobelet, joint, molette, PLAFOND, tireMises, unite, vaut, type Mise } from "./mises";
+import { machine, roue, type Regles, type Sort } from "./hasard";
+import { chanvre } from "./pictos";
+import { but, double, gobelet, joint, molette, PLAFOND, tireMises, unite, vaut, type Mise } from "./mises";
 import { dessineMode, NOMS } from "./modes";
 import { embleme, traits } from "./objets";
 import { choisir, pastille, son, type Souvenir } from "./outils";
 import { Poussin, PRENOMS } from "./poussin";
 import { qr } from "./qr";
 import { ETAT, tete } from "./tetes";
-import { GAGES, GRAND_GAGE, PETS, PRIX, type Pet, type Mode, type Occasion, type Ronde, type Tete } from "./textes";
+import { CHANVRE, DECRETS, GAGES, GRAND_GAGE, ORDRES, PETS, PRIX, type Pet, type Mode, type Occasion, type Ronde, type Tete } from "./textes";
 import type { Reponse } from "./vues";
 
 const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
 const SAGE: Record<Mode, string> = { verre: "Entre adultes. De petites gorgées, et de l’eau.", nuage: "Entre adultes. Jamais les deux le même soir.", eau: "Pour ceux qui conduisent, ou pas." };
 const DUREES = [5, 10, 16, 24];
-const FOND: Partial<Record<Ronde, string | null>> = { shaker: "suspense", plateau: "suspense", mime: "suspense", dessin: "suspense", rire: null, souffle: "lagune", mot: "velours", question: "velours", prout: null, memory: null, labyrinthe: "suspense", soleil: null, zapping: null, bruiteur: null, clown: "suspense", envers: null, louche: "suspense", detecteur: "velours", coussin: "suspense", bombe: null, buffet: "buffet", regard: "suspense", gobe: null, signes: "suspense", sourire: null, louvre: null, chante: null };
-const TEMPO: Record<string, number> = { apero: 112 / 60, suspense: 126 / 60, nuage: 72 / 60, velours: 84 / 60, lagune: 0, danse: 124 / 60, buffet: 138 / 60 };
-const RECOMPENSE: Record<Ronde, keyof typeof PRIX> = { telepathie: "telepathes", nous: "telepathes", mime: "mimes", shaker: "barmans", rire: "marbre", plateau: "equilibre", dessin: "artistes", monstre: "artistes", mot: "poetes", question: "poetes", souffle: "zen", flan: "savants", prout: "espions", memory: "nez", labyrinthe: "amis", soleil: "amis", zapping: "marbre", bruiteur: "mimes", clown: "clowns", photo: "mannequins", envers: "nez", louche: "savants", detecteur: "espions", coussin: "clowns", bombe: "demineurs", buffet: "gardiens", regard: "vigiles", gobe: "gloutons", signes: "mimes", sourire: "marbre", louvre: "voleurs", chante: "divas" };
+const FOND: Partial<Record<Ronde, string | null>> = { shaker: "suspense", plateau: "suspense", mime: "suspense", dessin: "suspense", rire: null, souffle: "lagune", mot: "velours", question: "velours", prout: null, memory: null, labyrinthe: "suspense", soleil: null, zapping: null, bruiteur: null, clown: "suspense", envers: null, louche: "suspense", detecteur: "velours", coussin: "suspense", bombe: null, buffet: "buffet", regard: "suspense", gobe: null, signes: "suspense", sourire: null, louvre: null, chante: null, cartes: "fete", nenuphars: "fete", lifting: "fete", guimauve: "lagune", colonel: "marche" };
+const TEMPO: Record<string, number> = { apero: 112 / 60, suspense: 126 / 60, nuage: 72 / 60, velours: 84 / 60, lagune: 0, danse: 124 / 60, buffet: 138 / 60, fete: 132 / 60, marche: 92 / 60 };
+const RECOMPENSE: Record<Ronde, keyof typeof PRIX> = { telepathie: "telepathes", nous: "telepathes", mime: "mimes", shaker: "barmans", rire: "marbre", plateau: "equilibre", dessin: "artistes", monstre: "artistes", mot: "poetes", question: "poetes", souffle: "zen", flan: "savants", prout: "espions", memory: "nez", labyrinthe: "amis", soleil: "amis", zapping: "marbre", bruiteur: "mimes", clown: "clowns", photo: "mannequins", envers: "nez", louche: "savants", detecteur: "espions", coussin: "clowns", bombe: "demineurs", buffet: "gardiens", regard: "vigiles", gobe: "gloutons", signes: "mimes", sourire: "marbre", louvre: "voleurs", chante: "divas", cartes: "forains", nenuphars: "forains", lifting: "artistes", guimauve: "forains", colonel: "soldats" };
 /** What a round needs of the telephones: without it, another one is played. */
 type Sens = "camera" | "micro";
 const SENS: Partial<Record<Ronde, Sens>> = { regard: "camera", gobe: "camera", signes: "camera", sourire: "camera", louvre: "micro", chante: "micro" };
 const MODELES: Partial<Record<Ronde, "visage" | "mains">> = { regard: "visage", gobe: "visage", sourire: "visage", signes: "mains" };
 /** The twelve of the first night: whoever has already played knows them. */
 const PREMIERES: Ronde[] = ["telepathie", "shaker", "plateau", "rire", "mime", "nous", "flan", "monstre", "dessin", "souffle", "question", "mot"];
-type Imprevu = "pensee" | "pet" | "mino" | "telephone" | "poussin" | "quoi" | "numero";
+type Imprevu = "pensee" | "pet" | "mino" | "telephone" | "poussin" | "quoi" | "numero" | "roue" | "machine" | "colonel";
 interface Partie {
   mode: Mode;
   epice: boolean;
@@ -645,7 +647,7 @@ export class Soiree {
   private async boire(p: Partie, n: number) {
     const { j } = this, { mode } = j, fume = mode === "nuage", left = [n, n], vu = [1, 1], at = [-9, -9];
     let non = false;
-    if (fume) (p.taffe = Date.now()), void j.dire(`bouffee.${n - 1}`, "tendre").catch(() => 0);
+    if (fume) (p.taffe = Date.now()), void j.dire(`${this.j.scene.colonelLa ? "col_taffe" : "bouffee"}.${n - 1}`, "tendre").catch(() => 0);
     else if (!(await this.trinque(n))) return this.gage();
     j.tableau((g, u) => {
       write(g, `${n} ${unite(mode, n)} chacun`, CX, 140, { size: 92, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
@@ -833,13 +835,184 @@ export class Soiree {
   /** Between two rounds, the show does not always go as planned. */
   private async imprevu(p: Partie) {
     const n = (k: Imprevu) => p.farces.filter((f) => f === k).length, last = p.farces[p.farces.length - 1], long = p.duree > 12;
-    const all: Imprevu[] = (["pensee", "pet", "mino", "telephone", "quoi", "numero", "poussin"] as const).filter((k) => k !== last && (k !== "poussin" || (!p.fils && n("mino") > 0)) && (k !== "quoi" || !n(k)) && (k !== "numero" || (n(k) < 2 && !p.ordre.slice(max(0, p.n - 1), p.n + 1).includes("sourire"))) && (k !== "pensee" || this.j.niveau >= 0.15) && (k !== "mino" || n(k) < (long ? 3 : 1)) && (k !== "telephone" || n(k) < (long ? 2 : 1)));
+    const all: Imprevu[] = (["pensee", "pet", "mino", "telephone", "quoi", "numero", "poussin", "roue", "machine", "colonel"] as const).filter((k) => k !== last && (k !== "poussin" || (!p.fils && n("mino") > 0)) && (k !== "quoi" || !n(k)) && (k !== "numero" || (n(k) < 2 && !p.ordre.slice(max(0, p.n - 1), p.n + 1).includes("sourire"))) && (k !== "pensee" || this.j.niveau >= 0.15) && (k !== "mino" || n(k) < (long ? 3 : 1)) && (k !== "telephone" || n(k) < (long ? 2 : 1)) && (k !== "colonel" || (p.mode === "nuage" && n(k) < (long ? 4 : 2) && p.ordre[p.n] !== "colonel" && p.ordre[p.n - 1] !== "colonel")) && ((k !== "roue" && k !== "machine") || (n(k) < (long ? 4 : 2) && last !== "roue" && last !== "machine")));
+    // The fair and the colonel are what one came for: twice as likely, and more so if one has not seen them.
+    const poids = (k: Imprevu) => (k === "roue" || k === "machine" || k === "colonel" ? (n(k) ? 2 : 4) : 1), urne = all.flatMap((k) => Array<Imprevu>(poids(k)).fill(k));
     // He is expected: he comes early.
-    const k = n("mino") ? !p.fils && p.farces.length > 1 && all.includes("poussin") ? "poussin" : pick(all.length ? all : (["pet"] as const)) : "mino";
+    const k = n("mino") ? !p.fils && p.farces.length > 1 && all.includes("poussin") && random() < 0.5 ? "poussin" : pick(urne.length ? urne : (["pet"] as const)) : p.farces.length ? "mino" : pick(["mino", "roue", "machine", p.mode === "nuage" ? "colonel" : "mino"] as const);
     p.farces.push(k);
-    await { pensee: () => this.pensee(), pet: () => this.pet(), mino: () => this.visite(), telephone: () => this.telephone(), poussin: () => this.poussin(p), quoi: () => this.quoi(p), numero: () => this.numero() }[k]();
+    await { pensee: () => this.pensee(), pet: () => this.pet(), mino: () => this.visite(), telephone: () => this.telephone(), poussin: () => this.poussin(p), quoi: () => this.quoi(p), numero: () => this.numero(), roue: () => this.hasard(p, false), machine: () => this.hasard(p, true), colonel: () => this.colonel(p) }[k]();
     this.j.scene.place = { x: 300, y: 812, k: 0.98 };
     await this.j.attendre(0.4);
+  }
+  /** Puffs need time, water needs none. */
+  private sobre(p: Partie) {
+    return p.mode === "eau" || (p.mode === "nuage" && Date.now() - p.taffe < 4.5 * 60e3);
+  }
+  /** The wheel, or the machine; then whatever it said. */
+  private async hasard(p: Partie, bras: boolean) {
+    const { j } = this, r: Regles = { mode: p.mode, sobre: this.sobre(p), double: !!double(p.mises[p.n], p.mode), mino: p.farces.filter((f) => f === "mino").length < 3, colonel: p.mode === "nuage" && p.ordre[p.n] !== "colonel" };
+    this.fond("fete");
+    const tire = bras ? await machine(j, r) : { sort: await roue(j, r), trois: false }, { sort: s } = tire;
+    this.fond("apero");
+    const rien = s.k === "rien" && bras ? "machine_rien" : s.k === "marcel" && tire.trois ? "jackpot" : null;
+    if (s.k !== "decret" && s.k !== "colonel") await j.dire(j.une(rien ?? (`lot_${s.k}` as Occasion)), s.k === "marcel" || s.k === "mino" ? "choc" : "joie", s.k === "marcel" ? "secoue" : "montre");
+    j.scene.place = { x: 300, y: 812, k: 0.98 };
+    await this.paie(p, s);
+    j.joie = [0.4, 0.4];
+  }
+  private async paie(p: Partie, s: Sort) {
+    const { j } = this;
+    if (s.k === "marcel") return this.marcelBoit(p, s.n, 1);
+    if (s.k === "vous") return this.boire(p, s.n);
+    if (s.k === "tous") return await this.marcelBoit(p, s.n, 1), this.boire(p, s.n);
+    if (s.k === "gage") return this.gage();
+    if (s.k === "mino") return void p.farces.push("mino"), this.visite();
+    if (s.k === "colonel") return void p.farces.push("colonel"), this.colonel(p);
+    if (s.k === "double") {
+      p.mises[p.n] = double(p.mises[p.n], p.mode) ?? p.mises[p.n];
+      this.score();
+      return this.garde();
+    }
+    j.tableau(null);
+    if (s.k === "prout") {
+      j.tous({ t: "mur", mot: "Concert privé" });
+      this.fond(null);
+      for (const k of shuffle(Object.keys(PETS) as Pet[]).slice(0, 3)) j.pete(k), await j.attendre(j.sono.longueur(`pet_${k}`) + 0.25);
+      this.fond("apero");
+    } else if (s.k === "decret") {
+      const i = j.tire("decret", DECRETS);
+      j.sono.jouer("carte");
+      j.tableau((g, u) => carte(g, CX, 420, 880, 500, u, j.tons.frais, () => {
+        write(g, "Décret", 0, -176, { size: 72, color: j.tons.nuit });
+        write(g, DECRETS[i], 0, 44, { w: 780, size: 60, rows: 4, color: j.tons.nuit });
+      }, -0.012));
+      j.tous({ t: "mur", mot: "C’est la loi.", ok: "Compris" });
+      let ok = false;
+      j.ecoute = (_, m) => m.r === "ok" && (ok = true);
+      await j.dire(`decret.${i}`, "fier", "montre");
+      await j.jusqua(() => ok, 6);
+      j.ecoute = null;
+      j.tableau(null);
+    }
+  }
+  /** A visit from the army. */
+  private async colonel(p: Partie) {
+    const { j } = this, { scene } = j, col = scene.colonel, { ici } = scene;
+    j.tableau(null);
+    this.fond("marche");
+    scene.place = { x: 330, y: 822, k: 1 };
+    j.tous({ t: "mur", mot: "Garde à vous !", non: "Passer" });
+    j.marcel.humeur = "choc";
+    j.marcel.regard = { x: 700, y: -200 };
+    col.brule = p.farces.filter((f) => f === "colonel").length * 0.22;
+    col.pose = "repos";
+    Object.assign(ici, { x: 1790, to: 1010, y: 838, k: 0.98, vite: 330 });
+    j.sono.jouer("clairon");
+    await j.jusqua(() => ici.x <= ici.to + 2, 5);
+    col.pose = "salut";
+    this.fond(null);
+    await j.dire(j.une("col_entre"));
+    ici.to = 660, ici.vite = 420;
+    scene.place = { x: 214, y: 822, k: 0.82 };
+    await j.jusqua(() => ici.x <= ici.to + 2, 3);
+    col.pose = "hanches";
+    if (random() < 0.5 || p.farces.filter((f) => f === "colonel").length > 1 && random() < 0.4) await this.instruction(p);
+    else await this.mission(p);
+    j.tableau(null);
+    col.pose = "salut";
+    j.tous({ t: "mur", mot: "Rompez !", non: "Passer" });
+    await j.dire(j.une("col_sort"));
+    this.fond("marche");
+    col.pose = "repos";
+    Object.assign(ici, { to: 1900, vite: 520 });
+    scene.place = { x: 300, y: 812, k: 0.98 };
+    await j.jusqua(() => ici.x > 1620, 3);
+    this.fond("apero");
+    await j.dire(j.une("apres_colonel"), "doute", "secoue");
+    ici.x = 1900;
+    j.marcel.regard = { x: 400, y: -300 };
+    j.marcel.humeur = "calme";
+  }
+  /** Botany, with a drill sergeant. */
+  private async instruction(p: Partie) {
+    const { j } = this, col = j.scene.colonel, i = j.tire("chanvre", CHANVRE), { dit, vrai } = CHANVRE[i], X = 1140;
+    let got: [number, number] | null = null, de = 0;
+    await j.dire(j.une("col_quiz"));
+    col.pose = "pointe";
+    j.sono.jouer("carte");
+    j.tableau((g, u) => {
+      carte(g, X, 312, 760, 372, u, "#4c6a2f", () => {
+        chanvre(g, 300, 170, 190, 0.2, "rgba(255,255,255,.08)", "rgba(0,0,0,0)");
+        write(g, "Instruction", 0, -136, { size: 46, color: "#ffc531" });
+        write(g, dit, 0, 26, { w: 680, size: 58, rows: 4, color: "#fff6e2", shade: "rgba(0,0,0,.35)" });
+      }, 0.01);
+      if (!got) de = u;
+      ["Vrai", "Faux"].forEach((mot, k) => {
+        const x = X + (k ? 185 : -185), bon = vrai === !k, hot = !!got && bon;
+        carte(g, x, 640, 330, 120, u - 0.3 - k * 0.1, hot ? j.tons.or : got ? "#3a4a28" : k ? "#8e1c2f" : "#2f7d4a", () => write(g, mot, 0, 4, { size: 68, color: hot ? j.tons.nuit : "#fff6e2" }), hot ? 0.03 * sin((u - de) * 9) : 0);
+        if (got) DEUX.forEach((q) => got![q] === k && tete(g, j.nom(q), x + (q ? 128 : -128), 566, 42 * back((u - de) * 3), { t: j.scene.t, joie: bon ? 1 : -0.6 }));
+      });
+    });
+    const parle = j.dire(`col_fait.${i}`).catch(() => 0), r = await choisir(j, dit, ["Vrai", "Faux"], 18, { oui: true });
+    await parle;
+    got = r;
+    const ok = r.every((x) => x === (vrai ? 0 : 1));
+    j.joie = r.map((x) => (x === (vrai ? 0 : 1) ? 1 : -0.7)) as [number, number];
+    j.sono.jouer(ok ? "bon" : "faux");
+    DEUX.forEach((q) => j.signe(q, r[q] === (vrai ? 0 : 1) ? "oui" : "non"));
+    col.pose = ok ? "salut" : "crie";
+    if (!ok) col.colere = 1;
+    await j.dire(ok ? "col_juste.0" : j.une("col_faux"));
+    col.pose = "hanches";
+    await j.dire(`col_suite.${i}`);
+    await j.attendre(0.4);
+    if (ok) {
+      col.pose = "pointe";
+      await j.dire("col_juste.1");
+      col.pose = "salut";
+      await this.marcelBoit(p, 1, 1);
+    } else if (this.sobre(p) || random() < 0.35) await this.gage();
+    else await this.boire(p, 1);
+  }
+  /** Orders of the day: some with a puff, some with only one's dignity. */
+  private async mission(p: Partie) {
+    const { j } = this, col = j.scene.colonel, sobre = this.sobre(p);
+    await j.dire(j.une("col_ordre"));
+    col.pose = "crie";
+    for (;;) {
+      const i = j.tire("ordres", ORDRES, (x) => !sobre || !x.taffes), { dit, taffes } = ORDRES[i];
+      let fait = false, autre = false;
+      j.sono.jouer("sifflet", { vol: 0.4 });
+      j.tableau((g, u) =>
+        carte(g, 1140, 420, 760, 520, u, "#4c6a2f", () => {
+          chanvre(g, -290, 230, 210, -0.2, "rgba(255,255,255,.08)", "rgba(0,0,0,0)");
+          write(g, "Ordre du jour", 0, -196, { size: 58, color: "#ffc531" });
+          write(g, dit, 0, 34, { w: 680, size: 58, rows: 5, color: "#fff6e2", shade: "rgba(0,0,0,.35)" });
+        }, 0.012));
+      j.tous({ t: "mur", mot: "À vos ordres !", ok: "Mission accomplie", non: "Une autre" });
+      j.ecoute = (_, m) => {
+        if (m.r === "ok") fait = true;
+        else if (m.r === "passe") autre = true;
+      };
+      void j.dire(`col_mission.${i}`).then(() => (col.pose = "hanches"), () => 0);
+      await j.jusqua(() => fait || autre, 240);
+      j.sono.tais();
+      j.ecoute = null;
+      if (autre) continue;
+      if (taffes && fait) {
+        p.taffe = Date.now();
+        p.nous = [p.nous[0] + taffes, p.nous[1] + taffes];
+        this.score();
+        this.garde();
+      }
+      break;
+    }
+    j.joie = [1, 1];
+    col.pose = "salut";
+    j.sono.jouer("applaudit", { vol: 0.5 });
+    j.scene.fete(1010, 260, 50);
+    await j.dire(j.une("col_oui"));
   }
   private async pet() {
     const { j } = this;

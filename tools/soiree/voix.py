@@ -1,24 +1,33 @@
-"""Fait lire les répliques de Marcel et d'Astérion, hors ligne, une fois pour toutes.
+"""Fait lire les répliques de Marcel, du colonel et d'Astérion, une fois pour toutes.
 
   node tools/soiree/textes.mjs > repliques.json
   python tools/soiree/voix.py repliques.json DOSSIER_VOIX DOSSIER_ECOUTE [NOMBRE]
 
-DOSSIER_VOIX contient sherpa-onnx-supertonic-3-tts (Supertone, modèle OpenRAIL-M).
+Marcel et le colonel sont dits par ElevenLabs (eleven_v4), avec l'indication de jeu de intentions.py.
+La clé se donne dans ELEVENLABS_API_KEY ; elle n'est écrite nulle part. Environ 0,22 crédit par lettre.
+Astérion est lu hors ligne : DOSSIER_VOIX contient sherpa-onnx-supertonic-3-tts (Supertone, OpenRAIL-M).
 DOSSIER_ECOUTE contient sherpa-onnx-whisper-small : chaque réplique finie est réécoutée par la
 machine, mot à mot, et redite jusqu'à être comprise. NOMBRE : lecteurs en parallèle (4).
 Écrit src/soiree/voix.bin (les mp3 bout à bout) et src/soiree/voix.json (où commence chacun).
 """
-import difflib, hashlib, json, pathlib, re, subprocess, sys, unicodedata
+import difflib, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, unicodedata
 from multiprocessing import Pool
 import numpy as np
+from intentions import intention
 
 ICI = pathlib.Path(__file__).resolve().parents[2]
 TAUX, ESSAIS, VERSION = 24000, 6, "3"
 # Qui parle : la voix, la vitesse, et de combien le corps est plus gros que la voix.
-QUI = {"marcel": (5, 1.0, 1.0), "mino": (9, 1.02, 0.9)}
+MINO = (9, 1.02, 0.9)
+# « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel.
+ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr"}
+MODELE = "eleven_v4"
+# Au-delà, on s'arrête : personne ne veut d'une surprise sur la facture.
+PLAFOND = 25000
 # Ce que la voix lit mal, écrit comme il faut l'entendre.
 SONS = {r"DJ\b": "didjé", r"selfie": "selfi", r"burgers": "beurgueurs", r"vu\(e\)": "vu", r"O\.N\.U\.": "ONU", r"\bMeuh\b": "Meuuuh", r"\bJonathan\b": "Jaune attend"}
 tts = asr = None
+qui = lambda nom: "mino" if nom.startswith("mino_") else "col" if nom.startswith("col_") else "marcel"
 
 
 def prepare(voix, ecoute):
@@ -75,11 +84,36 @@ def lire(texte, sid, vitesse, essai):
     return np.concatenate(morceaux), taux
 
 
+def onze(nom, texte, essai):
+    """La même réplique, jouée. Rend le son et ce qu'il a coûté."""
+    corps = {"text": f"{intention(nom)} {texte}".strip(), "model_id": MODELE, "language_code": "fr", "seed": 7 + 11 * essai}
+    cle = os.environ.get("ELEVENLABS_API_KEY")
+    for attente in (2, 6, 15, 40, 0):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "son"
+            r = subprocess.run(["curl", "-sS", "-m", "90", "-K", "-", "-D", "-", "-o", str(f), "-H", "Content-Type: application/json", "-d", json.dumps(corps), f"https://api.elevenlabs.io/v1/text-to-speech/{ONZE[qui(nom)]}?output_format=pcm_24000"], input=f'header = "xi-api-key: {cle}"' if cle else "", capture_output=True, text=True)
+            codes, prix = re.findall(r"^HTTP/\S+ (\d+)", r.stdout, re.M), re.search(r"^character-cost: (\d+)", r.stdout, re.M | re.I)
+            if codes and codes[-1] == "200":
+                x = np.frombuffer(f.read_bytes(), "<i2").astype(np.float32) / 32768
+                return serre(bords(x, 24000), 24000, 0.75), 24000, int(prix.group(1)) if prix else 0
+            quoi = f.read_text(errors="replace")[:300] if f.exists() else r.stderr[:300]
+        if codes and codes[-1] in ("400", "401", "403", "404", "422"):
+            break
+        time.sleep(attente)
+    raise RuntimeError(f"{nom} : {codes[-1:]} {quoi}")
+
+
 mots = lambda t: re.sub(r"[^a-z0-9 ]+", " ", "".join(c for c in unicodedata.normalize("NFD", t.lower().replace("œ", "oe")) if not unicodedata.combining(c))).split()
+
+
+NOMBRES = set("deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt trente quarante cinquante soixante cent cents mille heures milliards millions".split())
 
 
 def note(attendu, entendu):
     a, b = mots(attendu), mots(entendu)
+    if re.search(r"\d", entendu):
+        # La machine écrit 1971 : les nombres ne comptent plus, d'un côté comme de l'autre.
+        a, b = [x for x in a if x not in NOMBRES], [x for x in b if x not in NOMBRES and not re.search(r"\d", x)]
     m = difflib.SequenceMatcher(None, a, b, False).ratio()
     a, b = "".join(a), "".join(b)
     # Les mêmes lettres, coupées autrement, sonnent pareil.
@@ -124,33 +158,56 @@ def entend(mp3):
 
 def fait(tache):
     nom, texte, f = tache
-    sid, vitesse, corps = QUI["mino" if nom.startswith("mino_") else "marcel"]
-    mieux = (-1.0, b"", "")
-    for essai in range(ESSAIS):
-        mp3 = finit(*lire(texte, sid, vitesse, essai), corps)
+    mino, cout, mieux = qui(nom) == "mino", 0, (-1.0, b"", "")
+    for essai in range(ESSAIS if mino else 3):
+        if mino:
+            mp3 = finit(*lire(texte, *MINO[:2], essai), MINO[2])
+        else:
+            x, taux, prix = onze(nom, texte, essai)
+            cout += prix
+            mp3 = finit(x, taux, 1)
         entendu = entend(mp3)
         n = note(texte, entendu)
+        # Trop long ou trop court pour ce qu'il y a à dire : il a ajouté quelque chose, ou il en a mangé.
+        d = len(mp3) / 6000 / max(6, len(re.sub(r"\W", "", texte)))
+        if not 0.035 < d < 0.2 and len(texte) > 16:
+            n = min(n, 0.8)
         if n > mieux[0]:
             mieux = (n, mp3, entendu)
-        if n >= (0.94 if essai < 3 else 0.9):
+        if n >= (0.94 if mino and essai < 3 else 0.9 if mino else 0.88):
             break
     f.write_bytes(mieux[1])
     f.with_suffix(".json").write_text(json.dumps([round(mieux[0], 3), mieux[2]], ensure_ascii=False))
-    return nom
+    return nom, cout
+
+
+def ou(garde, nom, texte):
+    """Une réplique déjà dite de la même façon n'est pas redite."""
+    if qui(nom) == "mino":
+        cle = "mino" + texte + VERSION
+    else:
+        cle = "|".join((MODELE, ONZE[qui(nom)], intention(nom), texte))
+    return garde / f"{hashlib.sha1(cle.encode()).hexdigest()[:18]}.mp3"
 
 
 if __name__ == "__main__":
     lignes = json.load(open(sys.argv[1], encoding="utf-8"))
     garde = pathlib.Path(sys.argv[2]) / "faites"
     garde.mkdir(exist_ok=True)
-    fichiers = {nom: garde / f"{hashlib.sha1((nom.split('.')[0].startswith('mino_') * 'mino' + texte + VERSION).encode()).hexdigest()[:18]}.mp3" for nom, texte in lignes.items()}
+    fichiers = {nom: ou(garde, nom, texte) for nom, texte in lignes.items()}
     reste = {f: (nom, lignes[nom], f) for nom, f in fichiers.items() if not f.with_suffix(".json").exists()}
     print(len(lignes), "répliques,", len(reste), "à dire", flush=True)
     if reste:
         with Pool(int(sys.argv[4]) if len(sys.argv) > 4 else 4, prepare, (sys.argv[2], sys.argv[3])) as p:
-            for k, nom in enumerate(p.imap_unordered(fait, reste.values())):
+            total = 0
+            for k, (nom, cout) in enumerate(p.imap_unordered(fait, reste.values())):
+                total += cout
                 if k % 20 == 0:
-                    print(k, "/", len(reste), flush=True)
+                    print(k, "/", len(reste), "-", total, "crédits", flush=True)
+                if total > PLAFOND:
+                    p.terminate()
+                    sys.exit(f"Arrêt : {total} crédits.")
+            print(total, "crédits", flush=True)
     table, tout, notes = {}, b"", []
     for nom, f in fichiers.items():
         b = f.read_bytes()
@@ -162,5 +219,5 @@ if __name__ == "__main__":
     (ICI / "src/soiree/voix.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
     print(len(table), "répliques,", round(len(tout) / 1e6, 1), "Mo,", round(len(tout) / 6000), "s ; compréhension moyenne", round(float(np.mean([n[0] for n in notes])), 3))
     for n, nom, dit, entendu in sorted(notes):
-        if n < 0.9:
+        if n < 0.88:
             print(f"{n:.2f} {nom} : {dit}\n     entendu : {entendu}")

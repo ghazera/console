@@ -6,7 +6,7 @@ import type { Geste, Humeur } from "./marcel";
 import { H, Scene, W } from "./scene";
 import { Sono } from "./sono";
 import { tete } from "./tetes";
-import { DIT, estMino, repliques, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
+import { DIT, estColonel, estMino, repliques, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
 
 export type Qui = 0 | 1;
@@ -134,7 +134,8 @@ export class Jeu {
     this.ecoute = this.temoin = null;
     this.ecran.ferme();
     this.marcel.raccroche();
-    this.scene.la.x = this.scene.la.to = 1900;
+    this.scene.la.x = this.scene.la.to = this.scene.ici.x = this.scene.ici.to = 1900;
+    this.scene.derriere = null;
     this.compte(null);
     this.tableau(null);
     this.fait = [false, false];
@@ -226,9 +227,10 @@ export class Jeu {
   tic(dt: number) {
     if (!this.absent) this.temps += dt;
     this.bas += ((this.seuls && !this.absent ? 1 : 0) - this.bas) * min(1, dt * 5);
-    const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id);
-    this.marcel.voix = him ? 0 : v;
+    const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id), col = !!p && estColonel(p.id);
+    this.marcel.voix = him || col ? 0 : v;
     this.scene.mino.voix = him ? v : 0;
+    this.scene.colonel.voix = col ? v : 0;
     this.scene.step(dt);
     const now = this.waits;
     this.waits = [];

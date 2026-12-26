@@ -1,5 +1,7 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
-import { abs, box, cos, disc, max, PI, sin, TAU, write, type G } from "./pinceau";
+import { masque, neutre, poignee } from "./masque";
+import { chanvre } from "./pictos";
+import { abs, box, cos, disc, lerp, max, PI, sin, smooth, TAU, write, type G } from "./pinceau";
 import { oeilGeant } from "./oeil-geant";
 import { gant } from "./signes";
 import type { Ronde } from "./textes";
@@ -435,6 +437,46 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     g.globalAlpha = 1;
   } else if (r === "coussin") {
     coussinPeteur(g, 0, -10, 66 + beat * 7, "Prout");
+  } else if (r === "cartes") {
+    for (const [k, c] of [[-1, "#ff5d8f"], [1, "#fff6e2"]] as const) {
+      g.save();
+      g.translate(k * 34, k * 6);
+      g.rotate(k * (0.2 + 0.03 * beat));
+      rect("rgba(0,0,0,.25)", -36, -54, 78, 118, 12), rect("#fff6e2", -40, -60, 78, 118, 12), rect(c, -33, -53, 64, 104, 8);
+      if (k < 0) write(g, "?", 0, 2, { size: 70, color: "#fff6e2" });
+      else {
+        g.lineCap = "round";
+        arc("#ff8a6b", 17, -2, 2, 19, -2.8, 1.5), arc("#ffb8a0", 7, -2, 2, 19, -2.8, 1.5);
+        poly("#ff6f52", 2, 20, -18, 14, -16, 34);
+      }
+      g.restore();
+    }
+  } else if (r === "nenuphars") {
+    fill("#1b7f9c", 0, 34, 96, 44), fill("#2ea2c0", 0, 30, 90, 38);
+    for (const [ax, ay, c] of [[-44, 40, "#ffc531"], [46, 46, "#ff5d8f"]] as const) fill("rgba(0,0,0,.25)", ax, ay + 7, 40, 18), fill(c, ax, ay, 40, 18), poly("#2ea2c0", ax, ay, ax + 44, ay - 12, ax + 44, ay + 6);
+    const q = (t * 0.7) % 1, ax = lerp(-44, 46, smooth(q)), ay = 14 - 84 * sin(PI * smooth(q));
+    fill("#2fc46b", ax, ay, 27, 23);
+    for (const k of [-1, 1]) fill("#2fc46b", ax + k * 13, ay - 19, 10), fill("#fff", ax + k * 13, ay - 20, 7), fill(INK, ax + k * 13, ay - 20, 3.4);
+    arc(INK, 4, ax, ay - 1, 11, 0.2, PI - 0.2);
+  } else if (r === "lifting") {
+    g.translate(0, 8), g.scale(0.74, 0.74);
+    const f = neutre();
+    f[8] = 0.7 * beat, f[9] = -0.6 * beat, f[0] = -0.5 * beat, f[1] = -0.7, f[4] = 0.4 + 0.4 * beat, f[14] = 0.3, f[15] = 0.4 + 0.5 * beat;
+    masque(g, f, t);
+    poignee(g, f, 4, t, true, 15), poignee(g, f, 0, t, true, 15);
+  } else if (r === "guimauve") {
+    for (const [k, c] of [[1, "#ff5a1f"], [0.66, "#ff9f1c"], [0.36, "#ffe36b"]] as const) for (const q of [-46, 0, 46]) poly(c, q - 32 * k, 84, q - 26 * k, 40, q + 9 * sin(t * 7 + q), 84 - (q ? 74 : 100) * k, q + 28 * k, 42, q + 32 * k, 84);
+    g.strokeStyle = "#8a5a34", (g.lineWidth = 9), g.beginPath(), g.moveTo(0, -34), g.lineTo(98, -88), g.stroke();
+    for (let i = 0; i < 12; i++) (g.fillStyle = `rgb(${lerp(255, 206, abs(sin(i * 0.8 + 1)))},${lerp(250, 126, abs(sin(i * 0.8 + 1)))},${lerp(243, 54, abs(sin(i * 0.8 + 1)))})`), g.beginPath(), g.moveTo(0, -30), g.arc(0, -30, 47, t + i * 0.524, t + i * 0.524 + 0.56), g.fill();
+    fill("#fffaf4", 0, -30, 33);
+    for (const k of [-1, 1]) fill(INK, k * 12, -34, 4, 5.5), fill("rgba(255,120,150,.6)", k * 20, -24, 5, 3.5);
+    arc(INK, 4, 0, -26, 8, 0.2, PI - 0.2);
+  } else if (r === "colonel") {
+    chanvre(g, 0, 44, 116, 0.05 * beat, "#4c6a2f", "rgba(0,0,0,.2)");
+    poly("#fbf4e2", -22, 92, -34, -50, 34, -50, 22, 92), rect("#ff6a2b", -34, -60, 68, 14, 7);
+    poly("#46602b", -44, -22, -54, -48, 54, -48, 44, -22), rect("#8e1c2f", -44, -28, 88, 10, 2), fill("#ffc531", 0, -36, 9);
+    for (const k of [-1, 1]) fill("#ffe4df", k * 13, 2, 10, 9), fill(INK, k * 12, 4, 4), poly("#e6d3b4", k * 2, -8, k * 25, -8, k * 25, 0, k * 2, 0);
+    poly("#cfc8c4", 0, 18, 26, 16, 44, 6 - 4 * beat, 36, 32, 0, 28, -36, 32, -44, 6 - 4 * beat, -26, 16);
   } else {
     poly("#fff1d6", -72, -44, 72, -44, 72, 48, -72, 48);
     poly("#ffdfa8", -72, -44, 72, -44, 0, 14);

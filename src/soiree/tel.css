@@ -273,3 +273,17 @@ nobr { white-space: nowrap; }
 .aide { text-align: center; min-height: 2.6em; }
 .secret { text-align: center; }
 .ouie { flex: 1; min-height: 0; width: 100%; }
+/* The fair, and the colonel. */
+.pave { flex: 1; min-height: 0; position: relative; width: 100%; border-radius: 30px; background: rgba(0, 0, 0, .24); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .1); touch-action: none; overflow: hidden; }
+.pave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.visage { flex: 1; min-height: 0; width: 100%; border-radius: 30px; background: #7a4a8c; touch-action: none; }
+.v-lifting, .v-broche, .v-saute, .v-ordre { gap: 10px; }
+.serre { font-size: clamp(20px, 6vw, 27px); }
+.tapis { flex: 1; min-height: 0; grid-template-rows: repeat(2, 1fr); align-content: stretch; gap: 9px; }
+.tapis button { aspect-ratio: auto; min-height: 0; min-width: 0; padding: 0; border-radius: 14px; background: repeating-linear-gradient(45deg, #ff5d8f 0 9px, #ff7ba4 9px 18px); color: #fff6e2; font: 400 clamp(26px, 8vw, 38px)/1 Shrikhand, serif; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 4px #fff6e2, 0 4px 0 rgba(0, 0, 0, .35); transition: transform .12s; }
+.tapis button.vu { transform: translateY(-6px); box-shadow: inset 0 0 0 4px #fff6e2, 0 0 0 5px var(--or); }
+.tapis button.autre { box-shadow: inset 0 0 0 4px #fff6e2, 0 0 0 5px #5cc9ff; }
+.tapis button.ok { visibility: hidden; }
+.arret.tente { font-size: min(13vw, 58px); }
+.tente { animation: tente .9s ease-in-out infinite; }
+@keyframes tente { 50% { transform: scale(1.07) rotate(-2deg); } }

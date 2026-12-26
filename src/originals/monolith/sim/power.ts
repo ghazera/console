@@ -143,6 +143,7 @@ export const DIG = 14;
 export const ORE: Record<Region, [ItemId, number][]> = {
   0: [["stone", 5], ["scrap", 4], ["coal", 1.6], ["crystal", 0.25]], 1: [["peat", 3], ["verdigris", 3.4], ["scrap", 2.4], ["stone", 2]],
   2: [["slag", 5], ["coal", 3], ["scrap", 2], ["cinder", 0.5]], 3: [["stone", 4], ["crystal", 1.2], ["pearl", 0.28], ["scrap", 1.4]],
+  4: [["salt", 3], ["stone", 3], ["nacre", 0.6], ["scrap", 2.4]], 5: [["ice", 5], ["circuit", 0.5], ["cryogen", 0.35], ["stone", 2]],
 };
 function drill(w: World, p: Built, dt: number) {
   p.level += dt / DIG;

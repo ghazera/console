@@ -55,6 +55,8 @@ export const PLATES = {
   sas: ["we", "no", "down", "wall", "down"], spill: ["water", "down", "forget"], filter: ["water", "forget", "water"], jars: ["forget", "keep"], cranes: ["build", "end", "no", "build"], mouth: ["sleep", "no", "wake"], fed: ["we", "voice", "forget", "give"],
   embers: ["fire", "wake", "wall"], melt: ["out", "fire", "wall"], pulse: ["heart", "keep", "sky"], sheet: ["day", "one", "sky", "one"], ovens: ["fire", "give", "out"], line: ["one", "same", "one", "same", "no", "same"], hollowed: ["out", "end", "give"], under: ["down", "no", "see"],
   bottom: ["down", "end", "we", "same"], chord: ["many", "voice", "one"], drowned: ["water", "keep", "forget"], cribs: ["we", "child", "we", "same"], mirror: ["we", "see", "we"], crown: ["no", "one", "keep", "we"],
+  basin: ["sky", "water", "down", "water"], landing: ["we", "out", "no", "end"], hole: ["water", "see", "water"], answer: ["fire", "voice", "up", "same"], crossing: ["we", "out", "same", "we"], streets: ["build", "water", "give", "sleep"], both: ["sky", "same", "sky"], tide: ["water", "end", "see"],
+  snowed: ["day", "keep", "day"], cabinets: ["many", "one", "sleep", "same"], engine: ["heart", "no", "fire"], stock: ["day", "many", "forget", "no"], bloomed: ["tree", "wake", "no"], zero: ["sleep", "keep", "we"], last: ["door", "out", "voice"],
 } satisfies Record<string, SignId[]>;
 export type PlateId = keyof typeof PLATES;
 export const PLATE_IDS = Object.keys(PLATES) as PlateId[];

@@ -5,6 +5,7 @@ import { item } from "../data/items";
 import { regionAt, sheltered } from "../world/land";
 import { clamp, hypot, max, min } from "../world/noise";
 import { coolOf, filterOf, warmOf } from "./bag";
+import { bellAt, breath, hearthAt, levelAt } from "./deep";
 import { comfortAt, shelter } from "./build";
 import { fall } from "./harm";
 import { inWater, seasonOf } from "./nature";
@@ -26,6 +27,9 @@ export const most = (h: Hero) => {
 export function weatherFelt(w: World, h: Hero) {
   const region = regionAt(h.z), air = airAt(w, h.z), sas = sheltered(h.x, h.z), day = lightOf(w);
   let t = REGIONS[region].heat + SEASONS[seasonOf(w.day)].heat + air.heat * (1 - sas) + (region > 1 ? 0 : (day - 0.5) * 12);
+  // Something hot in the stomach; someone close by.
+  t += h.meals.reduce((n, m) => max(n, item(m.id).meal!.hot ?? 0), 0) * (t < 14 ? 1 : 0);
+  if (region === 5) t += (vowed(w, "cold", "heart") ? 5 : 0) + (vowed(w, "cold", "we") && w.heroes.some((o) => o !== h && o.here && o.state !== "dead" && hypot(o.x - h.x, o.z - h.z) < 4) ? 5 : 0);
   // Metal still running, close by.
   if (region === 2) t += (nearMelt(w, h.x, h.z, 9) ? 13 : nearMelt(w, h.x, h.z, 20) ? 6 : 0) * (1 - sas) - (vowed(w, "forge", "sleep") ? 6 : 0);
   t -= max(0, h.y - 24) * 0.09;
@@ -46,13 +50,13 @@ export function survive(w: World, h: Hero, dt: number) {
       if (p.piece === "heater" ? !running(w, p) : !["fire", "furnace", "forge", "cauldron"].includes(p.piece) || p.fuel <= 0) continue;
       h.warmth = max(h.warmth, 1 - hypot(p.x - h.x, p.z - h.z, (p.y - h.y) * 1.5) / 6.5);
     }
-    h.warmth = clamp(h.warmth);
+    h.warmth = max(clamp(h.warmth), hearthAt(w, h));
     h.comfort = comfortAt(w, h.x, h.z, h.roof);
   }
   const air = airAt(w, h.z), out = !h.roof && !sheltered(h.x, h.z), depth = inWater(w, h.x, h.z) - max(0, h.y - w.land.soil(h.x, h.z)), swim = h.state === "swim";
   // Wet, cold, hot.
   if (depth > 0.9) h.wet = 1;
-  else h.wet = clamp(h.wet + (out && air.rain > 0.1 ? air.rain * 0.02 : -0.008 - h.warmth * 0.05 - (air.heat > 5 ? 0.02 : 0)) * dt);
+  else h.wet = clamp(h.wet + (out && air.rain > 0.1 ? air.rain * (regionAt(h.z) === 5 ? 0.003 : 0.02) : -0.008 - h.warmth * 0.05 - (air.heat > 5 ? 0.02 : 0)) * dt);
   const raw = weatherFelt(w, h) + warmOf(h) * (1 - 0.5 * h.wet), felt = raw > 26 ? max(26, raw - coolOf(h) - h.wet * 8) : raw, aim = felt < 6 ? clamp((felt - 6) / 16, -1, 0) : felt > 32 ? clamp((felt - 32) / 14) : 0;
   h.heat += clamp(aim - h.heat, -0.05 * dt, 0.09 * dt);
   // Rest: sitting by a fire under a roof builds up a comfort that lasts.
@@ -87,8 +91,10 @@ export function survive(w: World, h: Hero, dt: number) {
   h.stun = max(0, h.stun - dt);
   h.safe = max(0, h.safe - dt);
   // Breath under water.
-  const under = depth > h.height - 0.15 && h.y + h.height < w.land.waterAt(h.z) + 0.05;
-  h.air = clamp(h.air + (under && !still ? -dt / ((16 + 14 * flair(h, "swim")) * (vowed(w, "marsh", "we") ? 1.6 : 1)) : dt * 0.5));
+  const under = depth > h.height - 0.15 && h.y + h.height < (region === 4 ? levelAt(w, h.x, h.z) : w.land.waterAt(h.z)) + 0.05;
+  const bell = under && bellAt(w, h);
+  if (bell && h.air < 0.5 && (w.tick + h.id * 11) % 50 === 0) emit(w, "bell", h, h.id);
+  h.air = clamp(h.air + (under && !still && !bell ? -dt / ((16 + 14 * flair(h, "swim")) * (vowed(w, "marsh", "we") ? 1.6 : 1) * breath(w, h)) : dt * 0.5));
   if (h.air <= 0) h.health -= 9 * dt;
   if (h.heat < -0.55) h.health -= (-h.heat - 0.45) * 2.2 * dt * rules.harm;
   if (h.heat > 0.7) h.health -= (h.heat - 0.6) * 1.8 * dt * rules.harm;

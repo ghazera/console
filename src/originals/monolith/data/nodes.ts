@@ -1,7 +1,7 @@
 // What grows or lies about, and what it gives.
 import type { ItemId } from "./items";
 
-export type NodeKind = "oak" | "filin" | "pine" | "elder" | "bush" | "rock" | "boulder" | "heap" | "crystal" | "stick" | "pebble" | "cap" | "flax" | "bulb" | "deadwood" | "mangrove" | "crust" | "peat" | "reed" | "lume" | "slagheap" | "wreckage" | "charwood" | "vein" | "cinderbush" | "gill" | "glowcap" | "silkweb" | "blackrock" | "palefern";
+export type NodeKind = "oak" | "filin" | "pine" | "elder" | "bush" | "rock" | "boulder" | "heap" | "crystal" | "stick" | "pebble" | "cap" | "flax" | "bulb" | "deadwood" | "mangrove" | "crust" | "peat" | "reed" | "lume" | "slagheap" | "wreckage" | "charwood" | "vein" | "cinderbush" | "gill" | "glowcap" | "silkweb" | "blackrock" | "palefern" | "kelp" | "coral" | "mussel" | "driftwood" | "palm" | "frostpine" | "iceblock" | "cryo" | "cabinet" | "snowberry";
 export interface NodeDef {
   name: string;
   /** "hand" is picked up in one go. */
@@ -48,5 +48,15 @@ export const NODES: Record<NodeKind, NodeDef> = {
   silkweb: n("Voile de fil", "hand", 0, 1, 0, 1.8, 2, [["silk", 2, 4]]),
   blackrock: n("Roche noire", "mine", 3, 130, 0.9, 1.7, 5, [["pearl", 1, 2], ["stone", 6, 10]]),
   palefern: n("Fougère blanche", "hand", 0, 1, 0, 0.9, 1.2, [["fiber", 3, 6]]),
+  kelp: n("Varech", "hand", 0, 1, 0, 5, 1.2, [["kelp", 2, 4]]),
+  coral: n("Corail-tuyau", "mine", 2, 90, 0.6, 1.4, 5, [["nacre", 1, 3], ["salt", 1, 3]]),
+  mussel: n("Moules", "hand", 0, 1, 0, 0.4, 1.5, [["mussel", 2, 4]]),
+  driftwood: n("Bois flotté", "chop", 1, 60, 0.4, 0.8, 2, [["wood", 6, 10], ["salt", 0, 2]]),
+  palm: n("Palme-antenne", "chop", 1, 80, 0.26, 9, 5, [["wood", 7, 11], ["fiber", 2, 5]], true),
+  frostpine: n("Pin de givre", "chop", 2, 120, 0.36, 13, 5, [["wood", 10, 14], ["resin", 1, 3]], true),
+  iceblock: n("Bloc de glace", "mine", 1, 70, 0.85, 1.5, 3, [["ice", 4, 7]]),
+  cryo: n("Fleur de froid", "mine", 3, 140, 0.6, 1.5, 5, [["cryogen", 2, 4]]),
+  cabinet: n("Armoire éteinte", "mine", 2, 110, 0.62, 2.2, 6, [["circuit", 1, 3], ["wire", 2, 4], ["scrap", 2, 5]]),
+  snowberry: n("Airelle de neige", "hand", 0, 1, 0, 0.6, 1.5, [["snowberry", 2, 4]]),
 };
 export const KINDS = Object.keys(NODES) as NodeKind[];

@@ -7,8 +7,8 @@ import { hypot } from "../world/noise";
 import { hz, type Synth } from "./synth";
 
 const { random, floor, max, min } = Math;
-type Mood = "calm" | "night" | "marsh" | "forge" | "deep" | "danger" | "boss" | WardenKind | "title";
-const FIGHTS: Mood[] = ["danger", "boss", "mother", "titan", "king"];
+type Mood = "calm" | "night" | "marsh" | "forge" | "deep" | "sea" | "cold" | "danger" | "boss" | WardenKind | "title";
+const FIGHTS: Mood[] = ["danger", "boss", "mother", "titan", "king", "leviathan", "colosse"];
 interface Page {
   /** Beats a minute. */
   pace: number;
@@ -34,6 +34,12 @@ const PAGES: Record<Mood, Page> = {
   forge: { pace: 50, chords: [[40, 52, 59, 64], [41, 53, 57, 64], [40, 52, 55, 62], [38, 53, 57, 60]], scale: [64, 65, 67, 71, 72, 76], pluck: 0.45, pad: 1.1, lead: 0.3, drums: 0.22, rest: 16, bars: 12 },
   // Whole tones: nothing ever comes home.
   deep: { pace: 46, chords: [[36, 60, 64, 70], [34, 58, 64, 68], [38, 60, 66, 70], [36, 58, 62, 66]], scale: [70, 72, 74, 76, 78, 80, 82], pluck: 0.35, pad: 0.9, lead: 0.75, drums: 0, rest: 18, bars: 10 },
+  // Lydian, wide apart, in no hurry: the tide counts the bars.
+  sea: { pace: 52, chords: [[41, 60, 64, 71], [36, 59, 64, 67], [43, 59, 62, 69], [38, 57, 65, 72]], scale: [69, 71, 72, 74, 76, 79, 81], pluck: 0.55, pad: 1.1, lead: 0.6, drums: 0, rest: 16, bars: 12 },
+  // Bare fifths, one note at a time. The rests do the rest.
+  cold: { pace: 42, chords: [[45, 57, 64, 76], [41, 57, 65, 72], [38, 57, 62, 74], [40, 59, 64, 71]], scale: [76, 79, 81, 83, 84, 88], pluck: 0.28, pad: 0.7, lead: 0.7, drums: 0, rest: 20, bars: 10 },
+  leviathan: { pace: 116, chords: [[33, 52, 57, 64], [33, 53, 57, 65], [36, 55, 60, 64], [31, 50, 55, 62], [33, 52, 57, 67], [29, 53, 57, 60], [38, 50, 57, 65], [28, 52, 56, 62]], scale: [64, 65, 69, 71, 72, 76, 77], pluck: 1, pad: 1.1, lead: 0.6, drums: 1.4, rest: 0, bars: 8 },
+  colosse: { pace: 84, chords: [[38, 50, 57, 64], [38, 50, 58, 65], [36, 48, 55, 63], [34, 53, 58, 65], [38, 50, 57, 69], [31, 50, 55, 62]], scale: [69, 70, 74, 76, 77, 81], pluck: 1, pad: 1.2, lead: 0.45, drums: 1.9, rest: 0, bars: 8 },
   mother: { pace: 108, chords: [[36, 48, 55, 60], [36, 48, 54, 60], [44, 56, 60, 63], [43, 55, 59, 62], [36, 48, 55, 63], [41, 53, 56, 60], [38, 50, 56, 60], [43, 55, 59, 65]], scale: [60, 63, 65, 66, 67, 70, 72], pluck: 1, pad: 0.8, lead: 0.4, drums: 1.3, rest: 0, bars: 8 },
   titan: { pace: 92, chords: [[40, 52, 59, 64], [40, 52, 59, 65], [41, 53, 57, 60], [40, 52, 56, 62]], scale: [64, 65, 68, 71, 74], pluck: 1, pad: 0.9, lead: 0.3, drums: 1.8, rest: 0, bars: 8 },
   king: { pace: 138, chords: [[36, 54, 60, 64], [36, 54, 60, 66], [34, 52, 58, 64], [38, 56, 62, 66], [36, 54, 60, 70], [32, 50, 56, 62]], scale: [66, 68, 70, 72, 74, 76, 78], pluck: 0.9, pad: 1, lead: 0.7, drums: 1.2, rest: 0, bars: 8 },
@@ -75,7 +81,7 @@ export class Score {
   /** Where the lowest of the two stands decides, once both are there. */
   private home(w: World): Mood {
     const low = heroes(w).length ? min(...heroes(w).map((h) => regionAt(h.z))) : 0;
-    return low === 3 ? "deep" : low === 2 ? "forge" : low === 1 ? "marsh" : lightOf(w) < 0.3 ? "night" : "calm";
+    return low === 5 ? "cold" : low === 4 ? "sea" : low === 3 ? "deep" : low === 2 ? "forge" : low === 1 ? "marsh" : lightOf(w) < 0.3 ? "night" : "calm";
   }
   tick(w: World | null, dt: number) {
     const { s } = this, want: Mood = this.title || !w ? "title" : this.keeper(w) ?? (w.stag.engaged && !w.stag.done ? "boss" : (this.threat = max(this.danger(w), this.threat - dt * 0.12)) > 0.35 ? "danger" : this.home(w));

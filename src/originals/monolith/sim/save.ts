@@ -71,10 +71,11 @@ function packSeen(cells: Uint8Array) {
   }
   return btoa(text);
 }
-const OLD_CHART = 45 * 92;
+/** Squares of the maps drawn when there were two halls, then four. */
+const OLDER = [45 * 92, 45 * 168];
 export function unpackSeen(packed: string, n: number) {
   // Maps drawn before the lower halls start further north.
-  const text = atob(packed), cells = new Uint8Array(n), skip = text.length < n / 8 - 8 ? n - OLD_CHART : 0;
+  const text = atob(packed), cells = new Uint8Array(n), skip = n - (OLDER.find((k) => text.length === Math.ceil(k / 8)) ?? n);
   for (let i = 0; i + skip < n; i++) cells[i + skip] = (text.charCodeAt(i >> 3) >> (i & 7)) & 1;
   return cells;
 }

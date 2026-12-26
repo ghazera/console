@@ -1,22 +1,26 @@
-// The keepers of the three lower halls. They share one body of rules: a bowl to wake them, three
+// The keepers of the lower halls. They share one body of rules: a bowl to wake them, three
 // phases, a way in that has to be made, and a long sleep again if nobody is left to fight.
 //   the Mother: cut the arms that get stuck, and she has to open her mouth;
 //   the Titan: molten metal, then cold water, and the armour cracks;
-//   the King: he is never where one of the two is looking.
+//   the King: he is never where one of the two is looking;
+//   the Leviathan and the Colossus have a file of their own.
 import type { Harm, ItemId } from "../data/items";
 import type { Unlock } from "../data/recipes";
 import { ARENAS, POUR } from "../world/below";
-import type { SiteId } from "../world/kit";
+import { DECK, RINK } from "../world/beyond";
+import type { Site, SiteId } from "../world/kit";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
 import type { Body } from "../world/space";
 import { count, learn, make, spill, take } from "./bag";
 import { spawn } from "./beasts";
+import { beached, colosse, leviathan, onBody, sunk } from "./giants";
 import { hurtHero } from "./harm";
 import { emit, heroes, newBody, train, type Hero, type World } from "./state";
 
-export type WardenKind = "mother" | "titan" | "king";
+export type WardenKind = "mother" | "titan" | "king" | "leviathan" | "colosse";
 export type WardenMood = "asleep" | "wake" | "prowl" | "stunned" | "turn" | "dead" | "leave"
-  | "lash" | "inhale" | "spit" | "flood" | "swing" | "slam" | "hurl" | "steam" | "split" | "sweep" | "roots" | "rain" | "bind";
+  | "lash" | "inhale" | "spit" | "flood" | "swing" | "slam" | "hurl" | "steam" | "split" | "sweep" | "roots" | "rain" | "bind"
+  | "leap" | "held" | "bite" | "surge" | "siphon" | "crush" | "breath" | "blizzard";
 export interface Limb {
   x: number;
   z: number;
@@ -72,6 +76,16 @@ export interface Warden extends Body {
   shades: Shade[];
   /** Seconds left of the thread between the two. */
   bind: number;
+  /** An angle it keeps in mind, and a moment. */
+  aim: number;
+  from: number;
+  /** When each winch was last fired, and when its harpoon went in; 0 if it did not. */
+  shots: [number, number];
+  hooks: [number, number];
+  /** The sea coming over the deck, towards `a`. */
+  wave: { a: number; t: number; hit: number } | null;
+  /** Places where the ice has taken a blow. */
+  cracks: { x: number; z: number; k: number; t: number }[];
 }
 interface Lore {
   site: SiteId;
@@ -93,25 +107,28 @@ export const WARDENS: Record<WardenKind, Lore> = {
   mother: { site: "maw", arena: ARENAS.maw, health: 2500, radius: 3, height: 4.6, offer: ["bile", 6], verb: "Nourrir", name: "La Mère des Marais", gives: "mother", drops: [["gullet", 1], ["bile", 8], ["alloy", 6], ["crystal", 4]], shut: 0.14, open: 1.7 },
   titan: { site: "crucible", arena: ARENAS.crucible, health: 4200, radius: 1.9, height: 7.4, offer: ["cinder", 6], verb: "Rallumer", name: "Le Titan de la Fonderie", gives: "titan", drops: [["pulse", 1], ["steel", 14], ["gear", 8], ["cinder", 6]], shut: 0.16, open: 1.7 },
   king: { site: "throne", arena: ARENAS.throne, health: 4600, radius: 0.9, height: 3.9, offer: ["glow", 4], verb: "Donner sa lumière", name: "Le Roi mycélien", gives: "king", drops: [["crown", 1], ["pearl", 6], ["silk", 10], ["spore", 6]], shut: 0.5, open: 1.7 },
+  leviathan: { site: "siphon", arena: DECK.edge, health: 5400, radius: 1.9, height: 3.4, offer: ["oil", 5], verb: "Verser l’huile", name: "Le Léviathan suspendu", gives: "leviathan", drops: [["lens", 1], ["nacre", 10], ["oil", 6], ["veil", 4]], shut: 0.2, open: 1 },
+  colosse: { site: "zero", arena: RINK.edge, health: 6400, radius: 1.8, height: 8, offer: ["cryogen", 6], verb: "Réveiller", name: "Le Colosse cryogénique", gives: "colosse", drops: [["zerocore", 1], ["cryogen", 10], ["circuit", 10], ["wool", 6]], shut: 0.1, open: 1 },
 };
 export const WARDEN_KINDS = Object.keys(WARDENS) as WardenKind[];
-export const BOWLS: (WardenKind | null)[] = [null, "mother", "titan", "king"];
-export const LONG: Partial<Record<WardenMood, number>> = { wake: 6, stunned: 7.5, turn: 3.4, lash: 7.4, inhale: 4.6, spit: 3.2, flood: 12.5, swing: 2, slam: 2.6, hurl: 3, steam: 2.8, split: 15, sweep: 1.7, roots: 2.8, rain: 4.2, bind: 9 };
-export const homeOf = (w: World, k: WardenKind) => w.land.site(WARDENS[k].site);
+export const BOWLS: (WardenKind | null)[] = [null, "mother", "titan", "king", "leviathan", "colosse"];
+export const LONG: Partial<Record<WardenMood, number>> = { wake: 6, stunned: 7.5, turn: 3.4, lash: 7.4, inhale: 4.6, spit: 3.2, flood: 12.5, swing: 2, slam: 2.6, hurl: 3, steam: 2.8, split: 15, sweep: 1.7, roots: 2.8, rain: 4.2, bind: 9, breath: 4 };
+export const homeOf = (w: World, k: WardenKind): Site => w.land.site(WARDENS[k].site);
 export function newWarden(w: World, kind: WardenKind): Warden {
-  const d = WARDENS[kind], at = homeOf(w, kind), back = kind === "king" ? -21 : 0;
+  const d = WARDENS[kind], at = homeOf(w, kind), back = kind === "king" ? -21 : kind === "colosse" ? -14 : 0, under = kind === "leviathan" ? -14 : kind === "colosse" ? -9 : kind === "mother" ? 0.84 : 0.1;
   return {
-    ...newBody(at.x, at.level + (kind === "mother" ? 0.84 : 0.1), at.z + back, d.radius, d.height), kind, yaw: 0, health: 1, most: 1, phase: 1, mood: "asleep", t: 0, last: "asleep", done: false, foe: -1, side: 1, pause: 1, away: 0, stride: 0, sore: 0, engaged: false, due: 0,
+    ...newBody(at.x, at.level + under, at.z + back, d.radius, d.height), kind, yaw: 0, health: 1, most: 1, phase: 1, mood: "asleep", t: 0, last: "asleep", done: false, foe: -1, side: 1, pause: 1, away: 0, stride: 0, sore: 0, engaged: false, due: 0,
     marks: [], waves: [], limbs: [], cut: 0, tide: 0, pads: [], heat: 0, pours: [-99, -99, -99], floods: [-99, -99, -99], shades: [], bind: 0,
+    aim: 0, from: 0, shots: [-99, -99], hooks: [0, 0], wave: null, cracks: [],
   };
 }
-export const newWardens = (w: World) => ({ mother: newWarden(w, "mother"), titan: newWarden(w, "titan"), king: newWarden(w, "king") });
+export const newWardens = (w: World) => ({ mother: newWarden(w, "mother"), titan: newWarden(w, "titan"), king: newWarden(w, "king"), leviathan: newWarden(w, "leviathan"), colosse: newWarden(w, "colosse") });
 export const wardenUp = (w: World) => WARDEN_KINDS.map((k) => w.wardens[k]).find((b) => b.engaged) ?? null;
 /** Numbers for the lock of a hero: -2 is the Stag, then these. */
 export const lockOf = (k: WardenKind) => -3 - WARDEN_KINDS.indexOf(k);
 export const lockedOn = (w: World, lock: number) => (lock <= -3 ? w.wardens[WARDEN_KINDS[-3 - lock]] : null);
 
-const go = (b: Warden, mood: WardenMood) => {
+export const go = (b: Warden, mood: WardenMood) => {
   b.last = b.mood;
   b.mood = mood;
   b.t = 0;
@@ -135,7 +152,7 @@ export function offer(w: World, h: Hero, kind: WardenKind): boolean {
 }
 export const openUp = (b: Warden) => b.mood === "stunned";
 /** Where to look, and where to aim. */
-export const focus = (b: Warden) => ({ x: b.x, y: b.y + (b.kind === "mother" ? (openUp(b) ? 2 : 3.2) : b.kind === "titan" ? (openUp(b) ? 2.6 : 4.4) : 2.4), z: b.z });
+export const focus = (b: Warden) => ({ x: b.x, y: b.y + (b.kind === "mother" ? (openUp(b) ? 2 : 3.2) : b.kind === "titan" ? (openUp(b) ? 2.6 : 4.4) : b.kind === "leviathan" ? 1.4 : b.kind === "colosse" ? (openUp(b) ? 5.4 : 4.8) : 2.4), z: b.z });
 const strength = (w: World) => w.rules.boss * (heroes(w).length > 1 ? 1.35 : 1);
 
 export function hitWarden(w: World, damage: number, harm: Harm, by: number, at: { x: number; y: number; z: number }, r: number, shot = false): boolean {
@@ -183,7 +200,8 @@ export function hitWarden(w: World, damage: number, harm: Harm, by: number, at: 
     if (h) hurtHero(w, h, 16, "blunt", s, 9, "poison", false);
     return true;
   }
-  if (hypot(at.x - b.x, at.z - b.z) > b.radius + r + 0.25 || at.y > b.y + b.height || at.y < b.y - 0.8) return false;
+  const long = b.kind === "leviathan" && openUp(b);
+  if ((long ? onBody(homeOf(w, b.kind), b, at) : hypot(at.x - b.x, at.z - b.z)) > b.radius + r + 0.25 || at.y > b.y + b.height || at.y < b.y - 0.8) return false;
   const d = WARDENS[b.kind], open = openUp(b), k = (open ? d.open : b.kind === "titan" && b.phase === 3 ? d.shut * 1.7 : d.shut) * (harm === "shock" ? 1.25 : 1) * (shot && open ? 1.15 : 1), amount = damage * k;
   b.health -= amount;
   b.sore = 0.2;
@@ -196,7 +214,7 @@ function fallen(w: World, b: Warden) {
   const d = WARDENS[b.kind];
   b.health = 0;
   go(b, "dead");
-  Object.assign(b, { waves: [], pads: [], tide: 0, shades: [], bind: 0 });
+  Object.assign(b, { waves: [], pads: [], tide: 0, shades: [], bind: 0, wave: null, cracks: [], hooks: [0, 0] });
   b.limbs.forEach((l) => ((l.state = "sink"), (l.t = 0)));
   w.flags.fallen[b.kind]++;
   w.flags.fed[b.kind] = false;
@@ -212,17 +230,17 @@ function fallen(w: World, b: Warden) {
 }
 
 // --- Shared steps ---------------------------------------------------------------------------------
-const face = (b: Warden, to: number, most: number) => (b.yaw = wrap(b.yaw + clamp(wrap(to - b.yaw), -most, most)));
-function walk(w: World, b: Warden, speed: number, dt: number, home: { x: number; z: number }, arena: number) {
+export const face = (b: Warden, to: number, most: number) => (b.yaw = wrap(b.yaw + clamp(wrap(to - b.yaw), -most, most)));
+export function walk(w: World, b: Warden, speed: number, dt: number, home: { x: number; z: number }, arena: number) {
   b.vx += (sin(b.yaw) * speed - b.vx) * min(1, 4 * dt);
   b.vz += (cos(b.yaw) * speed - b.vz) * min(1, 4 * dt);
   const before = b.stride, x = b.x + b.vx * dt - home.x, z = b.z + b.vz * dt - home.z, d = hypot(x, z), most = arena - b.radius - 1.5, k = d > most ? most / d : 1;
   b.x = home.x + x * k;
   b.z = home.z + z * k;
   b.stride += hypot(b.vx, b.vz) * dt;
-  if (b.kind === "titan" && Math.floor(b.stride / 2.6) !== Math.floor(before / 2.6)) emit(w, "wstep", b, -1, 1, b.kind);
+  if ((b.kind === "titan" || b.kind === "colosse") && Math.floor(b.stride / 2.6) !== Math.floor(before / 2.6)) emit(w, "wstep", b, -1, 1, b.kind);
 }
-function reachFor(w: World, b: Warden, near: Hero[], from: number, reach: number, arc: number, damage: number, push: number, gives?: "bleed" | "poison" | "shock") {
+export function reachFor(w: World, b: Warden, near: Hero[], from: number, reach: number, arc: number, damage: number, push: number, gives?: "bleed" | "poison" | "shock") {
   for (const h of near) {
     const x = h.x - b.x, z = h.z - b.z;
     if (hypot(x, z) < reach + h.radius && abs(wrap(atan2(x, z) - b.yaw - from)) < arc && h.y - b.y < 3.4) hurtHero(w, h, damage, "blunt", b, push, gives);
@@ -247,9 +265,9 @@ function waves(w: World, b: Warden, dt: number) {
     if (v.t > v.long) b.waves.splice(i, 1);
   }
 }
-const ring = (b: Warden, x: number, z: number, speed: number) => b.waves.push({ kind: "ring", x, z, dx: speed, dz: 0, t: 0, long: 30 / speed, hit: 0 });
+export const ring = (b: Warden, x: number, z: number, speed: number) => b.waves.push({ kind: "ring", x, z, dx: speed, dz: 0, t: 0, long: 30 / speed, hit: 0 });
 /** Things fall where people were about to be; `then` says what is left on the floor. */
-function rainOn(w: World, b: Warden, near: Hero[], dt: number, n: number, every: number, warn: number, r: number, damage: number, then: (m: { x: number; z: number }) => void) {
+export function rainOn(w: World, b: Warden, near: Hero[], dt: number, n: number, every: number, warn: number, r: number, damage: number, then: (m: { x: number; z: number }) => void) {
   if (near.length && b.marks.length < n && b.t > 0.7 + b.marks.length * every) {
     const h = near[b.marks.length % near.length];
     b.marks.push({ x: h.x + h.vx * 0.5 + (w.dice.roll() - 0.5) * 2.6, z: h.z + h.vz * 0.5 + (w.dice.roll() - 0.5) * 2.6, t: 0 });
@@ -258,7 +276,7 @@ function rainOn(w: World, b: Warden, near: Hero[], dt: number, n: number, every:
     const was = m.t;
     m.t += dt;
     if (was >= warn || m.t < warn) continue;
-    near.forEach((h) => hypot(h.x - m.x, h.z - m.z) < r && h.y - b.y < 2 && hurtHero(w, h, damage, "blunt", m, 5, b.kind === "titan" ? undefined : "poison"));
+    near.forEach((h) => hypot(h.x - m.x, h.z - m.z) < r && h.y - b.y < 2 && hurtHero(w, h, damage, "blunt", m, 5, b.kind === "titan" || b.kind === "leviathan" || b.kind === "colosse" ? undefined : "poison"));
     then(m);
   }
   return b.marks.length >= n && b.marks.every((m) => m.t >= warn);
@@ -273,7 +291,7 @@ export function tickWardens(w: World, dt: number) {
 function tick(w: World, b: Warden, dt: number) {
   const d = WARDENS[b.kind], home = homeOf(w, b.kind), near = heroes(w).filter((h) => h.state !== "down" && hypot(h.x - home.x, h.z - home.z) < d.arena + 26), pace = b.phase === 3 ? 1.22 : b.phase === 2 ? 1.1 : 1;
   b.sore = max(0, b.sore - dt);
-  b.t += dt * (["prowl", "stunned", "flood", "split", "bind"].includes(b.mood) ? 1 : pace);
+  b.t += dt * (["prowl", "stunned", "flood", "split", "bind", "held", "surge"].includes(b.mood) ? 1 : pace);
   for (let i = b.limbs.length - 1; i >= 0; i--) if (limb(w, b, b.limbs[i], near, dt)) b.limbs.splice(i, 1);
   if (b.mood === "dead") {
     b.heat = max(0, b.heat - dt * 0.15);
@@ -311,6 +329,14 @@ function tick(w: World, b: Warden, dt: number) {
     b.pause = (0.9 + w.dice.roll()) / pace + (near.length < 2 ? 0.4 : 0);
   };
   if (b.mood === "wake") {
+    if (b.kind === "leviathan") {
+      // Straight up out of the hole, so that everybody knows how long it is.
+      const k = clamp((b.t - 1.6) / 2.6);
+      Object.assign(b, { x: home.x, z: home.z, y: home.level - 14 + 26 * sin(k * PI * 0.62) });
+    } else if (b.kind === "colosse") {
+      if (b.t > 1.6 && b.t < 1.6 + dt * 1.5) emit(w, "icebreak", b, -1, 1.4);
+      b.y = home.level - 9 * (1 - clamp((b.t - 1.6) / 2.4)) ** 2;
+    }
     once(3.2, () => emit(w, "wroar", b, -1, 1, b.kind));
     return void (over() && go(b, "prowl"));
   }
@@ -322,12 +348,16 @@ function tick(w: World, b: Warden, dt: number) {
     });
     return void (over() && go(b, "prowl"));
   }
+  if (b.mood === "stunned" && b.kind === "leviathan") beached(w, b, home, dt);
+  if (b.mood === "stunned" && b.kind === "colosse") sunk(w, b, home, dt);
   if (b.mood === "stunned") return void (over() && (go(b, "prowl"), (b.pause = 1.2)));
   if (b.kind === "mother") return mother(w, b, home, near, hero, dt, { once, over, next, far, to });
   if (b.kind === "titan") return titan(w, b, home, near, hero, dt, { once, over, next, far, to, off, pace });
+  if (b.kind === "leviathan") return leviathan(w, b, home, near, hero, dt, { once, over, next, far, to, off, pace });
+  if (b.kind === "colosse") return colosse(w, b, home, near, hero, dt, { once, over, next, far, to, off, pace });
   king(w, b, home, near, hero, dt, { once, over, next, far, to, pace });
 }
-interface Help {
+export interface Help {
   once: (t: number, then: () => void) => void;
   over: () => boolean;
   next: (m: WardenMood) => void;

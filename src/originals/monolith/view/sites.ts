@@ -26,7 +26,7 @@ interface Machine {
   t: number;
 }
 /** Whose doors a lock moves. */
-const GATES: SiteId[] = ["gate", "redgate", "hollowgate"];
+const GATES: SiteId[] = ["gate", "redgate", "hollowgate", "seagate", "tidegate"];
 export class Sites {
   readonly group = new THREE.Group();
   private places: Place[] = [];
@@ -42,11 +42,11 @@ export class Sites {
     this.world = world;
     const { kit, sites } = world.land;
     for (const s of sites) {
-      const place: Place = { x: s.x, z: s.z, r: s.r, near: [], all: [] }, m = new Mason(), clear = new Mason(), pile = new Pile(), vines: THREE.Matrix4[] = [], dice = new Dice(world.seed ^ (s.index * 977 + 5));
+      const place: Place = { x: s.x, z: s.z, r: s.r, near: [], all: [] }, m = new Mason(), clear = new Mason(), pile = new Pile(), aloft = new Pile(), vines: THREE.Matrix4[] = [], dice = new Dice(world.seed ^ (s.index * 977 + 5));
       for (const b of kit.blocks) if (b.site === s.index) {
         (b.stuff === "glass" ? clear : m).add(b);
         // Ivy hangs from whatever is high and wide enough.
-        if (s.region === 1 || s.region === 2 || b.h < 2.2 || Math.max(b.w, b.d) < 2.4 || b.rise || b.stuff === "glass" || b.lean || b.roll) continue;
+        if (s.region === 1 || s.region === 2 || s.region === 5 || b.h < 2.2 || Math.max(b.w, b.d) < 2.4 || b.rise || b.stuff === "glass" || b.lean || b.roll) continue;
         const along = b.w >= b.d, wide = along ? b.w : b.d, thick = (along ? b.d : b.w) / 2;
         for (const side of [0, 1]) if (dice.roll() < 0.5) for (let u = -wide / 2 + 1; u < wide / 2 - 0.7; u += 1.7) {
           if (dice.roll() < 0.3) continue;
@@ -54,7 +54,8 @@ export class Sites {
           vines.push(placed(b.x + u * cos(a) + (thick + 0.03) * sin(yaw), b.y + b.h + 0.04, b.z - u * sin(a) + (thick + 0.03) * cos(yaw), yaw, k).clone());
         }
       }
-      for (const p of kit.props) if (p.site === s.index) pile.add(shelf.model(p.model), p.x, p.y, p.z, p.yaw, p.scale);
+      // What hangs in the air is seen from the whole hall.
+      for (const p of kit.props) if (p.site === s.index) (p.model.startsWith("isle") ? aloft : pile).add(shelf.model(p.model), p.x, p.y, p.z, p.yaw, p.scale);
       const put = (g: THREE.BufferGeometry, material: THREE.Material, far: boolean) => {
         const mesh = new THREE.Mesh(g, material);
         shades(mesh, far, true);
@@ -70,6 +71,7 @@ export class Sites {
         g.castShadow = false;
       }
       if (!pile.empty) put(pile.build(), shelf.thing, false);
+      if (!aloft.empty) put(aloft.build(), shelf.thing, true);
       if (vines.length) {
         const v = shelf.crowd(s.region ? "strands" : "ivy", vines.length);
         vines.forEach((at, i) => v.setMatrixAt(i, at));
@@ -83,7 +85,7 @@ export class Sites {
     for (const f of kit.fixtures) this.machine(f, shelf, lamps);
   }
   private machine(f: Fixture, shelf: Shelf, lamps: Lamps) {
-    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { terminal: "terminal", crate: "crate", lever: "lever", pour: "lever", flood: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar", plate: "", relic: "", asker: "asker" }[f.kind];
+    const root = new THREE.Group(), parts: THREE.Object3D[] = [], name = { winch: "winch", bell: "diving-bell", brazier: "brazier", knock: "knocker", terminal: "terminal", crate: "crate", lever: "lever", pour: "lever", flood: "lever", socket: "socket", heartlock: "heartlock", lift: "lift", turbine: "turbine", zip: "zip", vault: "", column: "column", cell: "cell", forecast: "forecast", lamp: "lamp", spring: "", fan: "fan", altar: "altar", plate: "", relic: "", asker: "asker" }[f.kind];
     root.position.set(f.x, f.y, f.z);
     root.rotation.y = f.yaw;
     const add = (model: string, x = 0, y = 0, z = 0, yaw = 0) => {
@@ -104,6 +106,14 @@ export class Sites {
       case "flood":
         add("lever-arm", 0, 0.62, 0);
         if (f.kind !== "lever") lamps.fixed({ x: f.x + sin(f.yaw) * 0.5, y: f.y + 1.5, z: f.z + cos(f.yaw) * 0.5, color: f.kind === "pour" ? "#ff8a3a" : "#7fd8ff", power: 7, reach: 9, on: () => 1 });
+        break;
+      case "winch":
+        // Everything above the plate turns with whoever aims.
+        add("winch-arm", 0, 1.35, 0);
+        lamps.fixed({ x: f.x, y: f.y + 2.6, z: f.z, color: "#ffb45a", power: 9, reach: 13, on: () => 1 });
+        break;
+      case "bell":
+        lamps.fixed({ x: f.x, y: f.y + 1.1, z: f.z, color: "#ffd9a0", power: 12, reach: 15, on: () => 1 });
         break;
       case "vault":
         add("vault", -0.65);
@@ -136,7 +146,7 @@ export class Sites {
             const a = (i / n) * PI * 2, o = add(`i-${id}`, sin(a) * 0.9, 1.02, cos(a) * 0.42, a);
             o.visible = false;
           }
-          lamps.fixed({ x: f.x, y: f.y + 1.8, z: f.z + 0.6, color: { mother: "#b8e04a", titan: "#ff7a2a", king: "#6fe8ff" }[whose], power: 9, reach: 13, on: () => (this.world.flags.fed[whose] ? 1 : 0.45) });
+          lamps.fixed({ x: f.x, y: f.y + 1.8, z: f.z + 0.6, color: { mother: "#b8e04a", titan: "#ff7a2a", king: "#6fe8ff", leviathan: "#7fe6d8", colosse: "#a8dcff" }[whose], power: 9, reach: 13, on: () => (this.world.flags.fed[whose] ? 1 : 0.45) });
           break;
         }
         lamps.fixed({ x: f.x, y: f.y + 1.6, z: f.z + 0.6, color: "#7fe8ff", power: 6, reach: 11, on: () => this.world.flags.altar / 3 });
@@ -259,6 +269,21 @@ export class Sites {
           });
           break;
         }
+        case "winch": {
+          // It follows what swims; a shot throws it back.
+          const l = w.wardens.leviathan, back = clamp(1 - (w.time - l.shots[f.rank]) / 0.5), to = l.engaged ? Math.atan2(l.x - f.x, l.z - f.z) - f.yaw : Math.atan2(-f.x + w.land.site("siphon").x, -f.z + w.land.site("siphon").z) - f.yaw;
+          b.rotation.order = "YXZ";
+          b.rotation.y += Math.atan2(sin(to - b.rotation.y), cos(to - b.rotation.y)) * Math.min(1, dt * 3);
+          b.rotation.x = -0.32 - back * back * 0.35;
+          b.position.y = 1.35 - back * 0.05;
+          break;
+        }
+        case "knock":
+          if (w.knock.at === f.id) a.rotation.x = -Math.max(0, 0.5 - (w.time - w.knock.last) * 4) * (w.knock.answer ? 0 : 1);
+          break;
+        case "bell":
+          a.rotation.set(sin(w.time * 0.6 + f.id) * 0.03, 0, cos(w.time * 0.5 + f.id) * 0.03);
+          break;
         case "forecast":
           a.rotation.z = 0;
           break;

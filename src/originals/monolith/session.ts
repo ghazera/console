@@ -80,7 +80,7 @@ export class Session {
     this.want = settings.grade === "auto" ? guess(name) : settings.grade;
     this.stage = new Stage(host.canvas, host.shelf, game.world, QUALITIES[this.want]);
     this.sound = new Sound(settings.sound, settings.music);
-    this.sound.around(this.stage.halls.flatMap((h) => h.falls));
+    this.sound.around([...this.stage.halls.flatMap((h) => h.falls), ...game.world.land.columns.map((c) => ({ x: c.x, y: c.y1, z: c.z, low: c.y0 }))]);
     this.chart = new Chart(game.world.land);
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(host.canvas);

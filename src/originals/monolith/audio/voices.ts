@@ -83,6 +83,85 @@ const VOICES: Record<Species, Throat> = {
   ombelle: { growl: (s, v) => s.tone({ ...v, gain: v.gain * 0.14, wet: 1 }, hz(76 + Math.floor(random() * 4) * 3), hz(76), 1.4, "sine", 0.3), warn: () => {}, die: (s, v) => s.tone({ ...v, gain: v.gain * 0.3, wet: 1 }, 1320, 330, 0.7, "sine", 0.01) },
   aveugle: { growl: () => {}, warn: () => {}, die: (s, v) => s.burst({ ...v, gain: v.gain * 0.4 }, "bandpass", 900, 2100, 0.14, 0.8, 0.02) },
   avaloir: { growl: (s, v) => s.creak({ ...v, gain: v.gain * 0.6 }, 44, 0.8, 1.2, 14), warn: (s, v) => s.burst({ ...v, gain: v.gain * 0.8 }, "bandpass", 500, 2400, 0.4, 3, 0.2), die: (s, v) => s.burst(v, "bandpass", 1400, 260, 0.8, 1.2, 0.02) },
+  // A sail filled, and a note under it.
+  raie: {
+    growl: (s, v) => s.throat({ ...v, gain: v.gain * 0.6, wet: 0.9 }, [[0, 148, 220, 1.3, 0.8], [1.1, 220, 165, 1.1, 0.6]], [420, 900, 2100], { air: 0.2, shake: 2.4, bend: 1.2, type: "triangle" }),
+    warn: (s, v) => s.throat({ ...v, wet: 0.7 }, [[0, 220, 392, 0.5, 1]], [520, 1100, 2400], { air: 0.4, bend: 1.3 }),
+    die: (s, v) => s.throat({ ...v, wet: 1 }, [[0, 330, 98, 1.8, 1]], [480, 950, 2200], { air: 0.5, shake: 5 }),
+  },
+  // Planks, claws, and an old label.
+  bernard: {
+    growl: (s, v) => {
+      s.creak({ ...v, gain: v.gain * 0.5 }, 62, 0.4, 1, 9);
+      s.grains({ ...v, gain: v.gain * 0.4, at: 0.1 }, 5, 0.3, 900, 2200, 0.02, 5);
+    },
+    warn: (s, v) => [0, 0.13, 0.26].forEach((at) => s.strike({ ...v, at, gain: v.gain * 0.6 }, 340, [[1, 1, 0.08], [2.2, 0.6, 0.05]])),
+    die: (s, v) => {
+      s.grains({ ...v, gain: v.gain * 0.8 }, 12, 0.5, 600, 2600, 0.05);
+      s.creak({ ...v, gain: v.gain * 0.6, at: 0.1 }, 50, 0.9, 1.3);
+    },
+  },
+  // What a cable would say if it were hungry.
+  murene: {
+    growl: (s, v) => s.tone({ ...v, gain: v.gain * 0.3 }, 50, 52, 0.8, "sawtooth", 0.2, 420),
+    warn: (s, v) => {
+      s.tone({ ...v, gain: v.gain * 0.45 }, 60, 240, 0.55, "sawtooth", 0.3, 1600);
+      s.grains({ ...v, gain: v.gain * 0.5, at: 0.2 }, 9, 0.35, 2400, 6200, 0.012);
+    },
+    die: (s, v) => {
+      s.throat(v, [[0, 190, 48, 0.9, 1]], [500, 1300, 3000], { rough: 50, air: 0.9 });
+      s.grains({ ...v, gain: v.gain * 0.4 }, 8, 0.6, 2400, 6200, 0.012);
+    },
+  },
+  virgule: { growl: () => {}, warn: () => {}, die: (s, v) => s.tone({ ...v, gain: v.gain * 0.25 }, 1500, 2300, 0.07, "sine", 0.008) },
+  // The only word it was given.
+  corne: {
+    growl: (s, v) => s.tone({ ...v, gain: v.gain * 0.12, wet: 0.7 }, 415, 412, 0.5, "square", 0.06, 1300),
+    warn: (s, v) => [[0, 311], [0, 415], [0.62, 311], [0.62, 415]].forEach(([at, f]) => s.tone({ ...v, at, gain: v.gain * 0.3, wet: 1 }, f, f * 0.985, 0.5, "sawtooth", 0.05, 1500)),
+    die: (s, v) => s.tone({ ...v, gain: v.gain * 0.5, wet: 0.8 }, 415, 96, 1.5, "sawtooth", 0.02, 1300),
+  },
+  // In through a valve. Out through a valve. Nobody between.
+  scaphandre: {
+    growl: (s, v) => {
+      s.burst({ ...v, gain: v.gain * 0.5 }, "bandpass", 700, 1500, 0.75, 3, 0.4);
+      s.burst({ ...v, gain: v.gain * 0.4, at: 1 }, "bandpass", 1100, 480, 0.8, 2.4, 0.1);
+      s.bubbles({ ...v, gain: v.gain * 0.5, at: 1.05 }, 6, 0.7);
+    },
+    warn: (s, v) => {
+      s.strike({ ...v, gain: v.gain * 0.6, wet: 0.8 }, 196, [[1, 1, 1.2], [2.4, 0.5, 0.7], [4.1, 0.25, 0.3]]);
+      s.burst({ ...v, gain: v.gain * 0.7, at: 0.1 }, "bandpass", 500, 2300, 0.5, 2, 0.3);
+    },
+    die: (s, v) => {
+      s.burst({ ...v, gain: v.gain * 0.9 }, "bandpass", 2600, 500, 1.6, 1, 0.02);
+      s.bubbles({ ...v, gain: v.gain * 0.8 }, 16, 1.4);
+      s.strike({ ...v, gain: v.gain * 0.5, wet: 0.8, at: 0.4 }, 130, [[1, 1, 1.6], [2.4, 0.5, 0.9]]);
+    },
+  },
+  grandlaine: { ...beast(52, [300, 700, 1700], 9, 0.35, 0.95), growl: (s, v) => {
+    s.throat({ ...v, wet: 0.4 }, [[0, 56 + random() * 10, 48, 1.1, 0.9]], [310, 720, 1700], { rough: 8, air: 0.3, bend: 1.2 });
+    s.burst({ ...v, gain: v.gain * 0.3, at: 0.9 }, "bandpass", 900, 380, 0.6, 0.8, 0.1);
+  } },
+  // Several voices from one place, or one from several.
+  blanchard: {
+    growl: (s, v) => s.throat({ ...v, gain: v.gain * 0.7, wet: 0.6 }, [[0, 210, 190, 0.5, 0.7], [0.45, 200, 240, 0.35, 0.5]], [820, 1700, 3100], { air: 1.4, rough: 20 }),
+    warn: (s, v) => s.throat({ ...v, wet: 0.7 }, [[0, 330, 610, 0.2, 1], [0.22, 610, 520, 0.4, 0.9]], [900, 1800, 3200], { air: 0.7, rough: 33, bend: 1.2 }),
+    die: (s, v) => s.throat({ ...v, wet: 0.9 }, [[0, 560, 210, 0.9, 1]], [860, 1700, 3100], { air: 1.1 }),
+  },
+  fendeur: {
+    growl: (s, v) => s.throat({ ...v, gain: v.gain * 0.7, wet: 0.7 }, [[0, 44, 58, 1.2, 0.9]], [220, 520, 1300], { rough: 12, air: 0.1 }),
+    // The lake sings where it is about to open.
+    warn: (s, v) => [0, 0.16, 0.3].forEach((at) => s.tone({ ...v, at, gain: v.gain * 0.4, wet: 0.9 }, 2600 - at * 2000, 190, 0.32, "sine", 0.002)),
+    die: (s, v) => {
+      s.throat({ ...v, wet: 0.6 }, [[0, 120, 38, 1.4, 1]], [260, 640, 1500], { rough: 24, air: 0.8 });
+      s.grains({ ...v, gain: v.gain * 0.5 }, 9, 0.7, 1800, 5200, 0.03, 7);
+    },
+  },
+  frigoriste: { ...machine(41, 0.75), warn: (s, v) => {
+    s.tone({ ...v, gain: v.gain * 0.3 }, 880, 880, 0.12, "square", 0.004, 1800);
+    s.tone({ ...v, gain: v.gain * 0.3, at: 0.2 }, 880, 880, 0.12, "square", 0.004, 1800);
+    s.burst({ ...v, gain: v.gain * 0.7, at: 0.25 }, "bandpass", 5600, 2400, 0.7, 0.9, 0.2);
+  } },
+  flocon: { growl: (s, v) => s.tone({ ...v, gain: v.gain * 0.12, wet: 0.7 }, 3100 + random() * 700, 3700, 0.06, "sine", 0.006), warn: () => {}, die: (s, v) => s.grains({ ...v, gain: v.gain * 0.3, wet: 0.5 }, 5, 0.16, 3800, 7200, 0.02, 9) },
 };
 const voiceOf = (e: Happening) => VOICES[e.note as Species];
 const howl = (s: Synth, place: Place) => {

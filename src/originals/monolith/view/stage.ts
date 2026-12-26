@@ -1,11 +1,13 @@
 // Puts the world on the screen: one camera per player, one picture per camera.
 import * as THREE from "three";
 import { gateAt, type World, type Hero, type Happening } from "../sim/state";
+import { levelAt } from "../sim/deep";
 import { wardenUp } from "../sim/wardens";
 import { HALLS, REGION_IDS, regionAt, SASES, type Region } from "../world/land";
 import { clamp, cos, hypot, max, min, mix, sin, smooth } from "../world/noise";
 import { Actors } from "./actors";
 import { Arenas } from "./arenas";
+import { Beyond } from "./beyond";
 import { Effects } from "./effects";
 import { Grass } from "./grass";
 import { Ground } from "./ground";
@@ -87,6 +89,7 @@ export class Stage {
   readonly works: Works;
   readonly halls: Hall[];
   readonly arenas: Arenas;
+  readonly beyond: Beyond;
   quality: Quality;
   /** Lowered on the fly when the machine cannot keep up. */
   relief = 1;
@@ -131,8 +134,9 @@ export class Stage {
     this.works = new Works(world, shelf, this.lamps);
     this.actors = new Actors(world, shelf, this.lamps, this.traces);
     this.arenas = new Arenas(world, shelf, this.lamps, this.traces);
+    this.beyond = new Beyond(world, shelf, this.lamps, this.waters);
     this.effects = new Effects(world, this.lamps, { reliefs: this.ground.reliefs, works: this.works, actors: this.actors, falls: this.halls.flatMap((h) => h.falls) });
-    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.tales.group, ...this.halls.map((h) => h.group), ...this.waters.map((o) => o.mesh), this.works.group, this.actors.group, this.arenas.group, this.effects.group);
+    scene.add(this.ground.group, this.plants.group, this.grass.group, this.sites.group, this.tales.group, ...this.halls.map((h) => h.group), ...this.waters.map((o) => o.mesh), this.works.group, this.actors.group, this.arenas.group, this.beyond.group, this.effects.group);
     for (let i = 0; i < 2; i++) this.views.push({ hero: i, camera: new THREE.PerspectiveCamera(60, 1, 0.12, 1400), canvas: new Canvas(), suns: new Suns(scene, quality.shadows), mood: mood(), pivot: new THREE.Vector3(), back: 3.6, side: 0.5, lift: 0, shake: 0, fresh: true, under: false });
     this.adopt(quality);
   }
@@ -228,6 +232,7 @@ export class Stage {
     }
     this.actors.update(dt);
     this.arenas.update(dt);
+    this.beyond.update(dt);
     this.tales.update(dt, (x, z, y) => max(w.space.floorAt(x, z, y + 0.55).y, w.land.soil(x, z)));
     this.effects.update(dt);
     const feet = scape.uFeet.value;
@@ -245,7 +250,7 @@ export class Stage {
     const w = this.world, p = this.traces.of(h), q = v.camera, space = w.space, wide = q.aspect > 1.5, stag = w.stag;
     const low = h.state === "down" ? 0.7 : h.state === "sleep" ? 0.8 : h.state === "sit" ? 1.1 : h.state === "swim" ? 1.25 : h.state === "ride" ? (h.ride?.on === "beast" ? 1.25 : 1.35) : h.crouch ? 1.15 : 1.62, ease = (k: number) => 1 - Math.exp(-dt * k);
     const keeper = wardenUp(w), foe = stag.engaged ? stag : keeper, boss = foe && foe.mood !== "dead" && hypot(foe.x - h.x, foe.z - h.z) < 50, wheels = h.ride?.on === "rig", aiming = h.aiming || (h.charge > 0 && h.act?.kind === "draw");
-    const back = h.state === "glide" ? 5.6 : h.state === "zip" ? 4.6 : h.state === "ride" ? (wheels ? 6 + hypot(h.vx, h.vz) * 0.07 : 5.2) : h.state === "sleep" ? 4.4 : aiming ? 1.75 : h.build.ghost ? 4.2 : boss ? (keeper?.kind === "titan" ? 6.2 : keeper?.kind === "mother" ? 5.8 : 5) : h.running ? 4 : 3.5, side = h.state === "sleep" || h.state === "glide" || h.state === "ride" ? 0 : aiming ? 0.62 : wide ? 0.5 : 0.42;
+    const back = h.state === "glide" ? 5.6 : h.state === "zip" ? 4.6 : h.state === "ride" ? (wheels ? 6 + hypot(h.vx, h.vz) * 0.07 : 5.2) : h.state === "sleep" ? 4.4 : aiming ? 1.75 : h.build.ghost ? 4.2 : boss ? ({ titan: 6.2, mother: 5.8, king: 5, leviathan: 5.6, colosse: 6.4 }[keeper?.kind ?? "king"]) : h.running ? 4 : 3.5, side = h.state === "sleep" || h.state === "glide" || h.state === "ride" ? 0 : aiming ? 0.62 : wide ? 0.5 : 0.42;
     if (v.fresh || v.pivot.distanceTo(new THREE.Vector3(p.x, p.y + v.lift, p.z)) > 9) {
       v.fresh = false;
       v.pivot.set(p.x, p.y + low, p.z);
@@ -270,7 +275,7 @@ export class Stage {
     const soil = w.land.soil(q.position.x, q.position.z) + 0.28;
     if (q.position.y < soil) q.position.y = soil;
     // Never half in the water.
-    const level = w.land.waterAt(q.position.z), over = q.position.y - level;
+    const level = regionAt(q.position.z) === 4 ? levelAt(w, q.position.x, q.position.z) : w.land.waterAt(q.position.z), over = q.position.y - level;
     if (Math.abs(over) < 0.16) q.position.y = level + (h.state === "swim" && h.y < level - 1.7 ? -0.16 : 0.16);
     v.under = q.position.y < level && w.land.soil(q.position.x, q.position.z) < level;
     v.shake = max(0, v.shake - dt * 1.5);
@@ -307,6 +312,8 @@ export class Stage {
     const region = regionAt(eye.z);
     // The hall next door shows once its gate is open, or from inside the way that leads to it.
     for (const r of REGION_IDS) this.halls[r].group.visible = this.waters[r].mesh.visible = r === region || SASES.some((s, k) => (k === region && r === k + 1 && eye.z < s.from + (gateAt(this.world, k) >= 0 ? 120 : 0)) || (k === region - 1 && r === k && eye.z > s.to - 120));
+    this.waters.forEach((o) => o.show(eye));
+    this.beyond.show(eye, weather);
     const i = this.views.indexOf(v);
     this.plants.show(i, eye);
     this.grass.show(eye);
@@ -318,7 +325,7 @@ export class Stage {
     this.effects.show(eye, i, weather, v.suns.lights[2], v.under);
     this.lamps.light(eye, weather.night);
     const water = this.waters[region].uniforms;
-    water.uAlive.value = [0, weather.night, this.world.air[2].sky === "bellows" ? 0.6 : 0, this.world.air[3].sky === "dark" ? 0.1 : scape.uGlow.value * 1.1][region];
+    water.uAlive.value = [0, weather.night, this.world.air[2].sky === "bellows" ? 0.6 : 0, this.world.air[3].sky === "dark" ? 0.1 : scape.uGlow.value * 1.1, weather.night * 0.8, 0][region];
     this.effects.rings(water.uRings.value, eye);
     this.lamps.shine(water.uPoints.value, water.uPointTint.value);
     // Where the lamp stands on the screen, for its shafts.
@@ -404,7 +411,7 @@ export class Stage {
     return out.set(out.x * 0.5 + 0.5, 0.5 - out.y * 0.5, ahead);
   }
   dispose() {
-    [this.ground, this.plants, this.grass, this.sites, this.tales, ...this.halls, ...this.waters, this.works, this.actors, this.arenas, this.effects, this.picture].forEach((o) => o.dispose());
+    [this.ground, this.plants, this.grass, this.sites, this.tales, ...this.halls, ...this.waters, this.works, this.actors, this.arenas, this.beyond, this.effects, this.picture].forEach((o) => o.dispose());
     this.views.forEach((v) => {
       v.canvas.dispose();
       v.suns.dispose();
@@ -415,4 +422,4 @@ export class Stage {
   }
 }
 /** Strength and reach of what shakes the ground. */
-const JOLTS: Partial<Record<Happening["cue"], [number, number]>> = { crash: [0.5, 30], quake: [0.9, 1], debris: [1, 90], titan: [0.45, 130], stagstep: [0.13, 30], stagstomp: [0.8, 45], stagram: [1, 60], stagroar: [0.45, 70], stagdead: [1, 60], stagphase: [0.8, 60], column: [1, 60], collapse: [0.45, 25], gate: [0.7, 90], thunder: [0.35, 90], heavy: [0.12, 6], wwake: [0.55, 60], wroar: [0.45, 70], wphase: [0.8, 60], wslam: [0.75, 42], wdead: [1, 60], wcrack: [0.7, 45], wstep: [0.17, 32], wrise: [0.35, 24], wpour: [0.35, 34], wwater: [0.2, 30], winhale: [0.2, 30], slagfall: [0.4, 26], drill: [0.05, 8] };
+const JOLTS: Partial<Record<Happening["cue"], [number, number]>> = { crash: [0.5, 30], quake: [0.9, 1], debris: [1, 90], titan: [0.45, 130], stagstep: [0.13, 30], stagstomp: [0.8, 45], stagram: [1, 60], stagroar: [0.45, 70], stagdead: [1, 60], stagphase: [0.8, 60], column: [1, 60], collapse: [0.45, 25], gate: [0.7, 90], thunder: [0.35, 90], heavy: [0.12, 6], wwake: [0.55, 60], wroar: [0.45, 70], wphase: [0.8, 60], wslam: [0.75, 42], wdead: [1, 60], wcrack: [0.7, 45], wstep: [0.17, 32], wrise: [0.35, 24], wpour: [0.35, 34], wwater: [0.2, 30], winhale: [0.2, 30], slagfall: [0.4, 26], drill: [0.05, 8], harpoon: [0.3, 12], whook: [0.4, 40], icebreak: [0.3, 22], avalanche: [0.6, 120], buried: [0.8, 8] };

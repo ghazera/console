@@ -16,6 +16,7 @@ const OWN: Partial<Record<Cue, [number, number, number]>> = {
 /** For everybody around: strength, reach in metres, milliseconds. */
 const AROUND: Partial<Record<Cue, [number, number, number]>> = {
   crash: [0.8, 26, 260], collapse: [0.6, 22, 220], thunder: [0.7, 70, 420], quake: [0.8, 9999, 900], debris: [1, 110, 900], titan: [0.55, 110, 260], gate: [0.6, 80, 1200], vault: [0.5, 30, 700], power: [0.4, 60, 500],
+  harpoon: [0.7, 14, 120], whook: [0.7, 50, 420], icebreak: [0.6, 22, 260], avalanche: [0.7, 140, 2600], buried: [1, 10, 700], knock: [0.35, 9, 60], chill: [0.35, 8, 260],
   stagstep: [0.22, 24, 60], stagstomp: [1, 38, 380], stagram: [1, 60, 480], stagroar: [0.6, 60, 800], stagbolt: [0.6, 20, 160], stagroot: [0.6, 26, 420], stagphase: [0.9, 60, 700], stagdead: [1, 60, 1400], stagbeat: [0.3, 30, 90], column: [0.9, 40, 400],
 };
 export function feel(w: World, e: Happening, give: (hero: number, s: Shake) => void) {

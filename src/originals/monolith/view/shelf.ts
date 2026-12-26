@@ -6,7 +6,7 @@ import { lean } from "./lean";
 import { matter, plantDepth, type Band } from "./matter";
 import { SHADOW } from "./suns";
 
-const PLANTS = new Set(["oak", "filin", "pine", "elder", "deadwood", "mangrove", "bush", "flax", "reed", "fern", "bulb", "cap", "lume", "stick", "ivy", "maw-petal", "strands", "charwood", "gill", "cinderbush", "glowcap", "silkweb", "palefern", "pepperplant", "bloomplant"]);
+const PLANTS = new Set(["palm", "frostpine", "kelp", "snowberry", "oak", "filin", "pine", "elder", "deadwood", "mangrove", "bush", "flax", "reed", "fern", "bulb", "cap", "lume", "stick", "ivy", "maw-petal", "strands", "charwood", "gill", "cinderbush", "glowcap", "silkweb", "palefern", "pepperplant", "bloomplant"]);
 export const isPlant = (name: string) => PLANTS.has(name.replace(/-far$/, ""));
 export class Shelf {
   readonly library: Library;

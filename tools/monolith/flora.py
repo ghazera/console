@@ -508,3 +508,119 @@ def strands(g):
         g.tube([(x, 0, z), (x + 0.03, -l * 0.5, z + 0.03), (x, -l, z)], [0.022, 0.014, 0.005], 3, "#b9c9cc", (0.6, 0, 0.1, 0))
         if i % 2 == 0:
             g.tube([(x, -l + 0.03, z), (x, -l - 0.04, z), (x, -l - 0.13, z)], [0.006, 0.036, 0.003], 4, "#8ff2ff", (0.4, 0, 0.8, 0))
+
+
+# --- The hanging sea and the cold hall -----------------------------------------------------------
+@plant("palm", "palm-far")
+def palm(g):
+    """A tree or an aerial: both hold themselves up in the same way."""
+    n = 4 if g.far else 11
+    path = [np.array([0.9 * t * t, -0.6 + 7.6 * t, 0.25 * math.sin(t * 2)]) for t in np.linspace(0, 1, n + 1)]
+    g.tube(path, [0.26 * (1.5 if i == 0 else 1 - 0.45 * i / n) for i in range(n + 1)], 5 if g.far else 9, "#8b7a60", ridges=0.07)
+    top = path[-1]
+    g.heart, g.crown = top + [0, 0.2, 0], np.array([3.4, 1.7, 3.4])
+    if not g.far:
+        for i in range(9):
+            t = 0.12 + i * 0.09
+            j = t * n
+            b = path[int(j)] + (path[min(n, int(j) + 1)] - path[int(j)]) * (j - int(j))
+            q = 0.26 * (1.02 - 0.45 * t) + 0.02
+            g.tube([b - [0, 0.04, 0], b, b + [0, 0.05, 0]], [q * 0.9, q * 1.18, q * 0.95], 9, "#6c5d48")
+        # Copper where the wind found it.
+        g.tube([top, top + [0.02, 1.0, 0], top + [0.05, 2.1, 0]], [0.05, 0.03, 0.012], 6, "#b8763f", (0.35, 0.9, 0, 4 / 8))
+        for k in range(4):
+            y = 0.7 + k * 0.35
+            w = 0.5 - k * 0.1
+            g.tube([top + [-w, y, 0.04], top + [w, y, -0.04]], [0.014, 0.014], 4, "#b8763f", (0.35, 0.9, 0, 4 / 8))
+        for k in range(5):
+            a = k * 1.3
+            c = top + [math.cos(a) * 0.24, -0.14, math.sin(a) * 0.24]
+            g.tube([c + [0, 0.13, 0], c + [0, 0.06, 0], c - [0, 0.06, 0], c - [0, 0.13, 0]], [0.02, 0.13, 0.12, 0.01], 8, "#6d4a2c", (0.6, 0, 0, 0))
+    count = 7 if g.far else 13
+    for i in range(count):
+        a = i / count * tau + g.u(-0.15, 0.15)
+        lift = 0.75 if i % 2 else 0.35
+        d = np.array((math.cos(a), lift, math.sin(a)))
+        p = top + d * 0.12
+        long, m = g.u(2.5, 3.3), 2 if g.far else 4
+        for k in range(m):
+            # The rib bends under its own weight.
+            step = long / m
+            q = p + unit(d) * step
+            if not g.far:
+                g.tube([p, q], [0.035 * (1 - k / m) + 0.006, 0.035 * (1 - (k + 1) / m) + 0.006], 3, "#7f8a48")
+            side = unit(np.cross(d, UP))
+            for s in (-1, 1):
+                for h in ((0.5,) if g.far else (0.15, 0.6)):
+                    at = p + (q - p) * h
+                    out = unit(side * s + unit(d) * 0.8 - UP * 0.45)
+                    g.card(at, out, (1.15 if g.far else 0.92) * (1 - 0.13 * k), FROND, np.array((0.95, 1.0, 0.8)) * g.u(0.85, 1.15), 0.2, UP, 0.8, 0.5)
+            p, d = q, d + np.array((0, -0.62 * (4 / m) ** 0.5, 0))
+
+
+@plant("frostpine", "frostpine-far")
+def frostpine(g):
+    """What the snow keeps of a pine: the shelves, and the dark between them."""
+    g.heart, g.crown = np.array([0, 6.2, 0.0]), np.array([2.5, 6.6, 2.5])
+    n = 3 if g.far else 8
+    g.tube([(0, -0.6 + 13.2 * i / n, 0.1 * math.sin(i)) for i in range(n + 1)], [0.32 * (1.4 if i == 0 else 1 - 0.95 * i / n) for i in range(n + 1)], 5 if g.far else 8, "#59504c", ridges=0.06)
+    rows = 7 if g.far else 14
+    for i in range(rows):
+        t = i / (rows - 1)
+        y, long = 1.7 + 11.0 * t ** 0.94, (2.9 * (1 - t) ** 0.85 + 0.3) * g.u(0.86, 1.1)
+        k = 4 if g.far else 6 if t < 0.7 else 4
+        for j in range(k):
+            a = j / k * tau + i * 0.9 + g.u(-0.2, 0.2)
+            d = np.array((math.cos(a), -0.5 + 0.4 * t, math.sin(a)))
+            g.card(UP * y + d * long * 0.12, d, long * (1.2 if g.far else 1.04), NEEDLE, np.array((0.72, 0.9, 0.98)) * g.u(0.8, 1.15), 0.3, UP, 1.15 if g.far else 0.98, 0.45)
+            # Its load of snow: a soft tongue on each branch, thinner outwards.
+            u = unit(d)
+            p = UP * (y + 0.09) + u * long * 0.16
+            side = np.cross(u, UP) * 0.0
+            w = long * (0.17 if g.far else 0.085)
+            if g.far:
+                g.tube([p, p + u * long * 0.3 + UP * 0.05 + side, p + u * long * 0.62, p + u * long * 0.84 - UP * 0.05], [w * 0.5, w, w * 0.72, 0.01], 3, "#eef4fa", (0.85, 0, 0, 0))
+                continue
+            across = unit(np.cross(u, UP))
+            for h in (0.1, 0.34, 0.58):
+                if g.u(0, 1) < 0.2:
+                    continue
+                q, r = p + u * long * h + across * g.u(-0.09, 0.09), g.u(0.035, 0.075) * (1.25 - t * 0.4)
+                l = long * g.u(0.13, 0.22)
+                g.tube([q, q + u * l * 0.3 + UP * 0.03, q + u * l * 0.7 + UP * 0.02, q + u * l - UP * 0.02], [r * 0.3, r, r * 0.8, 0.01], 4, "#eef4fa", (0.85, 0, 0, 0))
+    g.card(UP * 11.7, UP, 1.8, NEEDLE, (0.8, 1, 1.05), 0.2, (1, 0, 0), 0.7)
+    g.tube([(0, 12.0, 0), (0, 12.7, 0), (0, 13.3, 0)], [0.12, 0.09, 0.01], 5, "#eef4fa", (0.85, 0, 0, 0))
+
+
+@plant("kelp")
+def kelp(g):
+    """Ribbons five metres long that hold themselves up with small lamps of air."""
+    for i in range(6):
+        a = i / 6 * tau + g.u(-0.3, 0.3)
+        d, tall = g.u(0.08, 0.38), g.u(3.4, 5.4)
+        x, z = math.cos(a) * d, math.sin(a) * d
+        n = 7
+        pts = [np.array([x + math.cos(a + k * 0.5) * 0.09 * k, -0.05 + tall * k / n, z + math.sin(a + k * 0.5) * 0.09 * k]) for k in range(n + 1)]
+        g.tube(pts, [0.03 * (1 - 0.8 * k / n) + 0.004 for k in range(n + 1)], 4, "#5a5a24", (0.45, 0, 0, 0))
+        for k in range(1, n):
+            for s in (-1, 1):
+                b = a + k * 1.9 + s * 1.3
+                out = (math.cos(b), 0.55, math.sin(b))
+                g.card(pts[k], out, g.u(0.75, 1.05) * (1.1 - 0.4 * k / n), WILLOW if "WILLOW" in globals() else FLAX, np.array((1.05, 0.95, 0.5)) * g.u(0.8, 1.2), 0.2, None, 0.75, 0.5)
+            if k % 2:
+                c = pts[k] + np.array([0.05, 0.06, 0.02])
+                g.tube([c - [0, 0.06, 0], c - [0, 0.02, 0], c + [0, 0.03, 0], c + [0, 0.07, 0]], [0.008, 0.045, 0.04, 0.005], 6, "#a8a24a", (0.3, 0, 0.18, 0))
+
+
+@plant("snowberry")
+def snowberry(g):
+    g.heart, g.crown = np.array([0, 0.25, 0.0]), np.array([0.7, 0.6, 0.7])
+    clump(g, BUSH, 7, 0.68, 0.1, (0.85, 1.0, 1.0), tilt=0.95)
+    for i in range(15):
+        a, d = i * 2.4, 0.12 + 0.03 * i
+        x, z, y = math.cos(a) * d, math.sin(a) * d, 0.42 - d * 0.35 + 0.05 * (i % 3)
+        g.tube([(x, y + 0.045, z), (x, y + 0.02, z), (x, y - 0.02, z), (x, y - 0.045, z)], [0.008, 0.042, 0.04, 0.006], 7, "#d2384f", (0.3, 0, 0.06, 0))
+    for i in range(6):
+        a = i * 1.05
+        x, z = math.cos(a) * 0.3, math.sin(a) * 0.3
+        g.tube([(x, 0.44, z), (x, 0.42, z), (x, 0.38, z)], [0.02, 0.14, 0.02], 6, "#eef4fa", (0.85, 0, 0, 0))

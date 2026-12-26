@@ -150,7 +150,7 @@ function MapPage({ desk, chart }: { desk: Desk; chart: Chart }) {
     </div>
   );
 }
-const KEEPERS: Record<WardenKind, string> = { mother: "Ce qu’elle lance ne lui revient pas toujours.", titan: "Il a refroidi trop vite. Une fois.", king: "On ne le voit jamais seul." };
+const KEEPERS: Record<WardenKind, string> = { mother: "Ce qu’elle lance ne lui revient pas toujours.", titan: "Il a refroidi trop vite. Une fois.", king: "On ne le voit jamais seul.", leviathan: "Un câble le retient. Deux le font descendre.", colosse: "La glace se souvient de chaque coup. Lui, non." };
 /** Where an ingredient comes from, once known. */
 const from = (id: ItemId) => {
   const nodes = Object.values(NODES).filter((n) => n.drops.some(([k]) => k === id)).map((n) => n.name), beasts = Object.values(CREATURES).filter((c) => c.drops.some(([k]) => k === id)).map((c) => c.name), made = Object.values(ITEMS as Record<string, { name: string; cooks?: { into: string }; smelts?: { into: string } }>).filter((o) => o.cooks?.into === id || o.smelts?.into === id).map((o) => o.name), r = RECIPES.find((o) => o.out === id);

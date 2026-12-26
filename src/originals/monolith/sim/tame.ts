@@ -6,6 +6,7 @@ import { piece } from "../data/pieces";
 import { atan2, cos, hypot, max, min, sin, wrap } from "../world/noise";
 import { empty, give, take } from "./bag";
 import { spawn } from "./beasts";
+import { hold } from "./lurkers";
 import { vowed } from "./story";
 import { emit, held, train, type Beast, type Hero, type Slots, type World } from "./state";
 
@@ -111,7 +112,7 @@ export function befriended(w: World, b: Beast, c: Creature, dt: number, go: Ways
     if (d > 85 && h.state !== "glide" && h.grounded) {
       b.x = h.x - sin(h.eyeYaw) * 9;
       b.z = h.z - cos(h.eyeYaw) * 9;
-      b.y = w.space.floorAt(b.x, b.z, h.y + 2).y;
+      b.y = w.space.floorAt(b.x, b.z, h.y + 2).y + (b.kind === "raie" ? 1.5 : 0);
       return;
     }
     const near = 3 + b.radius + (b.id % 3) * 0.8;
@@ -147,8 +148,8 @@ export function tickPets(w: World) {
 }
 
 // --- In the saddle -----------------------------------------------------------------------------------
-export const SADDLE: Partial<Record<Species, [up: number, back: number]>> = { boutoir: [1.02, 0.05], braisier: [1.2, 0.05], convoyeur: [1.75, 0], lanterne: [1.35, 0.05] };
-export function rideBeast(w: World, h: Hero, b: Beast, i: { mx: number; my: number; run: boolean; jump: boolean }, dt: number) {
+export const SADDLE: Partial<Record<Species, [up: number, back: number]>> = { boutoir: [1.02, 0.05], braisier: [1.2, 0.05], convoyeur: [1.75, 0], lanterne: [1.35, 0.05], raie: [0.42, 0.1], grandlaine: [2.05, 0.05] };
+export function rideBeast(w: World, h: Hero, b: Beast, i: { mx: number; my: number; run: boolean; jump: boolean; rise: boolean }, dt: number) {
   const c = CREATURES[b.kind], fast = c.tame!.rides!, m = min(1, hypot(i.mx, i.my)), sx = sin(h.eyeYaw), sz = cos(h.eyeYaw);
   if (m > 0.05) {
     const to = atan2(sx * i.my - sz * i.mx, sz * i.my + sx * i.mx), off = wrap(to - b.yaw);
@@ -157,12 +158,20 @@ export function rideBeast(w: World, h: Hero, b: Beast, i: { mx: number; my: numb
   const speed = m < 0.05 ? 0 : fast * m * (i.run ? 1 : 0.6), k = min(1, 3.2 * dt);
   b.vx += (sin(b.yaw) * speed - b.vx) * k;
   b.vz += (cos(b.yaw) * speed - b.vz) * k;
-  if (i.jump && b.grounded) {
+  if (b.kind === "raie") {
+    // Over the sea as over the ground; it climbs a little when asked.
+    b.mood = "calm";
+    b.owed += ((i.rise ? 5.5 : 0) - b.owed) * min(1, (i.rise ? 1.6 : 0.8) * dt);
+    if (i.jump) emit(w, "wing", b, h.id, 1, b.kind);
+    hold(w, b, c, dt, b.owed);
+  } else if (i.jump && b.grounded) {
     b.vy = 6.6;
     emit(w, "jump", b, h.id, 1.2);
   }
-  b.vy -= 18 * dt;
-  w.space.move(b, dt, 0.9);
+  if (b.kind !== "raie") {
+    b.vy -= 18 * dt;
+    w.space.move(b, dt, 0.9);
+  }
   b.mood = "calm";
   const before = b.stride;
   b.stride += hypot(b.vx, b.vz) * dt;

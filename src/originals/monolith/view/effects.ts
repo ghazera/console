@@ -3,9 +3,12 @@ import * as THREE from "three";
 import { CREATURES, type Species } from "../data/creatures";
 import { tintOf } from "../data/looks";
 import { piece, type PieceId } from "../data/pieces";
-import type { Happening, World } from "../sim/state";
+import { fires, frontOf, levelAt, litAt, SLIDE } from "../sim/deep";
+import { SURGE } from "../sim/giants";
+import type { Happening, Hero, World } from "../sim/state";
 import { output } from "../sim/power";
-import { wardenUp, type WardenKind } from "../sim/wardens";
+import { homeOf, wardenUp, type WardenKind } from "../sim/wardens";
+import { UPPER } from "../world/beyond";
 import { HALLS, regionAt } from "../world/land";
 import { hypot } from "../world/noise";
 import type { Actors } from "./actors";
@@ -22,6 +25,10 @@ import { FLAME, type Works } from "./works";
 
 const { sin, cos, max, min, random } = Math;
 type RGB = [number, number, number];
+/** What each keeper raises when it moves, and the light it carries. */
+const DUST: Record<WardenKind, RGB> = { titan: [0.16, 0.155, 0.15], mother: [0.3, 0.33, 0.15], king: [0.52, 0.6, 0.64], leviathan: [0.72, 0.84, 0.84], colosse: [0.82, 0.88, 0.94] };
+const SHINE: Record<WardenKind, string> = { titan: "#ff8a3a", mother: "#c2ea3a", king: "#9fe8ff", leviathan: "#8ff0de", colosse: "#cfeaff" };
+const SNOW: RGB = [0.86, 0.91, 0.97], STEEL: RGB = [0.4, 0.42, 0.44], FOAM: RGB = [0.8, 0.9, 0.9];
 const MIRE: RGB = [0.3, 0.33, 0.15], PALE: RGB = [0.52, 0.6, 0.64], TEAL: RGB = [0.4, 0.9, 1];
 const EARTH: RGB = [0.3, 0.25, 0.17], STONE: RGB = [0.42, 0.41, 0.38], WOOD: RGB = [0.42, 0.27, 0.13], SOOT: RGB = [0.16, 0.155, 0.15], WHITE: RGB = [0.8, 0.84, 0.86], FIRE: RGB = [1, 0.45, 0.12], SPARK: RGB = [1, 0.75, 0.4], BLUE: RGB = [0.45, 0.75, 1], GREEN: RGB = [0.24, 0.4, 0.12], BLOOD: RGB = [0.3, 0.03, 0.02], SAP: RGB = [0.45, 0.6, 0.16];
 export interface Around {
@@ -256,6 +263,11 @@ export class Effects {
         this.throw(x, y + 2.4, z, 160, { stuff: "ember", color: [1, 0.7, 0.35], life: 5, size: 0.06, loose: 3, vy: 1.6, spread: 1.6, drag: 0.7 });
         break;
       case "debris":
+        if (regionAt(z) === 4) {
+          this.throw(x, y + 0.4, z, 160, { stuff: "drop", color: FOAM, life: 2.6, size: 0.12, loose: 9, vy: 16, fall: 10, alpha: 0.85, spread: 3 });
+          this.puff(x, y + 0.8, z, 30, FOAM, 4.5, 6, 0.4);
+          break;
+        }
         this.puff(x, y + 1, z, 40, EARTH, 3.2, 2.4, 0.6);
         this.throw(x, y + 1, z, 90, { stuff: "chip", color: STONE, life: 2.6, size: 0.24, loose: 11, vy: 9, fall: 11, spread: 1.4 });
         this.sparks(x, y + 1.4, z, 90, FIRE, 17);
@@ -265,30 +277,36 @@ export class Effects {
       case "wwake":
       case "wphase":
       case "wroar": {
-        const k = (h.note ?? "titan") as WardenKind, b = w.wardens[k], up = k === "titan" ? 5.2 : k === "mother" ? 2.4 : 3.2;
-        if (h.cue !== "wroar") this.puff(x, y + 0.3, z, 22, k === "titan" ? SOOT : k === "mother" ? MIRE : PALE, 1.6, 0.8, 0.5);
+        const k = (h.note ?? "titan") as WardenKind, b = w.wardens[k], up = { titan: 5.2, mother: 2.4, king: 3.2, leviathan: 2.6, colosse: 6 }[k];
+        if (h.cue !== "wroar") this.puff(x, y + 0.3, z, 22, DUST[k], 1.6, 0.8, 0.5);
         else for (let i = 0; i < 18; i++) {
           const e = i / 17, push = 2 + e * 9;
-          this.throw(x + sin(b.yaw) * 2, y + up, z + cos(b.yaw) * 2, 1, { stuff: "smoke", color: k === "titan" ? SOOT : k === "mother" ? MIRE : PALE, life: 1 + e * 0.7, size: 0.2, grow: 0.8 + e, vx: sin(b.yaw) * push, vz: cos(b.yaw) * push, vy: 0.5, loose: 1.4, drag: 1.4, alpha: 0.4 });
+          this.throw(x + sin(b.yaw) * 2, y + up, z + cos(b.yaw) * 2, 1, { stuff: "smoke", color: DUST[k], life: 1 + e * 0.7, size: 0.2, grow: 0.8 + e, vx: sin(b.yaw) * push, vz: cos(b.yaw) * push, vy: 0.5, loose: 1.4, drag: 1.4, alpha: 0.4 });
         }
         if (k === "titan") this.sparks(x, y + up, z, 46, FIRE, 10);
         break;
       }
       case "wstep":
-        this.puff(x, y + 0.2, z, 5, SOOT, 0.9, 0.4, 0.4);
+        this.puff(x, y + 0.2, z, h.note === "colosse" ? 12 : 5, h.note === "colosse" ? SNOW : SOOT, 0.9, 0.4, 0.4);
         break;
       case "wslam": {
         const k = (h.note ?? "titan") as WardenKind;
-        this.puff(x, y + 0.2, z, 16, k === "titan" ? SOOT : k === "mother" ? MIRE : PALE, 1.3, 0.8, 0.5);
+        this.puff(x, y + 0.2, z, 16, DUST[k], 1.3, 0.8, 0.5);
         if (k === "titan") {
           this.sparks(x, y + 0.4, z, 50, FIRE, 11);
           this.light(x, y + 1.4, z, "#ff8a3a", 70, 0.35, 24);
+        } else if (k === "colosse") {
+          this.throw(x, y + 0.3, z, 50, { stuff: "chip", color: [0.72, 0.88, 0.98], life: 1.7, size: 0.09, loose: 5, vy: 5, fall: 11, spread: 1.4 });
+          this.puff(x, y + 0.5, z, 24, SNOW, 2.4, 1.2, 0.5);
+        } else if (k === "leviathan") {
+          this.throw(x, y + 0.3, z, 90, { stuff: "drop", color: FOAM, life: 1.5, size: 0.07, loose: 8, vy: 7, fall: 10, alpha: 0.8, spread: 3 });
+          this.puff(x, y + 0.6, z, 26, FOAM, 3, 2, 0.35);
         } else this.throw(x, y + 0.3, z, 34, { stuff: "drop", color: k === "mother" ? SAP : PALE, life: 1, size: 0.05, loose: 4, vy: 4, fall: 10, alpha: 0.8, spread: 0.8 });
         break;
       }
       case "wswipe": {
         const b = wardenUp(w);
-        if (b) this.puff(x + sin(b.yaw) * 4, y + 0.6, z + cos(b.yaw) * 4, 6, b.kind === "titan" ? SOOT : PALE, 0.9, 0.4, 0.35);
+        if (b) this.puff(x + sin(b.yaw) * 4, y + 0.6, z + cos(b.yaw) * 4, 6, DUST[b.kind], 0.9, 0.4, 0.35);
         break;
       }
       case "wspit": {
@@ -300,12 +318,23 @@ export class Effects {
           break;
         }
         const k = (h.note ?? "titan") as WardenKind;
-        this.puff(x, y + 0.3, z, 5, k === "titan" ? SOOT : k === "mother" ? MIRE : PALE, 0.8, 0.9, 0.45);
+        this.puff(x, y + 0.3, z, 5, DUST[k], 0.8, 0.9, 0.45);
+        if (k === "colosse") {
+          this.throw(x, y + 0.4, z, 40, { stuff: "chip", color: [0.72, 0.88, 0.98], life: 1.3, size: 0.07, loose: 4, vy: 4, fall: 11, spread: 0.5 });
+          break;
+        }
         this.throw(x, y + 0.3, z, 24, k === "titan" ? { stuff: "ember", color: FIRE, life: 1.2, size: 0.05, loose: 3.4, vy: 3.6, fall: 7 } : k === "mother" ? { stuff: "drop", color: SAP, life: 0.9, size: 0.05, loose: 3, vy: 3.6, fall: 9.8, alpha: 0.85 } : { stuff: "glow", color: TEAL, life: 1, size: 0.06, grow: 0.01, loose: 2.4, vy: 2 });
         this.light(x, y + 0.8, z, k === "titan" ? "#ff8436" : k === "mother" ? "#c2ea3a" : "#7fdcff", 26, 0.35, 14);
         break;
       }
       case "wrise":
+        if (h.note === "leviathan") {
+          // The sea opens before it does.
+          this.throw(x, y + 0.2, z, 110, { stuff: "drop", color: FOAM, life: 1.8, size: 0.08, loose: 5, vy: 11, fall: 10, alpha: 0.85, spread: 3 });
+          this.puff(x, y + 0.5, z, 26, FOAM, 3.4, 4, 0.4);
+          this.ring(x, z, 1.4);
+          break;
+        }
         this.puff(x, y + 0.3, z, 12, MIRE, 1, 1.4, 0.5);
         this.throw(x, y + 0.3, z, 30, { stuff: "drop", color: SAP, life: 1.1, size: 0.05, loose: 2.6, vy: 5, fall: 10, alpha: 0.8 });
         break;
@@ -320,14 +349,18 @@ export class Effects {
         break;
       case "wwater":
         this.puff(x, y + 0.6, z, 14, WHITE, 1.6, 1.6, 0.35);
+        if (h.note === "leviathan" || h.amount > 1.7) this.throw(x, y + 0.3, z, 46, { stuff: "drop", color: FOAM, life: 1.1, size: 0.05, loose: 4, vy: 5 * h.amount, fall: 10, alpha: 0.8, spread: 0.6 });
         break;
       case "wcrack": {
         const k = (h.note ?? "titan") as WardenKind;
         if (k === "titan") {
           this.puff(x, y + 2.5, z, 40, WHITE, 2.4, 2.4, 0.6);
           this.throw(x, y + 3, z, 60, { stuff: "chip", color: SOOT, life: 1.8, size: 0.14, loose: 6, vy: 4, fall: 11, spread: 1 });
-        } else this.throw(x, y + 2, z, 70, { stuff: "glow", color: k === "king" ? TEAL : [0.7, 0.95, 0.2], life: 1.6, size: 0.09, grow: 0.01, loose: 4, vy: 1.6, spread: 0.8 });
-        this.light(x, y + 2.6, z, k === "titan" ? "#ffe2c0" : k === "mother" ? "#c2ea3a" : "#9fe8ff", 130, 0.7, 36);
+        } else if (k === "colosse") {
+          this.throw(x, y + 4, z, 90, { stuff: "chip", color: [0.72, 0.88, 0.98], life: 2, size: 0.15, loose: 7, vy: 4, fall: 11, spread: 1.6 });
+          this.puff(x, y + 3, z, 26, SNOW, 2.4, 1.6, 0.5);
+        } else this.throw(x, y + 2, z, 70, { stuff: "glow", color: k === "king" ? TEAL : k === "leviathan" ? [0.4, 0.95, 0.85] : [0.7, 0.95, 0.2], life: 1.6, size: 0.09, grow: 0.01, loose: 4, vy: 1.6, spread: 0.8 });
+        this.light(x, y + 2.6, z, k === "titan" ? "#ffe2c0" : SHINE[k], 130, 0.7, 36);
         break;
       }
       case "wsplit":
@@ -336,6 +369,11 @@ export class Effects {
         this.puff(x, y + 0.6, z, 20, PALE, 1.8, 0.7, 0.45);
         break;
       case "wburst":
+        if (h.note === "leviathan") {
+          this.sparks(x, y + 1.6, z, 40, SPARK, 9);
+          this.throw(x, y + 1.6, z, 20, { stuff: "chip", color: STEEL, life: 1.2, size: 0.06, loose: 5, vy: 4, fall: 11 });
+          break;
+        }
         this.puff(x, y + 1.6, z, 16, PALE, 1.1, 0.9, 0.55);
         this.throw(x, y + 1.6, z, 50, { stuff: "glow", color: TEAL, life: 1.4, size: 0.07, grow: 0.01, loose: 3, vy: 1.4, spread: 0.7 });
         break;
@@ -345,15 +383,44 @@ export class Effects {
       case "winhale":
         break;
       case "wflood":
+        if (h.note === "leviathan") break;
         this.puff(x, y + 0.4, z, 24, MIRE, 2.4, 0.7, 0.4);
         break;
       case "wdead": {
-        const k = (h.note ?? "titan") as WardenKind, c: RGB = k === "titan" ? [1, 0.6, 0.25] : k === "mother" ? [0.7, 0.95, 0.25] : TEAL;
-        this.light(x, y + 3, z, k === "titan" ? "#ffb060" : k === "mother" ? "#c8ee50" : "#a6ecff", 240, 2.6, 60);
+        const k = (h.note ?? "titan") as WardenKind, c: RGB = { titan: [1, 0.6, 0.25] as RGB, mother: [0.7, 0.95, 0.25] as RGB, king: TEAL, leviathan: [0.5, 1, 0.9] as RGB, colosse: SNOW }[k];
+        this.light(x, y + 3, z, k === "titan" ? "#ffb060" : SHINE[k], 240, 2.6, 60);
         this.throw(x, y + 2.4, z, 200, { stuff: k === "titan" ? "ember" : "glow", color: c, life: 6, size: 0.07, grow: 0.01, loose: 3.4, vy: 1.8, spread: 1.8, drag: 0.7 });
-        this.puff(x, y + 1, z, 26, k === "titan" ? SOOT : k === "mother" ? MIRE : PALE, 2.2, 1, 0.5);
+        this.puff(x, y + 1, z, 26, DUST[k], 2.2, 1, 0.5);
         break;
       }
+      // --- The two halls beyond ---------------------------------------------------------------------------
+      case "harpoon":
+        this.puff(x, y + 1.8, z, 8, SOOT, 0.7, 0.7, 0.5);
+        this.sparks(x, y + 1.8, z, 24, SPARK, 9);
+        this.light(x, y + 2, z, "#ffd08a", 60, 0.22, 20);
+        break;
+      case "whook":
+        this.sparks(x, y + 2, z, 30, SPARK, 7);
+        this.throw(x, y + 1.6, z, 40, { stuff: "drop", color: FOAM, life: 1, size: 0.05, loose: 4, vy: 4, fall: 10, alpha: 0.8, spread: 0.6 });
+        break;
+      case "icebreak":
+        this.throw(x, y + 0.3, z, Math.round(30 + h.amount * 50), { stuff: "chip", color: [0.7, 0.87, 0.97], life: 1.5, size: 0.05 + h.amount * 0.05, loose: 3 + h.amount * 2, vy: 4 + h.amount * 2, fall: 11, spread: h.amount * 2 });
+        this.throw(x, y + 0.2, z, 34, { stuff: "drop", color: FOAM, life: 1.1, size: 0.05, loose: 3, vy: 5, fall: 10, alpha: 0.8, spread: h.amount });
+        this.puff(x, y + 0.3, z, 10, SNOW, 1.2 + h.amount, 0.8, 0.45);
+        this.ring(x, z, 1.3);
+        break;
+      case "avalanche":
+        this.puff(x, y + 2, z, 40, SNOW, 7, 2, 0.5);
+        break;
+      case "buried":
+        this.puff(x, y + 1, z, 26, SNOW, 1.8, 1, 0.6);
+        break;
+      case "knock":
+        this.puff(x, y - 0.1, z, 3, h.note === "back" ? SNOW : STONE, 0.25, 0.1, 0.4);
+        break;
+      case "chill":
+        this.puff(x, y + 1, z, 8, SNOW, 0.6, 0.4, 0.5);
+        break;
       // --- Company, machines, and what the two lower halls do --------------------------------------------
       case "tame":
         this.throw(x, y + 1, z, 26, { stuff: "glow", color: [1, 0.72, 0.5], life: 1.6, size: 0.06, grow: 0.01, vy: 1.3, loose: 0.8, spread: 0.5 });
@@ -434,7 +501,7 @@ export class Effects {
     for (const s of w.shots) if (s.fire && !s.still) fire(s.x, s.y - 0.05, s.z, 0.13, 0);
     // --- Water ------------------------------------------------------------------------------------
     for (const h of seen) {
-      const level = w.land.waterAt(h.z), deep = level - h.y, v = hypot(h.vx, h.vz);
+      const level = regionAt(h.z) === 4 ? levelAt(w, h.x, h.z) : w.land.waterAt(h.z), deep = level - h.y, v = hypot(h.vx, h.vz);
       if (deep < 0.05 || w.land.soil(h.x, h.z) > level) continue;
       const since = (this.wading.get(h.id) ?? 0) + dt * (0.6 + v);
       if (since > 0.85) this.ring(h.x, h.z, 0.25 + v * 0.14);
@@ -505,13 +572,68 @@ export class Effects {
       this.flames.add(this.rock.position.x, this.rock.position.y - 1, this.rock.position.z, 3.4);
     }
     // --- Marks and lights -------------------------------------------------------------------------------
+    this.beyond(beats, seen);
     this.omens.begin();
     if (falling) this.omens.decal(e.x, w.land.soil(e.x, e.z) + 0.25, e.z, 5, [1, 0.4, 0.15], (e.t - 3.6) / 2.9);
     for (const p of w.pins) this.omens.beam(p.x, p.y, p.z, 0.55, 26, new THREE.Color(tintOf((w.heroes[p.by] ?? w.heroes[0]).look)), 1.2);
     if (w.capsule) this.omens.beam(w.capsule.x, w.capsule.y, w.capsule.z, 2, 170, new THREE.Color("#7fe0ff"), 0.9);
-    this.omens.update(w, (k, i) => (k === "titan" ? (actors.keepers.titan?.hands[i % 2] ?? null) : k === "mother" ? (actors.keepers.mother?.heart ?? null) : (actors.keepers.king?.heart ?? null)));
+    this.omens.update(w, (k, i) => (k === "leviathan" || k === "colosse" ? actors.keepers.mouth(k, i) : k === "titan" ? (actors.keepers.titan?.hands[i % 2] ?? null) : k === "mother" ? (actors.keepers.mother?.heart ?? null) : (actors.keepers.king?.heart ?? null)));
     this.flames.flush();
     this.motes.flush();
+  }
+  /** Water that climbs, fires on the ice, snow on its way down, and what a storm carries. */
+  private beyond(beats: number, seen: Hero[]) {
+    const w = this.world, here = (r: number) => seen.some((h) => regionAt(h.z) === r);
+    if (here(4)) {
+      const top = UPPER;
+      if (beats) for (const c of w.land.columns) if (this.near(c.x, c.z, 90)) {
+        const a = random() * 6.283, sea = c.y0 < HALLS[4].water + 0.5;
+        this.throw(c.x + sin(a) * c.r, (sea ? levelAt(w, c.x, c.z) : c.y0) + 0.3, c.z + cos(a) * c.r, 1, { stuff: random() < 0.5 ? "drop" : "smoke", color: FOAM, life: 1.4, size: 0.08, grow: 0.7, vy: 2.4, loose: 1.4, fall: 3, alpha: 0.4 });
+        this.throw(c.x + sin(a) * c.r, c.y0 + random() * (c.y1 - c.y0), c.z + cos(a) * c.r, 1, { stuff: "drop", color: FOAM, life: 1, size: 0.035, vy: 6, loose: 0.8, alpha: 0.6 });
+        if (c.y1 > top - 4 && random() < 0.6) this.throw(c.x + sin(a) * c.r * 1.4, top - 0.4, c.z + cos(a) * c.r * 1.4, 1, { stuff: "smoke", color: FOAM, life: 2, size: 0.8, grow: 2.4, loose: 3, vy: -0.4, drag: 1, alpha: 0.35 });
+      }
+      const l = w.wardens.leviathan;
+      if (l.wave && beats && l.wave.t > SURGE.warn - 0.6) {
+        const home = homeOf(w, "leviathan"), v = l.wave, front = -40 + (v.t - SURGE.warn) * SURGE.speed;
+        for (let i = 0; i < 7; i++) {
+          const s = (random() - 0.5) * 62;
+          this.throw(home.x + sin(v.a) * (front + 1.4) + cos(v.a) * s, home.level + 2.4 + random(), home.z + cos(v.a) * (front + 1.4) - sin(v.a) * s, 1, { stuff: random() < 0.6 ? "drop" : "smoke", color: FOAM, life: 1, size: 0.09, grow: 0.8, vx: sin(v.a) * 12, vz: cos(v.a) * 12, vy: 2, loose: 1.6, fall: 7, alpha: 0.5 });
+        }
+      }
+    }
+    if (!here(5)) return;
+    for (const f of fires(w)) if (this.near(f.x, f.z, 110)) {
+      if (litAt(w, f)) {
+        this.flames.add(f.x, f.y + 1.02, f.z, 0.72);
+        if (beats && random() < 0.7) this.throw(f.x, f.y + 1.5, f.z, 1, { stuff: "ember", color: FIRE, life: 2, size: 0.028, vy: 1.7, loose: 0.6, spread: 0.3, drag: 0.4 });
+        if (beats && random() < 0.4) this.throw(f.x, f.y + 2, f.z, 1, { stuff: "smoke", color: SOOT, life: 3, size: 0.3, grow: 1.4, vy: 1.4, loose: 0.3, drag: 0.4, alpha: 0.22 });
+      } else if (beats && random() < 0.05) this.throw(f.x, f.y + 1, f.z, 1, { stuff: "smoke", color: SOOT, life: 2, size: 0.12, grow: 0.6, vy: 0.8, alpha: 0.2 });
+    }
+    // The snow comes as a front: puffs along its edge, bigger behind.
+    const s = w.slide;
+    if (s && beats && s.t > 0.6) {
+      const C = HALLS[5], r = frontOf(s);
+      for (let i = 0; i < beats * 6; i++) {
+        const a = s.a + (random() - 0.5) * SLIDE.wide * 2.1, d = r + random() * 26, x = C.x + sin(a) * d, z = C.z + cos(a) * d;
+        this.throw(x, w.land.soil(x, z) + 1 + random() * 5, z, 1, { stuff: "smoke", color: SNOW, life: 2.6, size: 3, grow: 7, vx: -sin(a) * 13, vz: -cos(a) * 13, vy: 2.4, loose: 3, drag: 0.7, alpha: 0.5 });
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = s.a + (random() - 0.5) * SLIDE.wide * 2, x = C.x + sin(a) * r, z = C.z + cos(a) * r;
+        this.throw(x, w.land.soil(x, z) + 0.8, z, 1, { stuff: "chip", color: SNOW, life: 1.6, size: 0.35, vx: -sin(a) * 15, vz: -cos(a) * 15, vy: 5, loose: 3, fall: 10 });
+      }
+    }
+    // Spindrift: the wind takes the top of the snow with it.
+    const a = w.air[5], wx = sin(a.dir), wz = cos(a.dir);
+    if (beats && a.wind > 0.35) for (const h of seen) if (regionAt(h.z) === 5 && random() < a.wind) {
+      const u = (random() - 0.5) * 40, v = (random() - 0.5) * 40, x = h.x + u, z = h.z + v;
+      if (w.space.floorAt(x, z, h.y + 3).y < h.y + 3) this.throw(x, w.land.soil(x, z) + 0.25, z, 1, { stuff: "smoke", color: SNOW, life: 1.5, size: 0.5, grow: 1.4, vx: wx * 9 * a.wind, vz: wz * 9 * a.wind, vy: 0.2, loose: 0.6, alpha: 0.25 });
+    }
+    const c = w.wardens.colosse;
+    if (c.engaged && beats && c.mood === "breath" && c.t > 0.9 && this.near(c.x, c.z, 80)) for (let i = 0; i < 8; i++) {
+      const e = c.yaw + (random() - 0.5) * 0.9, v = 9 + random() * 6;
+      this.throw(c.x + sin(c.yaw) * 2, c.y + 5, c.z + cos(c.yaw) * 2, 1, { stuff: "smoke", color: SNOW, life: 1.2, size: 0.4, grow: 3, vx: sin(e) * v, vz: cos(e) * v, vy: -3, loose: 0.8, drag: 0.6, alpha: 0.45 });
+    }
+    if (c.engaged && c.mood === "stunned" && beats && random() < 0.6) this.throw(c.x + (random() - 0.5) * 6, c.y + 0.4, c.z + (random() - 0.5) * 6, 1, { stuff: "drop", color: FOAM, life: 0.9, size: 0.06, vy: 4, loose: 2, fall: 10, alpha: 0.7 });
   }
   /** Sets the air for one view. */
   show(eye: THREE.Vector3, _view: number, weather: Weather, roof: THREE.DirectionalLight, under: boolean) {

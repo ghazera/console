@@ -6,11 +6,11 @@ import { tintOf } from "../data/looks";
 import { CHART, type World } from "../sim/state";
 import { pathOf, type Mark } from "./marks";
 
-const STEP = 3, SPAN = { x: -450, z: -2900, w: 900, h: 3360 }, COLS = SPAN.w / STEP, ROWS = Math.ceil(SPAN.h / STEP);
-const SITES: Partial<Record<string, Mark>> = { cradle: "capsule", nave: "stag", gate: "gate", redgate: "gate", hollowgate: "gate", maw: "mouth", crucible: "forge", throne: "crown" };
+const STEP = 3, SPAN = { x: -450, z: -4580, w: 900, h: 5040 }, COLS = SPAN.w / STEP, ROWS = Math.ceil(SPAN.h / STEP);
+const SITES: Partial<Record<string, Mark>> = { cradle: "capsule", nave: "stag", gate: "gate", redgate: "gate", hollowgate: "gate", maw: "mouth", crucible: "forge", throne: "crown", seagate: "gate", siphon: "tide", tidegate: "gate", zero: "cold", lastgate: "gate" };
 export const siteMark = (id: string): Mark => SITES[id] ?? "site";
 /** Low ground, what the height adds, and what lies still in it, hall by hall. */
-const SOILS = [[[98, 118, 74], [84, 58, 72]], [[96, 98, 66], [60, 50, 50]], [[86, 70, 62], [80, 58, 48]], [[62, 74, 92], [58, 66, 74]]], POOLS = [[38, 104, 112], [38, 104, 112], [226, 104, 38], [34, 62, 98]], PATHS = [[188, 172, 134], [188, 172, 134], [170, 150, 136], [140, 160, 172]];
+const SOILS = [[[98, 118, 74], [84, 58, 72]], [[96, 98, 66], [60, 50, 50]], [[86, 70, 62], [80, 58, 48]], [[62, 74, 92], [58, 66, 74]], [[172, 158, 122], [-40, 6, 10]], [[176, 188, 200], [50, 48, 44]]], POOLS = [[38, 104, 112], [38, 104, 112], [226, 104, 38], [34, 62, 98], [60, 138, 146], [96, 142, 170]], PATHS = [[188, 172, 134], [188, 172, 134], [170, 150, 136], [140, 160, 172], [214, 202, 168], [128, 136, 148]];
 export class Chart {
   private art = document.createElement("canvas");
   private fog = document.createElement("canvas");
@@ -42,9 +42,10 @@ export class Chart {
         }
         const h = land.soil(x, z), level = land.waterAt(z), deep = level - h, base = hall.water, k = Math.max(0, Math.min(1, (h - base) / 46)), lit = Math.max(-1, Math.min(1, ((h - left) + (h - this.above[i])) * 0.42));
         let c: number[];
-        if (deep > 0.15) c = POOLS[region].map((v, k) => (region === 2 ? v : v - deep * [4, 11, 9][k]));
+        if (deep > 0.15) c = POOLS[region].map((v, k) => (region === 2 ? v : v - Math.min(9, deep * (region === 4 ? 0.6 : 1)) * [4, 11, 9][k]));
         else {
           c = SOILS[region][0].map((v, n) => v + k * SOILS[region][1][n]);
+          if (region === 5 && land.frozen(x, z)) c = POOLS[5];
           if (land.roadAt(x, z) < 2.4) c = PATHS[region];
           // A line for every six metres climbed.
           const up = Math.floor(h / 6), edge = i && (Math.floor(left / 6) !== up || Math.floor(this.above[i] / 6) !== up);

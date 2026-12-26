@@ -30,11 +30,14 @@ const BUILDS: Partial<Record<Species, Build>> = {
   gobeur: { walk: { length: 0.8, duty: 0.66, lift: 0.09 }, run: { length: 2.1, duty: 0.4, lift: 0.2 }, long: 0.84, low: 0.36, bow: 0.3, wag: 0.2, bounce: 0.13 },
   braisier: { walk: { length: 1.4, duty: 0.64, lift: 0.1 }, run: { length: 4.2, duty: 0.33, lift: 0.26 }, long: 1.04, low: 0.46, bow: 0.95, wag: 0.45, bounce: 0.13 },
   lanterne: { walk: { length: 1.35, duty: 0.64, lift: 0.12 }, run: { length: 4.2, duty: 0.31, lift: 0.32 }, long: 0.9, low: 0.62, bow: 1.3, wag: 0.25, bounce: 0.17 },
+  grandlaine: { walk: { length: 1.7, duty: 0.68, lift: 0.13 }, run: { length: 4.4, duty: 0.38, lift: 0.3 }, long: 1.24, low: 0.7, bow: 0.8, wag: 0.3, bounce: 0.12 },
+  blanchard: { walk: { length: 1.25, duty: 0.62, lift: 0.1 }, run: { length: 3.5, duty: 0.32, lift: 0.24 }, long: 0.86, low: 0.6, bow: 1, wag: 0.4, bounce: 0.13 },
 };
 /** Real light, for those that give some: colour, power, reach, height and place ahead, in shares of the body. */
 export const GLOWS: Partial<Record<Species, [color: string, power: number, reach: number, up: number, ahead: number]>> = {
   braisier: ["#ff7a30", 7, 11, 1.1, 0.2], fondeur: ["#ff8436", 11, 13, 0.62, 0.9], vigie: ["#ffd9a0", 8, 12, 0.3, 1.5], escarbille: ["#ff8a3a", 1.2, 5, 0.5, 0], convoyeur: ["#ff8436", 5, 9, 0.4, 0.8],
   lanterne: ["#8ff2ff", 13, 15, 1.15, 0.9], ombelle: ["#c59bff", 4, 9, 0.5, 0], chuchoteur: ["#7fd8c8", 1.6, 6, 0.8, 0.4], ramelin: ["#7df0e0", 2.4, 7, 1.15, 0.5],
+  raie: ["#8ff0de", 3, 9, 0.6, 0], corne: ["#ffd9a0", 6, 11, 0, 1.4], scaphandre: ["#8ff0de", 1.8, 6, 0.9, 0.6], grandlaine: ["#ff9a4a", 5, 9, 0.75, 1.2], frigoriste: ["#ffa860", 9, 13, 1, 1.1],
 };
 export type Ground = (x: number, z: number, y: number) => number;
 export abstract class Body {
@@ -123,7 +126,7 @@ class Quadruped extends Body {
     let ahead = 0, crouch = 0, head = 0, jaw = 0, rear = 0, tongue = 0;
     if (hit) {
       const { at, move } = hit, ready = ramp(0, 0.7, at) * (1 - ramp(1, 1.25, at)), out = pulse(at, 0.92, 1.2, 1.9, 2.7);
-      if ((b.kind === "boutoir" || b.kind === "braisier") && move) {
+      if ((b.kind === "boutoir" || b.kind === "braisier" || b.kind === "grandlaine") && (move || b.kind === "grandlaine")) {
         // Paws the ground, then the head goes down and stays down.
         head = pulse(at, 0, 0.5, 2, 2.7) * 0.75;
         crouch = ready * 0.12;
@@ -239,7 +242,7 @@ class Crawler extends Body {
     this.legs = new Legs(this.rig, STRIDES[beast.kind] ?? [["0L", 0, 0], ["1R", 0.05, 0], ["2L", 0.1, 0], ["0R", 0.5, 0.5], ["1L", 0.55, 0.5], ["2R", 0.6, 0.5]]);
   }
   protected move(w: World, p: Pose, dt: number, ground: Ground) {
-    const b = this.beast, { rig, t } = this, sower = b.kind === "semeur" || b.kind === "convoyeur", spider = b.kind === "fileuse", rust = b.kind === "rouillard", ease = (n: number) => this.ease(n, dt), speed = hypot(b.vx, b.vz), size = rig.mesh.scale.x, gait: Gait = { length: sower ? 1.5 : spider ? 1.35 : 0.95, duty: 0.6, lift: sower ? 0.3 : spider ? 0.34 : 0.16 };
+    const b = this.beast, { rig, t } = this, sower = b.kind === "semeur" || b.kind === "convoyeur", spider = b.kind === "fileuse", rust = b.kind === "rouillard" || b.kind === "bernard", ease = (n: number) => this.ease(n, dt), speed = hypot(b.vx, b.vz), size = rig.mesh.scale.x, gait: Gait = { length: sower ? 1.5 : spider ? 1.35 : 0.95, duty: 0.6, lift: sower ? 0.3 : spider ? 0.34 : 0.16 };
     this.cycles += (speed * dt) / gait.length;
     const body = rig.get("body"), rest = rig.rest.get("body")!, dead = ramp(0, 1, this.fallen), hit = this.blow(), shell = b.kind === "carabe" && ["flee", "wary"].includes(b.mood) && speed < 0.4;
     this.low += ((b.mood === "sleep" || (rust && b.mood === "calm" && speed < 0.1) || shell ? 1 : 0) - this.low) * ease(3);
@@ -313,7 +316,7 @@ class Flyer extends Body {
   private tilt = 0;
   protected move(w: World, _p: Pose, dt: number) {
     const b = this.beast, { rig, t } = this, ease = (n: number) => this.ease(n, dt), body = rig.get("body"), rest = rig.rest.get("body")!, dead = this.fallen;
-    if (b.kind === "rivet" || b.kind === "escarbille") {
+    if (b.kind === "rivet" || b.kind === "escarbille" || b.kind === "flocon") {
       if (b.kind === "escarbille") this.look.spark.value = (0.7 + 0.4 * sin(t * 7 + b.id)) * (1 - dead);
       const up = b.lift > 0.05, speed = hypot(b.vx, b.vz), glide = up && b.lift > 4 && sin(t * 0.6) > 0.35;
       this.beat += dt * (up ? (glide ? 3 : 26) : 0);
@@ -333,7 +336,7 @@ class Flyer extends Body {
     }
     // The Lucarne: an eye hung in the air, a ring that turns, an iris that opens to shoot.
     const hit = this.blow(), alert = ["alarm", "chase", "fight"].includes(b.mood), at = hit?.at ?? -1, wind = hit ? ramp(0, 1, at) * (1 - ramp(1, 1.1, at)) : 0, kick = hit ? pulse(at, 0.98, 1.03, 1.1, 2) : 0, look = this.prey(w);
-    this.beat += dt * (alert ? 5 + wind * 22 : 0.9);
+    this.beat += dt * ((alert ? 5 + wind * 22 : 0.9) + (b.kind === "corne" ? 9 : 0));
     body.position.set(0, rest.y + sin(t * 1.7) * 0.07 - dead * dead * 0.3, -kick * 0.18 + this.jolt.x * 0.1);
     const v = hypot(b.vx, b.vz) * 0.05, face = look && alert ? atan2(look.x, look.z) : noise(t * 0.4, b.id) * 0.9, down = look && alert ? -atan2(look.y - body.position.y, hypot(look.x, look.z)) : 0.12 + noise(t * 0.3, b.id + 5) * 0.25;
     body.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(down + v, face, clamp(-this.rate * 0.12, -0.5, 0.5) + this.twist.x * 0.3 + dead * t * 6, "YXZ")), ease(alert ? 10 : 3));
@@ -355,6 +358,52 @@ class Fish extends Body {
     body.quaternion.setFromEuler(new THREE.Euler(clamp(-b.vy * 0.4, -0.5, 0.5), f * wide * 0.35 + clamp(this.rate * 0.05, -0.3, 0.3), dead * 1.6, "YXZ"));
     rig.turn("mid", 0, -sin(this.beat - 0.7) * wide, 0);
     rig.turn("tail", 0, -sin(this.beat - 1.5) * wide * 1.6, 0);
+  }
+}
+/** Two wings of four metres and one long stroke. */
+class Ray extends Body {
+  private beat = Math.random() * 9;
+  private bank = 0;
+  private nose = 0;
+  protected move(_: World, _p: Pose, dt: number) {
+    const b = this.beast, { rig, t } = this, ease = (n: number) => this.ease(n, dt), speed = hypot(b.vx, b.vz), body = rig.get("body"), dead = ramp(0, 1, this.fallen), fast = clamp((speed - 3) / 6), glide = speed > 2 && sin(t * 0.37 + b.id) > 0.45 ? 1 : 0;
+    this.beat += dt * (1.7 + fast * 3.4) * (1 - glide * 0.6);
+    this.bank += (clamp(-this.rate * 0.55, -0.8, 0.8) - this.bank) * ease(3);
+    this.nose += (clamp(-b.vy * 0.16, -0.5, 0.5) - this.nose) * ease(4);
+    const wide = (0.3 + fast * 0.22) * (1 - glide * 0.65) * (1 - dead), f = sin(this.beat);
+    body.position.set(0, -f * 0.13 * (1 + fast) + this.jolt.x * 0.06 - dead * 0.6, 0);
+    body.quaternion.setFromEuler(new THREE.Euler(this.nose + cos(this.beat) * 0.05 + dead * 0.3, 0, this.bank + this.twist.x * 0.15 + dead * 0.7 * b.side, "YXZ"));
+    // The stroke runs from the shoulder to the tip, a little later each time.
+    for (const [k, n] of [["L", 1], ["R", -1]] as const) {
+      rig.turn(`w1${k}`, 0.06 * cos(this.beat), 0, n * (f * wide + 0.06 - dead * 0.5));
+      rig.turn(`w2${k}`, 0.1 * cos(this.beat - 0.6) * wide, 0, n * (sin(this.beat - 0.75) * wide * 0.95 + 0.05 + glide * 0.12 - dead * 0.6));
+      rig.turn(`w3${k}`, 0.16 * cos(this.beat - 1.2) * wide, 0, n * (sin(this.beat - 1.5) * wide * 1.15 + glide * 0.2 - dead * 0.5));
+    }
+    for (let i = 0; i < 3; i++) rig.turn(`t${i + 1}`, 0.05 + sin(this.beat - 1.4 - i * 0.7) * 0.09 + this.nose * -0.3 + dead * 0.2, clamp(this.rate * 0.22, -0.4, 0.4) + sin(t * 0.9 - i * 0.6) * 0.06, 0, ease(6));
+    rig.turn("head", -this.nose * 0.4 + 0.05 * sin(t * 0.8), clamp(-this.rate * 0.15, -0.3, 0.3), 0, ease(5));
+    this.look.spark.value = (0.55 + 0.3 * sin(t * 1.1 + b.id) + fast * 0.6) * (1 - dead);
+  }
+}
+/** A long back that follows its head: the one in the cables, and the one that opens the ice. */
+class Eel extends Body {
+  private beat = Math.random() * 9;
+  private bend = 0;
+  private open = 0;
+  protected move(w: World, _p: Pose, dt: number) {
+    const b = this.beast, { rig, t } = this, ease = (n: number) => this.ease(n, dt), split = b.kind === "fendeur", n = split ? 5 : 7, speed = hypot(b.vx, b.vz), body = rig.get("body"), dead = ramp(0, 1, this.fallen), up = split && b.mood === "fight";
+    this.beat += dt * (split ? 1.6 + speed * 0.7 : 2 + speed * 1.5);
+    this.bend += (clamp(this.rate * 0.16, -0.42, 0.42) - this.bend) * ease(5);
+    const wide = (split ? 0.1 : 0.17) + min(0.12, speed * 0.018), k = clamp(b.since / 2.4), rise = up ? (1 - ramp(0.55, 1, k)) * -1.2 + ramp(0.5, 0.95, k) * 0.5 : split && b.mood === "warn" ? -0.7 * ramp(0, 1, b.since) : 0;
+    const rush = b.mood === "chase", bite = up ? pulse(k, 0.02, 0.14, 0.3, 0.42) + pulse(k, 0.45, 0.55, 0.6, 0.72) * 0.6 : rush ? 0.75 + 0.25 * sin(t * 11) : b.mood === "stalk" ? 0.25 : 0.08 + 0.06 * sin(t * 1.6);
+    body.position.set(0, this.jolt.x * 0.06 - dead * 0.2, 0);
+    body.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(-b.vy * 0.1, -0.4, 0.4) + rise + sin(t * 1.3) * 0.03, sin(this.beat) * wide * 0.5, (up ? sin(t * 9) * 0.12 : -this.rate * 0.12) + this.twist.x * 0.2 + dead * 2.6 * b.side, "YXZ")), ease(up ? 16 : 9));
+    for (let i = 0; i < n; i++) rig.turn(`s${i}`, up ? 0.12 * sin(t * 6 - i) + 0.1 : sin(t * 0.8 - i * 0.5) * 0.03, -sin(this.beat - (i + 1) * (split ? 0.75 : 0.85)) * wide * (0.7 + i * 0.14) + this.bend, 0, ease(14));
+    this.open += (bite - this.open) * ease(18);
+    rig.turn("jaw", this.open * 0.75 * (1 - dead) + dead * 0.4, 0, 0);
+    const look = this.prey(w);
+    if (look && !dead && !up && b.mood !== "calm") rig.gaze([["head", 1]], look, 0.6, 0.5, ease(8));
+    else rig.turn("head", -this.open * 0.25, sin(this.beat + 0.8) * wide * -0.6, 0, ease(8));
+    this.look.spark.value = dead ? max(0, 1 - b.since) : split ? 1 : rush ? 1.4 + 0.9 * (sin(t * 47) > 0.2 ? 1 : 0) : 0.7 + 0.25 * sin(t * 3);
   }
 }
 /** A robe of mist with arms in it. */
@@ -418,7 +467,7 @@ class Biped extends Body {
     this.legs = new Legs(this.rig, [["L", 0, 0], ["R", 0.5, 0.5]]);
   }
   protected move(w: World, p: Pose, dt: number, ground: Ground) {
-    const b = this.beast, { rig, t } = this, heavy = b.kind === "fondeur", speed = hypot(b.vx, b.vz), run = clamp((speed - 2) / 3), ease = (n: number) => this.ease(n, dt), gait: Gait = heavy ? { length: 2.3, duty: 0.64, lift: 0.24 } : { length: mix(1.7, 3.6, run), duty: mix(0.62, 0.36, run), lift: mix(0.14, 0.34, run) };
+    const b = this.beast, { rig, t } = this, heavy = b.kind === "fondeur" || b.kind === "frigoriste", speed = hypot(b.vx, b.vz), run = clamp((speed - 2) / 3), ease = (n: number) => this.ease(n, dt), gait: Gait = heavy ? { length: 2.3, duty: 0.64, lift: 0.24 } : { length: mix(1.7, 3.6, run), duty: mix(0.62, 0.36, run), lift: mix(0.14, 0.34, run) };
     this.cycles += (speed * dt) / gait.length;
     const phase = this.cycles * 2 * PI, on = min(1, speed), hit = this.blow(), at = hit?.at ?? -1, dead = ramp(0, 1, this.fallen), sleep = b.mood === "sleep" ? 1 : 0, alert = ["warn", "chase", "fight", "alarm"].includes(b.mood), sway = sin(phase) * on;
     const g = { bow: heavy ? 0.12 : 0.1 + run * 0.35 + (b.mood === "stalk" ? 0.45 : 0), twist: -sway * 0.14, hy: sin(t * 1.5) * 0.012 - abs(cos(phase)) * 0.05 * on - (b.mood === "stalk" ? 0.28 : 0), hz: 0, lx: -0.15 + sway * 0.4, lz: 0.16, lf: heavy ? -0.5 : -0.25 - run * 0.7, rx: -0.15 - sway * 0.4, rz: 0.16, rf: heavy ? -0.35 : -0.25 - run * 0.7, open: 0 };
@@ -494,23 +543,36 @@ export function embody(b: Beast, shelf: Shelf): Body {
     case "ferlou":
     case "boutoir":
     case "gobeur":
+    case "grandlaine":
+    case "blanchard":
       return new Quadruped(b, shelf);
     case "carabe":
     case "rouillard":
     case "semeur":
     case "convoyeur":
     case "fileuse":
+    case "bernard":
       return new Crawler(b, shelf);
     case "rivet":
     case "lucarne":
     case "escarbille":
     case "vigie":
+    case "corne":
+    case "flocon":
       return new Flyer(b, shelf);
+    case "raie":
+      return new Ray(b, shelf);
+    case "murene":
+    case "fendeur":
+      return new Eel(b, shelf);
     case "argentule":
     case "aveugle":
+    case "virgule":
       return new Fish(b, shelf);
     case "fondeur":
     case "chuchoteur":
+    case "scaphandre":
+    case "frigoriste":
       return new Biped(b, shelf);
     case "ombelle":
       return new Bell(b, shelf);

@@ -300,7 +300,7 @@ export interface Shot {
   spark: boolean;
   /** From an animal: what it does, and what it looks like. */
   harm?: Harm;
-  gives?: "bleed" | "poison" | "infect" | "shock";
+  gives?: "bleed" | "poison" | "infect" | "shock" | "chill";
   /** Stuck in something, for a while. */
   still: boolean;
   id_: ItemId | null;
@@ -353,6 +353,8 @@ export interface Ember {
   y: number;
   z: number;
   t: number;
+  /** Water, not slag. */
+  wet?: boolean;
 }
 export const EMBER = 1.5;
 export type StagMood = "asleep" | "wake" | "prowl" | "swipe" | "stomp" | "charge" | "stunned" | "kick" | "bolts" | "roots" | "leap" | "turn" | "dead" | "leave";
@@ -392,7 +394,8 @@ export type Cue =
   | "thunder" | "siren" | "tornado" | "quake" | "debris" | "titan" | "event" | "outage" | "sunback" | "dawn" | "dusk" | "save" | "nope" | "harvest" | "plant"
   | "stagwake" | "stagstep" | "stagroar" | "stagstomp" | "stagcharge" | "stagram" | "stagswipe" | "stagbolt" | "stagroot" | "stagphase" | "stagdead" | "stagbeat" | "column"
   | "wwake" | "wroar" | "wslam" | "wswipe" | "wspit" | "wrise" | "wcut" | "wpour" | "wwater" | "wcrack" | "wsplit" | "wburst" | "wbind" | "wphase" | "wdead" | "wstep" | "wbeat" | "winhale" | "wflood"
-  | "tame" | "mount" | "drill" | "turret" | "whisper" | "burn" | "slag" | "slagfall" | "spore" | "horn";
+  | "tame" | "mount" | "drill" | "turret" | "whisper" | "burn" | "slag" | "slagfall" | "spore" | "horn"
+  | "icebreak" | "avalanche" | "buried" | "knock" | "harpoon" | "whook" | "sail" | "bell" | "chill";
 export interface Happening {
   cue: Cue;
   x: number;
@@ -443,7 +446,13 @@ export interface World {
   sites: Set<number>;
   opened: Set<number>;
   pins: { x: number; y: number; z: number; by: number; t: number }[];
-  flags: { power: boolean; vault: boolean; altar: number; gate: boolean; gateAt: number; slain: number; purge: boolean; gates: number[]; fallen: Record<WardenKind, number>; fed: Record<WardenKind, boolean> };
+  flags: { power: boolean; vault: boolean; altar: number; gate: boolean; gateAt: number; slain: number; purge: boolean; gates: number[]; fallen: Record<WardenKind, number>; fed: Record<WardenKind, boolean>; knocks: number };
+  /** Braziers: world time until which each one burns. */
+  fires: Map<number, number>;
+  /** Snow on its way down, along the angle `a`. */
+  slide: { a: number; t: number; hit: number } | null;
+  /** Knocks on the last door, and how many are still to come back. */
+  knock: { n: number; last: number; answer: number; at: number };
   lift: { y: number; to: number; solid: Solid | null };
   levers: number[];
   serial: number;
@@ -454,7 +463,7 @@ export interface World {
   seen: Uint8Array;
 }
 /** The grid behind `seen`: columns, rows, and the corner it starts from. */
-export const CHART = { cell: 20, w: 45, h: 168, x: -450, z: -2900 };
+export const CHART = { cell: 20, w: 45, h: 252, x: -450, z: -4580 };
 /** Seconds of the game at which a gate opened, or -1. */
 export const gateAt = (w: World, k: number) => (k === 0 ? (w.flags.gate ? w.flags.gateAt : -1) : (w.flags.gates[k] ?? -1));
 export const passable = (w: World) => (k: number) => gateAt(w, k) >= 0;

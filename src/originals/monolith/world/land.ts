@@ -5,22 +5,27 @@ import { Kit, type Site, type SiteId } from "./kit";
 import { abs, atan2, clamp, cos, Dice, floor, hash, hypot, max, min, mix, Noise, PI, sin, smooth } from "./noise";
 import { engrave } from "./chapters";
 import { deepen } from "./below";
+import { widen } from "./beyond";
 import { CLIMB, far, MINORS, raise } from "./ruins";
 import { post, Space, type Solid } from "./space";
 
 export const TILE = 64, STEP = 2, SIDE = TILE / STEP + 1;
 /** The halls, one behind the other, each lower than the last. */
-export const HALLS = [{ x: 0, z: 0, r: 420, roof: 300, water: 0 }, { x: 0, z: -990, r: 350, roof: 210, water: -16 }, { x: 0, z: -1830, r: 330, roof: 170, water: -46 }, { x: 0, z: -2590, r: 280, roof: 50, water: -76 }] as const;
+export const HALLS = [{ x: 0, z: 0, r: 420, roof: 300, water: 0 }, { x: 0, z: -990, r: 350, roof: 210, water: -16 }, { x: 0, z: -1830, r: 330, roof: 170, water: -46 }, { x: 0, z: -2590, r: 280, roof: 50, water: -76 }, { x: 0, z: -3364, r: 360, roof: 60, water: -108 }, { x: 0, z: -4216, r: 330, roof: 40, water: -140 }] as const;
 /** The corridors between them: half their width, both ends, floor at each end, ceiling. */
-export const SASES = [{ half: 13, from: -398, to: -646, top: 9, low: -13.4, roof: 17 }, { half: 13, from: -1318, to: -1506, top: -13, low: -39, roof: -3 }, { half: 13, from: -2138, to: -2316, top: -39, low: -70, roof: -28 }] as const;
+export const SASES = [{ half: 13, from: -398, to: -646, top: 9, low: -13.4, roof: 17 }, { half: 13, from: -1318, to: -1506, top: -13, low: -39, roof: -3 }, { half: 13, from: -2138, to: -2316, top: -39, low: -70, roof: -28 }, { half: 13, from: -2848, to: -3010, top: -71, low: -104, roof: -59 }, { half: 13, from: -3702, to: -3892, top: -102, low: -134, roof: -91 }] as const;
 export const SAS = SASES[0];
 /** Every corridor begins behind a gate. */
 export const gateZ = (k: number) => SASES[k].from + 6;
-export type Region = 0 | 1 | 2 | 3;
-export const REGION_IDS: Region[] = [0, 1, 2, 3];
+export type Region = 0 | 1 | 2 | 3 | 4 | 5;
+export const REGION_IDS: Region[] = [0, 1, 2, 3, 4, 5];
 /** Where one region becomes the next: the middle of each corridor. */
 export const EDGES = SASES.map((s) => (s.from + s.to) / 2);
-export const regionAt = (z: number): Region => (z >= EDGES[0] ? 0 : z >= EDGES[1] ? 1 : z >= EDGES[2] ? 2 : 3);
+export const regionAt = (z: number): Region => {
+  let k = 0;
+  while (k < EDGES.length && z < EDGES[k]) k++;
+  return k as Region;
+};
 /** The corridor that holds this point, or null. */
 export const sasAt = (x: number, z: number, more = 0) => SASES.find((s) => z < s.from + more && z > s.to - more && abs(x) < s.half + more) ?? null;
 /** 1 deep inside a corridor between two halls, 0 in the open. */
@@ -31,6 +36,26 @@ export const sheltered = (x: number, z: number) => {
 };
 /** Molten metal lies where water does elsewhere. */
 export const molten = (z: number) => regionAt(z) === 2;
+/** How far the ice of the last hall stands above its water, and how deep that water is. */
+export const ICE = 0.25, UNDER_ICE = 6.5;
+/** A hole in the ice. It closes again by itself. */
+export interface Hole {
+  x: number;
+  z: number;
+  r: number;
+  /** Seconds left. */
+  t: number;
+}
+/** Water that climbs through the air, wide enough for two. */
+export interface Column {
+  x: number;
+  z: number;
+  r: number;
+  y0: number;
+  y1: number;
+  /** Where it lets go of whoever arrives. */
+  to: { x: number; z: number };
+}
 
 export interface Growth {
   id: number;
@@ -102,6 +127,10 @@ export class Land {
   /** Where the metal runs, in the foundry. */
   veins: Field | null = null;
   runs: Point[][] = [];
+  columns: Column[] = [];
+  holes: Hole[] = [];
+  /** Where snow comes down the last walls: angles around the hall. */
+  slides: number[] = [];
   /** Things already cut down, by id; tiles made later must know. */
   gone: (id: number) => boolean = () => false;
 
@@ -209,6 +238,7 @@ export class Land {
     // What came later is added afterwards: older worlds keep their places and numbers.
     engrave(this);
     deepen(this);
+    widen(this);
     this.kit.solids.forEach((s) => this.space.add(s));
   }
   site(id: SiteId) {
@@ -230,7 +260,7 @@ export class Land {
   height(x: number, z: number): number {
     for (const s of SASES) if (z < s.from && z > s.to && abs(x) < s.half + 4) return mix(s.top, s.low, smooth(s.from - 8, s.to + 8, z));
     const region = regionAt(z);
-    if (region) return region === 1 ? this.bog(x, z) : region === 2 ? this.slag(x, z) : this.cave(x, z);
+    if (region) return region === 1 ? this.bog(x, z) : region === 2 ? this.slag(x, z) : region === 3 ? this.cave(x, z) : region === 4 ? this.sea(x, z) : this.snow(x, z);
     const { rough, sites, lake } = this;
     let h = this.bare(x, z);
     const road = this.roads.length ? this.roads[0].at(x, z) : 99;
@@ -308,6 +338,54 @@ export class Land {
     }
     return h;
   }
+  /** A sea with a floor: shoals, trenches, a causeway that lost half its arches. */
+  private sea(x: number, z: number) {
+    const { hills, rough, wild, sites } = this, B = HALLS[4], lx = x - B.x, lz = z - B.z, r = hypot(lx, lz);
+    let h = B.water - 11 + 9 * hills.fbm(lx / 84 + 600, lz / 84, 3) + 0.6 * rough.at(lx / 8, lz / 8);
+    h -= 12 * smooth(0.15, 0.6, wild.at(lx / 104 - 50, lz / 104));
+    const isle = smooth(0.3, 0.56, wild.at(lx / 74 + 130, lz / 74)) * smooth(66, 92, r);
+    h = mix(h, B.water + 2.4 + 5 * hills.fbm(lx / 40 + 20, lz / 40, 2) + 0.4 * rough.at(lx / 5, lz / 5), isle);
+    h = mix(h, B.water + 4 + 40 * smooth(312, 362, r) ** 1.3 * (0.7 + 0.5 * wild.at(lx / 40, lz / 40)), smooth(292, 322, r + 14 * rough.at(x / 44, z / 44)));
+    h = mix(h, min(h, B.water - 12), smooth(36, 42, r) * smooth(74, 62, r));
+    if (this.roads[4]) {
+      const gap = smooth(0.15, 0.55, sin(r / 11.5 + 1.1) + 0.5 * rough.at(lx / 30, lz / 30)), top = mix(B.water + 0.7, B.water - 3.4, gap);
+      h = mix(max(h, top), h, smooth(2.4, 6.5, this.roads[4].at(x, z)));
+    }
+    for (const s of sites) {
+      if (s.region !== 4) continue;
+      const d = hypot(x - s.x, z - s.z);
+      if (d < s.r + 20) h = mix(s.id === "siphon" && d < 13 ? s.level - 30 * smooth(12.4, 9.6, d) : s.level, h, smooth(s.r * 0.88, s.r + (s.id === "siphon" ? 9 : 20), d));
+    }
+    return h;
+  }
+  /** Snow over whatever was there, walls that let it slide, and a lake that stopped. */
+  private snow(x: number, z: number) {
+    const { hills, rough, wild, sites } = this, B = HALLS[5], lx = x - B.x, lz = z - B.z, r = hypot(lx, lz), ice = B.water + ICE;
+    let h = B.water + 9 + 11 * hills.fbm(lx / 76 + 800, lz / 76, 3) + 0.25 * rough.at(lx / 9, lz / 9);
+    h += 12 * smooth(0.18, 0.62, wild.at(lx / 92 + 200, lz / 92)) ** 1.2;
+    const a = atan2(lx, lz), cut = this.slides.reduce((k, t) => max(k, smooth(0.17, 0.05, abs(((a - t + PI * 3) % (PI * 2)) - PI))), 0);
+    // The walls open where a road comes in: a valley, not a cliff.
+    const pass = this.roads[5] ? 0.05 + 0.95 * smooth(6, 52, this.roads[5].at(x, z) + 5 * rough.at(x / 23, z / 23)) : 1;
+    h += 62 * smooth(212, 330, r) ** 1.35 * (0.8 + 0.4 * wild.at(lx / 46, lz / 46)) * (1 - 0.42 * cut) * pass;
+    const shore = r + 13 * rough.at(x / 39, z / 39), pond = smooth(-0.34, -0.5, wild.at(lx / 68 - 90, lz / 68)) * smooth(230, 200, r);
+    h = mix(ice, h, smooth(84, 116, shore));
+    h = mix(h, ice, pond);
+    if (h < ice + 0.4 && shore > 84) h = ice + max(0, h - ice);
+    if (this.roads[5]) h = mix(mix(h, max(h, ice), 0.5), h, smooth(1.4, 5, this.roads[5].at(x, z)));
+    for (const s of sites) {
+      if (s.region !== 5) continue;
+      const d = hypot(x - s.x, z - s.z);
+      if (d < s.r + 20) h = mix(s.level, h, smooth(s.r * 0.88, s.r + 20, d));
+    }
+    return max(h, ice);
+  }
+  /** Ice underfoot, holes left aside. */
+  frozen(x: number, z: number) {
+    return regionAt(z) === 5 && abs(z - HALLS[5].z) < HALLS[5].r && this.height(x, z) < HALLS[5].water + ICE + 0.03;
+  }
+  holeAt(x: number, z: number, more = 0) {
+    return this.holes.find((h) => (h.x - x) ** 2 + (h.z - z) ** 2 < (h.r + more) ** 2) ?? null;
+  }
   roadAt(x: number, z: number) {
     return this.roads[regionAt(z)].at(x, z);
   }
@@ -315,7 +393,7 @@ export class Land {
     return regionAt(z) ? 99 : this.water.at(x, z);
   }
   waterAt(z: number) {
-    return SASES.some((s) => z < s.from && z > s.to - 6) ? -99 : HALLS[regionAt(z)].water;
+    return SASES.some((s) => z < s.from && z > s.to - 6) ? -999 : HALLS[regionAt(z)].water;
   }
 
   // --- Tiles -------------------------------------------------------------------------------
@@ -336,6 +414,7 @@ export class Land {
   }
   /** The ground bodies stand on: the triangles that are drawn. */
   soil(x: number, z: number) {
+    if (this.holes.length && this.holeAt(x, z)) return HALLS[5].water - UNDER_ICE;
     const i = floor(x / TILE), j = floor(z / TILE), t = this.tile(i, j), u = (x - i * TILE) / STEP, v = (z - j * TILE) / STEP, a = min(SIDE - 2, floor(u)), b = min(SIDE - 2, floor(v)), fu = u - a, fv = v - b, k = b * SIDE + a, h = t.heights;
     return fu + fv < 1 ? h[k] + (h[k + 1] - h[k]) * fu + (h[k + SIDE] - h[k]) * fv : h[k + SIDE + 1] + (h[k + SIDE] - h[k + SIDE + 1]) * (1 - fu) + (h[k + 1] - h[k + SIDE + 1]) * (1 - fv);
   }
@@ -425,7 +504,7 @@ export class Land {
       plant("cinderbush", 5, 360, (x, z, y) => dry(x, z, y) * room(x, z, 0.75) * (0.07 + 0.2 * hot(x, z)));
       plant("pebble", 4, 370, (x, z, y) => dry(x, z, y) * 0.22);
     }
-    if (bz < EDGES[2]) {
+    if (bz < EDGES[2] && bz > EDGES[3] - TILE) {
       const water = HALLS[3].water, dry = (x: number, z: number, y: number) => (y > water + 0.3 && regionAt(z) === 3 ? 1 : 0) * smooth(2, 4, this.roadAt(x, z)), thick = (x: number, z: number) => smooth(-0.12, 0.34, wild.at(x / 70, z / 70));
       plant("gill", 6, 410, (x, z, y) => dry(x, z, y) * room(x, z, 0.95, 3) * (0.06 + 0.5 * thick(x, z)), [0.6, 1.7], 0.95);
       plant("glowcap", 7, 420, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * (0.08 + 0.3 * thick(x, z)));
@@ -435,17 +514,40 @@ export class Land {
       plant("rock", 4, 460, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.14, [0.7, 1.4], 1.3);
       plant("crystal", 3, 470, (x, z, y) => dry(x, z, y) * room(x, z, 0.9) * 0.16, [0.8, 1.6], 1.6);
     }
+    if (bz < EDGES[3] && bz > EDGES[4] - TILE) {
+      const water = HALLS[4].water, here = (z: number) => (regionAt(z) === 4 ? 1 : 0), dry = (x: number, z: number, y: number) => (y > water + 1 ? here(z) : 0) * smooth(2, 4, this.roadAt(x, z)), wet = (x: number, z: number, y: number, top: number, low: number) => (y < water - top && y > water - low ? here(z) : 0) * (hypot(x - HALLS[4].x, z - HALLS[4].z) > 34 ? 1 : 0);
+      const beds = (x: number, z: number) => smooth(-0.1, 0.3, wild.at(x / 62, z / 62));
+      plant("kelp", 8, 510, (x, z, y) => wet(x, z, y, 4.5, 24) * room(x, z, 0.7) * beds(x, z) * 0.6, [0.7, 1.3], 1.4);
+      plant("coral", 5, 520, (x, z, y) => wet(x, z, y, 2, 22) * room(x, z, 0.6) * (0.08 + 0.3 * smooth(0.1, -0.3, wild.at(x / 62, z / 62))), [0.7, 1.7], 1.8);
+      plant("mussel", 5, 530, (_x, z, y) => (y > water - 5 && y < water + 0.4 ? here(z) : 0) * 0.16, [0.8, 1.4], 1.4);
+      plant("driftwood", 5, 540, (x, z, y) => (y > water + 0.3 && y < water + 3.4 ? here(z) : 0) * room(x, z, 0.8) * 0.26, [0.8, 1.4]);
+      plant("palm", 7, 550, (x, z, y) => dry(x, z, y) * room(x, z, 0.92, 2) * 0.34 * smooth(34, 14, y - water), [0.75, 1.3], 0.8);
+      plant("rock", 5, 560, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.24, [0.7, 1.7], 1.5);
+      plant("reed", 7, 570, (x, z, y) => (y > water - 0.6 && y < water + 0.7 ? here(z) : 0) * room(x, z, 0.8) * 0.3);
+      plant("crystal", 2, 580, (x, z, y) => (dry(x, z, y) * 0.12 + wet(x, z, y, 14, 40) * 0.4) * room(x, z, 0.9), [0.8, 1.5], 1.8);
+    }
+    if (bz < EDGES[4]) {
+      const ice = HALLS[5].water + ICE, dry = (x: number, z: number, y: number) => (y > ice + 0.6 && regionAt(z) === 5 ? 1 : 0) * smooth(1.8, 4, this.roadAt(x, z)), wood = (x: number, z: number) => smooth(-0.1, 0.3, wild.at(x / 78 + 9, z / 78));
+      plant("frostpine", 9, 610, (x, z, y) => dry(x, z, y) * room(x, z, 0.95, 3) * (0.03 + 0.55 * wood(x, z)) * smooth(46, 26, y - ice), [0.6, 1.35], 0.95);
+      plant("iceblock", 4, 620, (x, z, y) => (regionAt(z) === 5 && y < ice + 8 ? 1 : 0) * (hypot(x - HALLS[5].x, z - HALLS[5].z) > 60 ? 1 : 0) * room(x, z, 0.9) * 0.24, [0.7, 1.7], 1.4);
+      plant("cryo", 3, 630, (x, z, y) => dry(x, z, y) * room(x, z, 0.9) * 0.16, [0.8, 1.5], 1.7);
+      plant("cabinet", 4, 640, (x, z, y) => dry(x, z, y) * (inside(x, z, "racks", 16) ? 0.6 : inside(x, z, "drift", 12) ? 0.4 : 0.06) * room(x, z, 0.75), [0.95, 1.05], 0.8);
+      plant("snowberry", 5, 650, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * (0.05 + 0.2 * wood(x, z)));
+      plant("rock", 5, 660, (x, z, y) => dry(x, z, y) * room(x, z, 0.8) * 0.18, [0.8, 1.8], 1.7);
+      plant("deadwood", 4, 670, (x, z, y) => dry(x, z, y) * room(x, z, 0.95, 2) * 0.14, [0.7, 1.2], 1);
+      plant("stick", 4, 680, (x, z, y) => dry(x, z, y) * wood(x, z) * 0.3);
+    }
   }
   /** Keeps feet inside the halls. `open` says which gates let anybody through. */
   confine(p: { x: number; z: number }, open: (gate: number) => boolean, margin = 5) {
     const tube = SASES.find((s) => p.z <= s.from && p.z >= s.to);
     if (tube) return void (p.x = clamp(p.x, -tube.half + 0.6, tube.half - 0.6));
-    const k = regionAt(p.z), h = HALLS[k], way = k < 3 && open(k), x = p.x - h.x, z = p.z - h.z, d = hypot(x, z);
+    const k = regionAt(p.z), h = HALLS[k], way = k < SASES.length && open(k), x = p.x - h.x, z = p.z - h.z, d = hypot(x, z);
     if (d > h.r - margin && !(abs(p.x) < SAS.half && ((way && z < 0) || (k > 0 && z > 0)))) {
       p.x = h.x + (x * (h.r - margin)) / d;
       p.z = h.z + (z * (h.r - margin)) / d;
     }
-    if (k < 3 && !way && p.z < gateZ(k) - 5.2 && abs(p.x) < 20) p.z = gateZ(k) - 5.2;
+    if (k < SASES.length && !way && p.z < gateZ(k) - 5.2 && abs(p.x) < 20) p.z = gateZ(k) - 5.2;
   }
 }
 export const RUIN_KINDS = MINORS;

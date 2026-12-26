@@ -1,8 +1,9 @@
 // The ground: near tiles are the very triangles that feet stand on, the rest of the
 // hall is a coarser sheet. Both are painted by the same hand.
 import * as THREE from "three";
-import { HALLS, REGION_IDS, regionAt, SASES, sasAt, SIDE, STEP, TILE, type Land, type Region } from "../world/land";
+import { HALLS, ICE, REGION_IDS, regionAt, SASES, sasAt, SIDE, STEP, TILE, type Land, type Region } from "../world/land";
 import { abs, clamp, floor, hypot, max, min, Noise, smooth } from "../world/noise";
+import { currentAt } from "../sim/deep";
 import { SHADOW } from "./suns";
 import { matter } from "./matter";
 
@@ -32,6 +33,11 @@ export class Relief {
         const lx = x - hall.x, lz = z - hall.z, r = hypot(lx, lz) || 1, ring = smooth(66, 54, r);
         fx = (-lx / r) * (1 - ring) * 0.5 + (lz / r) * ring * 0.3;
         fz = (-lz / r) * (1 - ring) * 0.5 - (lx / r) * ring * 0.3;
+      }
+      if (region === 4 && h < hall.water - 0.6) {
+        const c = currentAt(x, z);
+        fx = c.x * 0.32;
+        fz = c.z * 0.32;
       }
       if (!region && h < 3) {
         // The river pushes along its bed, and dies in the lake.
@@ -111,6 +117,20 @@ export class Painter {
       o[2] = smooth(0.6, 0.95, slope + m * 0.09) * 4;
       o[3] = ruin * smooth(-0.2, 0.3, m) * 0.9;
       this.glow = smooth(-1.4, 0.4, over) * smooth(1.1, 0.6, slope) * (0.45 + 0.55 * smooth(-0.3, 0.4, n));
+    } else if (region === 4) {
+      const over = y - HALLS[4].water;
+      o[4] = smooth(3.4, 1.4, over + m * 0.8) * 2.2;
+      o[0] = smooth(1.8, 3.4, over + m * 0.6) * (0.8 + smooth(-0.3, 0.3, n) * 0.8);
+      o[5] = smooth(-3, -9, over) * smooth(0, 0.5, n) * 0.8 + smooth(3, 6, over) * smooth(0.1, 0.5, -n) * 0.8;
+      o[2] = smooth(0.62, 0.95, slope + m * 0.09) * 5;
+      o[3] = smooth(2.6, 0.8, road + m) * smooth(-1.5, 0, over) * 1.4 + ruin * smooth(-0.3, 0.2, m) * 0.7;
+      o[1] = smooth(2.2, 4, over) * smooth(0.2, 0.6, m - n * 0.3) * 0.7;
+    } else if (region === 5) {
+      const over = y - HALLS[5].water - ICE;
+      o[5] = smooth(0.05, 0.015, over) * 4;
+      o[0] = smooth(0.012, 0.06, over) * 2;
+      o[2] = smooth(0.72, 1.05, slope + m * 0.1) * 5;
+      o[3] = smooth(2.2, 0.7, road + m) * 1.1 * smooth(0.1, 0.4, over) + ruin * smooth(-0.1, 0.4, m) * 1.2;
     } else {
       const over = y - HALLS[1].water;
       o[4] = 0.75 + smooth(0.8, -0.2, over) * 1.4;

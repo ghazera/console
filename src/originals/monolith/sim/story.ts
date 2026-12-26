@@ -105,6 +105,7 @@ export function omen(w: World): Omen {
   return {
     day: w.day, here: all.filter((h) => h.here).length, house: kinds.includes("bed"), nights: w.story.nights, deaths: sum((h) => h.stats.deaths), saves: sum((h) => h.stats.saves), felled: sum((h) => h.stats.felled), kills: sum((h) => h.stats.kills),
     power: w.flags.power, slain: w.flags.slain > 0, gate: w.flags.gate, mother: w.flags.fallen.mother > 0, titan: w.flags.fallen.titan > 0, king: w.flags.fallen.king > 0, foundry: all.some((h) => regionAt(h.z) === 2) || w.met.has("fondeur") || w.met.has("vigie"), depths: all.some((h) => regionAt(h.z) === 3) || w.met.has("lanterne") || w.met.has("chuchoteur"),
+    ocean: all.some((h) => regionAt(h.z) === 4) || w.met.has("bernard") || w.met.has("raie"), cold: all.some((h) => regionAt(h.z) === 5) || w.met.has("blanchard") || w.met.has("grandlaine"), leviathan: w.flags.fallen.leviathan > 0, colosse: w.flags.fallen.colosse > 0, knocks: w.flags.knocks,
     tame: w.beasts.filter((b) => b.pet).length, wired: kinds.filter((k) => k === "pylon" || k === "generator" || k === "solar" || k === "windmill" || k === "wheel" || k === "battery").length, marsh: w.met.has("gobeur") || all.some((h) => h.z < -640), outages: w.story.outages, raids: w.story.raids, gifts: w.story.gifts.length, settled: w.story.dried.size,
     keep: a === undefined || b === undefined ? "blank" : a === b ? "alike" : "apart", relics: [...w.traces].filter((t) => TRACES[t]?.kind === "relic").length, crops: [...w.pieces.values()].some((p) => p.crop), fires: kinds.filter((k) => k === "fire" || k === "light").length, vow: Object.keys(w.story.vows)[0] ?? null,
   };
@@ -155,7 +156,7 @@ function ripe(w: World, id: EchoId) {
   const e = echo(id), night = isNight(w), last = w.story.seen[id];
   if (last !== undefined && w.day - last < 2.5) return false;
   if ((e.hour === "day" && night) || (e.hour === "night" && !night)) return false;
-  if ((e.after === "gate" && !w.flags.gate) || (e.after === "slain" && !w.flags.slain) || (e.after === "titan" && !w.flags.fallen.titan) || (e.after === "power" && !w.flags.power) || (e.after === "day3" && w.day < 2) || (e.after === "day6" && w.day < 5)) return false;
+  if ((e.after === "gate" && !w.flags.gate) || (e.after === "slain" && !w.flags.slain) || (e.after === "titan" && !w.flags.fallen.titan) || (e.after === "leviathan" && !w.flags.fallen.leviathan) || (e.after === "power" && !w.flags.power) || (e.after === "day3" && w.day < 2) || (e.after === "day6" && w.day < 5)) return false;
   if (!e.dark) return true;
   const at = stageOf(w, id);
   return !w.heroes.some((h) => h.here && h.bag[h.held]?.id === "torch") && ![...w.pieces.values()].some((p) => (piece(p.piece).glow ?? 0) > 0 && (p.fuel > 0 || (!!piece(p.piece).watts && p.open)) && hypot(p.x - at.x, p.z - at.z) < 40);

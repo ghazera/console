@@ -5,14 +5,14 @@ import { regionAt, sheltered } from "../world/land";
 import { hz, type Place, type Synth } from "./synth";
 
 const { max, min, random, abs } = Math;
-type Bed = "forge" | "cave" | "motor" | "wind" | "howl" | "leaves" | "rain" | "roof" | "river" | "fall" | "fire" | "hum" | "depth" | "bog" | "twister" | "crickets" | "lift";
+type Bed = "forge" | "cave" | "motor" | "wind" | "howl" | "leaves" | "rain" | "roof" | "river" | "fall" | "fire" | "hum" | "depth" | "bog" | "twister" | "crickets" | "lift" | "sea" | "vault" | "fans" | "blow";
 export class Beds {
   private s: Synth;
   private beds = {} as Record<Bed, { gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode }>;
   /** Until the next beat of the great machine. */
   private beat = 2;
   private hush = 1;
-  private next = { hammer: 5, glass: 4, bird: 3, insect: 2, creak: 14, drip: 4, frog: 5 };
+  private next = { hammer: 5, glass: 4, bird: 3, insect: 2, creak: 14, drip: 4, frog: 5, song: 20, ice: 6 };
   constructor(s: Synth) {
     this.s = s;
     const bed = (name: Bed, type: BiquadFilterType, f: number, q = 0.7) => {
@@ -61,6 +61,25 @@ export class Beds {
     // The depths: two notes too close to each other, turning around a third.
     const cave = bed("cave", "lowpass", 900);
     for (const [f, k] of [[65.4, 0.5], [65.9, 0.5], [98.4, 0.22], [329.8, 0.02], [331.2, 0.02]]) s.osc("sine", f, s.node(k, cave)).start();
+    // The sea: two slow breaths out of step, and the other one, overhead, that never lands.
+    const sea = bed("sea", "lowpass", 900);
+    for (const [low, rate, slow] of [[420, 0.5, 0.11], [1700, 0.9, 0.073]]) {
+      const g = s.node(0.5, sea);
+      hiss(s.filter("bandpass", low, g, 0.5), rate);
+      s.sway(slow, 0.42, g.gain);
+    }
+    const vault = bed("vault", "lowpass", 240);
+    hiss(vault, 0.25);
+    for (const f of [43.6, 65.4]) s.osc("sine", f, s.node(0.3, vault)).start();
+    s.sway(0.045, 90, this.beds.vault.tone.frequency);
+    // The cold is a machine: one long note with a flutter in it.
+    const fans = bed("fans", "lowpass", 340), blade = s.node(0.7, fans);
+    for (const [f, d] of [[49, 0], [49, 7], [98, -4], [147, 3]]) s.osc("sawtooth", f, s.node(0.16, blade), d).start();
+    s.sway(5.3, 0.22, blade.gain);
+    hiss(s.filter("bandpass", 520, fans, 0.6), 0.6);
+    hiss(bed("blow", "bandpass", 900, 0.9), 0.9);
+    s.sway(0.17, 420, this.beds.blow.tone.frequency);
+    s.sway(0.41, 160, this.beds.blow.tone.frequency);
     const motor = bed("motor", "lowpass", 520);
     for (const [f, d] of [[58, 0], [87, 8], [174, -6]]) s.osc("sawtooth", f, s.node(0.3, motor), d).start();
     const lift = bed("lift", "lowpass", 420);
@@ -81,15 +100,25 @@ export class Beds {
     this.hush = w.trouble?.kind === "hush" && ears.some((h) => regionAt(h.z) === 3) ? 0.06 : 1;
     this.set("wind", share((h) => (0.03 + air(h).wind * 0.15 + high(h) * 0.12) * (1 - h.cover * 0.65) * (1 - sas(h) * 0.7)), 0, 1.2);
     this.set("howl", share((h) => max(0, air(h).wind - 0.45) * 0.07 + high(h) * 0.02 + sas(h) * 0.02), 0, 1.5);
-    this.set("leaves", share((h) => [0.012 + air(h).wind * 0.045, 0.006, 0, 0.002][regionAt(h.z)] * out(h)), 0, 1);
-    this.set("rain", share((h) => air(h).rain * 0.05 * (1 - h.cover) ** 2 * (h.roof ? 0.2 : 1) * (1 - sas(h))), 0, 1.4);
-    this.set("roof", share((h) => (h.roof ? air(h).rain * 0.022 : 0)), 0, 1.4);
+    this.set("leaves", share((h) => [0.012 + air(h).wind * 0.045, 0.006, 0, 0.002, 0.004 + air(h).wind * 0.016, 0][regionAt(h.z)] * out(h)), 0, 1);
+    // Snow makes no noise. What carries it does.
+    const wet = (h: (typeof ears)[number]) => (regionAt(h.z) === 5 ? 0 : air(h).rain);
+    this.set("rain", share((h) => wet(h) * 0.05 * (1 - h.cover) ** 2 * (h.roof ? 0.2 : 1) * (1 - sas(h))), 0, 1.4);
+    this.set("roof", share((h) => (h.roof ? wet(h) * 0.022 : 0)), 0, 1.4);
     this.set("depth", most((h) => (under(h) ? 0.32 : 0)), 0, 0.12);
     this.set("hum", share((h) => 0.012 + sas(h) * 0.06 + (w.flags.power ? 0.004 : 0)) * w.sun, 0, 2);
     this.set("bog", share((h) => (regionAt(h.z) === 1 ? 0.07 * (1 - sas(h)) : 0)), 0, 2);
     this.set("forge", share((h) => (regionAt(h.z) === 2 ? (0.075 + air(h).wind * 0.03) * (1 - sas(h) * 0.6) : 0)), 0, 2);
     this.set("cave", share((h) => (regionAt(h.z) === 3 ? (air(h).sky === "pulse" ? 0.13 : air(h).sky === "dark" ? 0.02 : 0.065) * (1 - sas(h) * 0.7) : 0)), 0, 2.4);
-    this.set("crickets", share((h) => [1, 0.3, 0, 0][regionAt(h.z)] * (1 - day) * (1 - air(h).rain) * (1 - high(h)) * out(h) * 0.012 * (1 - sas(h))), 0.3, 3);
+    this.set("crickets", share((h) => [1, 0.3, 0, 0, 0, 0][regionAt(h.z)] * (1 - day) * (1 - air(h).rain) * (1 - high(h)) * out(h) * 0.012 * (1 - sas(h))), 0.3, 3);
+    this.set("sea", share((h) => {
+      if (regionAt(h.z) !== 4) return 0;
+      const shore = max(0, h.y - w.land.waterAt(h.z)) / 9;
+      return ((0.075 + air(h).wind * 0.085) / (1 + shore)) * (1 - h.cover * 0.4) * (1 - sas(h) * 0.7);
+    }), 0, 1.6);
+    this.set("vault", share((h) => (regionAt(h.z) === 4 ? 0.07 * (1 - sas(h) * 0.5) : 0)), 0, 2.4);
+    this.set("fans", share((h) => (regionAt(h.z) === 5 ? (w.flags.fallen.colosse ? 0.012 : 0.045) * (1 + sas(h) * 0.4) : 0)), 0, 3);
+    this.set("blow", share((h) => (regionAt(h.z) === 5 ? max(0, air(h).wind - 0.15) * 0.16 * (1 - h.cover * 0.75) * (1 - sas(h) * 0.8) : 0)), 0, 1.4);
     // --- Things that stand somewhere -------------------------------------------------------------------
     let river = { gain: 0, pan: 0 } as Place, fall = river, fire = river;
     for (const h of ears) if (!regionAt(h.z)) {
@@ -129,7 +158,7 @@ export class Beds {
     // One slow beat under everything, wherever one stands. Somebody may notice the day it stops.
     if (!w.flags.fallen.titan && (this.beat -= dt) <= 0) {
       this.beat = 4;
-      const near = most((h) => [0.05, 0.1, 0.24, 0.12][regionAt(h.z)] * (1 + sas(h) * 0.5)) * this.hush;
+      const near = most((h) => [0.05, 0.1, 0.24, 0.12, 0.08, 0.06][regionAt(h.z)] * (1 + sas(h) * 0.5)) * this.hush;
       s.tone({ gain: near, wet: 0.5 }, 41, 31, 0.9, "sine", 0.09);
     }
     this.set("lift", moving ? moving.gain * 0.12 : 0, moving?.pan ?? 0, 0.25);
@@ -166,7 +195,7 @@ export class Beds {
     }
     if (next.drip < 0) {
       next.drip = 1.2 + random() * 5;
-      if (h.cover > 0.5 || region === 1 || region === 3 || sheltered(h.x, h.z) > 0.5) s.tone({ place: { ...at, gain: at.gain * 0.8 }, gain: 0.05, wet: 0.7 }, 900 + random() * 700, 1900, 0.05);
+      if (h.cover > 0.5 || region === 1 || region === 3 || region === 4 || sheltered(h.x, h.z) > 0.5) s.tone({ place: { ...at, gain: at.gain * 0.8 }, gain: 0.05, wet: 0.7 }, 900 + random() * 700, 1900, 0.05);
     }
     if (next.hammer < 0) {
       next.hammer = 7 + random() * 16;
@@ -186,6 +215,26 @@ export class Beds {
         [0, 0.24].forEach((t, i) => s.tone({ place: at, gain: 0.035, wet: 1, at: t }, hz(m + i * 5), hz(m + i * 5), 1.6, "sine", 0.03));
         [1.7, 1.94].forEach((t, i) => s.tone({ place: back, gain: 0.03, wet: 1, at: t }, hz(m + 5 - i * (random() < 0.3 ? 4 : 5)), hz(m + 5 - i * 5), 1.8, "sine", 0.03));
         if (random() < 0.25) s.throat({ place: { ...at, gain: 0.4, clear: 0.7, far: 200 }, gain: 0.13, wet: 1 }, [[0, 82, 128, 2.4, 0.8], [2.1, 124, 70, 2.6, 0.7]], [300, 620, 1400], { air: 0.15, shake: 1.6 });
+      }
+    }
+    if (next.song < 0) {
+      next.song = 26 + random() * 40;
+      // Far out, for nobody. It stops with the one who sang.
+      if (region === 4 && !w.flags.fallen.leviathan && !w.wardens.leviathan.engaged) {
+        const far = { ...at, gain: 0.5, clear: 0.75, far: 220 }, f = 62 + random() * 26;
+        s.throat({ place: far, gain: 0.12, wet: 1 }, [[0, f, f * 1.7, 1.9, 0.8], [1.7, f * 1.7, f * 1.1, 2.4, 0.9]], [300, 640, 1500], { air: 0.15, shake: 2, bend: 1.3 });
+        s.throat({ place: far, gain: 0.05, wet: 1, at: 4.6 }, [[0, f * 2.6, f * 2, 1.6, 0.7]], [420, 900, 1900], { air: 0.1, shake: 3, type: "triangle" });
+      }
+    }
+    if (next.ice < 0) {
+      next.ice = 5 + random() * 12;
+      if (region === 5) {
+        const far = { ...at, gain: 0.45, clear: 0.8, far: 120 }, kind = random();
+        // The lake answers its own weight.
+        if (kind < 0.45) for (let i = 0; i < 1 + random() * 3; i++) s.tone({ place: far, gain: 0.06, wet: 1, at: i * 0.21 }, 2700 - random() * 900, 130, 0.5 + random() * 0.3, "sine", 0.002);
+        else if (kind < 0.75) for (let i = 0; i < 4; i++) s.strike({ place: at, gain: 0.022, wet: 0.9, at: i * 0.13 + random() * 0.1 }, hz(88 + [0, 3, 7, 10][Math.floor(random() * 4)]), [[1, 1, 0.8], [2.7, 0.3, 0.3]]);
+        // Relays: something is counted, all the time.
+        else for (let i = 0; i < 6; i++) s.burst({ place: far, gain: 0.05, wet: 0.6, at: i * (w.flags.fallen.colosse ? 0.34 : 0.19) }, "bandpass", 2300, 1700, 0.012, 4);
       }
     }
     if (next.creak < 0 && this.hush === 1) {

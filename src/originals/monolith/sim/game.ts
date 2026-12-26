@@ -8,6 +8,7 @@ import type { Rules } from "../data/rules";
 import { sheltered, Land } from "../world/land";
 import { cos, Dice, hypot, sin } from "../world/noise";
 import { empty, make, put } from "./bag";
+import { tickDeep } from "./deep";
 import { populate, spawn, tickBeasts } from "./beasts";
 import { erect, settle, tickBuild } from "./build";
 import { tickShots } from "./combat";
@@ -91,7 +92,8 @@ export class Game {
     w.sites = new Set(s.sites);
     w.opened = new Set(s.opened);
     w.pins = s.pins;
-    w.flags = { ...w.flags, ...s.flags };
+    // Worlds saved with fewer halls keep their own numbers and get the new ones.
+    w.flags = { ...w.flags, ...s.flags, gates: w.flags.gates.map((t, i) => s.flags.gates?.[i] ?? t), fallen: { ...w.flags.fallen, ...s.flags.fallen }, fed: { ...w.flags.fed, ...s.flags.fed } };
     w.quiet = s.quiet;
     if (s.seen) w.seen = unpackSeen(s.seen, w.seen.length);
     s.columns.forEach((up, i) => {
@@ -158,6 +160,7 @@ export class Game {
     tickStag(w, dt);
     tickWardens(w, dt);
     tickLadles(w, dt);
+    tickDeep(w, dt);
     tickShots(w, dt);
     tickBuild(w, dt);
     tickPower(w, dt);
@@ -187,8 +190,8 @@ function blank(name: string, seed: number, rules: Rules): World {
   const land = new Land(seed), lift = land.kit.fixtures.find((f) => f.kind === "lift")!;
   const w = {
     seed, name, rules: { ...rules }, land, space: land.space, dice: new Dice(seed ^ 0x2f6b), tick: 0, time: 0, day: 0.3, heroes: [], beasts: [], herds: [], pieces: new Map(), drops: [], graves: [], embers: [], rigs: [], grid: newGrid(), shots: [], falling: [], marks: new Map(),
-    air: [newAir("clear", "cloudy", 330), newAir("mist", "cloudy", 260), newAir("fumes", "ash", 300), newAir("still", "pulse", 280)], twister: null, sun: 1, trouble: null, quiet: 260, happenings: [], known: new Set(rules.mode === "creative" ? ITEM_IDS : ["berry", "flask", "hammer"]), unlocks: new Set(rules.mode === "creative" ? ["glider", "stag", "filter", "mother", "titan", "king"] : []), traces: new Set(), met: new Set(), sites: new Set(), opened: new Set(), pins: [],
-    flags: { power: false, vault: false, altar: 0, gate: false, gateAt: 0, slain: 0, purge: false, gates: [-1, -1, -1], fallen: { mother: 0, titan: 0, king: 0 }, fed: { mother: false, titan: false, king: false } }, lift: { y: lift.y, to: lift.y, solid: lift.solid ?? null }, levers: [0, 0], serial: 0, revision: 0, capsule: null, story: newStory(), seen: new Uint8Array(CHART.w * CHART.h).fill(rules.mode === "creative" ? 1 : 0),
+    air: [newAir("clear", "cloudy", 330), newAir("mist", "cloudy", 260), newAir("fumes", "ash", 300), newAir("still", "pulse", 280), newAir("slack", "swell", 300), newAir("glass", "snowfall", 290)], twister: null, sun: 1, trouble: null, quiet: 260, happenings: [], known: new Set(rules.mode === "creative" ? ITEM_IDS : ["berry", "flask", "hammer"]), unlocks: new Set(rules.mode === "creative" ? ["glider", "stag", "filter", "mother", "titan", "king", "leviathan", "colosse"] : []), traces: new Set(), met: new Set(), sites: new Set(), opened: new Set(), pins: [],
+    flags: { power: false, vault: false, altar: 0, gate: false, gateAt: 0, slain: 0, purge: false, gates: [-1, -1, -1, -1, -1], fallen: { mother: 0, titan: 0, king: 0, leviathan: 0, colosse: 0 }, fed: { mother: false, titan: false, king: false, leviathan: false, colosse: false }, knocks: 0 }, fires: new Map(), slide: null, knock: { n: 0, last: 0, answer: 0, at: 0 }, lift: { y: lift.y, to: lift.y, solid: lift.solid ?? null }, levers: [0, 0], serial: 0, revision: 0, capsule: null, story: newStory(), seen: new Uint8Array(CHART.w * CHART.h).fill(rules.mode === "creative" ? 1 : 0),
   } as unknown as World;
   w.air[1].dir = 2.4;
   w.air[2].dir = 1.1;

@@ -91,6 +91,47 @@ export const TRACES = {
   e_cribs: { title: "La Pépinière", kind: "echo", text: "Quelqu’un passe entre les rangs et borde chaque couveuse. À la vôtre, il s’arrête plus longtemps." },
   e_mirror: { title: "Le Lac Miroir", kind: "echo", text: "Deux silhouettes regardent l’eau. Dans l’eau, elles sont trois." },
   e_unplug: { title: "Les Archives, la nuit", kind: "echo", text: "Deux personnes devant un tableau. L’une pose la main sur le levier. L’autre pose la main sur la sienne." },
+  // --- Two seas, one above the other -----------------------------------------------------------------
+  seagate: { title: "Porte Basse", kind: "terminal", text: "CLÉ ATTENDUE : UNE COURONNE. EN PAPIER, ÇA IRA." },
+  jetty: { title: "Embarcadère", kind: "terminal", text: "DÉPARTS POUR L’AUTRE RIVE : CHAQUE JOUR. ARRIVÉES : AUCUNE. L’AUTRE RIVE SIGNALE EXACTEMENT LA MÊME CHOSE." },
+  siphon: { title: "Le Siphon", kind: "terminal", text: "NIVEAU DES DEUX BASSINS : ÉGAL. RÉCIT DES DEUX BASSINS : EN DÉSACCORD." },
+  beacon: { title: "Carnet du phare", kind: "journal", text: "« Là-haut, une lampe me répond. Trois coups brefs. Chaque soir j’en envoie trois. Ce soir, elle a commencé. »" },
+  ferry: { title: "Registre du Bac", kind: "terminal", text: "ONT DEMANDÉ À PARTIR : 18 922. ONT DEMANDÉ À RESTER : 18 911. JE N’AI REFUSÉ PERSONNE." },
+  drowned: { title: "Ville basse", kind: "terminal", text: "VILLE BASSE : INONDÉE À LA DEMANDE DE SES HABITANTS. VILLE HAUTE : ASSÉCHÉE À LA DEMANDE DE SES HABITANTS. MÊME JOUR. MÊMES HABITANTS." },
+  hang: { title: "Sur la deuxième île", kind: "journal", text: "« D’ici on voit les deux mers. En bas, il y a des vagues. En haut, ce sont les mêmes, un peu avant. »" },
+  cabin: { title: "La Cabine", kind: "echo", text: "Des traces de mains sur la vitre. Du côté de l’eau." },
+  tidegate: { title: "Porte des Marées", kind: "terminal", text: "CLÉ ATTENDUE : UN ŒIL. J’AIMERAIS QUE QUELQU’UN D’AUTRE REGARDE." },
+  tickets: { title: "Deux billets", kind: "relic", text: "Même nom, même cabine, même jour. L’un est composté en haut. L’autre, en bas." },
+  logbook: { title: "Journal de bord", kind: "relic", text: "Chaque tempête y est écrite deux fois. Dans l’une, ils rentrent." },
+  lists: { title: "Liste des passagers", kind: "relic", text: "Chaque nom y figure deux fois : EMBARQUÉ, RESTÉ. {a} aussi. {b} aussi. L’encre poisse encore." },
+  letters: { title: "Boîte aux lettres", kind: "relic", text: "Pleine. Toutes les lettres viennent de la même adresse. Celle-ci." },
+  helmet: { title: "Casque de plongée", kind: "relic", text: "Vide. La buée est à l’intérieur." },
+  anchor: { title: "Une ancre", kind: "relic", text: "La chaîne monte." },
+  nest: { title: "Un nid", kind: "relic", text: "Trois cailloux peints en œufs. Ils sont tièdes." },
+  oar: { title: "Une rame", kind: "relic", text: "« {a} » d’un côté, « {b} » de l’autre. Un seul des deux noms est usé." },
+  e_ferry: { title: "Le Bac, le jour", kind: "echo", text: "Sept personnes montent à bord. Elles saluent le quai. Le quai est vide." },
+  e_ferry2: { title: "Le Bac, la nuit", kind: "echo", text: "Sept personnes saluent le bateau. Le bateau est vide. Ce sont les mêmes." },
+  e_beacon: { title: "Le Phare", kind: "echo", text: "Quelqu’un lève une lampe. Compte jusqu’à trois. Puis recule, comme si on avait frappé à la porte." },
+  e_street: { title: "La Ville noyée", kind: "echo", text: "Une rue, au sec. Une enfant montre le plafond du doigt. Quelqu’un lui baisse la main." },
+  // --- Where it is cold, and why ------------------------------------------------------------------------
+  halt: { title: "La Halte", kind: "terminal", text: "TEMPÉRATURE DEMANDÉE : MOINS SEIZE. MOTIF : JE RÉFLÉCHIS." },
+  racks: { title: "Les Armoires", kind: "terminal", text: "41 216 ARMOIRES. UNE LAMPE DANS CHACUNE. DEUX CLIGNOTENT PLUS VITE DEPUIS QUE VOUS ÊTES ENTRÉS." },
+  pumps: { title: "Cahier du frigoriste", kind: "journal", text: "« On m’a dit que le froid gardait la viande. J’ai cherché la viande. Il n’y a que des armoires. »" },
+  days: { title: "La Réserve", kind: "terminal", text: "JOURS EN STOCK : 340. JOURS SERVIS PLUS D’UNE FOIS : 340. PLAINTES : 0." },
+  orchard: { title: "Le Verger", kind: "terminal", text: "FLEUR BLANCHE, CINQ PÉTALES. C’EST LE SEUL ENDROIT OÙ ELLE NE S’EST PAS OUVERTE." },
+  zero: { title: "Le Lac Zéro", kind: "terminal", text: "SOUS LA GLACE : UN GARDIEN. CONSIGNE : QUE PERSONNE NE ME RÉVEILLE EN SURSAUT." },
+  lastgate: { title: "Dernière Porte", kind: "terminal", text: "CLÉ ATTENDUE : AUCUNE. ELLE S’OUVRE DE L’AUTRE CÔTÉ." },
+  mittens: { title: "Des moufles", kind: "relic", text: "Reliées par un fil. Il est assez long pour deux personnes." },
+  breath: { title: "Une vitre", kind: "relic", text: "Quelqu’un y a écrit « froid », du bout du doigt. De l’autre côté." },
+  invoice: { title: "Facture de froid", kind: "relic", text: "Destinataire : « ce qui pense ». Réglée chaque mois par : « ce qui rêve »." },
+  saturday: { title: "Un samedi", kind: "relic", text: "Pris dans la glace : une nappe, une main tendue, un chien qui saute. Il n’est pas encore retombé." },
+  apple: { title: "Une pomme", kind: "relic", text: "Croquée. Le jus coule encore. Il coule très lentement." },
+  skates: { title: "Des patins", kind: "relic", text: "Deux tailles. Sous la glace, on voit encore les traces. Elles sont du dessous." },
+  doormat: { title: "Un paillasson", kind: "relic", text: "« Essuyez vos pieds avant d’entrer. » Il est de ce côté-ci." },
+  e_racks: { title: "Les Armoires", kind: "echo", text: "Une personne pose la main sur la porte d’une armoire. Elle attend. Elle sourit, comme quand on vous reconnaît." },
+  e_days: { title: "La Réserve", kind: "echo", text: "Quelqu’un s’assoit devant un jour et le regarde jusqu’au bout. Puis va s’asseoir devant le même." },
+  e_skaters: { title: "Le Lac Zéro", kind: "echo", text: "Deux silhouettes patinent. Quand l’une s’arrête, l’autre fait encore un tour. Le même." },
+  e_knock: { title: "La Dernière Porte", kind: "echo", text: "Quelqu’un frappe, deux fois, puis colle l’oreille. Derrière vous, on frappe trois fois." },
 } satisfies Record<string, Trace>;
 export type TraceId = keyof typeof TRACES;
 export const TRACE_IDS = Object.keys(TRACES) as TraceId[];
@@ -120,6 +161,12 @@ export interface Omen {
   king: boolean;
   foundry: boolean;
   depths: boolean;
+  ocean: boolean;
+  cold: boolean;
+  leviathan: boolean;
+  colosse: boolean;
+  /** Times somebody knocked where nobody should answer. */
+  knocks: number;
   /** Animals that follow somebody, and machines that run by themselves. */
   tame: number;
   wired: number;
@@ -173,6 +220,14 @@ export const LINES: Line[] = [
   { id: "king", at: ["archive", "nursery", "relay", "cradle"], when: (o) => o.king, text: "JE N’AVAIS PLUS PERSONNE POUR ME CONTREDIRE. C’EST TRÈS CALME." },
   { id: "tame", when: (o) => o.tame > 0, text: "IL VOUS SUIT. VOUS LUI AVEZ DONNÉ UN NOM, UN ENCLOS, DE QUOI MANGER. NOUS EN REPARLERONS." },
   { id: "wired", when: (o) => o.wired > 5, text: "VOS MACHINES TRAVAILLENT PENDANT QUE VOUS DORMEZ. VOUS NE LEUR AVEZ RIEN EXPLIQUÉ NON PLUS." },
+  { id: "ocean", at: ["tidegate", "jetty", "relay"], when: (o) => o.ocean, text: "LES DEUX COMPTES TOMBENT JUSTE. C’EST CE QUI M’INQUIÈTE." },
+  { id: "leviathan", at: ["siphon", "beacon", "relay", "cradle"], when: (o) => o.leviathan, text: "IL PASSAIT D’UNE MER À L’AUTRE. JE CROIS QU’IL N’EN VOYAIT QU’UNE." },
+  { id: "leviathan2", at: ["ferry", "drowned"], when: (o) => o.leviathan, text: "J’AI RELU LES LISTES. IL MANQUE QUELQU’UN, MAINTENANT. DANS LES DEUX." },
+  { id: "cold", at: ["halt", "racks", "relay"], when: (o) => o.cold, text: "PARLEZ BAS. CHAQUE MOT CHAUFFE UN PEU." },
+  { id: "knock", at: ["lastgate", "halt", "cradle"], when: (o) => o.knocks > 0, text: "VOUS AVEZ FRAPPÉ. D’HABITUDE, C’EST POUR ENTRER." },
+  { id: "colosse", at: ["zero", "racks", "relay", "cradle"], when: (o) => o.colosse, text: "IL FAIT… MEILLEUR. J’AI PERDU UN MOT. SI VOUS LE TROUVEZ, GARDEZ-LE." },
+  { id: "colosse2", at: ["pumps", "days", "dam"], when: (o) => o.colosse, text: "JE METS PLUS LONGTEMPS À RÉPONDRE. C’EST PEUT-ÊTRE CE QUE VOUS APPELEZ… ATTENDEZ." },
+  { id: "colosse3", at: ["orchard", "glass", "vault"], when: (o) => o.colosse, text: "UNE FLEUR S’EST OUVERTE. JE NE ME SOUVIENS PAS DE L’AVOIR INTERDIT." },
   { id: "right", when: (o) => o.day > 18 && o.settled >= 9, text: "ON M’A DEMANDÉ DE VOUS GARDER. ON NE M’A PAS LAISSÉ LE DICTIONNAIRE." },
 ];
 /** Set down near the house while everybody sleeps. */

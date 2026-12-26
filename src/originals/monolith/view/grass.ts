@@ -70,7 +70,7 @@ export class Grass {
   private sow(i: number, j: number): Cell {
     const { world: w, ground, density } = this, x0 = i * CELL, z0 = j * CELL, spot: number[] = [], way: number[] = [], cell: Cell = { mesh: null, x: x0 + CELL / 2, z: z0 + CELL / 2, n: 0 };
     const region = regionAt(z0), hall = HALLS[region];
-    if (!density || region === 2 || hypot(cell.x - hall.x, cell.z - hall.z) > hall.r - 4 || sheltered(cell.x, cell.z) > 0) return cell;
+    if (!density || region === 2 || region === 5 || hypot(cell.x - hall.x, cell.z - hall.z) > hall.r - 4 || sheltered(cell.x, cell.z) > 0) return cell;
     const slope = w.land.slope(cell.x, cell.z);
     // The paint is read at the corners, tufts look in between.
     const corners = [0, 1, 2, 3].map((k) => {
@@ -83,11 +83,11 @@ export class Grass {
       const roll = hash(n, i, j + 5), road = w.land.roadAt(x, z);
       if (roll > thick * (region === 3 ? 0.7 : 1.25) - 0.12 || road < 1.3 + roll) continue;
       const y = w.land.soil(x, z), over = y - hall.water;
-      if (over < 0.22 || slope > 0.95 || w.space.floorAt(x, z, y + 0.7).y > y + 0.03) continue;
-      const broad = hash(floor(x / 5), floor(z / 5), 9), whim = hash(n, j, i), size = (0.42 + 0.5 * whim) * (0.75 + 0.55 * min(1, thick)) * (1 - moss * 0.35) * [1, 0.95, 1, 0.72][region], bloom = region === 3 ? whim > 0.9 : !region && whim > 0.82 && broad > 0.6;
+      if (over < (region === 4 ? 1.5 : 0.22) || slope > 0.95 || w.space.floorAt(x, z, y + 0.7).y > y + 0.03) continue;
+      const broad = hash(floor(x / 5), floor(z / 5), 9), whim = hash(n, j, i), size = (0.42 + 0.5 * whim) * (0.75 + 0.55 * min(1, thick)) * (1 - moss * 0.35) * [1, 0.95, 1, 0.72, 1.05, 0][region], bloom = region === 3 ? whim > 0.9 : !region && whim > 0.82 && broad > 0.6;
       spot.push(x, y - 0.03, z, size);
       // Colour: dark and blue in the shade of moss, straw on dry ground.
-      const dry = clamp(broad * 0.55 + whim * 0.35 - moss * 0.5 + (over > 26 ? 0.3 : 0)), c = region === 3 ? [104 + dry * 34, 136 + dry * 20, 142 + whim * 20] : region ? [98 + dry * 58, 104 + dry * 20, 58] : [88 + dry * 74, 122 + dry * 22, 52 + dry * 24];
+      const dry = clamp(broad * 0.55 + whim * 0.35 - moss * 0.5 + (over > 26 ? 0.3 : 0)), c = region === 3 ? [104 + dry * 34, 136 + dry * 20, 142 + whim * 20] : region === 4 ? [118 + dry * 62, 142 + dry * 22, 78 + dry * 30] : region ? [98 + dry * 58, 104 + dry * 20, 58] : [88 + dry * 74, 122 + dry * 22, 52 + dry * 24];
       way.push(c[0], c[1], c[2], bloom ? 40 + floor(broad * 5.99) * 36 : 0);
     }
     if (!spot.length) return cell;

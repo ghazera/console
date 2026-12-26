@@ -51,7 +51,7 @@ const GAITS: Record<"walk" | "run" | "sprint" | "sneak", Gait> = { walk: { lengt
 const q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
 
 const HATS = ["", "hat-1", "hat-2", "hat-3", "hat-4", "hat-5", "hat-6"];
-const ARMOUR: Record<string, string> = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", ashsuit: "w-ash-chest", silksuit: "w-silk-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head", ashhood: "w-ash-head", lamphelm: "w-lamp-head" };
+const ARMOUR: Record<string, string> = { hidesuit: "w-hide-chest", ironsuit: "w-iron-chest", sealsuit: "w-seal-chest", ashsuit: "w-ash-chest", silksuit: "w-silk-chest", hood: "w-hood-head", helm: "w-helm-head", mask: "w-mask-head", ashhood: "w-ash-head", lamphelm: "w-lamp-head", divesuit: "w-dive-chest", woolsuit: "w-wool-chest", thermsuit: "w-therm-chest", bellhelm: "w-bell-head", rebreather: "w-rebreather-head", woolhood: "w-wool-head" };
 /** Hair under a hat lies flat on the skull. `line` is where the hat begins. */
 const squash = (line: number) => (p: THREE.Vector3) => {
   const x = p.x / 0.085, y = (p.y - 1.704) / 0.097, z = (p.z + 0.018) / 0.104, r = hypot(x, y, z), k = ramp(line - 0.012, line + 0.012, p.y - max(0, p.z) * 0.05), flat = min(1, 1.02 / max(r, 0.01));

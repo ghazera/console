@@ -24,6 +24,17 @@ function foot(s: Synth, what: string | undefined, gain: number, place: Place) {
   } else if (what === "mud") {
     s.burst(v, "bandpass", 340, 760, 0.12, 1.8, 0.02);
     s.burst({ ...v, gain: gain * 0.6, at: 0.09 }, "bandpass", 900, 420, 0.06, 2.4, 0.01);
+  } else if (what === "sand") {
+    s.burst({ ...v, gain: gain * 0.8, wet: 0.03 }, "bandpass", 1500 + random() * 500, 700, 0.15, 0.6, 0.035);
+    s.burst({ ...v, gain: gain * 0.4, wet: 0.03, at: 0.07 }, "highpass", 3400, 2200, 0.09, 0.6, 0.03);
+  } else if (what === "snow") {
+    // Two crunches: the crust, then what is under it.
+    s.grains({ ...v, gain: gain * 0.9, wet: 0.03 }, 7, 0.09, 1100, 3600, 0.022, 1.6);
+    s.burst({ ...v, gain: gain * 0.8, wet: 0.03, at: 0.05 }, "bandpass", 700 + random() * 260, 1500, 0.13, 1.4, 0.05);
+  } else if (what === "ice") {
+    s.strike({ place, gain: gain * 0.3, wet: 0.5 }, 760 + random() * 240, [[1, 1, 0.07], [2.6, 0.5, 0.05]]);
+    s.burst({ ...v, gain: gain * 0.4, wet: 0.2 }, "highpass", 4200, 2600, 0.05);
+    if (random() < 0.05) s.tone({ place, gain: gain * 0.5, wet: 1 }, 1900, 160, 0.4, "sine", 0.002);
   } else if (what === "gravel") s.grains(v, 6, 0.08, 1400, 3400, 0.025);
   else {
     s.burst({ ...v, gain: gain * 0.7, wet: 0.04 }, "bandpass", 2300 + random() * 900, 1200, 0.1, 0.6, 0.02);

@@ -38,7 +38,7 @@ export class Drizzle {
     this.reliefs = reliefs;
     const u = (this.u = {
       ...hazeUniforms(), uLight: scape.uLight, uWind: scape.uWind, uMist: scape.uMist, uRain: { value: 0 }, uAcid: { value: 0 }, uRoofs: { value: null as THREE.Texture | null }, uRoofMatrix: { value: new THREE.Matrix4() }, uRoofTop: { value: 0 }, uHas: { value: 0 },
-      uRelief: { value: reliefs[0].texture as THREE.Texture }, uFrame: { value: reliefs[0].frame }, uNight: { value: 0 }, uMarsh: { value: 0 }, uAsh: { value: 0 }, uHot: { value: 0 }, uLeafy: { value: new THREE.Color("#7d9a3c") },
+      uRelief: { value: reliefs[0].texture as THREE.Texture }, uFrame: { value: reliefs[0].frame }, uNight: { value: 0 }, uMarsh: { value: 0 }, uAsh: { value: 0 }, uHot: { value: 0 }, uSnow: { value: 0 }, uLeafy: { value: new THREE.Color("#7d9a3c") },
     });
     const mesh = (g: THREE.BufferGeometry, vertexShader: string, fragmentShader: string, additive = false) => {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
@@ -48,19 +48,26 @@ export class Drizzle {
       return m;
     };
     this.rain = mesh(quad(2600, [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), /* glsl */ `
-      attribute vec4 seed; uniform float uTime, uRain, uWater; uniform vec3 uWind; varying float vA; varying vec2 vUv;
+      attribute vec4 seed; uniform float uTime, uRain, uWater, uSnow; uniform vec3 uWind; varying float vA; varying vec2 vUv;
       ${SKYLINE}
       void main() {
         if (seed.w > uRain * 1.05) { gl_Position = vec4(2.); return; }
         vec3 box = vec3(26., 18., 26.), fall = vec3(uWind.x * 5., -(15. + seed.x * 5.), uWind.z * 5.);
+        if (uSnow > .5) fall = vec3(uWind.x * 15., -(1.1 + seed.x * 1.3 + 2. * length(uWind.xz)), uWind.z * 15.);
         vec3 w = mod(seed.xyz * box + fall * uTime - cameraPosition, box) - box * .5 + cameraPosition;
         float near = distance(w, cameraPosition);
         vA = step(skyline(w), w.y) * smoothstep(.6, 2.5, near) * (1. - smoothstep(9., 13., near)) * (.5 + .5 * uRain);
+        if (uSnow > .5) {
+          // Flakes: they turn about, and only draw lines when it blows.
+          w += vec3(sin(uTime * 1.3 + seed.y * 40.), sin(uTime * .9 + seed.x * 30.) * .4, cos(uTime * 1.1 + seed.z * 40.)) * .22;
+          vA *= 2.2; vUv = position.xy; float size = .008 + seed.y * .012 + near * .0011;
+          vec4 v = viewMatrix * vec4(w, 1.); vec3 go = mat3(viewMatrix) * fall; v.xy += vec2(position.x, position.y * 2. - 1.) * size - go.xy * (position.y - .5) * .011; gl_Position = projectionMatrix * v; return;
+        }
         w -= normalize(fall) * position.y * (.34 + .3 * uRain);
         w += normalize(cross(fall, w - cameraPosition)) * position.x * (.0035 + near * .0006);
         vUv = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
-      }`, /* glsl */ `uniform vec3 uLight; uniform float uAcid, uFlash; varying float vA; varying vec2 vUv; void main() { float a = vA * .2 * smoothstep(0., .3, vUv.y) * smoothstep(1., .6, vUv.y); gl_FragColor = vec4(mix(vec3(.82, .9, .95), vec3(.75, .85, .3), uAcid) * (uLight * .8 + uFlash) * a, a * .5); }`);
+      }`, /* glsl */ `uniform vec3 uLight; uniform float uAcid, uFlash, uSnow; varying float vA; varying vec2 vUv; void main() { if (uSnow > .5) { float s = smoothstep(1., .25, length(vec2(vUv.x, vUv.y * 2. - 1.))) * min(1., vA) * .85; gl_FragColor = vec4(uLight * vec3(1.05, 1.1, 1.16) * s, s); return; } float a = vA * .2 * smoothstep(0., .3, vUv.y) * smoothstep(1., .6, vUv.y); gl_FragColor = vec4(mix(vec3(.82, .9, .95), vec3(.75, .85, .3), uAcid) * (uLight * .8 + uFlash) * a, a * .5); }`);
     this.splash = mesh(quad(420, [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), /* glsl */ `
       attribute vec4 seed; uniform float uTime, uRain, uWater; varying float vK; varying vec2 vUv;
       ${SKYLINE}
@@ -142,9 +149,11 @@ export class Drizzle {
     u.uMarsh.value = region === 1 || region === 3 ? 1 : 0;
     u.uAsh.value = o.ash;
     u.uHot.value = region === 2 ? 1 : 0;
+    u.uSnow.value = region === 5 ? 1 : 0;
     u.uLeafy.value.copy(o.leafy);
     this.group.visible = !o.under;
-    this.rain.visible = this.splash.visible = o.rain > 0.02;
+    this.rain.visible = o.rain > 0.02;
+    this.splash.visible = o.rain > 0.02 && region !== 5;
   }
   dispose() {
     for (const m of [this.rain, this.splash, this.dust, this.mist]) {

@@ -6,7 +6,7 @@ import { armourOf, empty, learn, make, shieldOf, spill } from "./bag";
 import { defOf, emit, flair, train, type Beast, type Hero, type World } from "./state";
 
 export type Outcome = "miss" | "hit" | "block" | "parry";
-export function hurtHero(w: World, h: Hero, damage: number, harm: Harm, from: { x: number; z: number }, push = 0, gives?: "bleed" | "poison" | "infect" | "shock", dodge = true): Outcome {
+export function hurtHero(w: World, h: Hero, damage: number, harm: Harm, from: { x: number; z: number }, push = 0, gives?: "bleed" | "poison" | "infect" | "shock" | "chill", dodge = true): Outcome {
   if (h.state === "dead" || h.state === "down" || w.rules.mode === "creative" || (dodge && h.safe > 0)) return "miss";
   const dx = h.x - from.x, dz = h.z - from.z, d = hypot(dx, dz) || 1;
   let amount = damage * w.rules.harm, result: Outcome = "hit";
@@ -50,6 +50,10 @@ export function hurtHero(w: World, h: Hero, damage: number, harm: Harm, from: { 
     if (gives === "poison") h.poison = min(1, h.poison + 0.3);
     if (gives === "infect" && w.dice.roll() < 0.4) h.infect = max(h.infect, 0.25);
     if (gives === "shock") h.stun = max(h.stun, 0.35);
+    if (gives === "chill") {
+      h.heat = max(-1, h.heat - 0.4);
+      emit(w, "chill", h, h.id);
+    }
   }
   if (h.state === "sleep" || h.state === "sit") h.state = "up";
   fall(w, h);

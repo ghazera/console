@@ -12,16 +12,16 @@ import { matter, type Band } from "./matter";
 import { placed, shades, type Shelf } from "./shelf";
 import { MIRROR, SHADOW } from "./suns";
 
-const TREES: NodeKind[] = ["oak", "filin", "pine", "elder", "deadwood", "mangrove", "charwood", "gill"];
+const TREES: NodeKind[] = ["oak", "filin", "pine", "elder", "deadwood", "mangrove", "charwood", "gill", "palm", "frostpine"];
 export const isTree = (k: NodeKind) => TREES.includes(k);
 export function modelOf(g: Growth) {
   if (g.kind === "rock") return `rock-${floor(g.whim * 2.999)}`;
   if (g.kind === "boulder") return `boulder-${floor(g.whim * 1.999)}`;
   return g.kind;
 }
-const MODELS: [string, number][] = [["oak", 160], ["filin", 160], ["pine", 160], ["elder", 12], ["deadwood", 120], ["mangrove", 120], ["bush", 140], ["rock-0", 90], ["rock-1", 90], ["rock-2", 90], ["boulder-0", 24], ["boulder-1", 24], ["heap", 60], ["crystal", 40], ["stick", 200], ["pebble", 160], ["cap", 140], ["flax", 240], ["bulb", 80], ["crust", 60], ["peat", 60], ["reed", 260], ["lume", 160], ["stump", 60], ["fern", 420], ["slagheap", 60], ["wreckage", 60], ["charwood", 120], ["vein", 40], ["cinderbush", 80], ["gill", 90], ["glowcap", 110], ["silkweb", 70], ["blackrock", 40], ["palefern", 160]];
+const MODELS: [string, number][] = [["palm", 90], ["frostpine", 170], ["kelp", 150], ["coral", 130], ["mussel", 90], ["driftwood", 60], ["iceblock", 60], ["cryo", 40], ["cabinet", 40], ["snowberry", 60], ["oak", 160], ["filin", 160], ["pine", 160], ["elder", 12], ["deadwood", 120], ["mangrove", 120], ["bush", 140], ["rock-0", 90], ["rock-1", 90], ["rock-2", 90], ["boulder-0", 24], ["boulder-1", 24], ["heap", 60], ["crystal", 40], ["stick", 200], ["pebble", 160], ["cap", 140], ["flax", 240], ["bulb", 80], ["crust", 60], ["peat", 60], ["reed", 260], ["lume", 160], ["stump", 60], ["fern", 420], ["slagheap", 60], ["wreckage", 60], ["charwood", 120], ["vein", 40], ["cinderbush", 80], ["gill", 90], ["glowcap", 110], ["silkweb", 70], ["blackrock", 40], ["palefern", 160]];
 /** What grows with a light in it: colour, power, reach, height. */
-const GLOWS: Partial<Record<NodeKind, [string, number, number, number]>> = { glowcap: ["#ffb46a", 3.4, 7, 0.7], gill: ["#58e6d0", 6.5, 13, 3.1], vein: ["#ff7a2a", 9, 10, 1], cinderbush: ["#ff8a3a", 1.6, 5, 0.6], silkweb: ["#bfe0ff", 1.4, 5, 1.2], lume: ["#7df0e0", 1.2, 5, 0.6] };
+const GLOWS: Partial<Record<NodeKind, [string, number, number, number]>> = { cryo: ["#8fd8ff", 5, 10, 1], cabinet: ["#9fe0ff", 2.4, 6, 1.6], coral: ["#ff9ac0", 1.6, 6, 0.7], glowcap: ["#ffb46a", 3.4, 7, 0.7], gill: ["#58e6d0", 6.5, 13, 3.1], vein: ["#ff7a2a", 9, 10, 1], cinderbush: ["#ff8a3a", 1.6, 5, 0.6], silkweb: ["#bfe0ff", 1.4, 5, 1.2], lume: ["#7df0e0", 1.2, 5, 0.6] };
 /** Metres beyond which a tile of trees shows its lightest version. */
 const LEAN = 130;
 interface Tilt {
@@ -89,8 +89,8 @@ export class Plants {
     for (const n of this.near) n.x = 1e9;
   }
   /** Sows distant trees over a hall. Costly, so in slices; true once done. */
-  private queue: [number, number][][] = [[], [], [], []];
-  private sown = [false, false, false, false];
+  private queue: [number, number][][] = HALLS.map(() => []);
+  private sown = HALLS.map(() => false);
   prepare(region: Region, budget: number) {
     if (this.sown[region]) return true;
     const q = this.queue[region], hall = HALLS[region];

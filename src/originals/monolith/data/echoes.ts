@@ -26,7 +26,7 @@ export interface Echo {
   hour?: "day" | "night";
   /** Fires keep it away. */
   dark?: boolean;
-  after?: "gate" | "slain" | "power" | "day3" | "day6" | "titan";
+  after?: "gate" | "slain" | "power" | "day3" | "day6" | "titan" | "leviathan";
   trace: TraceId;
   cast: Figure[];
 }
@@ -96,6 +96,23 @@ export const ECHOES = {
   unplug: { site: "archive", x: 3, y: 4.7, z: -14, r: 8, long: 17, hour: "night", after: "titan", trace: "e_unplug", cast: [
     { like: 0, keys: [[0, 1, -13, PI / 2], [3, 3.2, -14, 0.6 + PI], [16, 3.2, -14, 0.6 + PI]], acts: [[4, 16, "hold"]] }, { like: 1, keys: [[0, -2, -13, PI / 2], [6, 2.4, -14, 0.9 + PI], [16, 2.4, -14, 0.9 + PI]], acts: [[7, 16, "hold"]] },
   ] },
+  ferry: { site: "ferry", x: 0, y: 3, z: 6, r: 14, long: 22, hour: "day", trace: "e_ferry", cast: row(7, (i): Figure => {
+    const late = i * 0.8, x = -2.4 + (i % 3) * 2.2, z = 2 + Math.floor(i / 3) * 1.6;
+    return { size: i === 3 ? 0.64 : 1, from: late, keys: [[late, 4.6, 15, PI], [late + 6, x, z, 0], [late + 7, x, z, 0]], acts: [[9 + (i % 3) * 0.5, 18, "hold"]], until: 20 };
+  }) },
+  ferry2: { site: "ferry", x: 14, y: 0, z: 12, r: 14, long: 20, hour: "night", trace: "e_ferry2", cast: row(7, (i): Figure => ({ size: i === 3 ? 0.64 : 1, from: i * 0.3, keys: [[0, 13 + (i % 3) * 1.6, 9 + Math.floor(i / 3) * 1.7, -PI / 2]], acts: [[3 + (i % 3) * 0.5, 14, "hold"]], until: 17 })) },
+  beacon: { site: "beacon", x: -3, y: 27.3, z: 3, r: 9, long: 17, hour: "night", trace: "e_beacon", cast: [{ keys: [[0, -4.4, 4.4, -0.8], [9, -4.4, 4.4, -0.8], [11, -2.6, 2.6, -0.8]], acts: [[1.4, 3, "hold"], [3.8, 5.4, "hold"], [6.2, 7.8, "hold"], [11, 16, "watch"]] }] },
+  street: { site: "drowned", x: 2, z: 5, r: 14, long: 18, trace: "e_street", cast: [
+    { keys: [[0, 1, -4, 0], [6, 1, 5, 0]], acts: [[9, 11.4, "hold"]] }, { size: 0.6, keys: [[0, 1.8, -4, 0], [6, 1.9, 5, 0]], acts: [[6.6, 9.6, "hold"]] },
+    { keys: [[0, -6, 9, PI / 2], [12, 9, 9, PI / 2]], until: 11 },
+  ] },
+  racks: { site: "racks", x: 5, z: 6, r: 12, long: 19, trace: "e_racks", cast: [{ keys: [[0, -4, 7, PI / 2], [5, 5, 6.6, PI / 2], [6, 5, 4.6, PI], [14, 5, 4.6, PI], [18, 14, 7, PI / 2]], acts: [[6.4, 13.4, "hold"]] }] },
+  days: { site: "days", x: -6, z: 0, r: 12, long: 24, trace: "e_days", cast: [{ keys: [[0, -1, 8, PI], [4, -6, -1.6, PI], [12, -6, -1.6, PI], [14, -3, 0.4, 1], [17, -6, -1.6, PI]], acts: [[4.4, 11.6, "sit"], [17.4, 23, "sit"]] }] },
+  skaters: { site: "zero", x: 0, z: 14, r: 15, long: 26, hour: "day", trace: "e_skaters", cast: [
+    { like: 0, keys: row(9, (i): [number, number, number] => [i * 1.5, Math.sin(i * 0.8) * 7, 14 + Math.cos(i * 0.8) * 5]), acts: [[12.4, 24, "look"]] },
+    { like: 1, keys: row(17, (i): [number, number, number] => [i * 1.5, Math.sin(i * 0.8 + 2.6) * 7, 14 + Math.cos(i * 0.8 + 2.6) * 5]) },
+  ] },
+  knock: { site: "lastgate", x: 0, z: -5, r: 11, long: 16, trace: "e_knock", cast: [{ keys: [[0, 0, 5, PI], [4, 0, -8.8, PI], [11, 0, -8.8, PI], [12.4, 0, -7.4, 0]], acts: [[4.6, 6.2, "hold"], [7, 10.6, "bend"], [12.4, 15, "watch"]] }] },
 } satisfies Record<string, Echo>;
 export type EchoId = keyof typeof ECHOES;
 export const ECHO_IDS = Object.keys(ECHOES) as EchoId[];

@@ -8,6 +8,7 @@ import { HALLS, regionAt } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
 import { batter } from "./build";
 import { hurtBeast, hurtHero, meet, stagger } from "./harm";
+import { glideTo, hold, moray, shoal, soar, splitter } from "./lurkers";
 import { befriended, lured } from "./tame";
 import { burning } from "./power";
 import { vowed } from "./story";
@@ -24,17 +25,25 @@ export function homeFor(w: World, kind: Species, region: Region): { x: number; z
   for (let i = 0; i < 60; i++) {
     const a = dice.between(0, PI * 2), d = dice.between(40, hall.r - 45), x = hall.x + sin(a) * d, z = hall.z + cos(a) * d, y = land.height(x, z) - hall.water;
     if (region === 0 && hypot(x - land.site("cradle").x, z - land.site("cradle").z) < (c.temper === "hunter" || c.temper === "territorial" ? 95 : 45)) continue;
-    if (land.sites.some((s) => ["nave", "maw", "crucible", "throne"].includes(s.id) && hypot(s.x - x, s.z - z) < (s.id === "nave" || region > 1 ? 62 : 0))) continue;
+    if (land.sites.some((s) => ["nave", "maw", "crucible", "throne", "siphon", "zero"].includes(s.id) && hypot(s.x - x, s.z - z) < (s.id === "nave" || region > 1 ? 62 : 0))) continue;
     if (c.home === "water") {
+      if (region === 4) {
+        if (hall.water - land.height(x, z) < 4) continue;
+        return { x, z };
+      }
+      if (region === 5) {
+        const s = land.site("zero"), r = dice.between(46, 84);
+        return { x: s.x + sin(a) * r, z: s.z + cos(a) * r };
+      }
       if (region) return { x: hall.x + sin(a) * 22, z: hall.z + cos(a) * 22 };
       const p = land.river[dice.int(4, land.river.length - 1)];
       return { x: p.x, z: p.z };
     }
     if (c.home === "ruin") {
-      const list = land.sites.filter((s) => s.region === region && !["cradle", "nave", "gate", "sluice", "spire", "quay", "crucible", "hollowgate", "redgate", "well", "throne", "mirror"].includes(s.id) && (kind !== "semeur" || s.id === "glass" || s.id === "hamlet")), s = dice.pick(list), t = dice.between(0, PI * 2);
+      const list = land.sites.filter((s) => s.region === region && !["cradle", "nave", "gate", "sluice", "spire", "quay", "crucible", "hollowgate", "redgate", "well", "throne", "mirror", "siphon", "drowned", "hang", "beacon", "tidegate", "seagate", "zero", "halt", "lastgate"].includes(s.id) && (kind !== "semeur" || s.id === "glass" || s.id === "hamlet")), s = dice.pick(list), t = dice.between(0, PI * 2);
       return { x: s.x + sin(t) * s.r * 0.8, z: s.z + cos(t) * s.r * 0.8 };
     }
-    if (c.home === "meadow" ? y > 1.5 && y < (region > 1 ? 24 : 16) : c.home === "bog" ? y > -0.3 && y < 1.6 : y > 1.5) return { x, z };
+    if (c.home === "meadow" ? y > 1.5 && y < (region > 1 ? 24 : 16) : c.home === "bog" ? y > -0.3 && y < 1.6 : c.home === "shore" ? y > -0.6 && y < 3 : y > 1.5) return { x, z };
   }
   return { x: hall.x, z: hall.z + 60 };
 }
@@ -43,7 +52,8 @@ export function spawn(w: World, kind: Species, x: number, z: number, herd = -1, 
     ...newBody(x, w.land.soil(x, z), z, c.radius * k, c.height * k), id: ++w.serial, kind, herd, yaw: w.dice.between(-PI, PI), health: c.health * k, mood: "calm", since: w.dice.between(0, 5), goal: { x, z }, foe: -1, prey: -1, act: null, rest: 0, aware: 0, hunger: w.dice.between(0, 200), age,
     dodge: 0, side: w.dice.roll() < 0.5 ? -1 : 1, stride: 0, sore: 0, burn: 0, lift: c.flies ? 0.5 : 0, owed: 0, mark: 0, trust: 0, calm: 0, pet: null,
   };
-  if (c.swims) b.y = w.land.waterAt(z) - 0.9;
+  if (c.swims) b.y = w.land.waterAt(z) - (c.lurks && c.region === 5 ? 1.7 : 0.9);
+  else if (kind === "raie") b.y = max(b.y, w.land.waterAt(z)) + c.flies!;
   w.beasts.push(b);
   return b;
 }
@@ -177,7 +187,14 @@ function think(w: World, b: Beast, dt: number, day: number, far: number) {
     turnTo(b, atan2(x, z), c.turn * 0.6 * dt);
     return slide(w, b, 0, 0, dt);
   }
+  if (c.lurks) return regionAt(b.z) === 5 ? splitter(w, b, c, dt, herd) : moray(w, b, c, dt, herd);
+  if (b.kind === "virgule") return shoal(w, b, c, dt, herd);
   if (c.swims) return swim(w, b, c, dt, herd);
+  if (b.kind === "raie") {
+    const near = far < 30 ? sense(w, b, c, dt, day) : null;
+    if (near && !w.met.has(b.kind) && hypot(near.x - b.x, near.z - b.z) < 13) meet(w, b);
+    return soar(w, b, c, dt, herd, near);
+  }
   if (c.flies && c.temper === "shy") return flock(w, b, c, dt, day, herd, air.wind + air.rain);
   const foe = far < 62 ? sense(w, b, c, dt, day) : null;
   if (foe && !w.met.has(b.kind) && hypot(foe.x - b.x, foe.z - b.z) < 13) meet(w, b);
@@ -534,7 +551,7 @@ function watch(w: World, b: Beast, c: Creature, foe: Hero | null, dt: number, he
 function hover(w: World, b: Beast, x: number, z: number, speed: number, dt: number, at: number | null) {
   b.vx += (x * speed - b.vx) * min(1, 2.4 * dt);
   b.vz += (z * speed - b.vz) * min(1, 2.4 * dt);
-  const base = w.space.floorAt(b.x, b.z, b.y + 0.5).y, want = max(base + 2.3, at ?? -99) + sin(w.time * 1.6 + b.id) * 0.25;
+  const base = max(w.space.floorAt(b.x, b.z, b.y + 0.5).y, w.land.waterAt(b.z)), want = max(base + 2.3, at ?? -99) + sin(w.time * 1.6 + b.id) * 0.25;
   b.vy = clamp((want - b.y) * 2.2, -4, 4);
   w.space.move(b, dt, 0.3);
 }
@@ -543,7 +560,8 @@ function turnTo(b: Beast, to: number, most: number) {
 }
 /** Walks towards a direction, looking for a way round water, cliffs and walls. */
 function steer(w: World, b: Beast, x: number, z: number, speed: number, dt: number, strafe = false) {
-  const c = defOf(b), l = hypot(x, z) || 1, base = atan2(x / l, z / l), water = w.land.waterAt(b.z);
+  const c = defOf(b), l = hypot(x, z) || 1, base = atan2(x / l, z / l), water = c.wades ? -999 : w.land.waterAt(b.z);
+  if (b.kind === "raie") return void glideTo(w, b, c, b.x + x, b.z + z, speed, dt);
   let bestA = base, bestScore = -Infinity;
   if (speed > 0.1) for (const o of [0, 0.45, -0.45, 0.95, -0.95, 1.6, -1.6]) {
     const a = base + o, px = b.x + sin(a) * (1.4 + speed * 0.28), pz = b.z + cos(a) * (1.4 + speed * 0.28), y = w.land.soil(px, pz), up = (y - w.land.soil(b.x, b.z)) / (1.4 + speed * 0.28);
@@ -562,6 +580,7 @@ function slide(w: World, b: Beast, vx: number, vz: number, dt: number) {
   const k = min(1, 7 * dt);
   b.vx += (vx - b.vx) * k;
   b.vz += (vz - b.vz) * k;
+  if (b.kind === "raie") return hold(w, b, defOf(b), dt);
   drift(w, b, dt);
 }
 const shut = () => false;

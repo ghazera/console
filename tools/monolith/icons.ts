@@ -17,7 +17,7 @@ const PARTS: Record<string, [string, number, number, number]> = {
 /** Seen from: yaw, pitch, roll. */
 const POSES: Record<string, [number, number, number]> = {
   "i-arrow": [0.5, 0.1, -0.78], "i-emberarrow": [0.5, 0.1, -0.78], "i-ironarrow": [0.5, 0.1, -0.78], "i-buckler": [0.35, 0.15, 0], "i-targe": [0.35, 0.15, 0], "i-glider": [0.5, 0.5, 0],
-  stairs: [2.5, 0.35, 0], stonestairs: [2.5, 0.35, 0], roof: [2.5, 0.3, 0], glassroof: [2.5, 0.3, 0], bed: [0.9, 0.55, 0], rug: [0.6, 0.9, 0], floor: [0.7, 0.6, 0], grate: [0.7, 0.6, 0],
+  leviathan: [0.32, 0.34, 0], stairs: [2.5, 0.35, 0], stonestairs: [2.5, 0.35, 0], roof: [2.5, 0.3, 0], glassroof: [2.5, 0.3, 0], bed: [0.9, 0.55, 0], rug: [0.6, 0.9, 0], floor: [0.7, 0.6, 0], grate: [0.7, 0.6, 0],
 };
 export function drawSheet(r: THREE.WebGLRenderer, library: Library) {
   const rows = Math.ceil(SHEET.length / COLUMNS), room = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;

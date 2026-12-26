@@ -4,10 +4,11 @@ import { piece } from "../data/pieces";
 import { CREATURES } from "../data/creatures";
 import { molten, regionAt, sheltered } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, PI, sin, wrap } from "../world/noise";
-import { count, empty, give, glides, take } from "./bag";
+import { count, empty, finsOf, give, glides, take } from "./bag";
 import { aim, facing, place, remove, repair, toggle } from "./build";
 import { loose, nockable, sweep, weaponOf } from "./combat";
 import { feed, feedable, mendAll } from "./craft";
+import { adrift, columnAt, edgeOf, levelAt, lifted, slick } from "./deep";
 import { die, hurtHero } from "./harm";
 import { gather, growthNear, inWater } from "./nature";
 import { NODES } from "../data/nodes";
@@ -44,7 +45,7 @@ export function surface(w: World, h: Hero) {
   }
   const deep = inWater(w, h.x, h.z);
   if (deep > 0.05) return "water";
-  if (h.z < -640) return (["mud", "mud", w.land.roadAt(h.x, h.z) < 2 ? "stone" : "gravel", w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "mud"] as const)[regionAt(h.z)];
+  if (h.z < -640) return (["mud", "mud", w.land.roadAt(h.x, h.z) < 2 ? "stone" : "gravel", w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "mud", w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "sand", slick(w, h) ? "ice" : "snow"] as const)[regionAt(h.z)];
   return sheltered(h.x, h.z) > 0.5 || w.land.sites.some((s) => s.major && !s.region && s.id !== "cradle" && hypot(s.x - h.x, s.z - h.z) < s.r * 0.7) ? "stone" : w.land.roadAt(h.x, h.z) < 2 ? "gravel" : "grass";
 }
 
@@ -179,8 +180,9 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     wx = (sx * y - sz * x) * m;
     wz = (sz * y + sx * x) * m;
   }
-  const soil = w.land.soil(h.x, h.z), water = w.land.waterAt(h.z), deep = water - h.y, a = h.act, creative = w.rules.mode === "creative", lava = molten(h.z);
-  const wasSwim = h.state === "swim";
+  const soil = w.land.soil(h.x, h.z), water = w.land.waterAt(h.z), deep = (regionAt(h.z) === 4 ? levelAt(w, h.x, h.z) : water) - h.y, a = h.act, creative = w.rules.mode === "creative", lava = molten(h.z);
+  const wasSwim = h.state === "swim", jet = columnAt(w, h.x, h.y, h.z);
+  if (jet) return lifted(w, h, jet, i, dt);
   if (h.state !== "glide" && !lava && water - soil > 1.25 && deep > (wasSwim ? 1 : 1.2)) h.state = "swim";
   else if (wasSwim) h.state = "up";
   if (h.state === "swim") {
@@ -189,7 +191,7 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
       h.act = null;
       h.crouch = false;
     }
-    const tiredOut = h.stamina <= 0, speed = PULL.swim * (i.run && !tiredOut ? 1.45 : 1) * (1 + 0.4 * flair(h, "swim")) * (tiredOut ? 0.6 : 1), surfaceY = water - 1.28;
+    const tiredOut = h.stamina <= 0, speed = PULL.swim * (i.run && !tiredOut ? 1.45 : 1) * (1 + 0.4 * flair(h, "swim")) * (tiredOut ? 0.6 : 1) * finsOf(h), surfaceY = h.y + deep - 1.28;
     h.vx += (wx * speed - h.vx) * min(1, 4 * dt);
     h.vz += (wz * speed - h.vz) * min(1, 4 * dt);
     const want = i.guard ? -2.4 : i.rise ? 2.6 : h.y > surfaceY - 0.5 ? (surfaceY - h.y) * 3 : tiredOut ? 1 : 0.35;
@@ -197,7 +199,7 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     if (h.y > surfaceY && h.vy > 0) h.vy = 0;
     if (m > 0.1) {
       turn(h, atan2(wx, wz), 5 * dt);
-      if (!creative) h.stamina = max(0, h.stamina - 3.4 * dt * (i.run ? 1.8 : 1) * (1 - 0.5 * flair(h, "swim")));
+      if (!creative) h.stamina = max(0, h.stamina - 3.4 * (vowed(w, "sea", "water") ? 0.5 : 1) * dt * (i.run ? 1.8 : 1) * (1 - 0.5 * flair(h, "swim")));
       const before = h.stride;
       h.stride += hypot(h.vx, h.vz) * dt;
       if (Math.floor(h.stride / 1.6) !== Math.floor(before / 1.6)) {
@@ -208,7 +210,17 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     h.airFrom = h.y;
     h.running = false;
     w.space.move(h, dt, 0.7);
+    adrift(w, h, dt);
     w.land.confine(h, passable(w));
+    if (regionAt(h.z) === 5) {
+      const edge = edgeOf(w, h);
+      if (edge && m > 0.3 && h.y > surfaceY - 0.7) {
+        act(h, "mantle", 0.85, 9, { ...edge, done: true });
+        h.state = "up";
+        emit(w, "jump", h, h.id, 0.4);
+        return;
+      }
+    }
     // Climbs out on whatever it swims into.
     if (h.bumped && m > 0.3) mantle(w, h, 1.9);
     return;
@@ -240,7 +252,7 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     h.vz = a.z * v;
   } else {
     const planted = a && ["light", "heavy", "plunge", "hurt", "parry", "eat", "gather"].includes(a.kind);
-    const grip = h.grounded ? (planted ? 7 : 13) : 2.6, tx = planted ? 0 : wx * speed, tz = planted ? 0 : wz * speed;
+    const ice = h.grounded ? slick(w, h) : 0, grip = h.grounded ? (planted ? 7 : 13) * (1 - 0.82 * ice) : 2.6, tx = planted ? 0 : wx * speed, tz = planted ? 0 : wz * speed;
     // Hurts and gusts carry the body for a while before the legs take over.
     const over = hypot(h.vx, h.vz) > speed + 2 && h.grounded ? 0.35 : 1;
     if (h.grounded || m > 0.05) {

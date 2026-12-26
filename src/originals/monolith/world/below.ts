@@ -85,7 +85,7 @@ export function deepen(land: Land) {
 }
 
 /** A frame against the wall of a hall, tall as a building. */
-function portal(k: Kit, rank: number, trace: TraceId, stuff: "concrete" | "rust" | "slab") {
+export function portal(k: Kit, rank: number, trace: TraceId, stuff: "concrete" | "rust" | "slab") {
   for (const s of [-1, 1]) {
     k.block(s * 20, -6, -4, 13, 52, 14, { stuff });
     k.block(s * 15, -6, 4, 3, 40, 5, { stuff });
@@ -100,7 +100,7 @@ function portal(k: Kit, rank: number, trace: TraceId, stuff: "concrete" | "rust"
   k.terminal(6, 0, 8, -0.3, trace);
 }
 /** A cooling tower: a ring of slabs around nothing. */
-function tower(k: Kit, x: number, z: number, r: number, h: number, n: number, door = -1) {
+export function tower(k: Kit, x: number, z: number, r: number, h: number, n: number, door = -1) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, w = 2 * r * Math.tan(PI / n) + 0.4;
     if (i === door) k.block(x + sin(a) * r, 3.2, z + cos(a) * r, w, h - 3.2, 1.1, { yaw: a, stuff: "rust" });

@@ -1,11 +1,12 @@
 // Events: rare, tied to the day, the season and what the players have built.
 import { CREATURES } from "../data/creatures";
 
-import { clamp, cos, hypot, min, PI, sin } from "../world/noise";
+import { clamp, cos, hypot, max, min, PI, sin } from "../world/noise";
 import { make, spill } from "./bag";
 import { homeFor, spawn } from "./beasts";
 import { ember } from "./sky";
-import { regionAt } from "../world/land";
+import { HALLS, regionAt } from "../world/land";
+import { letGo } from "./deep";
 import { hurtHero } from "./harm";
 import { vowed } from "./story";
 import { emit, isNight, type EventKind, type World } from "./state";
@@ -24,7 +25,7 @@ export function camp(w: World) {
 export function start(w: World, kind: EventKind) {
   const { dice } = w, here = w.heroes.find((h) => h.here), a = dice.between(0, PI * 2);
   const t = { kind, t: 0, long: LONG[kind], x: 0, z: 0, x2: 0, z2: 0, done: false, data: 0 };
-  const about = here && here.z > -500 ? here : { x: 0, z: 0 };
+  const about = here && (here.z > -500 || regionAt(here.z) > 3) ? here : { x: 0, z: 0 }, hall = HALLS[regionAt(about.z)];
   switch (kind) {
     case "migration": {
       const herd = dice.pick(w.herds.filter((h) => h.kind === "ramelin")), to = homeFor(w, "ramelin", 0);
@@ -56,8 +57,8 @@ export function start(w: World, kind: EventKind) {
     }
     case "debris": {
       const d = dice.between(26, 60);
-      t.x = clamp(about.x + sin(a) * d, -330, 330);
-      t.z = clamp(about.z + cos(a) * d, -330, 330);
+      t.x = clamp(about.x + sin(a) * d, hall.x + 54 - hall.r, hall.x + hall.r - 54);
+      t.z = clamp(about.z + cos(a) * d, hall.z + 54 - hall.r, hall.z + hall.r - 54);
       break;
     }
     case "casting": {
@@ -98,7 +99,7 @@ export function tickEvents(w: World, dt: number) {
     if (w.quiet > 0) return;
     w.quiet = w.dice.between(200, 420) * (vowed(w, "garden", "no") || vowed(w, "marsh", "no") ? 0.55 : 1);
     const here = w.heroes.filter((h) => h.here && h.state !== "dead").map((h) => regionAt(h.z)), low = here.length ? w.dice.pick(here) : 0;
-    const night = isNight(w), odds: [EventKind, number][] = low === 2 ? [["casting", 3], ["tremor", 1]] : low === 3 ? [["bloom", 3], ["hush", vowed(w, "deep", "out") ? 0.5 : 2], ["tremor", 0.6]] : [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 && !vowed(w, "garden", "hand") ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? (vowed(w, "garden", "out") || vowed(w, "deep", "out") ? 5.5 : 2.2) : 0]];
+    const night = isNight(w), odds: [EventKind, number][] = low === 2 ? [["casting", 3], ["tremor", 1]] : low === 4 ? [["debris", 2.4], ["tremor", 0.6]] : low === 5 ? [["tremor", 2]] : low === 3 ? [["bloom", 3], ["hush", vowed(w, "deep", "out") ? 0.5 : 2], ["tremor", 0.6]] : [["migration", night ? 0 : 3], ["raid", night && camp(w) ? 4 * w.rules.raids : 0], ["titan", w.day > 0.9 ? 2.4 : 0], ["outage", !night && w.day > 2 && !vowed(w, "garden", "hand") ? 1 * w.rules.storms : 0], ["debris", w.day > 0.6 ? 2 * w.rules.storms : 0], ["tremor", 1.6], ["signal", w.day > 0.7 ? (vowed(w, "garden", "out") || vowed(w, "deep", "out") ? 5.5 : 2.2) : 0]];
     let r = w.dice.roll() * odds.reduce((n, [, k]) => n + k, 0);
     for (const [k, n] of odds) if ((r -= n) <= 0 && n) return start(w, k);
     return;
@@ -109,6 +110,11 @@ export function tickEvents(w: World, dt: number) {
   switch (t.kind) {
     case "tremor":
       if (at(1)) emit(w, "quake", { x: 0, z: 0 }, -1, 0.7);
+      // Snow does not like it.
+      if (at(2.5)) {
+        const h = w.heroes.find((o) => o.here && regionAt(o.z) === 5);
+        if (h) letGo(w, w.dice.pick(w.land.slides));
+      }
       break;
     case "debris":
       if (at(0.2)) emit(w, "quake", { x: t.x, z: t.z }, -1, 0.5);
@@ -116,7 +122,9 @@ export function tickEvents(w: World, dt: number) {
         const y = w.land.soil(t.x, t.z);
         emit(w, "debris", { x: t.x, y, z: t.z });
         for (const h of w.heroes) if (h.here && hypot(h.x - t.x, h.z - t.z) < 5) hurtHero(w, h, 45, "blunt", t, 14);
-        for (let i = 0; i < 6; i++) spill(w, { ...make(i < 4 ? "scrap" : i < 5 ? "wire" : "crystal"), n: i < 4 ? 3 : 1 }, t.x, y + 1.4, t.z, -1, 6);
+        const sea = regionAt(t.z) === 4, top = sea ? max(y, w.land.waterAt(t.z)) : y;
+        if (sea) emit(w, "wwater", { x: t.x, y: top, z: t.z }, -1, 1.8);
+        for (let i = 0; i < 6; i++) spill(w, { ...make(sea ? (i < 3 ? "steel" : i < 5 ? "veil" : "nacre") : i < 4 ? "scrap" : i < 5 ? "wire" : "crystal"), n: sea ? 2 : i < 4 ? 3 : 1 }, t.x, top + 1.4, t.z, -1, 6);
       }
       break;
     case "titan": {

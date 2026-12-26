@@ -3,8 +3,8 @@ import type { ItemId } from "./items";
 export type Bench = "hand" | "bench" | "forge" | "cauldron";
 export type Cost = Partial<Record<ItemId, number>>;
 /** What the pair has done that opens new recipes. */
-export type Unlock = "glider" | "stag" | "filter" | "mother" | "titan" | "king";
-export type Era = 1 | 2 | 3 | 4 | 5;
+export type Unlock = "glider" | "stag" | "filter" | "mother" | "titan" | "king" | "leviathan" | "colosse";
+export type Era = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export interface Recipe {
   out: ItemId;
   count: number;
@@ -31,4 +31,8 @@ export const RECIPES: Recipe[] = [
   r("blacksword", "forge", 4, { steel: 8, cinder: 2, hide: 2 }), r("blackpike", "forge", 4, { steel: 7, wood: 6, cinder: 2 }), r("nailer", "forge", 4, { steel: 6, gear: 4, wire: 4 }), r("nail", "forge", 4, { steel: 1 }, 24), r("buggykit", "forge", 4, { steel: 10, gear: 8, wire: 10, cinder: 2 }),
   r("cleaver", "forge", 5, { steel: 16, gear: 6, cinder: 6 }, 1, "titan"), r("silksuit", "bench", 5, { silk: 12, chitin: 4, pearl: 1 }), r("lamphelm", "forge", 5, { steel: 4, glow: 2, wire: 4, crystal: 1 }),
   r("roast", "cauldron", 4, { steak: 2, pepper: 2, coal: 1 }), r("velvet", "cauldron", 5, { bloom: 3, grilled: 1, spore: 1 }),
+  r("boatkit", "bench", 6, { wood: 30, kelp: 10, fiber: 12, ingot: 4 }), r("bellhelm", "forge", 6, { alloy: 5, nacre: 4, kelp: 6 }), r("divesuit", "bench", 6, { veil: 5, kelp: 12, nacre: 3 }), r("harpoon", "forge", 6, { steel: 8, nacre: 4, kelp: 4 }), r("chowder", "cauldron", 6, { mussels: 2, bulb: 1, salt: 1 }),
+  r("rebreather", "forge", 6, { steel: 6, nacre: 6, oil: 3, crystal: 2 }, 1, "leviathan"), r("leviafang", "forge", 6, { steel: 10, nacre: 8, oil: 4 }, 1, "leviathan"),
+  r("woolsuit", "bench", 7, { wool: 14, hide: 6, silk: 4 }), r("woolhood", "bench", 7, { wool: 6, hide: 2 }), r("hotpot", "cauldron", 7, { steak: 1, snowberry: 3, pepper: 1 }),
+  r("thermsuit", "forge", 7, { circuit: 8, cryogen: 4, wool: 10, steel: 6 }, 1, "colosse"), r("frostaxe", "forge", 7, { steel: 12, cryogen: 8, ice: 6 }, 1, "colosse"),
 ];

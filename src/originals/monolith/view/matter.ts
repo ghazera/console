@@ -5,6 +5,7 @@ import { SKIN, SKIN_GLOW, SKIN_HEAD, type Paints } from "./skin";
 import grainUrl from "../../mortes-eaux/assets/grain.webp?url";
 import rippleUrl from "../../mortes-eaux/assets/water-relief.webp?url";
 import leavesUrl from "../assets/leaves.webp?url";
+import { EDGES, HALLS } from "../world/land";
 import { hash } from "../world/noise";
 import { HAZE, scape } from "./scape";
 
@@ -304,12 +305,22 @@ const HOT = /* glsl */ `
     vec3 fire = vec3(.42, .035, .004) * uHeat * uHeat * (.35 + .65 * facing) + vec3(2.5, .62, .09) * crack * uHeat + vec3(1.5, .33, .04) * patch3 * uHeat;
     totalEmissiveRadiance += fire * (.85 + .15 * sin(uTime * 3. + a * 20.));
   }`;
+/** Where the sea begins, and where the snow does. */
+const SEA = EDGES[3].toFixed(1), SNOW = EDGES[4].toFixed(1);
+/** Snow on whatever looks up, frost on the rest. */
+const SNOWED = /* glsl */ `
+  if (vWorld.z < ${SNOW}) {
+    float up = inverseTransformDirection(normal, viewMatrix).y, n = texture2D(uMist, vWorld.xz * .11 + vWorld.y * .05).b, lies = smoothstep(.5, .78, up + (n - .5) * .35);
+    base = mix(base, vec3(.8, .87, .95), lies * .92);
+    base = mix(base, vec3(.62, .72, .82), smoothstep(.45, .8, texture2D(uMist, vWorld.xy * .13 + vWorld.z * .1).b) * .22 * (1. - lies));
+    rough = mix(rough, .82, lies); metal *= 1. - lies; glow *= 1. - lies * .8;
+  }`;
 const RAINED = /* glsl */ `
   float open = suns().y, wet = uWet * open * (.35 + .65 * smoothstep(-.2, .7, inverseTransformDirection(normal, viewMatrix).y));
   base *= mix(1., .58, wet * (1. - metal * .7));
   rough = mix(rough, min(rough, .2 + rough * .3), wet);`;
 const SURFACE: Record<Kind, string> = {
-  thing: GRAIN,
+  thing: GRAIN + SNOWED,
   body: `${GRAIN}
     if (uFade > 0. && texture2D(uGrain, vMetres * 1.7).b < uFade * 1.1) discard;
     if (code > 4.5 && code < 5.5) base *= uSuit;
@@ -327,6 +338,7 @@ const SURFACE: Record<Kind, string> = {
       if (leaf.a < .42) discard;
       base *= leaf.rgb * mix(vec3(1.35, 1.5, 1.3), vec3(1.95, 1.75, 1.3), vWhim);
       base = mix(base, vec3(dot(base, vec3(.4, .5, .1))) * uSeason, uSeasonal);
+      if (vWorld.z < ${SNOW}) base = mix(base, vec3(dot(base, vec3(.35, .5, .15))) * vec3(.82, 1.02, 1.1), .62);
       glow = vFx.z;
     } else if (code > .5 && code < 1.5) {
       at = vMetres / 1.6;
@@ -391,10 +403,27 @@ const SURFACE: Record<Kind, string> = {
       // Nothing green lives by the furnaces: there it is ash; further down it is cold.
       coat = mix(coat, vec3(dot(coat, vec3(.36))) * vec3(1.05, .92, .84), step(vWorld.z, -1412.) * step(-2227., vWorld.z));
       coat *= mix(vec3(1.), vec3(.55, .8, .85), step(vWorld.z, -2227.));
+      if (vWorld.z < ${SEA}) {
+        // By the sea it is sand that settles, and a little dry weed.
+        float grit = texture(uAlbedo, vec3(world * .31, ${layerOf("mud")}.)).r;
+        coat = mix(vec3(.6, .53, .39) * (.62 + grit * .9), vec3(.24, .27, .15) * (.5 + moss.g * 1.6), smoothstep(.5, .62, texture2D(uMist, world * .043).g) * .75);
+        cover *= .8;
+      }
       base = mix(base, coat, cover);
       rough = mix(rough, .95, cover);
       metal *= 1. - cover;
       slope = mix(slope, (texture(uRelief, vec3(world * .45, ${layerOf("moss")}.)).xy * 2. - 1.), cover);
+    }
+    if (vWorld.z < ${SNOW} && layer < 4) {
+      float lies = smoothstep(.45, .8, up + (mid - .5) * .5), rime = smoothstep(.5, .85, mid * .6 + broad * .5 + smoothstep(4., 0., half3.y - vCube.y) * .2) * step(face.y, .5);
+      base = mix(mix(base, vec3(.6, .7, .8), rime * .4), vec3(.82, .89, .97), lies * .95);
+      rough = mix(rough, .85, lies); metal *= 1. - lies; slope *= 1. - lies * .7;
+    } else if (vWorld.z < ${SEA} && layer < 4) {
+      // Weed up to where the sea reaches, a white line of salt above.
+      float high = vWorld.y - ${HALLS[4].water.toFixed(1)} + (mid - .5) * 1.6;
+      base = mix(base, vec3(.1, .15, .09) * (.6 + tex.r), smoothstep(1.2, .1, high) * .8);
+      base = mix(base, vec3(.62, .64, .6), smoothstep(.5, .0, abs(high - 1.7)) * .35);
+      rough = mix(rough, .35, smoothstep(1.2, .1, high) * .6);
     }
     if (layer == 4) { base = vec3(.16, .3, .3) * (.6 + broad); rough = .12 + damp * .5; slope *= .1; }
     if (layer == 5) { base = vec3(.02); rough = .6; }
@@ -403,6 +432,12 @@ const SURFACE: Record<Kind, string> = {
     float glow = 0., metal = 0., rough = 0.;
     vec3 base = vec3(0.);
     vec2 slope = vec2(0.), at = vWorld.xz;
+    bool cold = vWorld.z < ${SNOW}, sea = vWorld.z < ${SEA} && !cold;
+    if (cold) for (int i = 0; i < 8; i++) {
+      // The lake is open here, with a torn edge.
+      vec2 e = vWorld.xz - uHoles[i].xy; float a = atan(e.x, e.y);
+      if (uHoles[i].z > 0. && length(e) < uHoles[i].z * (.93 + .06 * sin(a * 5. + uHoles[i].x) + .035 * sin(a * 11. + uHoles[i].y))) discard;
+    }
     float weights[6] = float[6](vMixA.x, vMixA.y, vMixA.z, vMixA.w, vMixB.x, vMixB.y);
     float far = length(vViewPosition), top = 0., heights[6];
     vec4 seen[6]; vec2 where[6];
@@ -419,9 +454,10 @@ const SURFACE: Record<Kind, string> = {
       heights[i] = weights[i] + seen[i].a * .45;
       top = max(top, heights[i]);
     }
-    float sum = 0.;
+    float sum = 0., parts[6] = float[6](0., 0., 0., 0., 0., 0.);
     for (int i = 0; i < 6; i++) {
       float w = max(0., heights[i] - top + .16);
+      parts[i] = w;
       if (w <= 0.) continue;
       vec3 r = texture(uRelief, vec3(where[i], float(i))).rgb;
       base += seen[i].rgb * w;
@@ -431,10 +467,57 @@ const SURFACE: Record<Kind, string> = {
     }
     base /= sum; slope /= sum; rough /= sum;
     float broad = texture2D(uMist, vWorld.xz * .0045).r, patch2 = texture2D(uMist, vWorld.xz * .017).g;
-    base *= mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4) * vMixB.w * uSoilTint;
-    base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * weights[0] * .8);
+    float sand = 0., snow = 0., ice = 0.;
+    if (sea) {
+      // Mud becomes sand, combed by the water.
+      sand = parts[4] / sum;
+      float grit = dot(seen[4].rgb, vec3(.33)), run = vWorld.x * 2.1 + vWorld.z * 1.2 + texture2D(uMist, vWorld.xz * .03).g * 26., comb = sin(run) * smoothstep(34., 8., far);
+      base = mix(base, vec3(.66, .57, .41) * (.72 + grit * .7 + comb * .05), sand);
+      slope = mix(slope, slope * .25 + vec2(.36, .2) * cos(run) * smoothstep(34., 8., far) * smoothstep(1.4, .2, vWorld.y - uWater), sand);
+      rough = mix(rough, .93, sand);
+    }
+    if (cold) {
+      snow = parts[0] / sum; ice = parts[5] / sum;
+      vec2 lee = mat2(.83, -.56, .56, .83) * vWorld.xz + (texture2D(uMist, vWorld.xz * .0061).rg - .5) * 15.;
+      float blown = texture2D(uMist, lee * vec2(.019, .047) + .2).a * .62 + texture2D(uMist, lee.yx * vec2(.043, .0161) + .57).b * .38, sparkle = texture2D(uGrain, vWorld.xz * 2.7).b;
+      base = mix(base, mix(vec3(.66, .76, .9), vec3(.9, .94, .98), blown * .7 + broad * .5) + step(.965, sparkle) * .35 * smoothstep(22., 4., far), snow);
+      slope = mix(slope, vec2(texture2D(uMist, lee * vec2(.031, .083) + .02).a - blown, blown - .5) * .55, snow);
+      rough = mix(rough, .78, snow);
+      // Bare stone is blue down here, with rime in its cracks.
+      base = mix(base, vec3(dot(base, vec3(.4, .45, .15))) * vec3(.86, .97, 1.12) + smoothstep(.55, .75, blown) * .1, (1. - max(snow, ice)) * .85);
+      if (ice > .01) {
+        // Dark glass: fine cracks on top, older ones deeper, air caught between.
+        vec3 ray = normalize(vWorld - cameraPosition); vec2 low = vWorld.xz + ray.xz / max(.2, -ray.y) * .7;
+        float a = abs(texture2D(uMist, vWorld.xz * .035).g - .5), b = abs(texture2D(uMist, low * .026 + .4).b - .5), c = abs(texture2D(uMist, low * .071 + .13).a - .5), air = texture2D(uGrain, low * .23).b * texture2D(uMist, low * .05).b;
+        float line = smoothstep(.012, .0, a) * .7 + smoothstep(.02, .0, b) * .35 + smoothstep(.014, 0., c) * .3 * smoothstep(40., 10., far);
+        vec3 glass = mix(vec3(.05, .13, .19), vec3(.13, .3, .38), texture2D(uMist, low * .012).r) + vec3(.55, .72, .8) * line * .5 + vec3(.3, .42, .48) * smoothstep(.4, .6, air) * .4;
+        float dusted = smoothstep(.45, .7, blown * .5 + broad * .3 + patch2 * .26);
+        for (int i = 0; i < 8; i++) if (uCracks[i].z > 0.) {
+          // A blow: a star of splits, whiter with every one.
+          vec2 e = vWorld.xz - uCracks[i].xy; float d = length(e), t = atan(e.x, e.y), n = texture2D(uMist, vec2(t * .31 + uCracks[i].x, d * .021)).b - .5, star = smoothstep(.16, .0, abs(fract(t * 2.07 + n * 1.3 + uCracks[i].y) - .5) * d * .32), rings = smoothstep(.07, .0, abs(fract(d * .42 + n * 1.4) - .5) * .8);
+          glass = mix(glass, vec3(.85, .94, 1.), clamp((star + rings * .6) * smoothstep(5.6, 3.4, d), 0., 1.) * min(1., .4 + uCracks[i].z * .4));
+          dusted *= smoothstep(3., 6., d);
+        }
+        for (int i = 0; i < 3; i++) if (uUnder[i].w > 0.) {
+          // Something long goes by, below.
+          vec2 e = low - uUnder[i].xy, f = vec2(sin(uUnder[i].z), cos(uUnder[i].z)); float along = dot(e, f), side = abs(e.x * f.y - e.y * f.x + sin(along * 1.6 - uTime * 5.) * .12 * uUnder[i].w * .3), wide = uUnder[i].w * .24 * (1. - pow(min(1., abs(along) / uUnder[i].w), 1.6));
+          glass *= mix(1., .16, smoothstep(wide + .28, wide - .1, side) * step(abs(along), uUnder[i].w));
+          dusted *= 1. - .6 * smoothstep(wide + .6, wide, side);
+        }
+        base = mix(base, mix(glass, vec3(.78, .86, .94), dusted * .8), ice);
+        rough = mix(rough, mix(.07, .75, dusted), ice);
+        slope *= mix(1., .12, ice * (1. - dusted));
+      }
+    }
+    base *= mix(mix(vec3(.72, .8, .62), vec3(1.28, 1.14, .92), broad * .7 + patch2 * .4), vec3(.86 + .22 * broad), max(sand, max(snow, ice))) * vMixB.w * uSoilTint;
+    base = mix(base, vec3(dot(base, vec3(.35, .55, .1))) * uSeason, uSeasonal * weights[0] * .8 * (cold ? 0. : 1.));
     // Close to the water everything is dark and shines.
-    float soaked = smoothstep(.55, -.05, vWorld.y - uWater) * (1. - step(.5, uGlow) * (1. - uNet));
+    float soaked = smoothstep(.55, -.05, vWorld.y - uWater) * (1. - step(.5, uGlow) * (1. - uNet)) * (cold ? 0. : 1.);
+    if (sea && vWorld.y < uWater + .3) {
+      // Light folded by the surface, thinner with depth.
+      vec2 q = vWorld.xz * .17; float a = texture2D(uRipple, q + uTime * vec2(.021, .013)).b, b = texture2D(uRipple, q * 1.37 - uTime * vec2(.017, .023) + .4).b;
+      base *= 1. + 1.7 * pow(1. - min(1., abs(a - b) * 3.4), 6.) * exp(-max(0., uWater - vWorld.y) * .09) * smoothstep(70., 10., far);
+    }
     base *= mix(1., .45, soaked);
     rough = mix(rough, .3, soaked);
     float puddle = uWet * smoothstep(.55, .7, texture2D(uMist, vWorld.xz * .05).b + (.93 - heights[0] * .0 - top * .28) * .25) * smoothstep(.93, .985, inverseTransformDirection(normal, viewMatrix).y) * (1. - weights[0] * .75);
@@ -497,6 +580,7 @@ export function matter(kind: Kind, options: MatterOptions = {}) {
         uniform mediump sampler2DArray uAlbedo, uRelief;
         uniform sampler2D uGrain, uRipple, uLeaves, uMist;
         uniform vec3 uSuit, uSkin, uHair, uAlarm, uSeason, uLight, uGlowTint, uSoilTint;
+        uniform vec4 uHoles[8], uCracks[8], uUnder[3];
         uniform float uGlow, uNet, uSore, uSpark, uFade, uHeat, uGhost, uWet, uLamps, uSeasonal;
         ${kind === "folk" ? SKIN_HEAD : ""}
         ${kind === "flora" ? "uniform vec4 uBand; varying float vSeen; varying float vWhim;" : ""}

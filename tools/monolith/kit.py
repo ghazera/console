@@ -8,7 +8,7 @@ from lib import Model, SURFACES, srgb  # noqa: E402,F401
 
 SURFACES.update({
     "suit": (0.9, 0, 0, 5), "flesh": (0.52, 0, 0, 6), "fur": (0.96, 0, 0, 2), "shell": (0.3, 0.15, 0, 3), "paint": (0.5, 0.25, 0, 4), "steel": (0.42, 0.9, 0, 4),
-    "concrete": (0.9, 0, 0, 3), "bark": (0.9, 0, 0, 1), "horn": (0.45, 0, 0, 1), "rubber": (0.75, 0, 0, 0), "ember": (0.6, 0, 0.75, 0), "crystal": (0.08, 0.1, 0.35, 0), "bone": (0.6, 0, 0, 3),
+    "concrete": (0.9, 0, 0, 3), "bark": (0.9, 0, 0, 1), "horn": (0.45, 0, 0, 1), "rubber": (0.75, 0, 0, 0), "ember": (0.6, 0, 0.75, 0), "crystal": (0.08, 0.1, 0.35, 0), "bone": (0.6, 0, 0, 3), "ice": (0.12, 0.04, 0.07, 0),
 })
 MAKERS = {}
 _cut, _coarse = lib.cut, [1.0]

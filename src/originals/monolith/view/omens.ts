@@ -20,8 +20,8 @@ export function solid(g: THREE.BufferGeometry, color: string, rough = 0.8, metal
 }
 const MOST = 112, THORNS = 190, GLOBS = 48;
 /** Fire, acid, light: what each keeper throws, and the colour of the rings it makes. */
-const HUES: Record<WardenKind, [number, number, number]> = { titan: [1, 0.36, 0.08], mother: [0.62, 0.95, 0.1], king: [0.3, 0.85, 1] };
-const RINGS: Record<WardenKind, number> = { titan: 0, mother: 0.5, king: 1 };
+const HUES: Record<WardenKind, [number, number, number]> = { titan: [1, 0.36, 0.08], mother: [0.62, 0.95, 0.1], king: [0.3, 0.85, 1], leviathan: [0.35, 0.95, 0.82], colosse: [0.62, 0.86, 1] };
+const RINGS: Record<WardenKind, number> = { titan: 0, mother: 0.5, king: 1, leviathan: 1, colosse: 1 };
 export class Omens {
   readonly group = new THREE.Group();
   /** Rings: a low wall of light that runs outwards. Decals: circles on the floor. Beams: light that stands. */
@@ -138,7 +138,7 @@ export class Omens {
     // --- The keepers below -------------------------------------------------------------------------------
     const b = wardenUp(w);
     if (b) {
-      const hue = HUES[b.kind], floor = b.y, warn = b.kind === "titan" ? 1.25 : b.kind === "mother" ? 1.1 : 1.15, wide = b.kind === "titan" ? 2.3 : b.kind === "mother" ? 2.1 : 2;
+      const hue = HUES[b.kind], floor = b.y, warn = { titan: 1.25, mother: 1.1, king: 1.15, leviathan: 1.15, colosse: 1.2 }[b.kind], wide = { titan: 2.3, mother: 2.1, king: 2, leviathan: 2.1, colosse: 2.2 }[b.kind];
       for (const v of b.waves) {
         if (v.kind === "ring" && rings < 16) {
           const r = Math.max(0.3, v.t * v.dx);
@@ -161,13 +161,13 @@ export class Omens {
         }
       }
       b.marks.forEach((p, i) => {
-        if (p.t >= warn || b.mood === "lash") return;
+        if (p.t >= warn || b.mood === "lash" || b.mood === "leap") return;
         const k = p.t / warn, from = mouth(b.kind, i);
         this.decal(p.x, floor + 0.06, p.z, wide, hue, k);
         if (!from) return;
         // Thrown up, then down; the last one straight from above.
         const y = floor + 0.2 + (from.y - floor) * (1 - k) + 4 * k * (1 - k) * 7;
-        if (b.kind === "king") this.glob(p.x, floor + 0.4 + 17 * (1 - k) ** 1.4, p.z, 0.15, hue, 5, 4.2);
+        if (b.kind === "king" || b.kind === "leviathan") this.glob(p.x, floor + 0.4 + 17 * (1 - k) ** 1.4, p.z, 0.15, hue, 5, 4.2);
         else this.glob(from.x + (p.x - from.x) * k, y, from.z + (p.z - from.z) * k, b.kind === "titan" ? 0.5 : 0.42, hue, 5);
       });
       for (const l of b.limbs) if (l.state === "rise") for (let i = 0; i < 6; i++) this.decal(l.x + Math.sin(l.yaw) * (0.9 + i * 1.8), floor + 0.06, l.z + Math.cos(l.yaw) * (0.9 + i * 1.8), 1.15, hue, Math.min(1, l.t / RISE));
@@ -177,6 +177,11 @@ export class Omens {
     }
     for (const o of w.embers) {
       const k = Math.min(1, o.t / EMBER);
+      if (o.wet) {
+        this.decal(o.x, o.y + 0.1, o.z, 1.6, HUES.leviathan, k);
+        this.glob(o.x + 4 * (1 - k), o.y + 0.3 + 62 * (1 - k), o.z + 3 * (1 - k), 0.3, [0.4, 0.72, 0.74], 1.1, 3.4);
+        continue;
+      }
       this.decal(o.x, o.y + 0.08, o.z, 1.6, HUES.titan, k);
       this.glob(o.x + 5 * (1 - k), o.y + 0.3 + 62 * (1 - k), o.z + 3 * (1 - k), 0.34, HUES.titan, 6, 1.5);
     }

@@ -34,7 +34,7 @@ export interface Prop {
   scale: number;
   site: number;
 }
-export type FixtureKind = "terminal" | "crate" | "lever" | "socket" | "heartlock" | "lift" | "turbine" | "zip" | "vault" | "column" | "cell" | "forecast" | "lamp" | "spring" | "fan" | "altar" | "plate" | "relic" | "asker" | "pour" | "flood";
+export type FixtureKind = "terminal" | "crate" | "lever" | "socket" | "heartlock" | "lift" | "turbine" | "zip" | "vault" | "column" | "cell" | "forecast" | "lamp" | "spring" | "fan" | "altar" | "plate" | "relic" | "asker" | "pour" | "flood" | "winch" | "bell" | "knock" | "brazier";
 export interface Fixture {
   id: number;
   kind: FixtureKind;
@@ -53,7 +53,8 @@ export interface Fixture {
   solid?: Solid;
 }
 export type SiteId = "cradle" | "nave" | "pillar" | "spire" | "dam" | "hamlet" | "glass" | "crater" | "relay" | "gate" | "ruin" | "sluice" | "refinery" | "tanks" | "wrecks" | "maw"
-  | "redgate" | "quay" | "crucible" | "mill" | "stacks" | "chain" | "moulds" | "hollowgate" | "scrap" | "well" | "choir" | "archive" | "nursery" | "mirror" | "throne" | "hollow";
+  | "redgate" | "quay" | "crucible" | "mill" | "stacks" | "chain" | "moulds" | "hollowgate" | "scrap" | "well" | "choir" | "archive" | "nursery" | "mirror" | "throne" | "hollow"
+  | "seagate" | "jetty" | "siphon" | "beacon" | "ferry" | "drowned" | "hang" | "tidegate" | "wreck" | "halt" | "zero" | "racks" | "pumps" | "days" | "orchard" | "lastgate" | "drift";
 export interface Site {
   index: number;
   id: SiteId;

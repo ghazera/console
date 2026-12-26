@@ -29,6 +29,10 @@ export const scape = {
   uLight: { value: new THREE.Color(1, 1, 1) },
   /** Whoever walks through the grass: place and size. */
   uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 0)) },
+  /** The frozen lake: holes, places that took a blow, and what swims under it (place, heading, length). */
+  uHoles: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+  uCracks: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+  uUnder: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
   uAlbedo: { value: null as THREE.Texture | null },
   uRelief: { value: null as THREE.Texture | null },
   uGrain: { value: null as THREE.Texture | null },
@@ -60,8 +64,10 @@ vec3 haze(vec3 color, vec3 world) {
   vec3 ray = world - cameraPosition;
   float d = length(ray);
   if (uSubmerged > .5) {
-    color *= exp(-d * vec3(.42, .16, .13));
-    return mix(color, uHazeTint * vec3(.12, .4, .38), 1. - exp(-d * .11));
+    // Clear in the great sea, darker with every metre down; thick everywhere else.
+    float k = uSubmerged > 1.5 ? .34 : 1., deep = uSubmerged > 1.5 ? exp(-max(0., uWater - world.y) * .045) : 1.;
+    color *= exp(-d * vec3(.42, .16, .13) * k);
+    return mix(color, uHazeTint * mix(vec3(.12, .4, .38), vec3(.16, .5, .56), step(1.5, uSubmerged)) * deep, 1. - exp(-d * .11 * k));
   }
   return mix(color, airTint(ray / d), airBetween(cameraPosition, world));
 }`;

@@ -16,7 +16,7 @@ export function draw(w: World, region: Region, after: Sky): Sky {
   const list = (Object.entries(table) as [Sky, number][]).map(([k, n]): [Sky, number] => [k, n * (sway[k] ?? 1) * (rough.includes(k) ? w.rules.storms : 1) * (k === after ? 0.3 : 1) * (k === "tornado" && w.day < 3 ? 0 : 1) * ((k === "slag" || k === "ash") && vowed(w, "forge", "sky") ? 0.3 : 1) * (k === "dark" && vowed(w, "deep", "no") ? 0.25 : 1)]);
   let r = w.dice.roll() * list.reduce((n, [, k]) => n + k, 0);
   for (const [k, n] of list) if ((r -= n) <= 0) return k;
-  return (["clear", "mist", "fumes", "still"] as Sky[])[region];
+  return (["clear", "mist", "fumes", "still", "slack", "glass"] as Sky[])[region];
 }
 /** When sleepers get up. */
 const MORNING = 0.27;
@@ -46,9 +46,9 @@ export function tickSky(w: World, dt: number) {
     a.bolts += (s.bolts - a.bolts) * ease;
     // Mornings are misty by nature.
     const dawn = region > 1 ? 0 : clamp(1 - Math.abs(now - 0.25) / 0.07) * 0.4;
-    a.fog += (min(1, s.fog + dawn + [0, 0.18, 0.05, 0.1][region]) - a.fog) * ease;
+    a.fog += (min(1, s.fog + dawn + [0, 0.18, 0.05, 0.1, 0.04, 0.05][region]) - a.fog) * ease;
     a.dir += sin(w.time * 0.013 + r * 2) * 0.012 * dt;
-    const rough = ["storm", "tornado", "gale", "acid", "slag", "dark"].includes(a.next);
+    const rough = ["storm", "tornado", "gale", "acid", "slag", "dark", "squall", "blizzard"].includes(a.next);
     if (rough && !a.siren && a.left < 38) {
       // The old sirens still work.
       a.siren = true;
@@ -75,8 +75,16 @@ export function tickSky(w: World, dt: number) {
   tickEmbers(w, dt);
 }
 /** Sparks big as a fist. Each one shows where it is going. */
-export const ember = (w: World, x: number, z: number) => w.embers.push({ x, y: w.space.floorAt(x, z, w.land.soil(x, z) + 14).y, z, t: 0 });
+export const ember = (w: World, x: number, z: number, wet = false) => w.embers.push({ x, y: max(w.space.floorAt(x, z, w.land.soil(x, z) + 14).y, wet ? w.land.waterAt(z) : -999), z, t: 0, wet });
 function tickEmbers(w: World, dt: number) {
+  // Drops from the other sea, big as a barrel.
+  if (w.air[4].sky === "falling" && w.tick % 26 === 0) {
+    const h = w.heroes.filter((o) => o.here && o.state !== "dead" && regionAt(o.z) === 4 && !sheltered(o.x, o.z));
+    if (h.length) {
+      const o = w.dice.pick(h), a = w.dice.between(0, PI * 2), d = 26 * Math.sqrt(w.dice.roll());
+      ember(w, o.x + sin(a) * d, o.z + cos(a) * d, true);
+    }
+  }
   if (w.air[2].sky === "slag" && w.tick % 21 === 0) {
     const h = w.heroes.filter((o) => o.here && o.state !== "dead" && regionAt(o.z) === 2 && !sheltered(o.x, o.z));
     if (h.length) {
@@ -89,6 +97,14 @@ function tickEmbers(w: World, dt: number) {
     e.t += dt;
     if (e.t < EMBER) continue;
     w.embers.splice(i, 1);
+    if (e.wet) {
+      emit(w, "wwater", e, -1, 0.8);
+      for (const h of w.heroes) if (h.here && hypot(h.x - e.x, h.z - e.z) < 1.7 && Math.abs(h.y - e.y) < 2.4) {
+        h.wet = 1;
+        hurtHero(w, h, 14, "blunt", e, 6);
+      }
+      continue;
+    }
     emit(w, "slagfall", e, -1, 1);
     for (const h of w.heroes) if (h.here && hypot(h.x - e.x, h.z - e.z) < 1.5 && Math.abs(h.y - e.y) < 2.4) hurtHero(w, h, 24, "blunt", e, 5);
     for (const b of [...w.beasts]) if (b.mood !== "dead" && hypot(b.x - e.x, b.z - e.z) < 1.5 && b.kind !== "braisier" && b.kind !== "fondeur") hurtBeast(w, b, 24, "blunt", -1, e, 3);

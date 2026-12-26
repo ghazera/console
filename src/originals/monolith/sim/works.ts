@@ -5,13 +5,15 @@ import type { ItemId } from "../data/items";
 import { hypot, max, min } from "../world/noise";
 import { count, give, take } from "./bag";
 import { HALLS, regionAt } from "../world/land";
+import { kindle, knock, litAt } from "./deep";
+import { harpoon } from "./giants";
 import { wake } from "./stag";
 import { BOWLS, call, offer } from "./wardens";
 import { newsAt, openAsk, readPlate, vowed } from "./story";
 import { CHART, emit, gateAt, train, type Hero, type World } from "./state";
 
 /** Seconds the button is held. */
-export const HOLDS: Partial<Record<FixtureKind, number>> = { relic: 0.3, crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6 };
+export const HOLDS: Partial<Record<FixtureKind, number>> = { relic: 0.3, crate: 0.35, socket: 0.5, heartlock: 1.4, altar: 0.6, brazier: 0.5 };
 export const REPAIR: [ItemId, number][] = [["ingot", 6], ["wire", 6]];
 /** Is there anything left to do with it? */
 export function targetFixture(w: World, f: Fixture): boolean {
@@ -21,7 +23,9 @@ export function targetFixture(w: World, f: Fixture): boolean {
     case "lever": return f.rank === 9 ? !w.flags.power : !w.flags.vault;
     case "altar": return BOWLS[f.rank] ? !w.wardens[BOWLS[f.rank]!].engaged : w.stag.mood === "asleep";
     case "heartlock": return gateAt(w, f.rank) < 0;
-    case "pour": case "flood": return true;
+    case "pour": case "flood": case "winch": case "knock": return true;
+    case "bell": return false;
+    case "brazier": return !litAt(w, f);
     case "lift": return true;
     case "terminal": case "forecast": case "zip": case "spring": return true;
     case "socket": return !w.unlocks.has("filter");
@@ -40,8 +44,10 @@ const LOOT: [ItemId, number, number, number][][] = [
 const LOW: [ItemId, number, number, number][][] = [
   [["steel", 2, 4, 1], ["gear", 1, 2, 0.8], ["wire", 2, 4, 0.7], ["pepper", 2, 4, 0.6], ["nail", 10, 24, 0.5], ["cinder", 1, 1, 0.4], ["tonic", 1, 1, 0.4]],
   [["silk", 2, 5, 1], ["bloom", 2, 4, 0.8], ["steel", 2, 4, 0.6], ["pearl", 1, 1, 0.5], ["glow", 1, 1, 0.5], ["nail", 12, 24, 0.5], ["tonic", 1, 2, 0.5]],
+  [["fiber", 4, 9, 0.8], ["salt", 2, 5, 0.8], ["steel", 2, 5, 0.7], ["veil", 1, 2, 0.5], ["nacre", 1, 3, 0.5], ["oil", 1, 2, 0.5], ["nail", 10, 24, 0.4], ["tonic", 1, 2, 0.5]],
+  [["circuit", 2, 5, 1], ["steel", 3, 6, 0.7], ["wool", 1, 3, 0.6], ["cryogen", 1, 2, 0.4], ["cinder", 1, 2, 0.5], ["hotpot", 1, 2, 0.4], ["tonic", 1, 2, 0.6]],
 ];
-const KEYS: [ItemId, string][] = [["heart", "La porte attend un cœur"], ["gullet", "La porte attend une gorge"], ["pulse", "La porte attend un battement"]];
+const KEYS: [ItemId, string][] = [["heart", "La porte attend un cœur"], ["gullet", "La porte attend une gorge"], ["pulse", "La porte attend un battement"], ["crown", "La porte attend une couronne"], ["lens", "La porte attend un regard"]];
 export function operate(w: World, h: Hero, f: Fixture) {
   switch (f.kind) {
     case "plate":
@@ -76,6 +82,8 @@ export function operate(w: World, h: Hero, f: Fixture) {
       w.opened.add(f.id);
       w.revision++;
       for (const [id, lo, hi, odds] of regionAt(f.z) > 1 ? LOW[regionAt(f.z) - 2] : LOOT[f.rank]) if (w.dice.roll() < odds) give(w, h, id, max(1, Math.round(w.dice.int(lo, hi) * min(2, w.rules.yield))), f);
+      // The first one on the quay holds what crosses the sea.
+      if (f.id === firstOnQuay(w)) give(w, h, "raftkit", 1, f);
       train(w, h, "explore", 12);
       return emit(w, "crate", f, h.id);
     }
@@ -110,6 +118,9 @@ export function operate(w: World, h: Hero, f: Fixture) {
       }
       return;
     }
+    case "winch": return harpoon(w, h, f.rank);
+    case "knock": return knock(w, h, f);
+    case "brazier": return kindle(w, h, f);
     case "pour": case "flood": return call(w, h, f.kind, f.rank);
     case "altar": {
       const s = w.flags, keeper = BOWLS[f.rank];
@@ -143,6 +154,10 @@ export function operate(w: World, h: Hero, f: Fixture) {
       return emit(w, "zip", h, h.id);
   }
 }
+const firstOnQuay = (w: World) => {
+  const s = w.land.site("jetty");
+  return w.land.kit.fixtures.find((f) => f.kind === "crate" && hypot(f.x - s.x, f.z - s.z) < s.r)?.id ?? -1;
+};
 export function unlock(w: World, h: Hero, what: "glider" | "stag" | "filter") {
   if (w.unlocks.has(what)) return;
   w.unlocks.add(what);

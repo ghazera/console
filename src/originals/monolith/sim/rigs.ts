@@ -1,16 +1,21 @@
 // Things with wheels, or without: a raft, a cart, and a car for two that hums.
-import { item } from "../data/items";
+import { item, type ItemId } from "../data/items";
 import { piece } from "../data/pieces";
-import { molten, SASES } from "../world/land";
+import { molten, regionAt, SASES } from "../world/land";
+import { lean } from "../world/swell";
 import { abs, atan2, clamp, cos, hypot, max, min, sin, wrap } from "../world/noise";
 import type { Body } from "../world/space";
 import { empty, give, take } from "./bag";
+import { adrift, levelAt } from "./deep";
 import { hurtBeast } from "./harm";
 import { inWater } from "./nature";
 import { running, wired } from "./power";
-import { emit, held, newBody, passable, type Hero, type Slots, type World } from "./state";
+import { airAt, emit, held, newBody, passable, type Hero, type Slots, type World } from "./state";
 
-export type RigKind = "raft" | "cart" | "buggy";
+export type RigKind = "raft" | "cart" | "buggy" | "boat";
+/** What floats, and what rolls. */
+export const floats = (k: RigKind) => k === "raft" || k === "boat";
+const KIT: Record<RigKind, ItemId> = { raft: "raftkit", cart: "cartkit", buggy: "buggykit", boat: "boatkit" };
 export interface Rig extends Body {
   id: number;
   kind: RigKind;
@@ -34,6 +39,7 @@ export const RIGS: Record<RigKind, { name: string; radius: number; height: numbe
   raft: { name: "Radeau", radius: 1.1, height: 0.4, seats: [[0, 0.32, -0.75], [0, 0.32, 0.65]], load: 0 },
   cart: { name: "Chariot", radius: 0.75, height: 1.1, seats: [], load: 20 },
   buggy: { name: "Buggy", radius: 1.05, height: 1.5, seats: [[-0.42, 0.42, -0.1], [0.42, 0.42, -0.1]], load: 8 },
+  boat: { name: "Voilier", radius: 1.35, height: 0.75, seats: [[0, 0.42, -1.75], [0, 0.42, 0.75]], load: 12 },
 };
 export function newRig(w: World, kind: RigKind, x: number, y: number, z: number, yaw: number, id = ++w.serial): Rig {
   const d = RIGS[kind], r: Rig = { ...newBody(x, y, z, d.radius, d.height), id, kind, yaw, speed: 0, turn: 0, pitch: 0, roll: 0, charge: 1, seats: [-1, -1], by: -1, load: d.load ? empty(d.load) : null, stride: 0, lit: false };
@@ -45,10 +51,10 @@ export function deploy(w: World, h: Hero): boolean {
   const s = held(h), kind = s && item(s.id).rig;
   if (!s || !kind) return false;
   const far = RIGS[kind].radius + 1.3, x = h.x + sin(h.eyeYaw) * far, z = h.z + cos(h.eyeYaw) * far, deep = inWater(w, x, z), water = w.land.waterAt(z);
-  if (kind === "raft" ? deep < 0.35 || molten(z) : deep > 0.5) return emit(w, "nope", h, h.id, 1, kind === "raft" ? "Il faut de l’eau" : "Pas dans l’eau"), false;
+  if (floats(kind) ? deep < (kind === "boat" ? 0.7 : 0.35) || molten(z) : deep > 0.5) return emit(w, "nope", h, h.id, 1, floats(kind) ? "Il faut de l’eau" : "Pas dans l’eau"), false;
   if (w.rigs.length > 7) return emit(w, "nope", h, h.id, 1, "Trop de véhicules"), false;
   h.bag[h.held] = s.n > 1 ? { ...s, n: s.n - 1 } : null;
-  newRig(w, kind, x, kind === "raft" ? water : w.space.floorAt(x, z, h.y + 1.5).y, z, h.eyeYaw);
+  newRig(w, kind, x, floats(kind) ? water : w.space.floorAt(x, z, h.y + 1.5).y, z, h.eyeYaw);
   emit(w, "place", { x, y: h.y, z }, h.id, 1);
   return true;
 }
@@ -65,7 +71,7 @@ export function board(w: World, h: Hero, r: Rig) {
     case "fold": {
       if (r.load?.some(Boolean)) return emit(w, "nope", h, h.id, 1, "Il n’est pas vide");
       w.rigs.splice(w.rigs.indexOf(r), 1);
-      give(w, h, r.kind === "raft" ? "raftkit" : r.kind === "cart" ? "cartkit" : "buggykit", 1, r);
+      give(w, h, KIT[r.kind], 1, r);
       return emit(w, "remove", r, h.id);
     }
     case "charge":
@@ -101,7 +107,7 @@ export function dismount(w: World, h: Hero) {
   if (!at) return;
   for (const side of [m.seat ? -1 : 1, m.seat ? 1 : -1, 0]) {
     const a = at.yaw + (side ? side * 1.57 : 3.14), x = at.x + sin(a) * (at.radius + 0.6), z = at.z + cos(a) * (at.radius + 0.6), f = w.space.floorAt(x, z, at.y + 1.3);
-    if (abs(f.y - at.y) > 1.4 && !(r?.kind === "raft")) continue;
+    if (abs(f.y - at.y) > 1.4 && !(r && floats(r.kind))) continue;
     Object.assign(h, { x, y: max(f.y, at.y - 0.4), z, vx: at.vx * 0.4, vy: 0, vz: at.vz * 0.4 });
     break;
   }
@@ -114,7 +120,16 @@ export const seatOf = (r: Rig, seat: number) => {
 export function drive(w: World, h: Hero, r: Rig, i: { mx: number; my: number; run: boolean; jump: boolean }, dt: number) {
   if (h.ride!.seat === 0) {
     const gas = clamp(i.my, -1, 1), wheel = clamp(i.mx, -1, 1);
-    if (r.kind === "raft") {
+    if (r.kind === "boat") {
+      // The sail does the work, the oar only helps; into the wind there is nothing but the oar.
+      const air = airAt(w, r.z), with_ = 0.5 + 0.5 * cos(wrap(r.yaw - air.dir)), sail = i.run ? 1.25 : 1, top = gas < 0 ? 1.5 : 3.6 + (3.2 + 6.5 * air.wind) * (0.3 + 0.7 * with_) * sail;
+      r.speed += (gas * top - r.speed) * min(1, 0.55 * dt);
+      r.yaw = wrap(r.yaw - wheel * (0.35 + min(0.55, abs(r.speed) * 0.09)) * dt);
+      r.turn += (wheel - r.turn) * min(1, 4 * dt);
+      const before = r.stride;
+      r.stride += abs(r.speed) * dt * 0.25;
+      if (Math.floor(r.stride) !== Math.floor(before)) emit(w, "sail", r, h.id, min(1, abs(r.speed) / 10));
+    } else if (r.kind === "raft") {
       r.speed += (gas * (gas < 0 ? 1.6 : 4.2) * (i.run ? 1.35 : 1) - r.speed) * min(1, 0.9 * dt);
       r.yaw = wrap(r.yaw - wheel * (0.55 + abs(r.speed) * 0.12) * dt);
       if (abs(gas) > 0.1) {
@@ -144,7 +159,7 @@ export function tickRigs(w: World, dt: number) {
     r.seats = r.seats.map((s, k) => (s >= 0 && w.heroes[s]?.ride?.id === r.id && w.heroes[s].ride!.seat === k ? s : -1)) as [number, number];
     if (r.kind === "cart" && r.by >= 0) tow(w, r, dt);
     if (!crew) r.speed *= 1 - min(1, 1.6 * dt);
-    if (r.kind === "raft") float(w, r, dt);
+    if (floats(r.kind)) float(w, r, dt);
     else if (r.kind === "buggy" || r.by < 0) roll(w, r, dt);
     if (r.kind === "buggy") {
       r.lit = crew && r.charge > 0;
@@ -160,7 +175,8 @@ export function tickRigs(w: World, dt: number) {
 }
 function float(w: World, r: Rig, dt: number) {
   const nx = r.x + sin(r.yaw) * r.speed * dt, nz = r.z + cos(r.yaw) * r.speed * dt;
-  if (inWater(w, nx + sin(r.yaw) * 1.2 * Math.sign(r.speed), nz + cos(r.yaw) * 1.2 * Math.sign(r.speed)) > 0.22) {
+  const bow = r.kind === "boat" ? 2.2 : 1.2, draught = r.kind === "boat" ? 0.4 : 0.22;
+  if (inWater(w, nx + sin(r.yaw) * bow * Math.sign(r.speed), nz + cos(r.yaw) * bow * Math.sign(r.speed)) > draught && !blocked(w, r, nx, nz)) {
     r.vx = (nx - r.x) / dt;
     r.vz = (nz - r.z) / dt;
     r.x = nx;
@@ -175,9 +191,27 @@ function float(w: World, r: Rig, dt: number) {
     r.x += near.x * 0.45 * dt;
     r.z += near.z * 0.45 * dt;
   }
-  r.y = w.land.waterAt(r.z) + sin(w.time * 1.3 + r.id) * 0.05;
+  adrift(w, r, dt, 0.8);
+  r.y = levelAt(w, r.x, r.z) + sin(w.time * 1.3 + r.id) * 0.05;
   r.pitch = sin(w.time * 1.1 + r.id) * 0.03 - r.speed * 0.008;
   r.roll = cos(w.time * 0.9 + r.id) * 0.035;
+  if (regionAt(r.z) === 4) {
+    // It lies on the slope of the wave it is on.
+    const s = lean(r.x, r.z, w.time, w.air[4].wind);
+    r.pitch -= s.x * sin(r.yaw) + s.z * cos(r.yaw);
+    r.roll += s.x * cos(r.yaw) - s.z * sin(r.yaw) + (r.kind === "boat" ? r.turn * 0.12 - w.air[4].wind * 0.1 * sin(wrap(r.yaw - w.air[4].dir)) : 0);
+  }
+}
+/** Piles, hulls and walls that stand in the water. */
+function blocked(w: World, r: Rig, x: number, z: number) {
+  const { x: ox, z: oz } = r;
+  Object.assign(r, { x, z, bumped: null });
+  const y = r.y;
+  w.space.move(r, 0.0001, 0.2);
+  const hit = !!r.bumped;
+  if (hit) Object.assign(r, { x: ox, z: oz });
+  r.y = y;
+  return hit;
 }
 function regionRiver(w: World, r: Rig) {
   if (r.z < -440 || w.land.riverAt(r.x, r.z) > 8) return null;

@@ -89,6 +89,7 @@ export class Booth {
     if (v.folk) return v.folk.wear(look);
     v.hero.look = look;
     v.folk = new Folk(v.hero, this.shelf, this.lamps);
+    v.folk.stiff = true;
     this.scene.add(v.folk.root);
   }
   /** Turns towards another part, and forgets how one had turned it before. */

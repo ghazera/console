@@ -1,72 +1,68 @@
-// The music: a slow bass guitar, tired tape strings and iron percussion. It is written bar by
-// bar while it plays, from the place, the hour and the danger, and it knows how to be silent.
+// The conductor: chooses a piece from the place, the hour and the danger, and has it played bar by
+// bar, a little ahead of time. It also knows how to be silent.
 import { heroes, lightOf, type World } from "../sim/state";
-import { WARDEN_KINDS, type WardenKind } from "../sim/wardens";
+import { WARDEN_KINDS } from "../sim/wardens";
 import { regionAt } from "../world/land";
 import { hypot } from "../world/noise";
-import { hz, type Synth } from "./synth";
+import { Band } from "./band";
+import type { Synth } from "./synth";
+import { ladder, PIECES, read, voices, type Bar, type Chord, type Piece, type Place, type Player, type Tap } from "./tunes";
 
 const { random, floor, max, min } = Math;
-type Mood = "calm" | "night" | "marsh" | "forge" | "deep" | "sea" | "cold" | "danger" | "boss" | WardenKind | "title";
-const FIGHTS: Mood[] = ["danger", "boss", "mother", "titan", "king", "leviathan", "colosse"];
-interface Page {
-  /** Beats a minute. */
-  pace: number;
-  /** Bass note and the notes above it, one entry a bar. */
-  chords: number[][];
-  /** Notes the lead may choose from. */
-  scale: number[];
-  pluck: number;
-  pad: number;
-  lead: number;
-  drums: number;
-  /** Bars of silence between two passages. */
-  rest: number;
-  bars: number;
-}
-const PAGES: Record<Mood, Page> = {
-  // D major leaning on its second: open, a little sad.
-  title: { pace: 62, chords: [[38, 57, 62, 66], [35, 54, 62, 66], [43, 55, 59, 66], [45, 57, 61, 64]], scale: [66, 69, 71, 74, 76, 78, 81], pluck: 1, pad: 1, lead: 0.8, drums: 0, rest: 0, bars: 16 },
-  calm: { pace: 66, chords: [[38, 57, 62, 66], [43, 59, 62, 66], [40, 55, 59, 66], [45, 57, 62, 64], [35, 54, 62, 66], [43, 55, 59, 69], [38, 57, 64, 66], [45, 57, 61, 64]], scale: [62, 64, 66, 69, 71, 74, 76, 78], pluck: 1, pad: 0.6, lead: 0.6, drums: 0, rest: 14, bars: 16 },
-  night: { pace: 54, chords: [[38, 57, 60, 65], [34, 53, 58, 62], [41, 57, 60, 64], [36, 55, 60, 62]], scale: [62, 65, 67, 69, 72, 74, 77], pluck: 0.6, pad: 1, lead: 0.4, drums: 0, rest: 18, bars: 12 },
-  marsh: { pace: 58, chords: [[36, 55, 60, 63], [36, 54, 60, 63], [44, 56, 60, 63], [43, 55, 58, 62]], scale: [60, 63, 65, 67, 70, 72, 75], pluck: 0.5, pad: 1, lead: 0.5, drums: 0.15, rest: 14, bars: 12 },
-  // Phrygian, with an anvil far behind.
-  forge: { pace: 50, chords: [[40, 52, 59, 64], [41, 53, 57, 64], [40, 52, 55, 62], [38, 53, 57, 60]], scale: [64, 65, 67, 71, 72, 76], pluck: 0.45, pad: 1.1, lead: 0.3, drums: 0.22, rest: 16, bars: 12 },
-  // Whole tones: nothing ever comes home.
-  deep: { pace: 46, chords: [[36, 60, 64, 70], [34, 58, 64, 68], [38, 60, 66, 70], [36, 58, 62, 66]], scale: [70, 72, 74, 76, 78, 80, 82], pluck: 0.35, pad: 0.9, lead: 0.75, drums: 0, rest: 18, bars: 10 },
-  // Lydian, wide apart, in no hurry: the tide counts the bars.
-  sea: { pace: 52, chords: [[41, 60, 64, 71], [36, 59, 64, 67], [43, 59, 62, 69], [38, 57, 65, 72]], scale: [69, 71, 72, 74, 76, 79, 81], pluck: 0.55, pad: 1.1, lead: 0.6, drums: 0, rest: 16, bars: 12 },
-  // Bare fifths, one note at a time. The rests do the rest.
-  cold: { pace: 42, chords: [[45, 57, 64, 76], [41, 57, 65, 72], [38, 57, 62, 74], [40, 59, 64, 71]], scale: [76, 79, 81, 83, 84, 88], pluck: 0.28, pad: 0.7, lead: 0.7, drums: 0, rest: 20, bars: 10 },
-  leviathan: { pace: 116, chords: [[33, 52, 57, 64], [33, 53, 57, 65], [36, 55, 60, 64], [31, 50, 55, 62], [33, 52, 57, 67], [29, 53, 57, 60], [38, 50, 57, 65], [28, 52, 56, 62]], scale: [64, 65, 69, 71, 72, 76, 77], pluck: 1, pad: 1.1, lead: 0.6, drums: 1.4, rest: 0, bars: 8 },
-  colosse: { pace: 84, chords: [[38, 50, 57, 64], [38, 50, 58, 65], [36, 48, 55, 63], [34, 53, 58, 65], [38, 50, 57, 69], [31, 50, 55, 62]], scale: [69, 70, 74, 76, 77, 81], pluck: 1, pad: 1.2, lead: 0.45, drums: 1.9, rest: 0, bars: 8 },
-  mother: { pace: 108, chords: [[36, 48, 55, 60], [36, 48, 54, 60], [44, 56, 60, 63], [43, 55, 59, 62], [36, 48, 55, 63], [41, 53, 56, 60], [38, 50, 56, 60], [43, 55, 59, 65]], scale: [60, 63, 65, 66, 67, 70, 72], pluck: 1, pad: 0.8, lead: 0.4, drums: 1.3, rest: 0, bars: 8 },
-  titan: { pace: 92, chords: [[40, 52, 59, 64], [40, 52, 59, 65], [41, 53, 57, 60], [40, 52, 56, 62]], scale: [64, 65, 68, 71, 74], pluck: 1, pad: 0.9, lead: 0.3, drums: 1.8, rest: 0, bars: 8 },
-  king: { pace: 138, chords: [[36, 54, 60, 64], [36, 54, 60, 66], [34, 52, 58, 64], [38, 56, 62, 66], [36, 54, 60, 70], [32, 50, 56, 62]], scale: [66, 68, 70, 72, 74, 76, 78], pluck: 0.9, pad: 1, lead: 0.7, drums: 1.2, rest: 0, bars: 8 },
-  danger: { pace: 104, chords: [[38, 50, 57, 60], [38, 50, 57, 61], [34, 50, 58, 62], [36, 52, 55, 60]], scale: [62, 65, 69, 72], pluck: 1, pad: 0.35, lead: 0, drums: 1, rest: 0, bars: 4 },
-  boss: { pace: 126, chords: [[38, 50, 57, 62], [38, 50, 58, 63], [34, 50, 58, 65], [36, 48, 55, 64], [38, 50, 57, 65], [43, 55, 58, 62], [41, 53, 57, 60], [45, 52, 57, 61]], scale: [62, 65, 69, 70, 74, 77], pluck: 1, pad: 0.7, lead: 0.55, drums: 1.4, rest: 0, bars: 8 },
+/** Seconds written in advance. */
+const AHEAD = 0.35;
+const HALLS: Place[] = ["calm", "marsh", "forge", "deep", "sea", "cold"];
+const NEXT: Partial<Record<Place, Place[]>> = { calm: ["dawn", "home", "victory", "boss", "danger"], marsh: ["victory", "mother", "danger"], forge: ["victory", "titan", "danger"], deep: ["victory", "king", "danger"], sea: ["victory", "leviathan", "danger"], cold: ["victory", "colosse", "danger"] };
+const books = new Map<string, Bar[]>();
+const section = (place: Place, name: string) => {
+  const key = `${place}:${name}`;
+  let b = books.get(key);
+  if (!b) books.set(key, (b = read(PIECES[place], name)));
+  return b;
 };
 export class Score {
-  private s: Synth;
-  private mood: Mood = "calm";
-  /** Time of the next bar, bars left to play, bars left to rest. */
-  private at = 0;
-  private left = 0;
-  private rest = 2;
-  private bar = 0;
-  private threat = 0;
-  private last = 69;
-  private bus: GainNode;
   title = false;
+  /** What is being played. */
+  place: Place = "calm";
+  private s: Synth;
+  private band: Band;
+  /** Time of the next bar, and how many bars of silence come first. */
+  private at = 0;
+  private rest = 1;
+  /** The passage: which one, which of its sections, which bar; bars heard since the start. */
+  private turn = 0;
+  private part = 0;
+  private bar = 0;
+  private count = 0;
+  private threat = 0;
+  /** Where each held voice was, and the last sung note, so that the next one is near. */
+  private held = new Map<string, number[]>();
+  private sung = new Map<string, number>();
+  private light = -1;
+  private doubt = 0;
+  private beat = 0;
+  /** Played once, before anything else. */
+  private event: Place | null = null;
   constructor(s: Synth) {
     this.s = s;
-    this.bus = s.node(1, s.music);
-    // The music has its own small room.
-    const echo = s.audio.createDelay(1), back = s.node(0.34, echo), dark = s.filter("lowpass", 1700, back);
-    echo.delayTime.value = 0.42;
-    echo.connect(dark);
-    this.bus.connect(s.node(0.22, echo));
-    echo.connect(s.node(0.5, s.music));
+    this.band = new Band(s);
+    for (const p of ["night", "calm", "danger", "title"] as const) this.learn(p);
+  }
+  /** Has the instruments of a piece made before they are needed. */
+  private learn(place: Place) {
+    const p = PIECES[place];
+    this.band.hurry();
+    if (p.fight) for (const t of ["gong", "low", "mid", "rim", "shake", "anvil"] as const) this.band.wantTap(t);
+    const asked = new Set<string>(), want = (who: Player, m: number) => {
+      if (!asked.has(`${who}${m}`)) this.band.want(who, m);
+      asked.add(`${who}${m}`);
+    };
+    for (const name of Object.keys(p.sections)) for (const b of section(place, name)) for (const part of Object.values(p.parts)) if (part.who) {
+      if (part.role === "lead") b.tune.forEach((n) => want(part.who!, n.midi + (part.shift ?? 0)));
+      else if (part.role === "pad") b.chords.forEach((c) => ladder(c, part.lo!, 3).forEach((m) => want(part.who!, m)));
+      else if (part.role === "bass" || part.role === "drone" || part.role === "pulse") b.chords.forEach((c) => want(part.who!, low(c, part.lo!)));
+      else if (part.role === "arp") b.chords.forEach((c) => ladder(c, part.lo!, 6).forEach((m) => want(part.who!, m)));
+    }
   }
   /** Danger as it is felt by whoever is in the worst place. */
   private danger(w: World) {
@@ -79,93 +75,160 @@ export class Score {
   }
   private keeper = (w: World) => WARDEN_KINDS.find((k) => w.wardens[k].engaged && w.wardens[k].mood !== "dead");
   /** Where the lowest of the two stands decides, once both are there. */
-  private home(w: World): Mood {
-    const low = heroes(w).length ? min(...heroes(w).map((h) => regionAt(h.z))) : 0;
-    return low === 5 ? "cold" : low === 4 ? "sea" : low === 3 ? "deep" : low === 2 ? "forge" : low === 1 ? "marsh" : lightOf(w) < 0.3 ? "night" : "calm";
+  private home(w: World): Place {
+    const all = heroes(w), low = all.length ? min(...all.map((h) => regionAt(h.z))) : 0;
+    if (all.length && all.every((h) => h.roof && h.warmth > 0.15 && h.cover > 0.65)) return "home";
+    return low === 0 && lightOf(w) < 0.3 ? "night" : HALLS[low];
+  }
+  private wants(w: World | null, dt: number): Place {
+    if (this.title || !w) return "title";
+    this.threat = max(this.danger(w), this.threat - dt * 0.12);
+    const keeper = this.keeper(w), { place } = this;
+    if (keeper) return keeper;
+    if (w.stag.engaged && !w.stag.done) return "boss";
+    if (PIECES[place].fight && place !== "danger" && (place === "boss" ? w.stag.done : w.wardens[place as "mother"].mood === "dead")) this.event = "victory";
+    if (this.event === "victory") return "victory";
+    // Harder to start than to go on: a beast that hesitates does not cut the music in pieces.
+    if (this.threat > (this.place === "danger" ? 0.2 : 0.38)) return "danger";
+    const light = lightOf(w), rose = this.light >= 0 && this.light < 0.25 && light >= 0.25;
+    this.light = light;
+    if (rose && this.home(w) === "calm" && !this.event) this.event = "dawn";
+    return this.event ?? this.home(w);
   }
   tick(w: World | null, dt: number) {
-    const { s } = this, want: Mood = this.title || !w ? "title" : this.keeper(w) ?? (w.stag.engaged && !w.stag.done ? "boss" : (this.threat = max(this.danger(w), this.threat - dt * 0.12)) > 0.35 ? "danger" : this.home(w));
-    if (want !== this.mood) {
-      const urgent = want === "title" || FIGHTS.includes(want), over = FIGHTS.includes(this.mood);
-      if (urgent || over || !this.left) {
-        this.mood = want;
-        this.bar = 0;
-        this.left = urgent ? PAGES[want].bars : 0;
-        this.rest = over && !urgent ? 5 : urgent ? 0 : this.rest;
-        // The old passage lets go; the new one starts at once.
-        this.at = min(this.at, s.now + 0.12);
-      }
-    }
+    const { s, band } = this, want = this.wants(w, dt);
+    // Someone who only crosses a doorway does not change the music.
+    this.doubt = want === this.place ? 0 : this.doubt + dt;
+    if (want !== this.place && (this.doubt > 2.5 || PIECES[want].fight || PIECES[this.place].fight || want === "title" || this.place === "title" || !this.count)) this.change(want);
+    // Instruments are made one by one, and not in every picture.
+    if (++this.beat % 5 === 0 || this.title) band.prepare();
     if (this.at < s.now) this.at = s.now + 0.06;
-    if (this.at - s.now > 0.35) return;
-    const page = PAGES[this.mood], beat = 60 / page.pace;
-    if (!this.left && page.rest && this.rest > 0) this.rest--;
-    else {
-      if (!this.left) this.left = page.bars;
-      this.write(page, beat, w);
-      this.bar++;
-      if (!--this.left) this.rest = floor(page.rest * (0.6 + random() * 0.8));
+    if (this.at - s.now > AHEAD) return;
+    const p = PIECES[this.place], long = 60 / p.pace;
+    if (this.rest > 0 && !p.fight) {
+      this.rest--;
+      this.at += long * p.beats;
+      return;
     }
-    this.at += beat * 4;
+    // Each phase of a fight has its passage; elsewhere they take turns.
+    const passage = p.form[p.fight ? min(p.form.length, this.phase(w)) - 1 : this.turn % p.form.length], [name, parts, level] = passage[this.part % passage.length], book = section(this.place, name), last = this.part >= passage.length - 1 && this.bar === book.length - 1 && !p.fight && this.place !== "title";
+    // Out of breath at the end of a passage.
+    const slow = last ? long * 1.14 : long;
+    this.write(p, book[this.bar], parts.split(" "), level * (this.place === "danger" ? 0.72 + this.threat * 0.4 : 1), slow);
+    this.at += slow * p.beats;
+    this.count++;
+    if (++this.bar < book.length) return;
+    this.bar = 0;
+    this.part++;
+    if (this.part < passage.length) return;
+    this.part = 0;
+    if (p.fight || this.place === "title") return;
+    this.turn++;
+    if (p.close) this.ring(p, p.close, long);
+    this.rest = floor(p.rest * (0.7 + random() * 0.6)) + 2;
+    if (this.event === this.place) this.event = null;
   }
-  private write(page: Page, beat: number, w: World | null) {
-    const { s, at, bus, bar } = this, chord = page.chords[bar % page.chords.length], [bass, ...top] = chord, opening = min(1, (bar + 1) / 3), fight = FIGHTS.includes(this.mood), phase = !w ? 1 : this.mood === "boss" ? w.stag.phase : fight && this.mood !== "danger" ? w.wardens[this.mood as WardenKind].phase : 1;
-    // Under the blows, not over them.
-    bus.gain.setTargetAtTime(fight ? 0.42 : 1, at, 0.2);
-    const note = (m: number, when: number, gain: number, bright = 0.45) => s.play(s.pluck(m, bright), at + when * beat + random() * 0.012, gain * 0.32, bus);
-    // Bass, then broken chords.
-    if (fight) for (let i = 0; i < 8; i++) note(bass + (i % 4 === 3 ? 12 : 0) - (i === 6 ? 2 : 0), i / 2, i % 2 ? 0.55 : 0.95, 0.8);
-    else {
-      note(bass, 0, 0.9, 0.3);
-      if (random() < 0.6) note(bass + 7, 2.5, 0.45, 0.3);
-    }
-    const order = [0, 1, 2, 1, 0, 2, 1, 2];
-    if (!fight) for (let i = 1; i < 8; i++) if (random() < 0.62 * page.pluck) note(top[order[i]], i / 2, (0.32 + random() * 0.2) * opening, 0.35 + random() * 0.2);
-    // Tape strings: three slightly wrong saws a note, breathing.
-    if (page.pad) for (const m of fight ? [bass + 12, ...top] : top) for (const d of [-7, 6]) {
-      const long = beat * 4 * 1.12, g = s.audio.createGain(), o = s.osc("sawtooth", hz(m), s.filter("lowpass", fight ? 900 : 620, g), d + random() * 3);
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.linearRampToValueAtTime(0.021 * page.pad * opening, at + long * 0.4);
-      g.gain.linearRampToValueAtTime(0.0001, at + long);
-      g.connect(bus);
-      o.start(at);
-      o.stop(at + long + 0.05);
-    }
-    // A line that hesitates.
-    if (page.lead && bar > 1) for (let i = 0; i < 4; i++) if (random() < page.lead * (i === 0 ? 0.55 : 0.36)) {
-      const near = page.scale.filter((m) => Math.abs(m - this.last) < 6 && m !== this.last), m = near[floor(random() * near.length)] ?? page.scale[0];
-      this.last = m;
-      if (fight) note(m, i + (random() < 0.4 ? 0.5 : 0), 0.7, 0.9);
-      else {
-        // A glass rubbed by a finger.
-        const t = at + i * beat, long = beat * (1.5 + random() * 1.5), g = s.audio.createGain(), o = s.osc("sine", hz(m + 12), g);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.03, t + long * 0.35);
-        g.gain.linearRampToValueAtTime(0.0001, t + long);
-        g.connect(bus);
-        o.start(t);
-        o.stop(t + long + 0.05);
+  private phase(w: World | null) {
+    if (!w || this.place === "danger" || !PIECES[this.place].fight) return 1;
+    return this.place === "boss" ? w.stag.phase : w.wardens[this.place as "mother"].phase;
+  }
+  private change(want: Place) {
+    const { s, band } = this, now = PIECES[want], was = PIECES[this.place], urgent = now.fight || want === "title" || want === "victory" || this.place === "title";
+    // A walk from one place to another waits for the end of the bar; a fight does not.
+    band.bite = now.fight ? 2.2 : 1;
+    band.hush(urgent ? 0.5 : was.fight ? 2.6 : this.place === "victory" || this.place === "dawn" ? 5 : 1.8);
+    band.bus.gain.setTargetAtTime((now.fight ? 0.56 : 1) * (now.gain ?? 1), s.now, 0.25);
+    // Who guards this place, and what is played when they fall, before they are met; what is needed now, first.
+    for (const next of NEXT[want] ?? []) this.learn(next);
+    this.learn(want);
+    this.at = s.now + (urgent ? 0.14 : 1.2);
+    this.rest = urgent ? 0 : was.fight ? 3 : 1;
+    if (was.fight && !now.fight && want !== "victory") this.ring(was, "D5", 0.6, 0.5);
+    if (now.fight) {
+      band.tap("gong", this.at, want === "danger" ? 0.3 : 1);
+      band.tap("low", this.at, want === "danger" ? 0.5 : 1);
+    } else if (want === "victory") band.tap("gong", this.at, 0.7);
+    if (this.event !== want) this.event = null;
+    this.place = want;
+    this.part = this.bar = this.count = 0;
+    this.held.clear();
+    this.sung.clear();
+  }
+  /** The last chord, left to ring. */
+  private ring(p: Piece, name: string, beat: number, soft = 1) {
+    const [c] = read({ ...p, sections: { X: { chords: name } } }, "X")[0].chords, at = this.at + (p.fight ? 0.05 : 0), { band } = this;
+    band.play("sub", low(c, 26), at, beat * p.beats * 1.2, 0.5 * soft);
+    voices(c, 54, 3, null).forEach((m, i) => {
+      band.play("strings", m, at, beat * p.beats * 1.3, 0.34 * soft);
+      if (!p.fight) band.play("piano", m + (i === 2 ? 12 : 0), at + i * 0.09 + 0.02, 4, 0.36);
+    });
+  }
+  private write(p: Piece, bar: Bar, names: string[], level: number, beat: number) {
+    const { band, at } = this, bars = this.count, loose = () => (random() - 0.5) * (p.fight ? 0.008 : 0.022);
+    // A passage breathes: it leans on its middle bars.
+    const arch = p.fight ? 1 : 0.9 + 0.14 * Math.sin((min(1, (this.bar + 0.5) / 8) * Math.PI));
+    for (const name of names) {
+      const part = p.parts[name], vel = part.vel * level * arch, who = part.who!, lo = part.lo ?? 48, shift = part.shift ?? 0;
+      let from = 0;
+      if (part.role === "pad") for (const c of bar.chords) {
+        const now = voices(c, lo, part.n ?? 3, this.held.get(name) ?? null);
+        this.held.set(name, now);
+        now.forEach((m, i) => band.play(who, m, at + from * beat, c.beats * beat, vel * (i === now.length - 1 ? 1 : 0.86), { swell: c.beats * beat > 2 }));
+        from += c.beats;
+      } else if (part.role === "bass") for (const c of bar.chords) {
+        const m = low(c, lo), long = c.beats * beat;
+        band.play(who, m, at + from * beat, long * 0.96, vel);
+        // The fifth, sometimes, to get up again.
+        if (who !== "sub" && c.beats >= 3 && random() < 0.55) band.play(who, m + (c.notes.includes((m + 7) % 12) ? 7 : 12), at + (from + c.beats * 0.625) * beat, long * 0.35, vel * 0.55);
+        from += c.beats;
+      } else if (part.role === "drone") {
+        if (this.bar % 2 === 0) [0, 7].forEach((k) => band.play(who, low(bar.chords[0], lo) + k, at, beat * p.beats * 2, vel * (k ? 0.6 : 1), { rise: 1.1 }));
+      } else if (part.role === "lead" || part.role === "under") {
+        const from = this.sung.get(name) ?? 0;
+        let before = from;
+        for (const n of bar.tune) {
+          const c = bar.chords[min(bar.chords.length - 1, floor((n.at / p.beats) * bar.chords.length))], m = part.role === "lead" ? n.midi + shift : below(n.midi, c) + shift;
+          if (part.role === "under" && n.long < 1) continue;
+          // Higher is a little louder, and so is what falls on the first beat.
+          const hard = vel * (1 + clampNote(n.midi) * 0.1 + (n.at === 0 ? 0.05 : 0)) * (0.96 + random() * 0.08);
+          band.play(who, m, at + n.at * beat + loose() + (n.at ? 0 : 0.004), n.long * beat * (part.short ?? 0.99), hard, { from: before && n.at > 0 ? before : 0, swell: n.long * beat > 1.3 });
+          before = m;
+        }
+        this.sung.set(name, before);
+      } else if (part.role === "arp" || part.role === "pulse") {
+        const figure = part.figure![bars % part.figure!.length].split(" "), step = p.beats / figure.length;
+        figure.forEach((f, i) => {
+          if (f === ".") return;
+          const c = bar.chords[min(bar.chords.length - 1, floor((i / figure.length) * bar.chords.length))], strong = f.endsWith("!"), k = parseInt(f), m = part.role === "arp" ? ladder(c, lo, 8)[k] : low(c, lo) + k;
+          // Broken chords are never twice the same.
+          if (part.role === "arp" && !p.fight && i && random() < 0.08) return;
+          const hard = vel * (strong ? 1.15 : part.role === "pulse" ? 0.78 : i === 0 ? 1.05 : 0.78 + random() * 0.2);
+          band.play(who, m, at + i * step * beat + loose(), step * beat * (part.short ?? 1.6), hard, { rise: 0.018 });
+        });
+      } else if (part.role === "spark") {
+        if (random() < 0.5) {
+          const c = bar.chords[0], all = ladder(c, lo, 5), n = 1 + floor(random() * 3), first = floor(random() * 3), when = floor(random() * p.beats);
+          for (let i = 0; i < n; i++) band.play(who, all[min(4, first + i)], at + (when + i * 0.5) * beat + loose(), beat, vel * (0.7 + random() * 0.4));
+        }
+      } else for (const [tap, line] of Object.entries(part.kit!) as [Tap, string][]) {
+        const [marks, every] = line.split("@");
+        if (every) {
+          if (bars % Number(every) === 0) band.tap(tap, at, vel);
+          continue;
+        }
+        [...marks].forEach((mark, i) => {
+          if (mark !== "." && mark) band.tap(tap, at + ((i * p.beats) / marks.length) * beat + loose() * 0.5, vel * (mark === "x" ? 1 : mark === "o" ? 0.68 : 0.42) * (0.94 + random() * 0.1));
+        });
       }
     }
-    if (!page.drums) return;
-    const hit = (when: number, f: number, gain: number, hold: number) => {
-      const t = at + when * beat, g = s.env(t, 0.002, hold, gain * 0.5 * page.drums, bus), o = s.osc("sine", f * 2.1, g);
-      o.frequency.setValueAtTime(f * 2.1, t);
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
-      o.start(t);
-      o.stop(t + hold + 0.05);
-    }, iron = (when: number, gain: number, low = 3400, hold = 0.05) => {
-      const t = at + when * beat, { source, from } = s.noise(s.filter("bandpass", low, s.env(t, 0.001, hold, gain * 0.2 * page.drums, bus), 1.6));
-      source.start(t, from);
-      source.stop(t + hold + 0.05);
-    };
-    if (!fight) return hit(0, 46, 0.6, 0.5);
-    for (const b of phase > 1 ? [0, 0.75, 1.5, 2, 2.75, 3.5] : [0, 1.5, 2]) hit(b, 48, 0.8, 0.26);
-    for (const b of [1, 3]) {
-      hit(b, 92, 0.4, 0.12);
-      iron(b, 1, 1500, 0.14);
-    }
-    for (let i = 0; i < 8 * (phase > 2 ? 2 : 1); i++) iron(phase > 2 ? i / 4 : i / 2, i % 2 ? 0.25 : 0.5);
-    if (fight && this.mood !== "danger" && bar % 4 === 0) iron(0, 1.6, 5200, 1.1);
   }
+}
+/** The bass of a chord, at `lo` or just above. */
+const low = (c: Pick<Chord, "bass">, lo: number) => lo + ((((c.bass - lo) % 12) + 12) % 12);
+/** -1..1: how high a note is among those one sings. */
+const clampNote = (m: number) => max(-1, min(1, (m - 72) / 12));
+/** The nearest note of the chord, a third to a sixth below. */
+function below(m: number, c: Pick<Chord, "notes">) {
+  for (let k = 3; k <= 9; k++) if (c.notes.includes((((m - k) % 12) + 12) % 12)) return m - k;
+  return m - 12;
 }

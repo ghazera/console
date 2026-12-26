@@ -51,7 +51,6 @@ export class Synth {
     });
     room.connect(this.node(0.9, this.out));
     this.hall = this.node(1, room);
-    room.connect(this.node(0, this.music));
     this.hiss = this.buffer(4, 1, () => random() * 2 - 1);
   }
   get now() {

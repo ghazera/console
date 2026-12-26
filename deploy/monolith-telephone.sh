@@ -5,7 +5,7 @@
 # N'ajoute qu'un fichier à nginx et un dossier dans /var/www ; les autres sites ne sont pas touchés.
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Monolith-telephone.tar.gz}"
-SOMME="${SOMME:-4fd99a2cfbfd17dab72be3d026ad79892b8b0fba597a7ec984a60164fad3877f}"
+SOMME="${SOMME:-fbac0b0fb58c063816738bb6b7427aed1d6dfc252bfe42e530e306333909ff69}"
 DOSSIER=/var/www/monolith-telephone
 CONF=/etc/nginx/conf.d/monolith-telephone.conf
 CLES=/etc/monolith-telephone.cles

@@ -13,6 +13,7 @@ import { die, hurtHero } from "./harm";
 import { gather, growthNear, inWater } from "./nature";
 import { NODES } from "../data/nodes";
 import { core } from "./stag";
+import { pace } from "./pace";
 import { eat, most, survive } from "./survival";
 import { operate, targetFixture, HOLDS } from "./works";
 import { takeGift, vowed } from "./story";
@@ -203,8 +204,8 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
       turn(h, atan2(wx, wz), 5 * dt);
       if (!creative) h.stamina = max(0, h.stamina - 3.4 * (vowed(w, "sea", "water") ? 0.5 : 1) * dt * (i.run ? 1.8 : 1) * (1 - 0.5 * flair(h, "swim")));
       const before = h.stride;
-      h.stride += hypot(h.vx, h.vz) * dt;
-      if (Math.floor(h.stride / 1.6) !== Math.floor(before / 1.6)) {
+      h.stride += (hypot(h.vx, h.vz) * dt) / 1.6;
+      if (Math.floor(h.stride) !== Math.floor(before)) {
         emit(w, "swim", h, h.id);
         train(w, h, "swim", 1.4);
       }
@@ -315,16 +316,21 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
     emit(w, "burn", h, h.id);
   }
   if (h.grounded) {
-    if (wasUp) land(w, h, fell);
+    if (wasUp) {
+      land(w, h, fell);
+      // One comes down on a foot.
+      h.stride = Math.ceil(h.stride);
+    }
     h.airFrom = h.y;
-    const d = hypot(h.x - ox, h.z - oz), before = h.stride, pace = h.running ? 2.5 : h.crouch ? 1.1 : 1.75;
-    h.stride += d;
+    const d = hypot(h.x - ox, h.z - oz), before = h.stride;
+    // Counted in steps, not in metres: every whole number is a foot that touches the ground.
+    h.stride = d > 0.004 ? h.stride + d / pace(h) : Math.floor(h.stride) + 0.12;
     h.stats.metres += d;
     if (d > 0.004) h.noise = max(h.noise, (h.running ? 0.85 : h.crouch ? 0.08 * (1 - flair(h, "sneak")) : m < 0.55 ? 0.2 : 0.42) * (deep > 0.1 ? 1.3 : 1));
-    if (Math.floor(h.stride / pace) !== Math.floor(before / pace)) {
-      emit(w, "step", h, h.id, h.running ? 1 : h.crouch ? 0.2 : 0.55, surface(w, h));
-      if (h.running) train(w, h, "run", 0.55);
-      if (h.crouch && w.beasts.some((b) => hypot(b.x - h.x, b.z - h.z) < 16)) train(w, h, "sneak", 0.9);
+    if (Math.floor(h.stride) !== Math.floor(before)) {
+      emit(w, "step", h, h.id, h.running ? 1 : h.crouch ? 0.2 : m < 0.55 ? 0.32 : 0.55, surface(w, h));
+      if (h.running) train(w, h, "run", 0.44);
+      if (h.crouch && w.beasts.some((b) => hypot(b.x - h.x, b.z - h.z) < 16)) train(w, h, "sneak", 0.54);
     }
   } else h.airFrom = max(h.airFrom, h.y);
 }

@@ -1,4 +1,4 @@
-// The two lower halls, their keepers, current, tamed beasts and things that roll or float.
+// The halls below the marsh, their keepers, current, tamed beasts and things that roll or float.
 import { expect, test } from "@playwright/test";
 import { item, ITEM_IDS, type ItemId } from "../src/originals/monolith/data/items";
 import { NODES, type NodeKind } from "../src/originals/monolith/data/nodes";
@@ -15,37 +15,22 @@ import { board, deploy, dismount } from "../src/originals/monolith/sim/rigs";
 import { gateAt, type Hero, type World } from "../src/originals/monolith/sim/state";
 import { offer, WARDENS } from "../src/originals/monolith/sim/wardens";
 import { gateZ, HALLS, REGION_IDS, regionAt, SASES, type Region } from "../src/originals/monolith/world/land";
-import { aimAt, begin, goTo, look, run, wrap } from "./support/explorers";
+import { aimAt, begin, clearing, far, goTo, look, run, stand, wrap } from "./support/explorers";
 import { brave, feed, readyFor } from "./support/keepers";
-
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const stand = (w: World, h: Hero, x: number, z: number, yaw = 0) => {
-  const y = w.space.floorAt(x, z, w.land.soil(x, z) + 3).y;
-  Object.assign(h, { x, z, y, airFrom: y, yaw, eyeYaw: yaw, vx: 0, vy: 0, vz: 0 });
-};
-/** Flat, dry, open ground in a hall. */
-function clearing(w: World, region: Region) {
-  const H = HALLS[region];
-  for (let i = 0; i < 6000; i++) {
-    const a = i * 0.7, d = 80 + (i % 110), x = H.x + Math.sin(a) * d, z = H.z + Math.cos(a) * d;
-    const flat = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, 14]].every(([p, q]) => w.land.slope(x + p, z + q) < 0.12 && w.land.soil(x + p, z + q) > H.water + 2 && w.space.floorAt(x + p, z + q, 999).y < w.land.soil(x + p, z + q) + 0.1);
-    if (flat) return { x, z };
-  }
-  throw new Error(`pas de clairière dans la halle ${region}`);
-}
 
 test("Monolith : le cœur de chaque gardien ouvre la halle d’en dessous, et on y descend à pied", () => {
   const { w, g, heroes } = begin(11, 2);
-  for (const k of [1, 2] as const) {
+  for (const k of [1, 2, 3, 4] as const) {
     const lock = w.land.kit.fixtures.find((f) => f.kind === "heartlock" && f.rank === k)!, [a, b] = heroes;
     stand(w, a, lock.x, lock.z + 1.4, Math.PI);
     stand(w, b, lock.x + 3, lock.z + 4, Math.PI);
     a.safe = b.safe = 9999;
-    a.gear.body = make(k === 1 ? "ashsuit" : "silksuit");
-    b.gear.body = make(k === 1 ? "ashsuit" : "silksuit");
+    const suit = (["ashsuit", "silksuit", "divesuit", "thermsuit"] as const)[k - 1];
+    a.gear.body = make(suit);
+    b.gear.body = make(suit);
     run(g, 2, (h, i) => h.id === 0 && ((i.use = true), aimAt(h, i, lock.x, lock.y + 1, lock.z), false));
     expect(gateAt(w, k), "sans cœur, rien ne bouge").toBeLessThan(0);
-    a.bag[9] = make(k === 1 ? "gullet" : "pulse");
+    a.bag[9] = make((["gullet", "pulse", "crown", "lens"] as const)[k - 1]);
     run(g, 0.3, () => {});
     const heard = run(g, 6, (h, i) => h.id === 0 && ((i.use = true), aimAt(h, i, lock.x, lock.y + 1, lock.z), false));
     expect(gateAt(w, k)).toBeGreaterThan(0);
@@ -56,13 +41,13 @@ test("Monolith : le cœur de chaque gardien ouvre la halle d’en dessous, et on
   }
 });
 
-for (const kind of ["mother", "titan", "king"] as const)
+for (const kind of ["mother", "titan", "king", "leviathan", "colosse"] as const)
   test(`Monolith : à deux, ${WARDENS[kind].name} tombe et laisse son cœur`, () => {
     test.setTimeout(120_000);
     const { w, g, heroes } = begin(5, 2), { b, home } = readyFor(w, kind);
     expect(offer(w, heroes[0], kind)).toBe(true);
     const seen = new Set<string>(), heard = new Set<string>();
-    for (let t = 0; t < 420 && b.mood !== "dead"; t += 5) {
+    for (let t = 0; t < (kind === "colosse" ? 540 : 420) && b.mood !== "dead"; t += 5) {
       feed(w);
       for (const c of run(g, 5, (h, i, s) => (seen.add(b.mood), brave(h, w, i, kind, t + s), b.mood === "dead"))) heard.add(c);
       for (const h of heroes) if (h.state === "dead") Object.assign(h, { state: "up", x: home.x, z: home.z + 19, y: home.level + 1, health: 150 });
@@ -114,12 +99,12 @@ test("Monolith : le courant passe, la foreuse remplit le coffre, la tourelle tir
 const TASTES = SPECIES.filter((s) => CREATURES[s].tame);
 test("Monolith : on apprivoise en approchant doucement, et la bête reste après une sauvegarde", () => {
   expect(TASTES.length).toBeGreaterThan(5);
-  for (const kind of ["ramelin", "braisier", "lanterne"] as const) {
-    const { w, g, heroes } = begin(11), h = heroes[0], region: Region = kind === "lanterne" ? 3 : kind === "braisier" ? 2 : 0, { x, z } = clearing(w, region);
+  for (const kind of ["ramelin", "braisier", "lanterne", "raie", "grandlaine"] as const) {
+    const { w, g, heroes } = begin(11), h = heroes[0], region = CREATURES[kind].region as Region, { x, z } = clearing(w, region);
     const food: ItemId = CREATURES[kind].tame!.eats[0];
     Object.assign(w, { beasts: [], herds: [], quiet: 9999, day: 1.5 });
     stand(w, h, x, z);
-    h.gear.body = make("ashsuit");
+    h.gear.body = make(region === 5 ? "thermsuit" : "ashsuit");
     h.bag[0] = { id: food, n: 20 };
     h.held = 0;
     const b = spawn(w, kind, x + 11, z);
@@ -183,11 +168,11 @@ test("Monolith : le buggy roule à deux, le radeau flotte, le chariot suit, et t
 
 test("Monolith : cinq minutes dans chaque halle du bas restent stables, avec ou sans tenue", () => {
   test.setTimeout(120_000);
-  for (const region of [2, 3] as const) for (const suit of [true, false]) {
+  for (const region of [2, 3, 4, 5] as const) for (const suit of [true, false]) {
     const g = Game.create("bas", 40 + region, { ...MODES.normal.rules }), w = g.world, heroes = [g.join(0, look("Ada")), g.join(1, look("Sol"))];
     for (const h of heroes) {
       stand(w, h, h.id * 2, SASES[region - 1].to - 20);
-      if (suit) h.gear.body = make(region === 2 ? "ashsuit" : "silksuit");
+      if (suit) h.gear.body = make(({ 2: "ashsuit", 3: "silksuit", 4: "divesuit", 5: "thermsuit" } as const)[region]);
     }
     const skies = new Set<string>();
     let worst = 100;
@@ -214,7 +199,7 @@ test("Monolith : tout s’obtient, halle après halle, sans rien demander à cel
     growthNear(w, H.x, H.z, H.r, (g) => void (regionAt(g.z) === r && kinds.add(g.kind)));
     return kinds;
   });
-  const KEEPER = [null, "mother", "titan", "king"] as const, HEART = ["heart", "gullet", "pulse", "crown"];
+  const KEEPER = [null, "mother", "titan", "king", "leviathan", "colosse"] as const, HEART = ["heart", "gullet", "pulse", "crown", "lens", "zerocore"];
   for (const r of REGION_IDS) {
     for (let more = true; more; ) {
       const before = found.size + built.size;

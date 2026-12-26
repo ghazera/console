@@ -7,6 +7,7 @@ import { Game } from "../../src/originals/monolith/sim/game";
 import { growthNear } from "../../src/originals/monolith/sim/nature";
 import { idle, type Hero, type Intent, type World } from "../../src/originals/monolith/sim/state";
 import { most } from "../../src/originals/monolith/sim/survival";
+import { HALLS, type Region } from "../../src/originals/monolith/world/land";
 import { toast } from "../../src/originals/monolith/ui/text";
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -15,6 +16,22 @@ export function begin(seed: number, players = 1, mode: ModeId = "normal") {
   const g = Game.create("Essai", seed, { ...MODES[mode].rules }), heroes = ["Ada", "Sol"].slice(0, players).map((n, i) => g.join(i, look(n)));
   run(g, 0.5, () => {});
   return { g, w: g.world, heroes };
+}
+export const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+export const stand = (w: World, h: Hero, x: number, z: number, yaw = 0) => {
+  const y = w.space.floorAt(x, z, w.land.soil(x, z) + 3).y;
+  Object.assign(h, { x, z, y, airFrom: y, yaw, eyeYaw: yaw, vx: 0, vy: 0, vz: 0 });
+};
+/** Flat, dry, open ground in a hall. */
+export function clearing(w: World, region: Region) {
+  // The sea only leaves beaches, far out.
+  const H = HALLS[region], sea = region === 4;
+  for (let i = 0; i < 6000; i++) {
+    const a = i * 0.7, d = sea ? 280 + (i % 50) : 80 + (i % 110), x = H.x + Math.sin(a) * d, z = H.z + Math.cos(a) * d;
+    const flat = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, 14]].every(([p, q]) => w.land.slope(x + p, z + q) < (sea ? 0.2 : 0.12) && w.land.soil(x + p, z + q) > H.water + (sea ? 0.5 : 2) && w.space.floorAt(x + p, z + q, 999).y < w.land.soil(x + p, z + q) + 0.1);
+    if (flat) return { x, z };
+  }
+  throw new Error(`pas de clairière dans la halle ${region}`);
 }
 /** Plays for some seconds, or until one of the players answers true. Returns what was heard. */
 export function run(g: Game, seconds: number, plan: (h: Hero, i: Intent, t: number) => void | boolean) {

@@ -183,7 +183,7 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
   const soil = w.land.soil(h.x, h.z), water = w.land.waterAt(h.z), deep = (regionAt(h.z) === 4 ? levelAt(w, h.x, h.z) : water) - h.y, a = h.act, creative = w.rules.mode === "creative", lava = molten(h.z);
   const wasSwim = h.state === "swim", jet = columnAt(w, h.x, h.y, h.z);
   if (jet) return lifted(w, h, jet, i, dt);
-  if (h.state !== "glide" && !lava && water - soil > 1.25 && deep > (wasSwim ? 1 : 1.2)) h.state = "swim";
+  if (h.state !== "glide" && a?.kind !== "mantle" && !lava && water - soil > 1.25 && deep > (wasSwim ? 1 : 1.2)) h.state = "swim";
   else if (wasSwim) h.state = "up";
   if (h.state === "swim") {
     if (!wasSwim) {
@@ -191,6 +191,8 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
       h.act = null;
       h.crouch = false;
     }
+    // A blow is over sooner or later, in the water too.
+    if (h.act && (h.act.t += dt) >= h.act.long) h.act = null;
     const tiredOut = h.stamina <= 0, speed = PULL.swim * (i.run && !tiredOut ? 1.45 : 1) * (1 + 0.4 * flair(h, "swim")) * (tiredOut ? 0.6 : 1) * finsOf(h), surfaceY = h.y + deep - 1.28;
     h.vx += (wx * speed - h.vx) * min(1, 4 * dt);
     h.vz += (wz * speed - h.vz) * min(1, 4 * dt);
@@ -297,6 +299,11 @@ function move(w: World, h: Hero, i: Intent, dt: number) {
   const wasUp = !h.grounded, fell = h.airFrom, ox = h.x, oz = h.z;
   w.space.move(h, dt);
   w.land.confine(h, passable(w));
+  if (h.grounded && (a?.kind === "light" || a?.kind === "heavy" || h.guarding || (m < 0.05 && !a && hypot(h.vx, h.vz) < 6))) {
+    // Nobody follows a blow, or a last slide, into a hole in the ice.
+    const o = w.land.holeAt(h.x, h.z, 0.2), d = o ? hypot(h.x - o.x, h.z - o.z) || 1 : 0;
+    if (o && !w.land.holeAt(ox, oz)) Object.assign(h, { x: o.x + ((h.x - o.x) / d) * (o.r + 0.2), z: o.z + ((h.z - o.z) / d) * (o.r + 0.2), vx: 0, vz: 0 });
+  }
   if (lava && h.y < water - 0.42 && water - w.land.soil(h.x, h.z) > 0.42) {
     // The crust holds, barely. The heat does not wait.
     h.y = water - 0.42;

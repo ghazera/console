@@ -139,7 +139,7 @@ export function tickPets(w: World) {
     const mate = w.beasts.find((o) => o !== b && o.kind === b.kind && o.pet && o.age >= 1 && o.mood !== "dead" && w.day >= o.pet.young && hypot(o.x - b.x, o.z - b.z) < 14), meal = food.find((id) => take(t.store!, id, 2));
     if (!mate || !meal) continue;
     p.young = mate.pet!.young = w.day + 1.5;
-    const child = spawn(w, b.kind, (b.x + mate.x) / 2, (b.z + mate.z) / 2, -1, vowed(w, "deep", "child") || vowed(w, "marsh", "child") ? 0.4 : 0);
+    const child = spawn(w, b.kind, (b.x + mate.x) / 2, (b.z + mate.z) / 2, -1, vowed(w, "deep", "child") || vowed(w, "marsh", "child") || vowed(w, "sea", "child") ? 0.4 : 0);
     adopt(w, child, -1);
     Object.assign(child.pet!, { mode: "stay", by: p.by });
     child.goal = { x: t.x, z: t.z };

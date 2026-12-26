@@ -11,9 +11,17 @@ import { vowed } from "./story";
 import { clock, emit, EMBER, type Air, type World } from "./state";
 
 export const newAir = (sky: Sky, next: Sky, left: number): Air => ({ sky, next, left, rain: SKIES[sky].rain, wind: SKIES[sky].wind, fog: SKIES[sky].fog, cloud: SKIES[sky].cloud, heat: SKIES[sky].heat, bolts: 0, dir: 0.7, bolt: 8, siren: false });
+/** What the answers given at the thresholds change in the air. */
+function leans(w: World, k: Sky) {
+  if (k === "slag" || k === "ash") return vowed(w, "forge", "sky") ? 0.3 : 1;
+  if (k === "dark") return vowed(w, "deep", "no") ? 0.25 : 1;
+  if (k === "squall") return vowed(w, "sea", "day") ? 0.25 : 1;
+  if (k === "blizzard") return vowed(w, "cold", "no") ? 0.35 : 1;
+  return k === "aurora" && vowed(w, "cold", "day") ? 2.6 : 1;
+}
 export function draw(w: World, region: Region, after: Sky): Sky {
   const table = FORECAST[region], sway = SEASONS[seasonOf(w.day)].sways, rough: Sky[] = ["storm", "gale", "tornado", "heat", "cold", "acid"];
-  const list = (Object.entries(table) as [Sky, number][]).map(([k, n]): [Sky, number] => [k, n * (sway[k] ?? 1) * (rough.includes(k) ? w.rules.storms : 1) * (k === after ? 0.3 : 1) * (k === "tornado" && w.day < 3 ? 0 : 1) * ((k === "slag" || k === "ash") && vowed(w, "forge", "sky") ? 0.3 : 1) * (k === "dark" && vowed(w, "deep", "no") ? 0.25 : 1)]);
+  const list = (Object.entries(table) as [Sky, number][]).map(([k, n]): [Sky, number] => [k, n * (sway[k] ?? 1) * (rough.includes(k) ? w.rules.storms : 1) * (k === after ? 0.3 : 1) * (k === "tornado" && w.day < 3 ? 0 : 1) * leans(w, k)]);
   let r = w.dice.roll() * list.reduce((n, [, k]) => n + k, 0);
   for (const [k, n] of list) if ((r -= n) <= 0) return k;
   return (["clear", "mist", "fumes", "still", "slack", "glass"] as Sky[])[region];

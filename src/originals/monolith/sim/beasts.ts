@@ -123,7 +123,7 @@ export function tickBeasts(w: World, dt: number) {
 function sense(w: World, b: Beast, c: Creature, dt: number, day: number): Hero | null {
   const air = airAt(w, b.z), dim = 0.45 + 0.55 * max(day, c.awake === "night" || c.machine ? 1 : 0), clear = 1 - air.fog * seesThrough(c);
   let found: Hero | null = null, most = 0;
-  const hush = w.trouble?.kind === "hush" && regionAt(b.z) === 3 ? 1.7 : 1, idle = c.machine && regionAt(b.z) === 2 && vowed(w, "forge", "hand") ? 0.6 : 1;
+  const hush = w.trouble?.kind === "hush" && regionAt(b.z) === 3 ? 1.7 : 1, idle = c.machine && ((regionAt(b.z) === 2 && vowed(w, "forge", "hand")) || (regionAt(b.z) === 5 && vowed(w, "cold", "hand"))) ? 0.6 : 1;
   for (const h of w.heroes) {
     if (!h.here || h.state === "dead" || h.state === "down" || h.state === "sleep") continue;
     const dx = h.x - b.x, dz = h.z - b.z, d = hypot(dx, dz);

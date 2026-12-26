@@ -45,6 +45,8 @@ export interface Hole {
   r: number;
   /** Seconds left. */
   t: number;
+  /** Something heavy already went through it. */
+  taken?: boolean;
 }
 /** Water that climbs through the air, wide enough for two. */
 export interface Column {

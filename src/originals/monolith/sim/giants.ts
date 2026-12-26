@@ -3,12 +3,10 @@
 // what is warm, and the ice under it remembers every blow.
 import { DECK, RINK } from "../world/beyond";
 import type { Site } from "../world/kit";
-import { HALLS } from "../world/land";
 import { abs, atan2, clamp, cos, hypot, max, min, mix, PI, sin, wrap } from "../world/noise";
 import { breakIce, fires, inWell, litAt } from "./deep";
 import { hurtHero } from "./harm";
-import { vowed } from "./story";
-import { emit, type Hero, type World } from "./state";
+import { emit, heroes, type Hero, type World } from "./state";
 import { face, go, LONG, rainOn, reachFor, ring, walk, type Help, type Warden, type WardenMood } from "./wardens";
 
 type Pace = Help & { off: number; pace: number };
@@ -33,7 +31,7 @@ export function harpoon(w: World, h: Hero, side: number) {
   if ((b.mood === "leap" && b.t > LEAP.warn - 0.1 && b.t < LEAP.warn + LEAP.air) || b.mood === "held") {
     b.hooks[side] = w.time;
     emit(w, "whook", b, h.id, 1, b.kind);
-    if (b.hooks[1 - side] > 0) haul(w, b);
+    if (b.hooks[1 - side] > 0) haul(w, b, side);
     else if (b.mood !== "held") {
       const { t } = b;
       go(b, "held");
@@ -41,11 +39,11 @@ export function harpoon(w: World, h: Hero, side: number) {
     }
   }
 }
-function haul(w: World, b: Warden) {
-  const home = w.land.site("siphon"), a = atan2(b.x - home.x, b.z - home.z);
+function haul(w: World, b: Warden, side: number) {
+  const home = w.land.site("siphon"), at = winches(home)[side], a = atan2(at.x - home.x, at.z - home.z);
   go(b, "stunned");
-  // Laid across the planks, head out, where nobody has to jump over the hole.
-  b.aim = a;
+  // The last winch to bite brings it in: head out on the planks, just beside whoever pulled.
+  b.aim = a + (wrap(atan2(b.x - home.x, b.z - home.z) - a) < 0 ? -0.42 : 0.42);
   b.hooks = [0, 0];
   b.wave = null;
   emit(w, "wcrack", b, -1, 1, b.kind);
@@ -255,11 +253,15 @@ function strike(w: World, b: Warden, x: number, z: number) {
   breakIce(w, here.x, here.z, CRACK.hole, CRACK.stays);
 }
 const sinkInto = (w: World, b: Warden) => {
-  const o = w.land.holes.find((h) => hypot(h.x - b.x, h.z - b.z) < h.r - 0.6 && h.t > 2);
+  const o = w.land.holes.find((h) => !h.taken && hypot(h.x - b.x, h.z - b.z) < h.r - 0.6 && h.t > 2);
   if (!o) return false;
-  o.t = max(o.t, 13);
+  // One fall for each hole: its own cold shuts it behind it.
+  o.taken = true;
+  o.t = (LONG.stunned ?? 8) + 0.9;
   go(b, "stunned");
-  b.aim = 0;
+  // It holds on to the side where somebody is.
+  const h = heroes(w).sort((p, q) => hypot(p.x - o.x, p.z - o.z) - hypot(q.x - o.x, q.z - o.z))[0];
+  b.aim = h ? atan2(h.x - o.x, h.z - o.z) : b.yaw;
   emit(w, "wcrack", b, -1, 1, b.kind);
   return true;
 };
@@ -355,18 +357,16 @@ export function colosse(w: World, b: Warden, home: Site, near: Hero[], hero: Her
 }
 /** Up to the ribs in the lake, then out again. */
 export function sunk(w: World, b: Warden, home: Site, dt: number) {
-  const left = (LONG.stunned ?? 8) - b.t;
-  b.y += ((left < 1.1 ? home.level : home.level - 3.6) - b.y) * min(1, 3.4 * dt);
+  const left = (LONG.stunned ?? 8) - b.t, up = left < 1.3, o = w.land.holes.find((h) => h.taken && hypot(h.x - b.x, h.z - b.z) < h.r + 4);
+  b.y += ((up ? home.level : home.level - 3.6) - b.y) * min(1, (up ? 4.6 : 3.4) * dt);
   b.vx = b.vz = 0;
-  if (left < 0.1) {
-    // It pulls itself towards the middle, where the ice is whole.
-    const d = hypot(b.x - home.x, b.z - home.z) || 1, r = max(0, d - 7.4);
-    b.x = home.x + ((b.x - home.x) / d) * r;
-    b.z = home.z + ((b.z - home.z) / d) * r;
-    b.y = home.level;
+  if (o) {
+    // Against the edge while it hangs there; then out, towards the middle, where the ice is whole.
+    const a = up && hypot(o.x - home.x, o.z - home.z) > 1 ? atan2(home.x - o.x, home.z - o.z) : b.aim, r = up ? o.r + 2.4 : o.r - 1.7, k = min(1, (up ? 3.6 : 5) * dt);
+    b.x += (o.x + sin(a) * r - b.x) * k;
+    b.z += (o.z + cos(a) * r - b.z) * k;
+    face(b, a, 3 * dt);
   }
-  void w;
+  if (left < dt * 1.5) b.y = home.level;
 }
-export const calm = (w: World) => vowed(w, "sea", "day");
-export const depthOf = () => HALLS[4].water;
 export type { WardenMood };

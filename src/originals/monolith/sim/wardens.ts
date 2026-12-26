@@ -108,7 +108,7 @@ export const WARDENS: Record<WardenKind, Lore> = {
   titan: { site: "crucible", arena: ARENAS.crucible, health: 4200, radius: 1.9, height: 7.4, offer: ["cinder", 6], verb: "Rallumer", name: "Le Titan de la Fonderie", gives: "titan", drops: [["pulse", 1], ["steel", 14], ["gear", 8], ["cinder", 6]], shut: 0.16, open: 1.7 },
   king: { site: "throne", arena: ARENAS.throne, health: 4600, radius: 0.9, height: 3.9, offer: ["glow", 4], verb: "Donner sa lumière", name: "Le Roi mycélien", gives: "king", drops: [["crown", 1], ["pearl", 6], ["silk", 10], ["spore", 6]], shut: 0.5, open: 1.7 },
   leviathan: { site: "siphon", arena: DECK.edge, health: 5400, radius: 1.9, height: 3.4, offer: ["oil", 5], verb: "Verser l’huile", name: "Le Léviathan suspendu", gives: "leviathan", drops: [["lens", 1], ["nacre", 10], ["oil", 6], ["veil", 4]], shut: 0.2, open: 1 },
-  colosse: { site: "zero", arena: RINK.edge, health: 6400, radius: 1.8, height: 8, offer: ["cryogen", 6], verb: "Réveiller", name: "Le Colosse cryogénique", gives: "colosse", drops: [["zerocore", 1], ["cryogen", 10], ["circuit", 10], ["wool", 6]], shut: 0.1, open: 1 },
+  colosse: { site: "zero", arena: RINK.edge, health: 5000, radius: 1.8, height: 8, offer: ["cryogen", 6], verb: "Réveiller", name: "Le Colosse cryogénique", gives: "colosse", drops: [["zerocore", 1], ["cryogen", 10], ["circuit", 10], ["wool", 6]], shut: 0.12, open: 3.4 },
 };
 export const WARDEN_KINDS = Object.keys(WARDENS) as WardenKind[];
 export const BOWLS: (WardenKind | null)[] = [null, "mother", "titan", "king", "leviathan", "colosse"];

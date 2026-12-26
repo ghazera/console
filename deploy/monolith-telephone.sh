@@ -30,10 +30,25 @@ fi
 NOM="${1:-}"
 [[ "$NOM" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || non "il manque le nom du site."
 nginx -t -q 2>/dev/null || non "la configuration nginx actuelle a déjà une erreur. Je n'y touche pas. Voir : nginx -t"
-nginx -T 2>/dev/null | grep -q "include /etc/nginx/conf.d/\*.conf" || non "ce nginx ne lit pas /etc/nginx/conf.d."
+nginx -T 2>/dev/null | grep "include /etc/nginx/conf.d/\*.conf" >/dev/null || non "ce nginx ne lit pas /etc/nginx/conf.d."
 if nginx -T 2>/dev/null | awk -v moi="$CONF:" '/^# configuration file /{f=$4; next} f!=moi && !/^[ \t]*#/' | tr '\n' ' ' | grep -oE 'server_name[^;]*;' | tr -s ' \t;' '\n' | grep -Fxi "$NOM" >/dev/null; then
   non "un autre site utilise déjà le nom $NOM."
 fi
+
+# --- Ce nom mène-t-il bien ici ? (le serveur se connaît lui-même, il faut donc demander dehors)
+if [ -z "${SANS_HTTPS:-}" ]; then
+  VUE=$(curl -fsS -m 10 -H 'accept: application/dns-json' "https://1.1.1.1/dns-query?name=$NOM&type=A" 2>/dev/null | grep -oE '"data":"[0-9.]+"' | grep -oE '[0-9.]+' || true)
+  ICI=$(hostname -I | tr ' ' '\n')
+  if [ -z "$VUE" ]; then non "le nom $NOM n'existe pas sur internet. Rien n'a été changé."; fi
+  if ! grep -Fxf <(printf '%s\n' "$ICI" | grep .) <<<"$VUE" >/dev/null; then non "le nom $NOM mène à un autre serveur. Rien n'a été changé."; fi
+fi
+
+# --- Ce que répondent les sites déjà là, pour comparer après
+temoins() {
+  local a
+  for a in http://127.0.0.1/ https://127.0.0.1/; do curl -sk -m 15 -o /dev/null -w '%{http_code} ' "$a" || true; done
+}
+AVANT=$(temoins)
 
 # --- Le jeu
 dire "Téléchargement du jeu..."
@@ -49,7 +64,7 @@ rm -rf "$DOSSIER/ancien"
 [ ! -d "$DOSSIER/jeu" ] || mv "$DOSSIER/jeu" "$DOSSIER/ancien"
 mv "$TMP/jeu" "$DOSSIER/jeu"
 rm -rf "$DOSSIER/ancien"
-chmod a+rx "$DOSSIER"
+chmod a+rx "$DOSSIER" "$DOSSIER/defi"
 
 # --- Le code d'accès : gardé d'une mise à jour à l'autre
 CODE=$(sed -n 's/^CODE=//p' "$CLES" 2>/dev/null || true)
@@ -120,13 +135,23 @@ server {
 FIN
   )
 }
+# Rien de cassé ne reste derrière.
+revenir() { if [ -f "$TMP/avant.conf" ]; then cp "$TMP/avant.conf" "$CONF"; else rm -f "$CONF"; fi; }
 activer() {
+  local apres i
   if ! nginx -t -q; then
-    # Rien de cassé ne reste derrière.
-    if [ -f "$TMP/avant.conf" ]; then cp "$TMP/avant.conf" "$CONF"; else rm -f "$CONF"; fi
+    revenir
     non "nginx refuse la nouvelle configuration. Elle est retirée, vos sites n'ont pas bougé."
   fi
   recharger
+  for i in 1 2 3; do
+    sleep 1
+    apres=$(temoins)
+    [ "$apres" != "$AVANT" ] || return 0
+  done
+  revenir
+  nginx -t -q && recharger
+  non "un site déjà là répondait $AVANT et répond maintenant $apres. Tout est remis comme avant."
 }
 [ ! -f "$CONF" ] || cp "$CONF" "$TMP/avant.conf"
 [ ! -f "/etc/letsencrypt/live/$NOM/fullchain.pem" ] || SUR=oui
@@ -152,5 +177,8 @@ if [ -z "$SUR" ] && [ -z "${SANS_HTTPS:-}" ]; then
 fi
 
 ADRESSE="http${SUR:+s}://$NOM"
+PORT=80
+[ -z "$SUR" ] || PORT=443
+curl -fsS -m 15 --resolve "$NOM:$PORT:127.0.0.1" "$ADRESSE/" 2>/dev/null | grep 'Code d’accès' >/dev/null || non "le jeu est posé mais ne répond pas encore à $ADRESSE."
 dire "C'est prêt."
 printf '\n  Adresse : %s\n  Code    : %s\n\n' "$ADRESSE" "$CODE"

@@ -5,8 +5,11 @@ import "./tel.css";
 import { Capteurs } from "./capteurs";
 import { Fil, kept, secret } from "./fil";
 import { dessineMode, NOMS } from "./modes";
-import { bouteille, embleme, traits, type Trait } from "./objets";
-import { box, clamp, type G } from "./pinceau";
+import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
+import { OVALE } from "./corps";
+import { pas } from "./dedale";
+import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
+import { box, clamp, disc, type G } from "./pinceau";
 import { tete } from "./tetes";
 import { TETES, type Mode, type Tete } from "./textes";
 import { ENCRES, type Ordre, type Reponse, type Vue } from "./vues";
@@ -46,7 +49,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
     else e.setAttribute(k, v === true ? "" : String(v));
   }
   // French keeps its marks with the word before.
-  e.append(...kids.filter((x): x is Node | string => !!x).map((x) => (typeof x === "string" ? x.replace(/ ([?!:;»])/g, "\u00a0$1") : x)));
+  // A mark never starts a line. The unbreakable space of the title font is far too wide: the word holds it instead.
+  for (const x of kids) if (typeof x === "string") x.split(/(\S+ [?!:;»])/).forEach((bit, i) => bit && e.append(i % 2 ? Object.assign(document.createElement("nobr"), { textContent: bit }) : bit));
+  else if (x) e.append(x);
   return e;
 }
 const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -81,6 +86,25 @@ function bip(f: number, d = 0.09, type: OscillatorType = "triangle", to = f) {
   o.start();
   o.stop(t + d + 0.02);
 }
+/** A very small wind, for a very small loudspeaker. */
+function pet() {
+  if (!audio || audio.state !== "running") return;
+  const t = audio.currentTime, d = 0.16 + Math.random() * 0.2, f = 90 + Math.random() * 90, o = audio.createOscillator(), w = audio.createOscillator(), k = audio.createGain(), a = audio.createGain(), l = audio.createBiquadFilter();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.linearRampToValueAtTime(f * (0.7 + Math.random() * 0.8), t + d);
+  w.frequency.value = 27;
+  k.gain.value = 24;
+  w.connect(k);
+  k.connect(o.frequency);
+  l.frequency.value = 1500;
+  a.gain.setValueAtTime(0.24, t);
+  a.gain.linearRampToValueAtTime(0.001, t + d);
+  o.connect(l);
+  l.connect(a);
+  a.connect(audio.destination);
+  for (const x of [o, w]) x.start(), x.stop(t + d);
+}
 const vibre = (p: number | number[]) => void navigator.vibrate?.(p);
 function eclair(color: string) {
   const e = el("div", { class: "eclair" });
@@ -104,7 +128,7 @@ document.addEventListener("visibilitychange", veille);
 sens.change = (ok) => {
   dis({ r: "capteurs", ok });
   // What was drawn for hands that feel is drawn again for hands that touch.
-  if (vue && ["calme", "trinque", "secoue", "penche"].includes(vue.t)) montre(vue);
+  if (vue && ["calme", "trinque", "secoue", "penche", "danse"].includes(vue.t)) montre(vue);
 };
 
 // --- Orders ------------------------------------------------------------------------------------
@@ -132,15 +156,15 @@ function recois(o: Ordre) {
   moi = o.qui ?? moi;
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
-  if (!same && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
+  if ((!same || o.v.t === "plan" || o.v.t === "fleches") && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
   // Something said again after a broken thread must not wipe out a drawing.
   if (same && GARDE.has(o.v.t)) return void (vue = o.v);
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo"]);
 function voile() {
-  document.querySelector(".voile")?.remove();
+  document.querySelector(".voile:not(.feuille)")?.remove();
   if (salle && relie && mur) return;
   const [a, b] = !salle ? ["Visez le mur", "Le carré affiché par le vidéoprojecteur ouvre cette page au bon endroit."] : code === 4409 ? ["Ouvert ailleurs", "Cette page est déjà ouverte dans un autre onglet."] : code === 4404 || (relie && !mur) ? ["Le mur est éteint", "Rallumez-le : on reprend où vous étiez."] : code === 4429 ? ["C’est complet", "Réessayez dans un instant."] : ["On se connecte…", ""];
   racine.after(el("div", { class: "voile" }, el("h1", {}, a), b && el("p", {}, b), code === 4409 && el("button", { class: "gros", onclick: () => location.reload() }, "Jouer ici")));
@@ -149,7 +173,31 @@ function menu() {
   const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"));
   document.body.append(v);
 }
+/** The list of clips, while it is open. */
+let liste: ((l: Clip[]) => void) | null = null;
+function nosClips(l: Clip[]) {
+  const champ = el("input", { type: "url", placeholder: "Collez un lien", autocomplete: "off", enterkeyhint: "done" }), dit = el("small", {}, ""), rang = el("div", { class: "clips" }), v = el("div", { class: "voile feuille" }), ajoute = () => {
+    if (!champ.value.trim()) return champ.focus();
+    const c = lisLien(champ.value);
+    if (typeof c === "string") return void (dit.textContent = c);
+    dis({ r: "clip", lien: champ.value.slice(0, 400) });
+    champ.value = "";
+    champ.blur();
+    dit.textContent = "Ajouté.";
+  };
+  champ.addEventListener("keydown", (e) => e.key === "Enter" && ajoute());
+  liste = (all) => rang.replaceChildren(...all.map((c, i) => {
+    const b = el("button", { "aria-label": `Enlever le clip ${i + 1}`, onclick: () => (dis({ r: "clip", ote: i }), (dit.textContent = "Enlevé.")) }, c.k === "y" ? el("img", { src: `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`, alt: "", referrerpolicy: "no-referrer" }) : el("span", {}, c.k === "w" ? "Twitch" : "TikTok"), el("b", {}, "✕"));
+    b.dataset.lien = adresse(c);
+    return b;
+  }));
+  liste(l);
+  v.append(el("h2", {}, "Nos clips"), el("p", {}, "YouTube, Twitch ou TikTok. Ils passeront dans le zapping."), champ, el("button", { class: "gros vert", onclick: ajoute }, "Ajouter"), dit, rang, el("button", { class: "petit", onclick: () => ((liste = null), v.remove()) }, "Retour"));
+  document.body.append(v);
+}
 function montre(v: Vue) {
+  if (v.t === "reglages") liste?.(v.clips ?? []);
+  else if (liste) (liste = null), document.querySelector(".feuille")?.remove();
   stop.forEach((f) => f());
   stop = [];
   sens.choc = sens.secoue = null;
@@ -186,8 +234,9 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   reglages: (v) => [
     el("h2", {}, "Ce soir, c’est…"),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
-    el("div", { class: "rang" }, ...([[5, "Courte"], [8, "Moyenne"], [12, "Longue"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, s))),
+    el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
     el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
+    el("button", { class: "epice", onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋")),
     milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],
@@ -239,11 +288,131 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     if (sens.ok !== false) {
       const id = setInterval(() => dis({ r: "bouge", e: Math.round(sens.lis() * 100) / 100 }), 120);
       stop.push(() => clearInterval(id));
-      return [milieu(el("h2", {}, v.mot), el("small", {}, "Pensez à couper la luminosité."))];
+      return [milieu(el("h2", {}, v.mot), el("small", {}, "Pensez à couper la luminosité.")), v.non && petit(v.non, passe)];
     }
-    return [milieu(el("h1", {}, "Pas un sourire"), el("p", {}, "Ce téléphone ne sent pas les mouvements. Soyez honnête.")), gros("J’ai ri", () => dis({ r: "bouge", e: 3 }), "rose")];
+    return [milieu(el("h1", {}, "Pas un sourire"), el("p", {}, "Ce téléphone ne sent pas les mouvements. Soyez honnête.")), gros("J’ai ri", () => dis({ r: "bouge", e: 3 }), "rose"), v.non && petit(v.non, passe)];
   },
-  carte: (v) => [milieu(el("p", {}, "Mimez, sans un bruit"), el("h1", {}, maj(v.mot))), gros("Trouvé !", () => dis({ r: "carte", ok: true }), "vert"), petit("Passer", () => dis({ r: "carte", ok: false }))],
+  carte: (v) => [milieu(el("p", {}, v.dit ?? "Mimez, sans un bruit"), el("h1", {}, maj(v.mot))), ...(v.seul ? [] : [gros("Trouvé !", () => dis({ r: "carte", ok: true }), "vert"), petit("Passer", () => dis({ r: "carte", ok: false }))])],
+  prout: () => {
+    let at = -9, n = 0;
+    const z = el("button", { class: "prout", "aria-label": "Prout" }, toile((g, w, h, t) => {
+      const v = performance.now() / 1000 - at, r = Math.min(w * 0.36, h * 0.3) * (1 - 0.22 * Math.max(0, 1 - v * 5)) * (1 + 0.02 * Math.sin(t * 3));
+      for (let i = 0; i < 6 && v < 0.9; i++) {
+        g.globalAlpha = (1 - v / 0.9) * 0.6;
+        g.fillStyle = "#b6e052";
+        disc(g, w / 2 + Math.cos(i * 1.3 + n) * v * w * 0.2, h * 0.5 + r * 1.3 + v * (50 + i * 16), 12 + v * 46);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      coussinPeteur(g, w / 2, h * 0.42, r, "Prout");
+    }, true));
+    z.addEventListener("pointerdown", () => {
+      at = performance.now() / 1000;
+      n++;
+      pet();
+      vibre(30);
+      dis({ r: "prout" });
+    });
+    return [z, el("p", { style: "text-align:center" }, "Plusieurs fois, pendant les grands bruits. Les yeux sur le mur.")];
+  },
+  grille: (v) => [
+    el("h2", { style: "text-align:center" }, v.actif ? (v.vus.length ? "Et sa moitié ?" : "Retournez-en une") : "Écoutez bien…"),
+    el("div", { class: `grille ${v.actif ? "" : "sourd"}` }, ...v.trouve.map((ok, i) => el("button", { disabled: ok || v.vus.includes(i) || !v.actif, class: ok ? "ok" : v.vus.includes(i) ? "vu" : "", onclick: () => dis({ r: "choix", i }) }, String(i + 1)))),
+  ],
+  plan: () => [
+    toile((g, w, h) => {
+      const v = vue as Extract<Vue, { t: "plan" }>, m = { l: v.l, h: v.murs.length / v.l, murs: [...v.murs].map(Number) }, a = Math.min(w / m.l, h / m.h), x = (w - a * m.l) / 2, y = (h - a * m.h) / 2, c = (i: number) => [x + ((i % m.l) + 0.5) * a, y + (Math.floor(i / m.l) + 0.5) * a] as const, t = performance.now() / 1000;
+      g.fillStyle = "#fff6e2";
+      box(g, x - 6, y - 6, a * m.l + 12, a * m.h + 12, 12);
+      g.fill();
+      for (const i of v.trous) {
+        g.fillStyle = "#2b1230";
+        disc(g, ...c(i), a * 0.3, a * 0.24);
+        g.fill();
+      }
+      const [bx, by] = c(v.but), [px, py] = c(v.ici), k = 1 + 0.1 * Math.sin(t * 5);
+      g.fillStyle = "rgba(46,196,166,.4)";
+      disc(g, bx, by, a * 0.44 * k);
+      g.fill();
+      if (v.papier) {
+        g.fillStyle = "#5b7fa8";
+        box(g, bx - a * 0.2, by - a * 0.32, a * 0.4, a * 0.24, 3);
+        g.fill();
+        disc(g, bx, by + a * 0.08, a * 0.26, a * 0.2);
+        g.fill();
+        g.fillStyle = "#fff";
+        disc(g, bx, by + a * 0.05, a * 0.17, a * 0.11);
+        g.fill();
+      } else {
+        g.fillStyle = "#5b7fa8";
+        box(g, bx - a * 0.2, by - a * 0.24, a * 0.4, a * 0.46, 4);
+        g.fill();
+        g.fillStyle = "#fff";
+        disc(g, bx, by - a * 0.2, a * 0.18, a * 0.09);
+        g.fill();
+      }
+      g.strokeStyle = "#7a1238";
+      g.lineWidth = Math.max(3, a * 0.1);
+      g.lineCap = "round";
+      g.beginPath();
+      for (let i = 0; i < m.murs.length; i++) {
+        const [cx, cy] = c(i), d = a / 2;
+        if (pas(m, i, 1) === i) g.moveTo(cx + d, cy - d), g.lineTo(cx + d, cy + d);
+        if (pas(m, i, 2) === i) g.moveTo(cx - d, cy + d), g.lineTo(cx + d, cy + d);
+      }
+      g.moveTo(x + a * m.l, y);
+      g.lineTo(x, y);
+      g.lineTo(x, y + a * m.h);
+      g.stroke();
+      g.fillStyle = "#ff5d8f";
+      disc(g, px, py, a * 0.26 * k);
+      g.fill();
+      g.strokeStyle = "#fff";
+      g.lineWidth = 3;
+      g.stroke();
+    }, true, "plan"),
+    el("div", { class: "legende" }, el("span", { class: "vous" }, "l’autre"), el("span", { class: "la" }, (vue as Extract<Vue, { t: "plan" }>).papier ? "le trône" : "le papier"), el("span", { class: "trou" }, "un trou !")),
+    el("h2", { style: "text-align:center" }, "Guidez à la voix"),
+  ],
+  fleches: () => {
+    const b = (d: number, cls: string, dit: string) => {
+      const e = el("button", { class: cls, "aria-label": dit }, toile((g, w) => {
+        g.translate(w / 2, w / 2);
+        g.rotate((d * Math.PI) / 2);
+        g.fillStyle = "#2b1230";
+        g.beginPath();
+        for (const [x, y] of [[0, -0.3], [0.28, 0.02], [0.1, 0.02], [0.1, 0.28], [-0.1, 0.28], [-0.1, 0.02], [-0.28, 0.02]]) g.lineTo(x * w, y * w);
+        g.fill();
+      }));
+      let id = 0;
+      const va = () => (vibre(15), dis({ r: "va", d })), lache = () => clearInterval(id);
+      e.addEventListener("pointerdown", (ev) => (e.setPointerCapture(ev.pointerId), va(), clearInterval(id), (id = window.setInterval(va, 330))));
+      for (const k of ["pointerup", "pointercancel"]) e.addEventListener(k, lache);
+      stop.push(lache);
+      return e;
+    };
+    return [el("h2", { style: "text-align:center" }, "Vous êtes les jambes"), el("div", { class: "croix" }, b(0, "n", "Haut"), b(3, "o", "Gauche"), b(1, "e", "Droite"), b(2, "s", "Bas"))];
+  },
+  danse: () => {
+    const z = milieu(el("h1", {}, sens.ok === false ? "Tapotez…" : "Secouez…"), el("p", {}, "…tant qu’il danse. Les yeux sur le mur !"), toile((g, w, h, t) => embleme(g, "soleil", w / 2, h / 2, w * 0.4, t * 2), true, "embleme")), hit = () => (vibre(15), dis({ r: "secoue" }));
+    sens.secoue = hit;
+    const id = setInterval(() => sens.ok && dis({ r: "bouge", e: Math.round(sens.lis() * 100) / 100 }), 120);
+    stop.push(() => clearInterval(id));
+    // Fingers only count when the telephone feels nothing.
+    z.addEventListener("pointerdown", () => sens.ok !== true && hit());
+    return [z];
+  },
+  nombre: (v) => {
+    let s = "";
+    const lu = el("output", {}, "…"), max = String(v.max).length + 1, ecris = () => (lu.textContent = s ? s.replace(/\B(?=(\d{3})+$)/g, "\u00a0") : "…"), k = (t: string, act: () => void, dit = t) => el("button", { "aria-label": dit, onclick: () => (act(), ecris()) }, t), chiffre = (c: string) => k(c, () => s.length < max && (s = String(Number(s + c))));
+    return [
+      el("h2", { class: "serre" }, v.dit),
+      el("div", { class: "lu" }, lu, el("small", {}, v.unite)),
+      el("div", { class: "touches" }, ..."123456789".split("").map(chiffre), k("⌫", () => (s = s.slice(0, -1)), "Effacer"), chiffre("0"), el("button", { class: "vert", onclick: () => s && dis({ r: "nombre", v: Number(s) }) }, "OK")),
+    ];
+  },
+  photo: (v) => appareil(v),
+  tampon: (v) => [el("p", { style: "text-align:center" }, v.dit), v.actif ? el("button", { class: "tampon", onclick: () => (vibre(30), dis({ r: "ok" })) }, el("span", {}, "Un mot…"), "puis ici !") : milieu(el("h1", {}, "À l’autre !"), el("p", {}, "Cherchez déjà votre mot."))],
   dessin: (v) => dessin(v),
   ecrit: (v) => {
     const t = el("textarea", { maxlength: 140, rows: 3, placeholder: "…", enterkeyhint: "done" });
@@ -304,6 +473,56 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     gros("Une autre partie", () => dis({ r: "ok" })),
   ],
 };
+/** A face in an oval. It goes to the wall, and nowhere else. */
+function appareil(v: Extract<Vue, { t: "photo" }>): Enfant[] {
+  const W = 360, H = 450, film = el("video", { playsinline: true, muted: true, autoplay: true }), compte = el("b", {}), cadre = el("div", { class: "cadre" }, film, el("i"), compte), rang = el("div", { class: "milieu" }, cadre), fichier = el("input", { type: "file", accept: "image/*", capture: "user", hidden: true });
+  let flux: MediaStream | null = null, parti = false, fini = false;
+  film.muted = true;
+  Object.assign((cadre.querySelector("i") as HTMLElement).style, { left: `${(OVALE.x - OVALE.rx) * 100}%`, top: `${(OVALE.y - OVALE.ry) * 100}%`, width: `${OVALE.rx * 200}%`, height: `${OVALE.ry * 200}%` });
+  const envoie = (img: CanvasImageSource, w: number, h: number, miroir: boolean) => {
+    const c = el("canvas"), g = c.getContext("2d")!, z = Math.max(W / w, H / h);
+    c.width = W;
+    c.height = H;
+    if (miroir) g.translate(W, 0), g.scale(-1, 1);
+    g.drawImage(img, (W - w * z) / 2, (H - h * z) / 2, w * z, h * z);
+    cadre.replaceChildren(c);
+    let url = "";
+    for (let q = 0.8; q > 0.2 && (!url || url.length > 130000); q -= 0.15) url = c.toDataURL("image/jpeg", q);
+    const sur = Math.ceil(url.length / 45000);
+    for (let k = 0; k < sur; k++) dis({ r: "photo", k, sur, d: url.slice(k * 45000, (k + 1) * 45000) });
+  };
+  const bouton = gros("Photo !", () => {
+    if (parti) return;
+    if (!flux) return fichier.click();
+    parti = true;
+    let n = 3;
+    const pas = () => {
+      if (fini) return;
+      if (n) return void ((compte.textContent = String(n--)), bip(620, 0.08), setTimeout(pas, 750));
+      compte.textContent = "";
+      eclair("#fff");
+      bip(1500, 0.05, "square");
+      envoie(film, film.videoWidth, film.videoHeight, true);
+    };
+    pas();
+  }, "rose");
+  fichier.addEventListener("change", () => {
+    const f = fichier.files?.[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => (envoie(img, img.width, img.height, false), URL.revokeObjectURL(img.src));
+    img.src = URL.createObjectURL(f);
+  });
+  stop.push(() => ((fini = true), flux?.getTracks().forEach((t) => t.stop())));
+  // Without a camera on the page, the telephone has its own.
+  void ((navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }) ?? Promise.reject<MediaStream>(new Error("no camera"))).then((s) => {
+    flux = s;
+    if (fini) return s.getTracks().forEach((t) => t.stop());
+    film.srcObject = s;
+    void film.play().catch(() => 0);
+  }, () => cadre.classList.add("vide"));
+  return [el("h2", { class: "serre", style: "text-align:center" }, v.dit), rang, fichier, bouton, petit("Sans ma tête", passe)];
+}
 /** Paper, eight pens, two sizes. What is drawn leaves in small bits, for the wall to follow. */
 function dessin(v: Extract<Vue, { t: "dessin" }>): Enfant[] {
   const list: Trait[] = [], all = v.part === "tout";

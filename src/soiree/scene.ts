@@ -1,5 +1,6 @@
 // Where it happens: a cabaret for the glass and the water, a pond under the moon for after midnight.
 import { abs, clamp, cos, disc, exp, floor, lerp, max, min, PI, random, sin, smooth, TAU, type G } from "./pinceau";
+import { Asterion, Nuage, type Allure } from "./asterion";
 import { Marcel } from "./marcel";
 import type { Mode } from "./textes";
 
@@ -35,6 +36,12 @@ interface Bit {
 export class Scene {
   readonly g: G;
   readonly marcel = new Marcel();
+  readonly mino = new Asterion();
+  readonly vent = new Nuage();
+  /** Where Astérion is, where he goes, how fast. Off the stage, he is not drawn. */
+  readonly la = { x: 1900, y: 836, k: 0.92, to: 1900, vite: 330 };
+  /** What he does once he is there. */
+  minoFait: Allure = "pose";
   mode: Mode = "verre";
   /** Where Marcel stands, and how big. */
   place = { x: 300, y: 812, k: 0.98 };
@@ -113,6 +120,10 @@ export class Scene {
     this.shown = this.shown < this.verres ? min(this.verres, this.shown + dt * 1.6) : this.verres;
     this.secousse = max(0, this.secousse - dt * 2.2);
     this.marcel.step(dt);
+    this.vent.step(dt);
+    const { la } = this, far = la.to - la.x;
+    la.x += min(abs(far), la.vite * dt) * (far < 0 ? -1 : 1);
+    if (this.minoLa) (this.mino.allure = abs(far) > 2 ? "marche" : this.minoFait), this.mino.step(dt);
     if (this.bits.length > 260) this.bits.splice(0, this.bits.length - 260);
     for (const b of this.bits) {
       b.age += dt;
@@ -124,6 +135,28 @@ export class Scene {
       b.a += b.va * dt;
     }
     this.bits = this.bits.filter((b) => b.age < b.life);
+  }
+  get minoLa() {
+    return this.la.x > -220 && this.la.x < W + 220;
+  }
+  /** Astérion where one wants him: in front of what is played, or behind it. */
+  dessineMino(g: G) {
+    const { la } = this;
+    if (!this.minoLa) return;
+    g.save();
+    g.translate(la.x, la.y);
+    g.scale(la.k, la.k);
+    g.fillStyle = "rgba(0,0,0,.28)";
+    disc(g, 0, 4, 150, 17);
+    g.fill();
+    this.mino.draw(g);
+    g.restore();
+  }
+  /** Behind Marcel, something happened. */
+  petDe(qui: "marcel" | "mino") {
+    const { at, la } = this;
+    if (qui === "marcel") this.vent.souffle(at.x - 100 * at.k, at.y - 250 * at.k, -1, 13);
+    else this.vent.souffle(la.x + 60 * la.k, la.y - 160 * la.k, 1, 16, 1.2);
   }
   draw(front: (g: G) => void, over: (g: G) => void) {
     const { g, canvas, t, tons } = this;
@@ -150,6 +183,8 @@ export class Scene {
     g.fill();
     this.marcel.draw(g);
     g.restore();
+    if (!this.sombre) this.dessineMino(g);
+    this.vent.draw(g);
     if (this.mode === "nuage") this.ripple(g);
     front(g);
     for (const b of this.bits) {

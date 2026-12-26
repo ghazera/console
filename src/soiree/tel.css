@@ -85,9 +85,55 @@ ol li b { color: #b3243f; font-weight: 800; }
 .jauge i { display: block; height: 100%; width: 0; background: var(--frais); border-radius: 11px; transition: width .12s; }
 .tremble { animation: tremble .16s linear infinite; }
 @keyframes tremble { 25% { transform: translate(-5px, 3px) rotate(-1.5deg); } 75% { transform: translate(5px, -3px) rotate(1.5deg); } }
+nobr { white-space: nowrap; }
+.rang button b { display: block; font: 400 21px/1 Shrikhand, serif; }
+.rang button:has(b) { font-size: 13px; line-height: 1.15; }
+.epice em { font: 400 20px/1 Shrikhand, serif; color: var(--or); }
+.feuille { justify-content: flex-start; padding-top: calc(env(safe-area-inset-top) + 28px); overflow-y: auto; gap: 14px; }
+.feuille input { width: 100%; min-height: 58px; border: 0; border-radius: 16px; padding: 0 16px; background: #fff6e2; color: #2b1230; font: 600 18px/1.2 "Archivo Variable", sans-serif; outline: none; user-select: text; -webkit-user-select: text; }
+.feuille .gros { min-height: 60px; font-size: 26px; flex: none; }
+.clips { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.clips button { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--carte); display: grid; place-items: center; }
+.clips img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.clips b { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .7); display: grid; place-items: center; font-size: 13px; }
+.prout { flex: 1; min-height: 0; width: 100%; background: none; touch-action: none; position: relative; }
+.prout canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.grille { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; grid-auto-rows: 1fr; }
+.grille button { background: var(--carte); color: var(--or); font: 400 34px/1 Shrikhand, serif; box-shadow: 0 5px 0 rgba(0, 0, 0, .25); transition: opacity .2s, background .2s; }
+.grille button:last-child:nth-child(3n + 1) { grid-column: 2; }
+.grille .ok { opacity: .16; box-shadow: none; }
+.grille .vu { background: var(--texte); color: var(--nuit); }
+.grille.sourd button:not(.vu):not(.ok) { opacity: .45; }
+.plan { flex: 1; min-height: 0; width: 100%; }
+.legende { display: flex; justify-content: center; gap: 16px; font-size: 15px; }
+.legende span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; background: #ff5d8f; }
+.legende .la::before { background: #2ec4a6; }
+.legende .trou::before { background: #2b1230; box-shadow: 0 0 0 2px #fff6e2; }
+.croix { min-height: 0; display: grid; grid-template: "a n b" 1fr "o c e" 1fr "d s f" 1fr / 1fr 1fr 1fr; gap: 10px; width: min(100%, 62dvh); aspect-ratio: 1; align-self: center; margin: auto; max-height: 100%; flex: 0 1 auto; }
+.croix button { background: var(--or); border-radius: 26px; box-shadow: 0 6px 0 rgba(0, 0, 0, .28); touch-action: none; display: grid; place-items: center; }
+.croix button:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+.croix canvas { width: 80%; aspect-ratio: 1; }
+.croix .n { grid-area: n; } .croix .o { grid-area: o; } .croix .e { grid-area: e; } .croix .s { grid-area: s; }
+.serre { font-size: clamp(22px, 6.4vw, 32px); }
+.lu { display: flex; align-items: baseline; justify-content: center; gap: 12px; background: rgba(0, 0, 0, .28); border-radius: 18px; padding: 8px 14px; min-height: 64px; }
+.lu output { font: 400 40px/1.1 Shrikhand, serif; color: var(--or); }
+.touches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 9px; }
+.touches button { background: var(--carte); font: 400 30px/1 Shrikhand, serif; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.touches button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.touches .vert { background: var(--frais); color: var(--nuit); }
+.cadre { position: relative; height: 100%; max-width: 100%; max-height: 54dvh; aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden; background: rgba(0, 0, 0, .4); }
+.cadre video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cadre canvas { width: 100%; height: 100%; }
+.cadre i { position: absolute; border: 4px dashed rgba(255, 255, 255, .85); border-radius: 50%; }
+.cadre b { position: absolute; inset: 0; display: grid; place-items: center; font: 400 130px/1 Shrikhand, serif; text-shadow: 0 4px 18px rgba(0, 0, 0, .6); }
+.cadre.vide video { opacity: 0; }
+.tampon { flex: 1; min-height: 0; margin: 6px 4px 14px; border-radius: 50% / 46%; background: radial-gradient(circle at 34% 28%, #ff8aa0, #ff3f63 55%, #b3203a); color: #fff6e2; font: 400 clamp(34px, 11vw, 52px)/1.05 Shrikhand, serif; box-shadow: 0 14px 0 #6d1026; }
+.tampon > span { display: block; font-size: .62em; opacity: .85; }
+.tampon:active { transform: translateY(11px); box-shadow: 0 3px 0 #6d1026; }
 .affiche { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; pointer-events: auto; }
 .voile { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center; background: color-mix(in srgb, var(--nuit) 94%, transparent); background-color: var(--nuit); }
 .eclair { position: fixed; inset: 0; pointer-events: none; z-index: 9; animation: eclair .5s ease-out both; }
 @keyframes eclair { from { opacity: .75; } to { opacity: 0; } }
+@media (max-height: 700px) { .v-reglages { gap: 9px; } .v-reglages .modes button { min-height: 104px; } .v-reglages .epice { min-height: 48px; } .v-reglages small { font-size: 12.5px; line-height: 1.25; } .v-reglages .gros { min-height: 60px; } }
 @media (max-height: 640px) { .v-dessin { gap: 8px; } .v-dessin h2 { font-size: 24px; } .v-dessin .rang { padding: 4px; } .v-dessin .rang button { min-height: 38px; } .v-dessin .gros { min-height: 52px; font-size: 24px; } .papier { width: min(100%, calc((100dvh - 300px) * 1.333)); } .modes button { min-height: 104px; } .modes canvas { width: 52px; height: 52px; } .gros { min-height: 66px; font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .vue, .tremble { animation: none; } }

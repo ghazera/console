@@ -2,7 +2,7 @@
 // a line is known by its place here ("gagne.3"), so its recording and its text stay together.
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot";
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -32,6 +32,18 @@ export const DIT = {
   souffle: ["Le souffle. Posez votre pouce. Suivez la lune. Quand elle grandit, inspirez. Quand elle se vide, laissez partir.", "On respire. Ensemble. Votre pouce sur l'écran, vos yeux sur la lune. C'est tout. C'est déjà beaucoup."],
   question: ["La grande question. Chacun défend son camp. Même si c'est absurde. Surtout si c'est absurde.", "Une grande question. Vous avez trente secondes chacun pour convaincre. Après, on vote. Et l'humanité avance."],
   mot: ["Petit mot. Finissez ma phrase, pour l'autre. Je lirai par-dessus votre épaule.", "Un petit mot. Écrivez, l'autre verra ça sur le mur. En très grand."],
+  prout: ["Le prout furtif ! Je récite un poème. Vous, vous avez des choses à exprimer. Attendez un grand bruit, et lâchez tout dessous.", "Discrétion absolue ! Quand ça fait du bruit dehors, faites-en dedans. Si je vous entends, je me vexe."],
+  memory: ["Le mémory du prout ! Retrouvez les paires. À l'oreille. Oui, à l'oreille.", "Dix cartes, cinq prouts. Écoutez bien, et retrouvez les paires."],
+  labyrinthe: ["Urgence ! Astérion, le Minotaure, est coincé aux toilettes. Sans papier. L'un a le plan, l'autre a les jambes. Vite !", "Un labyrinthe, un Minotaure, un trône, zéro papier. Guidez-vous à la voix. Il compte sur vous."],
+  soleil: ["Un, deux, trois, Minotaure ! Quand il danse, secouez le téléphone pour avancer. Quand il se retourne, statue !", "Volez-lui sa pizza ! Bougez pendant la musique. Et quand elle s'arrête... plus un poil."],
+  zapping: ["Le zapping ! Le téléphone sur le ventre. Je lance des vidéos, vous ne riez pas. Bonne chance.", "Des vidéos, deux ventres, aucun sourire. C'est très scientifique."],
+  bruiteur: ["Le bruiteur ! L'un fait le bruit, avec la bouche. L'autre devine. Et on respecte les voisins. Un peu.", "Faites-moi des bruits ! Pas de mots, pas de gestes, juste la bouche. Et beaucoup de courage."],
+  clown: ["Fais-moi rire ! L'un s'allonge, l'autre fait le clown. Un ventre qui bouge, et c'est gagné.", "Ce soir, l'humoriste, c'est vous. Je prends des notes. Je prends surtout peur."],
+  photo: ["Photomaton ! Faites-moi une tête. Pire que ça. Je m'occupe du reste du corps.", "Souriez ! Enfin non, grimacez. C'est pour le musée."],
+  envers: ["J'ai un petit souci de voix. Écoutez bien, et dites-moi ce que j'ai dit. Moi, j'ai oublié.", "Mon micro fait n'importe quoi. À vous de traduire. Ensemble."],
+  louche: ["À la louche ! Un chiffre chacun. Moi, je fais la moyenne de vos erreurs.", "Des chiffres ! Personne ne sait. C'est là que ça devient beau."],
+  detecteur: ["Vrai, ou pipeau ? L'un raconte, l'autre renifle le mensonge.", "Le détecteur de mensonges ! Il est tout neuf. Enfin, il est à moi, donc il est cassé."],
+  coussin: ["Le coussin péteur ! Un mot chacun, à tour de rôle. Si vous traînez, il explose.", "Un thème, un coussin, et la honte au bout. Parlez vite !"],
   // --- After ---------------------------------------------------------------------------------
   gagne: ["Bravo ! C'est pour moi.", "Bien joué. Je bois, puisqu'il le faut.", "Mais c'est qu'ils sont forts, ces deux-là !", "Vous avez triché. Je ne sais pas comment, mais avec élégance.", "Quelle équipe ! J'en ai la plume qui frise.", "D'accord. D'accord, d'accord, d'accord. À la vôtre.", "Magnifique ! Je suis vexé.", "Réussi ! Qui a autorisé ça ?", "Sublime. On dirait moi, jeune."],
   perdu: ["Oh là là. Oh là là là là.", "C'est raté ! Mais c'était beau.", "Perdu ! Ne vous regardez pas comme ça, c'est de votre faute à tous les deux.", "Aïe. Même moi, j'ai eu mal.", "Raté ! On en rira demain. Moi, j'en ris maintenant.", "C'est non. Un non tendre, mais un non.", "Bon. On dira que c'était l'échauffement.", "Perdu. Ensemble. C'est ça, l'amour."],
@@ -58,8 +70,26 @@ export const DIT = {
   casse: ["Ça, c'était un cadeau.", "Oups !", "Du cristal !", "Personne n'a rien vu."],
   explose: ["Boum ! J'en ai partout."],
   reussi_shaker: ["Ah ! C'est imbuvable. J'adore."],
-  ri: ["Ah ! Ça a bougé !", "J'ai vu un ventre !", "On a ri, là-bas !"],
+  ri: ["Ah ! Ça a bougé !", "J'ai vu un ventre !", "Quelqu'un a ri, là-bas !"],
   chute: ["C'est à vous de parler.", "Changez de côté !", "Et maintenant... votez."],
+  devine: ["Bien vu !", "Exactement !", "En plein dans le mille !", "Quel talent !"],
+  devine_non: ["Eh non.", "Raté, détective.", "Pas du tout. Mais j'aime l'idée."],
+  repere: ["Qui a fait ça ?", "J'ai entendu quelque chose.", "Ce n'était pas le parquet, ça.", "Je sens comme une présence."],
+  paire: ["Une paire !", "De la même famille !", "Celui-là, je le connais !", "Quelle oreille !"],
+  pardon: ["Pardon. C'était le parquet.", "Excusez-moi. C'est les crevettes.", "Ce n'était pas moi. C'était la plante.", "Celui-là, je le dédie à ma mère.", "Oh. Il est sorti tout seul."],
+  flop: ["Merci, merci. Je suis là jusqu'à jeudi.", "J'en ai d'autres. C'est bien ça, le problème.", "Personne ? Bon.", "En Camargue, elle marche très bien.", "Riez pas, ça m'arrange."],
+  clip: ["Attention, celle-là est dangereuse.", "On lance. Mâchoires serrées.", "Suivante ! Respirez par le nez."],
+  clip_panne: ["La vidéo boude. Tant pis, je m'en charge.", "Pas de vidéo. Mais vous avez moi. Désolé."],
+  clic: ["Magnifique ! Je pleure. De joie, je crois.", "Oh, les beaux mariés !", "Ça, c'est pour le frigo.", "Le musée vient de fermer. Exprès."],
+  telephone: ["Allô, maman ? ... Oui, je travaille. ... Non, ils ne sont pas venus pour moi. Ils avaient un canapé. ... Moi aussi. Bisous.", "Allô ? ... Non, vous êtes chez Marcel. ... Non, je ne vends pas de trottinette. ... Combien ?", "Allô, docteur ? ... Oui, ça a recommencé. ... Rose, toujours. ... D'accord. J'arrête les crevettes. Demain."],
+  apres_mino: ["C'était Astérion. Il vit dans les murs.", "Avant, il avait un autre nom. Il a changé pour celui-là. Ça lui va mieux.", "On ne l'a pas invité. On ne l'invite jamais. Il est toujours très bon.", "Il faut aérer. Quelqu'un peut aérer ?", "Quel artiste. Quelle odeur, mais quel artiste."],
+  // --- Astérion, the Minotaur: another voice ------------------------------------------------------
+  mino_entre: ["Meuh ! Pardon. Bonsoir.", "C'est moi ! Astérion ! J'ai mis mon plus beau caleçon.", "Quelqu'un a commandé un Minotaure ?", "Musique ! J'ai les hanches qui chauffent."],
+  mino_sort: ["Voilà. C'était l'artiste.", "Je vous le laisse. C'est cadeau.", "Deux euros, ce caleçon ! Au vide-grenier ! Deux euros !", "Merci, public ! Je retourne dans mon labyrinthe."],
+  mino_secours: ["Y a quelqu'un ? Y a plus de papier !", "Dépêchez-vous ! J'ai les sabots qui gonflent !", "Je suis assis là depuis l'Antiquité !", "Je sens que vous approchez. Enfin, je sens surtout moi."],
+  mino_merci: ["Merci ! Vous êtes des héros. Ne respirez pas.", "Triple épaisseur ! Vous me gâtez."],
+  mino_vu: ["Toi ! Tu as bougé !", "J'ai vu une fesse !", "Une statue, ça ne transpire pas !", "Hop hop hop ! On recule !"],
+  mino_vole: ["Ma pizza ! ... Bon. D'accord. Mais on partage."],
   // --- The end ---------------------------------------------------------------------------------
   fin_verre: ["Stop ! Je me rends. Vous m'avez vidé, au sens propre. Vous avez gagné. Vous êtes la meilleure équipe de ce canapé.", "C'est fini. C'est moi qui gagne, et ce n'est pas glorieux. Dernier gage, le grand, pour vous deux."],
   fin_nuage: ["Je crois... que je m'endors. Vous avez gagné. Gardez la lune. Elle est à vous.", "C'est la fin. Ou le début, à l'envers. Dernier gage pour vous. Le plus doux."],
@@ -105,6 +135,14 @@ export const TELEPATHIE: { dit: string; choix: [string, string, string, string];
   { dit: "De quoi rêve un escargot ?", choix: ["De vitesse", "De salade", "D'un appartement", "De pluie"], nuage: true },
   { dit: "Le son d'un nuage qui se cogne.", choix: ["Pouf", "Plop", "Fuit", "Rien du tout"], nuage: true },
   { dit: "On devient une plante. Laquelle ?", choix: ["Un cactus", "Un saule", "Un tournesol", "De la mousse"], nuage: true },
+  { dit: "Le pire endroit pour péter.", choix: ["L'ascenseur", "Le cours de yoga", "Un mariage", "Sous la couette"] },
+  { dit: "Le Minotaure vient dîner. On lui sert quoi ?", choix: ["Des lentilles", "Une pizza", "Tout, sauf du steak", "Du foin"] },
+  { dit: "Le meilleur cri de guerre.", choix: ["Meuh", "À table", "Maman", "Prout"] },
+  { dit: "On appelle notre chien comment ?", choix: ["Jean-Pierre", "Croquette", "Brutus", "Le chien"] },
+  { dit: "Un trésor à deux euros, au vide-grenier.", choix: ["Une lampe moche", "Un vieux jeu vidéo", "Un nain de jardin", "Une seule botte"] },
+  { dit: "La tenue idéale pour danser.", choix: ["En caleçon", "En costume", "En peignoir", "En Minotaure"] },
+  { dit: "Le prout parfait dure combien de temps ?", choix: ["Une seconde", "Dix secondes", "Toute la nuit", "Il ne finit jamais"], nuage: true },
+  { dit: "Le Minotaure pense à quoi, le soir ?", choix: ["À sa mère", "À la sortie", "À un gratin", "À rien, meuh"], nuage: true },
 ];
 
 /** The one who asks looks at both. The last ones are for when the children are not there. */
@@ -115,6 +153,8 @@ export const NOUS: { dit: string; epice?: true }[] = [
   { dit: "Qui aurait le premier rôle dans le film de votre vie ?" }, { dit: "Qui se ferait avoir par une arnaque ?" }, { dit: "Qui cuisine le mieux ?" }, { dit: "Qui a le plus mauvais caractère au réveil ?" }, { dit: "Qui demande son chemin ?" },
   { dit: "Qui a craqué en premier ?" }, { dit: "Qui ronfle, et dit que non ?" }, { dit: "Qui finirait président ?" }, { dit: "Qui finirait en prison ?" },
   { dit: "Qui fait le premier pas ?", epice: true }, { dit: "Lequel de vous deux embrasse le mieux ?", epice: true }, { dit: "Qui a les mains les plus baladeuses ?", epice: true }, { dit: "Qui envoie les messages les plus osés ?", epice: true }, { dit: "Qui a les idées les plus coquines ?", epice: true }, { dit: "Qui regarde l'autre sous la douche ?", epice: true }, { dit: "Qui dit j'ai mal à la tête ?", epice: true }, { dit: "Qui craque au moindre bisou dans le cou ?", epice: true },
+  { dit: "Qui pète au lit, et accuse l'autre ?" }, { dit: "Qui finirait perdu dans un labyrinthe ?" }, { dit: "Qui revient du vide-grenier avec n'importe quoi ?" }, { dit: "Qui passe le plus de temps aux toilettes ?" }, { dit: "Qui aurait un fou rire à un enterrement ?" },
+  { dit: "Qui parle en dormant ?" }, { dit: "Qui mangerait un truc tombé par terre ?" }, { dit: "Qui ferait le meilleur Minotaure ?" }, { dit: "Qui danse en caleçon quand personne ne regarde ?" }, { dit: "Qui se réveille en premier, et fait du bruit exprès ?" },
 ];
 
 /** True things and tall tales. `suite` is what he answers when the truth comes out. */
@@ -145,10 +185,23 @@ export const FLAN: { dit: string; vrai: boolean; suite: string }[] = [
   { dit: "Un café bien serré, ça dessaoule.", vrai: false, suite: "Flan ! On est juste saoul, et réveillé." },
   { dit: "La foudre ne tombe jamais deux fois au même endroit.", vrai: false, suite: "Flan ! La tour Eiffel la prend plusieurs fois par an." },
   { dit: "Les carottes font voir dans le noir.", vrai: false, suite: "Flan ! C'est une vieille ruse de guerre des Anglais." },
+  { dit: "Les harengs se parlent en pétant.", vrai: true, suite: "Vrai ! C'est très sérieux. Des chercheurs ont eu un prix pour ça." },
+  { dit: "Dans la légende, le Minotaure s'appelait Astérion.", vrai: true, suite: "Vrai ! Et il n'avait rien demandé à personne." },
+  { dit: "Un pet, ça peut prendre feu.", vrai: true, suite: "Vrai. N'essayez pas. J'ai essayé." },
+  { dit: "Les flamants roses mangent la tête à l'envers.", vrai: true, suite: "Vrai ! Et je digère à l'endroit. En général." },
+  { dit: "Les vaches ont des meilleures amies.", vrai: true, suite: "Vrai. Et quand on les sépare, elles stressent. Comme vous." },
+  { dit: "On a longtemps mis du cachalot dans le parfum.", vrai: true, suite: "Vrai ! Ça s'appelle l'ambre gris. Et ça vient de son ventre." },
+  { dit: "Les chauves-souris sont aveugles.", vrai: false, suite: "Flan ! Elles voient très bien. Elles vous ont vus." },
+  { dit: "Le caméléon change de couleur pour se cacher du décor.", vrai: false, suite: "Flan ! C'est surtout pour séduire. Moi, j'ai choisi rose, et j'attends." },
+  { dit: "La nuit, les vaches dorment toujours debout.", vrai: false, suite: "Flan ! Pour bien dormir, elles se couchent. Et personne ne les pousse." },
 ];
 
-/** Jokes for faces of marble. A pause is worth more than a word. */
-export const BLAGUES: string[] = [
+/** Every kind of wind there is, each with its own recording. */
+export const PETS = { trompette: "La trompette", tuba: "Le tuba", rafale: "La mitraillette", timide: "Le timide", mouille: "Le risqué", ballon: "Le ballon", question: "La question", moteur: "Le moteur", fantome: "Le fantôme", cathedrale: "La cathédrale", canard: "Le canard", bouquet: "Le bouquet final" } as const;
+export type Pet = keyof typeof PETS;
+
+/** Jokes for faces of marble. A pause is worth more than a word; sometimes the last word is not one. */
+export const BLAGUES: (string | { dit: string; pet: Pet })[] = [
   "Que fait une fraise sur un cheval ? ... Tagada, tagada, tagada.",
   "C'est l'histoire d'un pingouin qui respire par les fesses. ... Un jour il s'assoit. ... Voilà.",
   "Quel est le comble pour un électricien ? ... De ne pas être au courant.",
@@ -169,6 +222,22 @@ export const BLAGUES: string[] = [
   "Bruit de pet. ... Non, rien. ... J'annonçais juste le programme. ... Prout.",
   "Regardez votre partenaire. ... Maintenant, imaginez une loutre, avec exactement cette tête. ... Avec un petit cartable.",
   "Je vais maintenant imiter un pigeon amoureux. ... Rou. Rourou. ... Rourourourou. ... Il est seul, le pauvre.",
+  { dit: "Toc, toc. ... Qui est là ?", pet: "tuba" },
+  { dit: "C'est l'histoire d'un pet qui voulait rester discret.", pet: "timide" },
+  { dit: "J'ai retenu un pet pendant tout un dîner. ... Le lendemain, j'étais en Belgique.", pet: "bouquet" },
+  { dit: "Et maintenant, une minute de silence.", pet: "question" },
+  { dit: "Mon psy m'a dit : videz votre sac. ... Il a regretté.", pet: "mouille" },
+  { dit: "Que dit un flamant qui a mangé du cassoulet ?", pet: "cathedrale" },
+  { dit: "Écoutez. C'est le chant de la crevette, au lever du soleil.", pet: "canard" },
+  { dit: "Regardez-vous amoureusement. ... Plus près. ... Voilà. Et là, l'un de vous fait ça.", pet: "ballon" },
+  "Quel est le comble, pour un Minotaure ? ... Se perdre dans un magasin de meubles. ... Il y est encore.",
+  "J'ai demandé à Astérion de garder le labyrinthe. ... Il l'a vendu. Au vide-grenier. ... Deux euros.",
+  "Comment appelle-t-on un chien sans pattes ? ... On ne l'appelle pas. On va le chercher.",
+  "Que fait un yaourt dans un musée ? ... Rien. Mais il est très cultivé.",
+  "J'ai un ami qui a peur des ascenseurs. ... Il fait tout pour les éviter. ... Il prend des mesures. Enfin, des marches.",
+  "Que dit un Minotaure qui a trouvé la sortie ? ... Meuh. ... Il dit toujours meuh. C'est un Minotaure.",
+  "Vous connaissez l'histoire du lit vertical ? ... C'est une histoire à dormir debout.",
+  "Mon dentiste est un crocodile. ... C'est lui qui a peur.",
 ];
 
 /** Two camps, thirty seconds each. */
@@ -185,6 +254,11 @@ export const QUESTIONS: { dit: string; camps: [string, string] }[] = [
   { dit: "Qui a dressé l'autre : l'humain, ou le chat ?", camps: ["L'humain", "Le chat"] },
   { dit: "Est-ce qu'un nuage est un objet ?", camps: ["C'est un objet", "C'est une idée"] },
   { dit: "Faut-il dire bonne nuit à la lune ?", camps: ["Évidemment", "Elle travaille"] },
+  { dit: "Un pet que personne n'entend, est-ce qu'il a existé ?", camps: ["Il a existé", "Pas de preuve"] },
+  { dit: "Le Minotaure, c'est un homme à tête de vache, ou une vache à corps d'homme ?", camps: ["Un homme", "Une vache"] },
+  { dit: "Le caleçon, est-ce que c'est une tenue de soirée ?", camps: ["Évidemment", "Jamais de la vie"] },
+  { dit: "Peut-on être ami avec un aspirateur ?", camps: ["Meilleurs amis", "Il me déteste"] },
+  { dit: "Faut-il applaudir un très beau prout ?", camps: ["On applaudit", "On ouvre la fenêtre"] },
 ];
 
 /** A sentence to finish, for the other one. */
@@ -192,6 +266,7 @@ export const MOTS: { dit: string; epice?: true }[] = [
   { dit: "Si tu étais un plat, tu serais..." }, { dit: "La première fois que je t'ai vu(e), j'ai pensé..." }, { dit: "Un truc que tu fais, et qui me fait fondre..." }, { dit: "Dans une autre vie, on était sûrement..." }, { dit: "Si on avait un bateau, il s'appellerait..." },
   { dit: "Ton superpouvoir secret, c'est..." }, { dit: "Un souvenir de nous, que je garde dans ma poche..." }, { dit: "Quand on sera vieux, on..." }, { dit: "Le titre du film de notre histoire..." }, { dit: "La prochaine fois qu'on part, on va..." },
   { dit: "Ce soir, tu ressembles à...", epice: true }, { dit: "Là, tout de suite, j'ai envie de...", epice: true }, { dit: "L'endroit où je préfère t'embrasser...", epice: true }, { dit: "Demain matin, je te réveille avec...", epice: true },
+  { dit: "J'ai su que c'était toi, le jour où..." }, { dit: "Au vide-grenier, je te vendrais comme..." }, { dit: "Si tu étais un prout, tu serais..." }, { dit: "Dans un labyrinthe, toi et moi, on..." },
 ];
 
 /** Small and silly. Never a chore, never a glass. */
@@ -200,14 +275,17 @@ export const GAGES: { dit: string; epice?: true }[] = [
   { dit: "Chantez une chanson que vous connaissez tous les deux. Au moins un couplet." }, { dit: "Échangez un vêtement. Oui, maintenant." }, { dit: "Massez-vous les épaules. Une minute chacun. Marcel ferme les yeux." }, { dit: "Inventez votre poignée de main secrète. Elle servira toute la soirée." }, { dit: "Faites la statue des amoureux les plus ridicules du monde. Et prenez une photo." },
   { dit: "Racontez votre pire honte. Chacun la sienne. Ça reste entre nous. Et les voisins." }, { dit: "Imitez l'autre au réveil." }, { dit: "Appelez-vous par un surnom affreux, jusqu'à la prochaine épreuve." }, { dit: "Allez chercher un truc à grignoter. À cloche-pied." },
   { dit: "Un bisou. À l'endroit que l'autre choisit.", epice: true }, { dit: "Embrassez-vous comme dans un vieux film. Avec le bras qui tient la tête.", epice: true }, { dit: "Dites à l'oreille de l'autre un truc que Marcel ne doit pas entendre.", epice: true }, { dit: "Un baiser dans le cou. Très lent. Trop lent.", epice: true },
+  { dit: "Faites un concours de prouts, avec le bras. Marcel écoute." }, { dit: "Meuglez en canon. L'un commence, l'autre suit. Avec émotion." }, { dit: "Vendez-moi un objet du salon, comme au vide-grenier. Deux euros. Pas plus." }, { dit: "La danse du Minotaure ! Les mains en cornes, et tout dans les hanches. Vingt secondes." }, { dit: "Reniflez l'autre, et décrivez-le comme un grand vin." },
+  { dit: "Racontez votre rencontre, un mot chacun, à tour de rôle." }, { dit: "Front contre front. Et meuglez, très doucement." }, { dit: "Dites votre plat préféré à l'oreille de l'autre, comme un secret d'État." }, { dit: "Portez un slip sur la tête, jusqu'à la prochaine épreuve. Propre, si possible." },
+  { dit: "Faites une déclaration d'amour à une seule partie du corps de l'autre. À voix haute.", epice: true }, { dit: "Un slow, en sous-vêtements. Astérion serait fier.", epice: true },
 ];
 /** The last one, if Marcel is still standing. */
 export const GRAND_GAGE: string[] = ["Inventez une danse à vous, et donnez-lui un nom. Marcel jugera, depuis le sol.", "Portez un toast l'un à l'autre. Debout. Avec un mot que vous n'avez jamais dit."];
 
 /** What Marcel calls what you have drawn. */
-export const MONSTRES: string[] = ["Je l'appelle : Jean-Michel Tentacule.", "Oh. C'est Mamie Croûton.", "Il s'appelle Kévin. Il cherche un appartement.", "Je le reconnais. C'est mon ex.", "C'est le comte Raclette ! Il vit la nuit.", "On dirait Bernard, mais mouillé.", "Voici Patricia. Patricia mord.", "Il est magnifique. Éteignez-le.", "C'est donc ça, votre enfant.", "Je l'appelle : Gérard des profondeurs."];
+export const MONSTRES: string[] = ["Je l'appelle : Jean-Michel Tentacule.", "Oh. C'est Mamie Croûton.", "Il s'appelle Kévin. Il cherche un appartement.", "Je le reconnais. C'est mon ex.", "C'est le comte Raclette ! Il vit la nuit.", "On dirait Bernard, mais mouillé.", "Voici Patricia. Patricia mord.", "Il est magnifique. Éteignez-le.", "C'est donc ça, votre enfant.", "Je l'appelle : Gérard des profondeurs.", "On dirait Astérion, au réveil.", "Oh, un prout avec des yeux."];
 /** What is written under each, on the poster. */
-export const LEGENDES: string[] = ["Jean-Michel Tentacule", "Mamie Croûton", "Kévin", "Mon ex", "Le comte Raclette", "Bernard, mouillé", "Patricia", "Éteignez-le", "Votre enfant", "Gérard des profondeurs"];
+export const LEGENDES: string[] = ["Jean-Michel Tentacule", "Mamie Croûton", "Kévin", "Mon ex", "Le comte Raclette", "Bernard, mouillé", "Patricia", "Éteignez-le", "Votre enfant", "Gérard des profondeurs", "Astérion, au réveil", "Prout avec des yeux"];
 
 /** Prizes of the night. */
 export const PRIX = {
@@ -219,13 +297,80 @@ export const PRIX = {
   artistes: { titre: "Grands artistes", dit: "Prix des beaux-arts : le musée a appelé. Il a raccroché." },
   poetes: { titre: "Poètes du canapé", dit: "Prix de poésie : j'ai une plume dans l'œil, c'est tout." },
   zen: { titre: "Deux nénuphars", dit: "Prix du calme : j'ai cru que vous étiez partis." },
+  nez: { titre: "Nez d'or", dit: "Prix du nez d'or : vous reconnaissez un prout les yeux fermés." },
+  amis: { titre: "Amis d'Astérion", dit: "Prix du labyrinthe : Astérion vous offre son caleçon. Il est tiède." },
+  clowns: { titre: "Clowns officiels", dit: "Prix du rire : même le canapé a souffert." },
+  espions: { titre: "Agents secrets", dit: "Prix du secret : silencieux, mais redoutables." },
+  savants: { titre: "Grosses têtes", dit: "Prix de la science : vous savez des choses inutiles, et c'est magnifique." },
+  mannequins: { titre: "Top modèles", dit: "Prix de beauté : le miroir a demandé une pause." },
   courage: { titre: "Prix du courage", dit: "Prix du courage : vous avez tout raté, mais ensemble." },
 } as const;
 
 /** Not read aloud: only one of the two may see them. */
-export const MIMES = "un flamant rose|une perceuse|un bébé qui a faim|un karaoké|une pieuvre|un selfie raté|un toboggan|un vampire|une moustache|un barbecue|un moustique|une trottinette|un DJ|un yaourt|la statue de la Liberté|un escargot|un parapluie retourné|un haltérophile|la tondeuse|un crabe|un paparazzi|un ascenseur|le sable brûlant|un spaghetti trop long|un kangourou|un chewing-gum sous la chaussure|un chef d'orchestre|une valise trop pleine|un éternuement|un cow-boy|la machine à laver|un surfeur|un robot sans batterie|une girafe|un gardien de but|un tatoueur|le dentiste|un fantôme|un œuf au plat|un photographe de mariage|une poule|un astronaute|un marteau piqueur|une sirène|un livreur perdu|un hamster dans sa roue|une douche froide|un ninja|une danseuse étoile|un camembert|un zombie|un skieur débutant|un magicien|un pingouin|un hélicoptère|le métro bondé|un popcorn|un lutteur de sumo|un chat qui juge|une guitare|un pirate|un volcan|une crêpe|un détective|une limace".split("|");
-export const DESSINS = "un ananas|un cactus|une girafe|un fantôme|un sous-marin|un kebab|une moustache|un parachute|une pieuvre|un igloo|un dragon|une pizza|un château|un escargot|une guitare|un robot|un hérisson|un volcan|un hamburger|une sirène|un vélo|un sapin|une couronne|un crocodile|un parapluie|une fusée|un pingouin|une clé|un aquarium|un sorcier|une île|un croissant|une méduse|un camping-car|une cheminée|un arc-en-ciel|un éléphant|un cornet de glace|une montgolfière|un crabe|un piano|un œil|une baignoire|un tracteur|un nid|une échelle|un requin|un champignon|une valise|une chauve-souris".split("|");
+export const MIMES = "un flamant rose|une perceuse|un bébé qui a faim|un karaoké|une pieuvre|un selfie raté|un toboggan|un vampire|une moustache|un barbecue|un moustique|une trottinette|un DJ|un yaourt|la statue de la Liberté|un escargot|un parapluie retourné|un haltérophile|la tondeuse|un crabe|un paparazzi|un ascenseur|le sable brûlant|un spaghetti trop long|un kangourou|un chewing-gum sous la chaussure|un chef d'orchestre|une valise trop pleine|un éternuement|un cow-boy|la machine à laver|un surfeur|un robot sans batterie|une girafe|un gardien de but|un tatoueur|le dentiste|un fantôme|un œuf au plat|un photographe de mariage|une poule|un astronaute|un marteau piqueur|une sirène|un livreur perdu|un hamster dans sa roue|une douche froide|un ninja|une danseuse étoile|un camembert|un zombie|un skieur débutant|un magicien|un pingouin|un hélicoptère|le métro bondé|un popcorn|un lutteur de sumo|un chat qui juge|une guitare|un pirate|un volcan|une crêpe|un détective|une limace|un Minotaure|quelqu'un qui retient un prout|un caleçon trop petit|une vache timide|un flamant qui glisse|un vendeur de vide-grenier|les toilettes occupées|un taureau amoureux|une danse en chaussettes|un canard fâché|un chewing-gum dans les cheveux|un coussin péteur".split("|");
+export const DESSINS = "un ananas|un cactus|une girafe|un fantôme|un sous-marin|un kebab|une moustache|un parachute|une pieuvre|un igloo|un dragon|une pizza|un château|un escargot|une guitare|un robot|un hérisson|un volcan|un hamburger|une sirène|un vélo|un sapin|une couronne|un crocodile|un parapluie|une fusée|un pingouin|une clé|un aquarium|un sorcier|une île|un croissant|une méduse|un camping-car|une cheminée|un arc-en-ciel|un éléphant|un cornet de glace|une montgolfière|un crabe|un piano|un œil|une baignoire|un tracteur|un nid|une échelle|un requin|un champignon|une valise|une chauve-souris|un Minotaure|un caleçon|des toilettes|un labyrinthe|un rouleau de papier toilette|un prout|une vache|un flamant rose|un nain de jardin|un aspirateur|un micro|une chaussette".split("|");
 
+/** Solemn, and meant to be covered by something else. */
+export const POEMES: string[] = ["Ô crevette... petite virgule de la mer.", "Le silence est un fromage qui ne dit pas son nom.", "La nuit tombe. Personne ne la ramasse.", "J'ai aimé une autruche. Elle ne m'a jamais regardé en face.", "Sur l'étang gelé, mon cœur fait du patin. Il tombe.", "Automne... tu perds tes feuilles, et moi, mes clés."];
+
+/** Noises to make with the mouth. Not read aloud. */
+export const BRUITAGES = "un prout timide|une mobylette|une poule qui pond|un moustique|une machine à café|un cheval au galop|une porte qui grince|un bébé qui rote|un dauphin|une fermeture éclair|un feu d'artifice|une chasse d'eau|un sabre laser|un cochon content|un train à vapeur|une bouilloire|un canard fâché|un pneu crevé|une perceuse|un loup|un robot qui tombe|un ronfleur|une vache|un chat qui crache|les pompiers|du popcorn|un vieux modem|une goutte d'eau|un Minotaure amoureux|un singe|une tondeuse en panne|un baiser baveux".split("|");
+/** Faces to pull in front of the camera. Not read aloud. */
+export const GRIMACES = "Un homard qui a perdu ses clés|Le matin, avant le café|Vous venez de marcher sur un jouet|Vous sentez le prout d’Astérion|Vous mentez très mal|Fâché contre un yaourt|Vous avez gagné deux euros|Un poisson qui réfléchit|Vous retenez un prout à un mariage|Le plus beau jour de votre vie|Un Minotaure amoureux|On vous a volé votre pizza".split("|");
+/** How to make the other one laugh. Not read aloud. */
+export const MISSIONS = "Expliquez les impôts avec la voix d'un canard|Déclarez votre amour à la télécommande|Racontez votre journée comme un match de foot|Vendez votre partenaire au vide-grenier|Interviewez un coussin|Marchez comme si le sol était en fromage|Appelez votre mère avec une chaussette|Demandez le frigo en mariage|Dansez comme un oncle à trois heures du matin|Donnez la météo, très amoureux de la pluie|Faites la bande-annonce d'un film sur un yaourt|Imitez l'autre qui cherche ses clés|Donnez un cours de sport à un flan|Chantez joyeux anniversaire en prouts de bouche|Imitez un Minotaure qui a une écharde|Faites un défilé de mode avec ce qui traîne|Commentez la vie d'une chips|Racontez un film d'horreur avec une voix de bébé".split("|");
+/** To answer out loud: the truth, or not. */
+export const AVEUX: { dit: string; epice?: true }[] = [
+  { dit: "Raconte la dernière fois que tu as pété en public." }, { dit: "As-tu déjà fait semblant de dormir ?" }, { dit: "Quel est l'achat le plus bête de ta vie ?" }, { dit: "Quel est ton pire râteau ?" }, { dit: "As-tu déjà recraché un plat, en cachette ?" }, { dit: "De quoi as-tu peur, alors que c'est ridicule ?" },
+  { dit: "As-tu déjà accusé le chien ?" }, { dit: "Quelle chanson honteuse connais-tu par cœur ?" }, { dit: "As-tu déjà fait pipi dans une piscine ?" }, { dit: "Quel surnom avais-tu à l'école ?" }, { dit: "As-tu déjà menti sur un cadeau que je t'ai fait ?" }, { dit: "Quelle est ta pire coupe de cheveux ?" },
+  { dit: "As-tu déjà marché dans la rue avec la braguette ouverte ?" }, { dit: "Qu'as-tu pensé de moi, la première minute ?" }, { dit: "As-tu déjà cassé un truc, sans jamais le dire ?" }, { dit: "Combien de temps as-tu déjà passé sans te laver ?" },
+  { dit: "Raconte un rêve un peu coquin.", epice: true }, { dit: "Quel est ton endroit préféré, sur moi ?", epice: true }, { dit: "As-tu déjà eu une envie folle, au pire moment ?", epice: true },
+];
+/** One word each, in turn. */
+export const THEMES: { dit: string; epice?: true }[] = [
+  { dit: "Des trucs qu'on trouve sous un canapé." }, { dit: "Des excuses pour arriver en retard." }, { dit: "Des choses qui sentent mauvais." }, { dit: "Des mots doux ridicules." }, { dit: "Des fromages." }, { dit: "Des prénoms de poney." }, { dit: "Des trucs qu'on achète au vide-grenier." }, { dit: "Des endroits où il ne faut pas péter." }, { dit: "Des garnitures de crêpe." },
+  { dit: "Des trucs mous." }, { dit: "Des gros mots inventés." }, { dit: "Des animaux qui feraient de mauvais colocataires." }, { dit: "Des métiers qui font du bruit." }, { dit: "Des choses à ne pas dire à un mariage." }, { dit: "Des trucs ronds." }, { dit: "Des vieux jeux vidéo." },
+  { dit: "Des endroits où s'embrasser.", epice: true }, { dit: "Des raisons de rester au lit.", epice: true },
+];
+export type Effet = "helium" | "eau" | "lent" | "envers" | "bouche";
+/** What Marcel really said comes first; then what one may believe. */
+export const BIZARRE: { dit: string; effet: Effet; faux: [string, string, string] }[] = [
+  { dit: "Mon cousin a épousé sa tondeuse.", effet: "helium", faux: ["Mon coussin a mangé la tondeuse.", "Mon cousin a poussé sa danseuse.", "Mon coussin est tout poussiéreux."] },
+  { dit: "J'ai retrouvé mon slip dans la salade.", effet: "eau", faux: ["J'ai retrouvé mon chien dans la baignade.", "J'ai repassé mon slip en promenade.", "J'ai retrouvé Philippe, il est malade."] },
+  { dit: "Le Minotaure a peur des trottinettes.", effet: "lent", faux: ["Le Minotaure a peint les toilettes.", "Le Minotaure a deux sœurs coquettes.", "Le Minotaure adore les cacahuètes."] },
+  { dit: "Passe-moi le sel.", effet: "envers", faux: ["Il pleut des grenouilles sur le périphérique, et personne ne fait rien.", "Ma sœur vend des parapluies aux poissons de la rivière.", "Je cherche un appartement avec une piscine et un cochon."] },
+  { dit: "Mamie a battu un crocodile au bras de fer.", effet: "eau", faux: ["Mamie a perdu un crocodile au bord de mer.", "Mamie a vendu un crocodile à mon grand-père.", "Mamie a un nouveau style, elle a grand air."] },
+  { dit: "Je voudrais parler au directeur de la lune.", effet: "helium", faux: ["Je voudrais manger un éclair sous la lune.", "Je voudrais garder ton facteur dans la brume.", "Je voudrais pleurer dans les fleurs de la dune."] },
+  { dit: "Ce fromage me regarde depuis mardi.", effet: "lent", faux: ["Ce garage me retarde depuis midi.", "Ce fromage se bagarre avec Mamie.", "Ce nuage me regarde faire pipi."] },
+  { dit: "Qui a pété dans l'ascenseur ?", effet: "helium", faux: ["Qui a jeté mon aspirateur ?", "Qui a chanté avec ta sœur ?", "Qui a fêté mes vingt-cinq heures ?"] },
+  { dit: "Le facteur a mordu le chien.", effet: "bouche", faux: ["Le docteur a tordu le frein.", "Le facteur a perdu le train.", "Le tracteur a fondu, c'est bien."] },
+  { dit: "Au secours, un canard m'a volé mon sandwich, et il court très vite !", effet: "envers", faux: ["J'ai froid.", "Merci, maman.", "Bonjour."] },
+  { dit: "Ma chaussette gauche a demandé le divorce.", effet: "bouche", faux: ["Ma charrette rouge a démarré en Corse.", "Ma chouette rauque a mangé de l'écorce.", "Ma chaussette bouge, elle a de la force."] },
+  { dit: "Rendez-moi mon genou.", effet: "lent", faux: ["Vendez-moi vos bijoux.", "Rendez-moi mon hibou.", "Prenez-moi pour un fou."] },
+  { dit: "Astérion a grillé le grille-pain.", effet: "eau", faux: ["Astérion a brillé ce matin.", "Attention, il est vieux, le sapin.", "Astérion a crié sur un nain."] },
+];
+/** Numbers nobody knows. `suite` gives the answer away. */
+export const CHIFFRES: { dit: string; vrai: number; max: number; unite: string; suite: string }[] = [
+  { dit: "Combien de fois par jour pète un humain ?", vrai: 14, max: 200, unite: "prouts", suite: "Environ quatorze. Moi, j'ai fait la moyenne avant midi." },
+  { dit: "Combien y a-t-il d'os dans un squelette d'adulte ?", vrai: 206, max: 2000, unite: "os", suite: "Deux cent six. Comptez-les, si vous êtes intimes." },
+  { dit: "Combien pèse le cœur d'une baleine bleue ?", vrai: 180, max: 5000, unite: "kilos", suite: "Environ cent quatre-vingts kilos. Ne la quittez pas par message." },
+  { dit: "Combien de dents a un escargot ?", vrai: 14000, max: 100000, unite: "dents", suite: "Environ quatorze mille ! Et il ne sourit jamais." },
+  { dit: "Combien de kilos de crottes fait un éléphant, chaque jour ?", vrai: 100, max: 1000, unite: "kilos", suite: "Une centaine de kilos ! Et personne ne lui dit rien." },
+  { dit: "Combien d'heures dort un koala, par jour ?", vrai: 20, max: 24, unite: "heures", suite: "Une vingtaine. C'est mon modèle." },
+  { dit: "Combien de marches pour monter en haut de la tour Eiffel ?", vrai: 1665, max: 10000, unite: "marches", suite: "Mille six cent soixante-cinq. J'ai pris l'ascenseur." },
+  { dit: "Combien de touches sur un piano ?", vrai: 88, max: 500, unite: "touches", suite: "Quatre-vingt-huit. Astérion en utilise une." },
+  { dit: "Combien de fois bat un cœur, en une journée ?", vrai: 100000, max: 2000000, unite: "fois", suite: "Environ cent mille fois. Un peu plus, si vous vous regardez." },
+  { dit: "La Lune est à combien de kilomètres ?", vrai: 384000, max: 5000000, unite: "kilomètres", suite: "Trois cent quatre-vingt-quatre mille. Prévoyez un pull." },
+  { dit: "Le paresseux descend faire caca tous les combien de jours ?", vrai: 7, max: 60, unite: "jours", suite: "Une fois par semaine ! Il en parle encore à ses petits-enfants." },
+  { dit: "À quel âge est mort le plus vieux flamant rose du monde ?", vrai: 83, max: 300, unite: "ans", suite: "Au moins quatre-vingt-trois ans ! Il ne buvait pas. C'est triste." },
+  { dit: "Combien de grains dans un kilo de riz ?", vrai: 50000, max: 1000000, unite: "grains", suite: "Autour de cinquante mille. Un stagiaire a compté. Il est parti." },
+  { dit: "Quelle est la longueur de l'intestin grêle ?", vrai: 6, max: 100, unite: "mètres", suite: "Environ six mètres. Un prout, c'est un grand voyageur." },
+  { dit: "À quelle vitesse court un guépard ?", vrai: 110, max: 500, unite: "kilomètres heure", suite: "Environ cent dix. Plus vite, s'il a mangé des lentilles." },
+  { dit: "Combien de pays sont membres de l'O.N.U. ?", vrai: 193, max: 1000, unite: "pays", suite: "Cent quatre-vingt-treize. Le canapé n'est pas reconnu. C'est injuste." },
+];
+
+/** Who speaks: Astérion has a voice of his own. */
+export const estMino = (id: string) => id.startsWith("mino_");
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));
@@ -242,5 +387,11 @@ export function repliques(): Record<string, string> {
   list("gage", GAGES);
   list("grand_gage", GRAND_GAGE);
   list("nom", MONSTRES);
+  list("poeme", POEMES);
+  list("aveu", AVEUX);
+  list("theme", THEMES);
+  list("bizarre", BIZARRE);
+  list("chiffre", CHIFFRES);
+  CHIFFRES.forEach((c, i) => (out[`reponse.${i}`] = c.suite));
   return out;
 }

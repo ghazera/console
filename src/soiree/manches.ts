@@ -1,72 +1,12 @@
-// The twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
-import { back, box, clamp, cos, disc, exp, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, font, type G } from "./pinceau";
+// The first twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
+import { bruiteur, clown, coussin, detecteur, envers, labyrinthe, louche, memory, photo, prout, soleil, zapping } from "./farces";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
+import { autre, blague, choisir, compteur, CX, enonce, feuille, nomDe, points, regardezLeMur, reponses, revele, son, Ventres, type Manche, type Souvenir } from "./outils";
 import { page } from "./recette";
 import { tete } from "./tetes";
-import { DESSINS, FLAN, BLAGUES, MIMES, LEGENDES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, TETES, type Ronde, type Tete } from "./textes";
-
-/** Middle of the place where things are played. */
-const CX = 1000;
-export interface Souvenir {
-  haut?: Trait[];
-  bas?: Trait[];
-  tout?: Trait[];
-  mot: string;
-}
-export interface Manche {
-  titre: string;
-  regle: string;
-  /** Won, lost; how brilliantly, for the prizes: 0..1. */
-  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number }>;
-}
-const autre = (i: Qui): Qui => (i ? 0 : 1);
-const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;
-const son = (i: Qui) => ({ pan: i ? 0.35 : -0.35, rate: i ? 1.12 : 1 });
-/** A question at the top of the wall. */
-const enonce = (g: G, j: Jeu, text: string, u: number, y = 190, size = 62) => {
-  g.globalAlpha = smooth(u * 3);
-  write(g, text, CX, y + (1 - smooth(u * 3)) * -30, { w: 860, size, rows: 3, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
-  g.globalAlpha = 1;
-};
-/** Points won so far, as little bulbs. */
-const points = (g: G, j: Jeu, got: (boolean | null)[], y = 84) =>
-  got.forEach((ok, i) => {
-    const x = CX + (i - (got.length - 1) / 2) * 52;
-    g.fillStyle = "rgba(0,0,0,.4)";
-    disc(g, x, y, 19);
-    g.fill();
-    g.fillStyle = ok === null ? "rgba(255,255,255,.2)" : ok ? j.tons.frais : j.tons.vif;
-    disc(g, x, y, ok === null ? 7 : 13);
-    g.fill();
-  });
-/** Both choose in secret; -1 for the one who did not. */
-async function choisir(j: Jeu, dit: string, options: string[], s: number, plus: { tetes?: Tete[]; oui?: boolean } = {}): Promise<[number, number]> {
-  const got: [number, number] = [-1, -1];
-  j.fait = [false, false];
-  j.tous({ t: "choix", dit, options, ...plus });
-  j.ecoute = (i, r) => {
-    if (r.r !== "choix" || got[i] >= 0 || !options[r.i]) return;
-    got[i] = r.i;
-    j.fait[i] = true;
-    j.change(i, { pris: r.i });
-    j.sono.jouer("pop", son(i));
-  };
-  j.compte(s);
-  await j.jusqua(() => got[0] >= 0 && got[1] >= 0, s);
-  j.compte(null);
-  j.ecoute = null;
-  await j.attendre(0.45);
-  j.fait = [false, false];
-  return got;
-}
-const revele = async (j: Jeu, ok: boolean) => {
-  j.joie = ok ? [1, 1] : [-0.7, -0.7];
-  j.sono.jouer(ok ? "bon" : "faux", { vol: 0.8 });
-  j.marcel.humeur = ok ? "choc" : "joie";
-  DEUX.forEach((i) => j.signe(i, ok ? "oui" : "non"));
-};
-const regardezLeMur = (j: Jeu, mot = "Regardez le mur") => j.tous({ t: "mur", mot });
+import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Ronde } from "./textes";
 
 // --- Same question, same answer ---------------------------------------------------------------
 async function telepathie(j: Jeu) {
@@ -78,18 +18,7 @@ async function telepathie(j: Jeu) {
     j.tableau((g, u) => {
       points(g, j, score);
       enonce(g, j, dit, u);
-      choix.forEach((c, i) => {
-        const x = CX + (i % 2 ? 225 : -225), y = 420 + (i > 1 ? 165 : 0), here = got ? DEUX.filter((k) => got![k] === i) : [], hot = here.length === 2;
-        carte(g, x, y, 420, 140, u - 0.15 - i * 0.09, hot ? j.tons.frais : j.tons.carte, () => {
-          g.globalAlpha = got && !here.length ? 0.4 : 1;
-          write(g, c, 0, 2, { w: 380, size: 42, rows: 2, color: hot ? j.tons.nuit : j.tons.texte });
-          g.globalAlpha = 1;
-        }, (i - 1.5) * 0.012 + (hot ? 0.03 * sin((u - shown) * 9) : 0));
-        here.forEach((k) => {
-          const b = back((u - shown) * 3 - k * 0.5);
-          if (b > 0) tete(g, j.nom(k), x + (k ? 175 : -175), y - 62, 44 * b, { t: j.scene.t, joie: hot ? 1 : -0.4 });
-        });
-      });
+      reponses(g, j, choix, u, got, shown, (i) => !!got && got[0] === i && got[1] === i);
       if (!got) shown = u;
     });
     const talk = j.dire(`pensee.${q}`, "doute", "montre"), wait = choisir(j, dit, choix, 16);
@@ -511,23 +440,17 @@ async function plateau(j: Jeu) {
 
 // --- Faces of marble ---------------------------------------------------------------------------
 async function rire(j: Jeu) {
-  const trace: [number[], number[]] = [[], []], e = [0, 0], base = [0.12, 0.12], calm = [0, 0], got: { i: Qui; at: number }[] = [], MAX = 3;
-  let live = false, sample = 0;
-  const heard = (i: Qui) => {
-    if (!live || j.temps < calm[i] || got.length >= MAX) return;
-    calm[i] = j.temps + 4;
+  const got: { i: Qui; at: number }[] = [], MAX = 3, v = new Ventres(j, (i) => {
+    if (got.length >= MAX) return;
     got.push({ i, at: j.temps });
     j.joie[i] = 1;
     j.sono.jouer("faux", { vol: 0.6 });
     j.signe(i, "non");
     j.marcel.humeur = "joie";
-  };
+  });
   j.tableau((g, u) => {
-    if (u - sample > 0.05) {
-      sample = u;
-      DEUX.forEach((i) => (trace[i].push(e[i]), trace[i].length > 130 && trace[i].shift(), (e[i] *= 0.7)));
-    }
-    enonce(g, j, live ? "Interdit de rire" : "Téléphone sur le ventre", u, 150, 78);
+    v.pas(u);
+    enonce(g, j, v.ouvert ? "Interdit de rire" : "Téléphone sur le ventre", u, 150, 78);
     DEUX.forEach((i) => {
       const y = 350 + i * 215, caught = got.filter((x) => x.i === i), hot = caught.some((x) => j.temps - x.at < 1.4);
       carte(g, CX, y, 880, 185, u - i * 0.12, hot ? j.tons.vif : j.tons.carte, () => {
@@ -535,12 +458,7 @@ async function rire(j: Jeu) {
         g.strokeStyle = "rgba(255,255,255,.14)";
         g.lineWidth = 2;
         for (let k = 0; k < 12; k++) g.beginPath(), g.moveTo(-250 + k * 58, -66), g.lineTo(-250 + k * 58, 66), g.stroke();
-        g.strokeStyle = hot ? "#fff" : j.tons.frais;
-        g.lineWidth = 6;
-        g.lineJoin = "round";
-        g.beginPath();
-        trace[i].forEach((v, k) => g.lineTo(-250 + k * 5, clamp(v, 0, 1.4) * 58 * sin(k * 1.7 + i) * (1 + 0.3 * sin(k * 0.6))));
-        g.stroke();
+        v.courbe(g, i, -250, 0, 650, 58, hot ? "#fff" : j.tons.frais);
       });
     });
     for (let k = 0; k < MAX; k++) {
@@ -550,25 +468,18 @@ async function rire(j: Jeu) {
     g.globalAlpha = 1;
   });
   j.tous({ t: "calme", mot: "Posez-moi sur votre ventre, et ne riez pas." });
-  j.ecoute = (i, r) => {
-    if (r.r !== "bouge" || !Number.isFinite(r.e)) return;
-    e[i] = max(e[i], clamp(r.e, 0, 3));
-    // Breathing is not laughing: it learns what calm looks like, then waits for more.
-    if (!live) base[i] = lerp(base[i], clamp(r.e, 0.03, 0.45), 0.08);
-    else if (r.e > max(0.34, base[i] * 2.6)) heard(i);
-  };
+  j.ecoute = (i, r) => r.r === "bouge" && v.sent(i, r.e);
   j.compte(6);
   await j.attendre(6);
   j.compte(null);
-  live = true;
-  for (let n = 0; n < 4 && got.length < MAX; n++) {
+  v.ouvert = true;
+  for (let n = 0; n < 5 && got.length < MAX; n++) {
     const before = got.length;
-    await j.dire(`blague.${j.tire("blague", BLAGUES)}`, "doute");
-    j.sono.jouer("roule", { vol: 0.5 });
-    await j.attendre(2.6);
+    await blague(j);
     if (got.length > before && got.length < MAX) await j.dire(j.une("ri"), "joie", "rit"), await j.attendre(1.4);
+    else if (got.length < MAX && random() < 0.4) await j.dire(j.une("flop"), "doute"), await j.attendre(0.6);
   }
-  live = false;
+  v.ouvert = false;
   j.ecoute = null;
   const ok = got.length < MAX;
   regardezLeMur(j, ok ? "Du marbre." : "Vous avez ri.");
@@ -629,15 +540,6 @@ async function cartes(j: Jeu, words: string[], pile: string, S: number, but: num
   regardezLeMur(j, `${n} trouvé${n > 1 ? "s" : ""}`);
   return { ok: n >= but, note: clamp(n / (but * 1.6)) };
 }
-const compteur = (g: G, j: Jeu, n: number, but: number, y: number) => {
-  const all = min(12, max(but, n));
-  for (let i = 0; i < all; i++) {
-    const x = CX + (i - (all - 1) / 2) * 56;
-    g.fillStyle = i < n ? (i < but ? j.tons.frais : j.tons.or) : "rgba(255,255,255,.18)";
-    disc(g, x, y, i < n ? 20 : 13);
-    g.fill();
-  }
-};
 const mime = (j: Jeu) =>
   cartes(j, MIMES, "mime", 45, 6, (i, mot) => j.montre(i, { t: "carte", mot, reste: j.reste }), (g, u, who, n) => {
     // A spotlight, and the one who has to stand in it.
@@ -655,12 +557,6 @@ const mime = (j: Jeu) =>
     write(g, `${nomDe(j, who)[0].toUpperCase()}${nomDe(j, who).slice(1)} mime`, CX, 170, { size: 76, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
     compteur(g, j, n, 6, 762);
   });
-const feuille = (g: G, x: number, y: number, w: number, h: number) => {
-  g.fillStyle = "rgba(0,0,0,.35)";
-  g.fillRect(x + 8, y + 14, w, h);
-  g.fillStyle = "#fffaf0";
-  g.fillRect(x, y, w, h);
-};
 async function dessin(j: Jeu, garde: (s: Souvenir) => void) {
   let ink: Trait[] = [], open = { on: false };
   return cartes(j, DESSINS, "dessin", 50, 4, (i, mot) => j.montre(i, { t: "dessin", mot, part: "tout", reste: j.reste }), (g, u, who, n) => {
@@ -1010,10 +906,22 @@ export const MANCHES: Record<Ronde, Manche> = {
   souffle: { titre: "Le souffle", regle: "Appuyez quand la lune grandit, relâchez quand elle rétrécit.", joue: souffle },
   question: { titre: "La grande question", regle: "Trente secondes chacun pour convaincre. Puis votez pareil.", joue: question },
   mot: { titre: "Petit mot", regle: "Finissez la phrase, pour l’autre.", joue: mot },
+  prout: { titre: "Le prout furtif", regle: "Ça monte ! Lâchez tout pendant les grands bruits, jamais dans le silence.", joue: prout },
+  memory: { titre: "Memory de prouts", regle: "Cinq paires à retrouver, à l’oreille. Douze essais, chacun son tour.", joue: memory },
+  labyrinthe: { titre: "Le trône d’Astérion", regle: "L’un a le plan, l’autre a les jambes. Du papier, puis le trône.", joue: labyrinthe },
+  soleil: { titre: "1, 2, 3, Minotaure", regle: "Il danse : secouez pour avancer. Il se retourne : statue !", joue: soleil },
+  zapping: { titre: "Le zapping", regle: "Téléphone sur le ventre. Quatre clips, moins de trois fous rires.", joue: zapping },
+  bruiteur: { titre: "Le bruiteur", regle: "L’un fait le bruit avec la bouche, l’autre devine. Quatre sur six.", joue: bruiteur },
+  clown: { titre: "Fais-moi rire", regle: "L’un s’allonge, l’autre fait le clown. Un ventre qui bouge, et c’est gagné.", joue: clown },
+  photo: { titre: "Photomaton", regle: "Faites la tête demandée. Marcel s’occupe du corps.", joue: photo },
+  envers: { titre: "Le micro cassé", regle: "Qu’a dit Marcel ? Concertez-vous. Deux sur trois.", joue: envers },
+  louche: { titre: "À la louche", regle: "Un chiffre chacun. C’est votre moyenne qui compte.", joue: louche },
+  detecteur: { titre: "Vrai ou pipeau", regle: "L’un raconte, l’autre renifle le mensonge. Trois sur quatre.", joue: detecteur },
+  coussin: { titre: "Le coussin péteur", regle: "Un mot chacun, à tour de rôle. Quatorze avant qu’il explose.", joue: coussin },
 };
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot"] },
-  nuage: { debut: ["telepathie", "flan", "monstre"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin"] },
-  eau: { debut: ["telepathie", "nous", "flan"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin"] },
 };

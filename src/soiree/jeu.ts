@@ -1,11 +1,12 @@
 // The show itself: time, the two phones, Marcel's lines, and what is hung in front of the decor.
 import { back, box, clamp, disc, font, lines, max, min, PI, pick, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
 import { keep, kept } from "./fil";
+import { Ecran } from "./ecran";
 import type { Geste, Humeur } from "./marcel";
 import { H, Scene, W } from "./scene";
 import { Sono } from "./sono";
 import { tete } from "./tetes";
-import { DIT, repliques, type Mode, type Occasion, type Tete } from "./textes";
+import { DIT, estMino, repliques, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
 
 export type Qui = 0 | 1;
@@ -25,6 +26,7 @@ const LINES = repliques();
 export class Jeu {
   readonly scene: Scene;
   readonly sono = new Sono();
+  readonly ecran = new Ecran();
   /** Seconds of the show: they stop when somebody is missing. */
   temps = 0;
   mode: Mode = "verre";
@@ -38,7 +40,7 @@ export class Jeu {
   quitte: (() => void) | null = null;
   /** What the round draws, with the seconds since it was hung. */
   private peint: ((g: G, u: number) => void) | null = null;
-  private pendu = 0;
+  pendu = 0;
   chrono: { fin: number; total: number } | null = null;
   /** -1..1: how each of you takes it. */
   joie: [number, number] = [0.3, 0.3];
@@ -49,6 +51,7 @@ export class Jeu {
   private waits: { test: () => boolean; end: number; yes: (x: boolean) => void; no: (e: Error) => void }[] = [];
   private envoi: (lettre: string, text: string) => void;
   private tick = 0;
+  private image_ = 0;
   private dits = new Map<string, number>();
   constructor(canvas: HTMLCanvasElement, envoi: (lettre: string, text: string) => void) {
     this.scene = new Scene(canvas);
@@ -117,6 +120,9 @@ export class Jeu {
   /** As if nobody had come yet; the seats and the faces are kept. */
   remet() {
     this.ecoute = null;
+    this.ecran.ferme();
+    this.marcel.raccroche();
+    this.scene.la.x = this.scene.la.to = 1900;
     this.compte(null);
     this.tableau(null);
     this.fait = [false, false];
@@ -184,17 +190,25 @@ export class Jeu {
     this.dits.set(o, i);
     return `${o}.${i}`;
   }
-  async dire(id: string, humeur?: Humeur, geste?: Geste) {
+  async dire(id: string, humeur?: Humeur, geste?: Geste, effet?: Effet) {
     if (humeur) this.marcel.humeur = humeur;
     if (geste) this.marcel.fait(geste);
     let over = false;
-    void this.sono.dire(id).then(() => (over = true));
+    void this.sono.dire(id, effet).then(() => (over = true));
     await this.jusqua(() => over);
+  }
+  /** Marcel, too, is only a bird. */
+  pete(p: Pet | "court", qui: "marcel" | "mino" = "marcel", vol = 1) {
+    this.sono.jouer(`pet_${p}`, { vol, pan: qui === "marcel" ? -0.35 : 0.2 });
+    if (qui === "marcel") this.marcel.fait("pete");
+    this.scene.petDe(qui);
   }
   // --- Every picture ---------------------------------------------------------------------------
   tic(dt: number) {
     if (!this.absent) this.temps += dt;
-    this.marcel.voix = this.sono.tic();
+    const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id);
+    this.marcel.voix = him ? 0 : v;
+    this.scene.mino.voix = him ? v : 0;
     this.scene.step(dt);
     const now = this.waits;
     this.waits = [];
@@ -206,7 +220,8 @@ export class Jeu {
     const left = Math.ceil(this.reste);
     if (this.chrono && left < 6 && left > 0 && left !== this.tick) this.sono.jouer("tic", { vol: 0.7, rate: left % 2 ? 1 : 0.84 });
     this.tick = left;
-    this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
+    // While a film is on, the projector needs its strength for the film.
+    if (this.ecran.etat === "vide" || ++this.image_ % 3 === 0) this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
   }
   private devant(g: G) {
     g.save();
@@ -268,7 +283,7 @@ export class Jeu {
   /** What he says, one sentence at a time, for those who laugh too loud to hear. */
   private sousTitre(g: G) {
     const p = this.sono.parole, text = p && LINES[p.id];
-    if (!p || !text) return;
+    if (!p || !text || p.cache) return;
     const bits = text.match(/[^.!?…]+[.!?…]+[\s»]*/g) ?? [text], all = bits.reduce((n, s) => n + s.length + 6, 0);
     let at = 0;
     const s = bits.find((b) => (at += b.length + 6) / all >= clamp(p.u)) ?? bits[bits.length - 1], line = s.replace(/^\.+\s*/, "").trim();

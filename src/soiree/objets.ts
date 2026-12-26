@@ -1,5 +1,5 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
-import { box, cos, disc, PI, sin, TAU, write, type G } from "./pinceau";
+import { abs, box, cos, disc, max, PI, sin, TAU, write, type G } from "./pinceau";
 import type { Ronde } from "./textes";
 import { ENCRES, type Bouteille } from "./vues";
 
@@ -150,6 +150,25 @@ export function recoitTrait(list: Trait[], open: { on: boolean }, r: { c: number
   else if (r.p.length) list.push({ c: r.c | 0, w: Math.min(120, Math.max(2, r.w)), p: [...r.p] });
   open.on = !r.f;
 }
+export function coussinPeteur(g: G, x: number, y: number, r: number, mot: string) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = "#b3203a";
+  g.beginPath();
+  g.moveTo(-r * 0.22, r * 0.8);
+  g.lineTo(-r * 0.34, r * 1.45);
+  g.quadraticCurveTo(0, r * 1.62, r * 0.34, r * 1.45);
+  g.lineTo(r * 0.22, r * 0.8);
+  g.fill();
+  g.fillStyle = "#ff4d6b";
+  disc(g, 0, 0, r * 1.12, r);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,.3)";
+  disc(g, -r * 0.45, -r * 0.5, r * 0.3, r * 0.15, -0.6);
+  g.fill();
+  write(g, mot, 0, r * 0.06, { size: r * 0.56, color: "#ffe9d6" });
+  g.restore();
+}
 /** One picture for each round, on its title card and in your hands. */
 export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 0) {
   const fill = (c: string, ...a: [number, number, number, number?, number?]) => {
@@ -263,6 +282,101 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
   } else if (r === "question") {
     write(g, "?", -34, 4, { size: 120, color: "#ff5d8f" });
     write(g, "!", 36, 4, { size: 120, color: "#5cc9ff" });
+  } else if (r === "prout") {
+    coussinPeteur(g, 0, -14, 62 + beat * 5, "Chut");
+  } else if (r === "memory") {
+    for (const [k, c] of [[-1, "#5cc9ff"], [1, "#ff5d8f"]] as const) {
+      g.save();
+      g.translate(k * 38, k * 6);
+      g.rotate(k * (0.14 + beat * 0.03));
+      rect("#fff6e2", -34, -56, 68, 104, 12);
+      for (const [ax, ay, q] of [[-12, 0, 15], [10, -5, 18], [2, 12, 15]]) fill(c, ax, ay, q);
+      fill(INK, -7, 0, 3);
+      fill(INK, 7, 0, 3);
+      arc(INK, 3, 0, 7, 5, 0.2, PI - 0.2);
+      g.restore();
+    }
+  } else if (r === "labyrinthe") {
+    rect("#8a6780", -72, -72, 144, 144, 14);
+    g.strokeStyle = "#fff1d6";
+    g.lineWidth = 9;
+    g.beginPath();
+    for (const [ax, ay, bx, by] of [[-72, -30, -24, -30], [-24, -30, -24, 24], [24, -72, 24, -8], [24, -8, 72, -8], [-24, 24, 30, 24], [30, 24, 30, 72], [-48, 24, -48, 72]]) g.moveTo(ax, ay), g.lineTo(bx, by);
+    g.stroke();
+    fill("#fff", 50, 44 + beat * 3, 13, 15);
+    fill("#b08a5e", 50, 40 + beat * 3, 5, 3);
+    fill("#ff5d8f", -50, -51, 13);
+  } else if (r === "soleil") {
+    g.rotate(beat * 0.14);
+    for (const k of [-1, 1]) {
+      g.fillStyle = "#fff0cf";
+      g.beginPath();
+      g.moveTo(k * 34, -30);
+      g.bezierCurveTo(k * 88, -30, k * 96, -66, k * 80, -96);
+      g.bezierCurveTo(k * 72, -64, k * 54, -54, k * 24, -54);
+      g.fill();
+      fill("#74452c", k * 62, -8, 26, 13, k * 0.4);
+    }
+    fill("#9b6242", 0, 0, 56, 62);
+    fill("#dcae82", 0, 32, 50, 30);
+    for (const k of [-1, 1]) fill("#fff", k * 22, -12, 15, 17), fill(INK, k * 22 - 3, -10, 7, 8), fill("#6b3527", k * 20, 26, 7, 9);
+    arc("#ffc93c", 6, 0, 42, 14, 0, PI);
+    rect("#3b2018", -30, -64, 60, 20, 10);
+  } else if (r === "zapping") {
+    g.lineWidth = 7;
+    g.strokeStyle = "#dfe7f2";
+    g.beginPath();
+    g.moveTo(-34, -92);
+    g.lineTo(0, -56);
+    g.lineTo(38, -88);
+    g.stroke();
+    rect("#ff9f1c", -84, -58, 168, 122, 22);
+    rect(INK, -68, -42, 108, 90, 14);
+    for (let i = 0; i < 5; i++) rect(["#ff5d8f", "#ffd23f", "#2ec4a6", "#5cc9ff", "#b794ff"][(i + Math.floor(t * 3)) % 5], -60 + i * 19, -34, 17, 74, 3);
+    fill("#fff6e2", 62, -20, 10);
+    fill("#fff6e2", 62, 12, 10);
+  } else if (r === "bruiteur") {
+    fill("#ff3355", -24, 4, 48, 34 + beat * 8);
+    fill("#5d1330", -24, 4, 34, 19 + beat * 8);
+    rect("#fff", -48, -14 - beat * 8, 48, 9, 4);
+    for (let i = 0; i < 3; i++) (g.globalAlpha = 0.4 + 0.6 * max(0, sin(t * 6 - i))), arc("#ffd23f", 8, 16, 4, 28 + i * 20, -0.7, 0.7);
+    g.globalAlpha = 1;
+  } else if (r === "clown") {
+    for (const [ax, ay] of [[-60, -26], [60, -26], [-66, 8], [66, 8]]) fill("#ff9f1c", ax, ay, 30);
+    fill("#fff1d6", 0, 4, 60, 64);
+    for (const k of [-1, 1]) fill("#5cc9ff", k * 24, -14, 15, 22), fill(INK, k * 24, -10, 7, 9);
+    arc("#ff3355", 13, 0, 18, 34, 0.25, PI - 0.25);
+    fill("#ff3355", 0, 12 + beat * 2, 18);
+    poly("#b794ff", -30, -56, 30, -56, 6 + beat * 4, -100);
+  } else if (r === "photo") {
+    rect("#3a86ff", -80, -40, 160, 104, 20);
+    rect("#3a86ff", -34, -62, 68, 34, 10);
+    fill("#fff6e2", 0, 12, 42);
+    fill(INK, 0, 12, 31);
+    fill("#5cc9ff", -9, 3, 10);
+    fill(abs(beat) > 0.9 ? "#fff" : "#ffd23f", 56, -20, 9);
+  } else if (r === "envers") {
+    g.rotate(0.35 + beat * 0.08);
+    rect("#33203f", -11, 0, 22, 82, 9);
+    fill("#dfe7f2", 0, -34, 40);
+    g.strokeStyle = "rgba(43,18,48,.35)";
+    g.lineWidth = 5;
+    for (let i = -1; i < 2; i++) g.beginPath(), g.moveTo(-36, -34 + i * 17), g.lineTo(36, -34 + i * 17), g.stroke();
+    poly("#ffd23f", 48, -84, 74, -92, 62, -66, 86, -68, 50, -30, 60, -56, 40, -54);
+  } else if (r === "louche") {
+    g.rotate(-0.5 + beat * 0.07);
+    rect("#c3cfdf", -8, -88, 16, 110, 8);
+    fill("#dfe7f2", 0, 42, 48, 38);
+    fill("#ff9f1c", 0, 32, 40, 24);
+    write(g, "7", -14, 32, { size: 30, color: INK });
+    write(g, "3", 13, 36, { size: 30, color: INK });
+  } else if (r === "detecteur") {
+    fill("#fff1d6", 0, 0, 62, 58);
+    for (const k of [-1, 1]) fill("#fff", k * 26, -20, 15), fill(INK, k * 26, -18, 7);
+    rect("#ffb48f", -10, -4, 66 + 22 * beat + 22, 21, 10);
+    arc(INK, 7, -8, 32, 16, 0.2, PI - 0.6);
+  } else if (r === "coussin") {
+    coussinPeteur(g, 0, -10, 66 + beat * 7, "Prout");
   } else {
     poly("#fff1d6", -72, -44, 72, -44, 72, 48, -72, 48);
     poly("#ffdfa8", -72, -44, 72, -44, 0, 14);

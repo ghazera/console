@@ -4,13 +4,19 @@ import sonsUrl from "./sons.bin?url";
 import sons from "./sons.json";
 import voixUrl from "./voix.bin?url";
 import table from "./voix.json";
-import type { Mode } from "./textes";
+import type { Effet, Mode } from "./textes";
 
 type Table = Record<string, number[]>;
 const VOIX = table as Table, SONS = sons as Table;
 export type Son = keyof typeof sons;
 /** Bytes a second of the voice. */
 const DEBIT = 6000;
+/** The same thing, from the end. */
+function envers(a: AudioContext, b: AudioBuffer) {
+  const out = a.createBuffer(b.numberOfChannels, b.length, b.sampleRate);
+  for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).slice().reverse(), c);
+  return out;
+}
 export class Sono {
   mode: Mode = "verre";
   /** 0..1: how far gone he is. It is heard. */
@@ -26,13 +32,13 @@ export class Sono {
   private buffers = new Map<string, AudioBuffer>();
   private track: { name: string; gain: GainNode; source: AudioBufferSourceNode } | null = null;
   private wanted: string | null = null;
-  private now: { source: AudioBufferSourceNode | null; done: () => void; until: number; from: number; id: string } | null = null;
-  private wobble: OscillatorNode | null = null;
+  /** `at`, `dure`: on the clock of the sound, which a tired projector lets run late. */
+  private now: { source: AudioBufferSourceNode | null; gain: GainNode | null; done: () => void; until: number; from: number; at: number; dure: number; id: string; effet?: Effet } | null = null;
   /** Must be called from a key or a click: browsers insist. */
   start() {
     if (this.a) return void this.a.resume();
     try {
-      const a = (this.a = new AudioContext({ latencyHint: "balanced", sampleRate: 32000 })), node = (v: number, to: AudioNode) => {
+      const a = (this.a = new AudioContext({ latencyHint: "playback", sampleRate: 32000 })), node = (v: number, to: AudioNode) => {
         const g = a.createGain();
         g.gain.value = v;
         g.connect(to);
@@ -102,39 +108,41 @@ export class Sono {
     if (b && b.duration < 6 && kind === "sons") this.buffers.set(key, b);
     return b;
   }
+  /** Seconds of a noise. */
+  longueur = (name: Son) => SONS[name][1] / 8000;
   /** Seconds a line lasts, whether or not it can be heard. */
   duree = (id: string) => (VOIX[id] ? VOIX[id][1] / DEBIT : 1.5) / this.vitesse;
   private get vitesse() {
-    return this.mode === "nuage" ? 0.95 - 0.06 * this.niveau : this.mode === "verre" ? 1.02 - 0.08 * this.niveau : 1.02;
+    // Exactly 1 at first: a voice that is not stretched is a clean one.
+    const n = Math.max(0, this.niveau - 0.25);
+    return this.mode === "nuage" ? 0.97 - 0.05 * n : this.mode === "verre" ? 1 - 0.06 * n : 1;
   }
   /** Says a line; resolves when it is over, or cut. */
-  dire(id: string): Promise<void> {
+  dire(id: string, effet?: Effet): Promise<void> {
     this.tais();
     return new Promise((done) => {
-      const from = performance.now(), me = (this.now = { source: null as AudioBufferSourceNode | null, done, from, until: from + this.duree(id) * 1000 + 120, id });
+      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, me: NonNullable<Sono["now"]> = (this.now = { source: null, gain: null, done, from, at: 0, dure: 0, until: from + (this.duree(id) * 1000) / slow + 120, id, effet });
       void this.buffer("voix", id).then((b) => {
         const { a } = this;
         if (this.now !== me || !b || !a || a.state !== "running") return;
-        const source = a.createBufferSource();
-        source.buffer = b;
-        source.playbackRate.value = this.vitesse;
-        if (this.niveau > 0.25 && this.mode !== "eau") {
-          // The voice sways, like the rest.
+        const source = a.createBufferSource(), gain = a.createGain(), speed = this.vitesse * slow;
+        source.buffer = effet === "envers" ? envers(a, b) : b;
+        source.playbackRate.value = speed;
+        if (this.niveau > 0.4 && this.mode !== "eau") {
+          // The voice sways a little, like the rest: less than one may notice.
           const o = a.createOscillator(), depth = a.createGain();
-          o.frequency.value = this.mode === "nuage" ? 0.33 : 0.8;
-          depth.gain.value = 0.034 * this.niveau;
+          o.frequency.value = this.mode === "nuage" ? 0.3 : 0.6;
+          depth.gain.value = 0.014 * this.niveau;
           o.connect(depth);
           depth.connect(source.playbackRate);
           o.start();
-          this.wobble?.stop();
-          this.wobble = o;
+          source.onended = () => o.stop();
         }
-        this.echo.gain.setTargetAtTime(this.mode === "nuage" ? 0.34 + this.niveau * 0.24 : 0.07, a.currentTime, 0.1);
-        source.connect(this.speech);
+        this.echo.gain.setTargetAtTime(this.mode === "nuage" ? 0.2 + this.niveau * 0.14 : 0.03, a.currentTime, 0.1);
+        this.trouble(a, source, effet).connect(gain);
+        gain.connect(this.speech);
         source.start();
-        me.source = source;
-        me.from = performance.now();
-        me.until = me.from + (b.duration / this.vitesse) * 1000 + 90;
+        Object.assign(me, { source, gain, at: a.currentTime, dure: b.duration / speed });
         this.music.gain.setTargetAtTime(0.17, a.currentTime, 0.08);
       });
     });
@@ -142,10 +150,10 @@ export class Sono {
   tais() {
     const n = this.now;
     this.now = null;
-    try {
-      n?.source?.stop();
-    } catch {
-      // Not started yet.
+    // Never cut with a knife: that is what clicks.
+    if (n?.source && n.gain && this.a) {
+      n.gain.gain.setTargetAtTime(0, this.a.currentTime, 0.018);
+      n.source.stop(this.a.currentTime + 0.12);
     }
     if (this.a) this.music.gain.setTargetAtTime(0.42, this.a.currentTime, 0.4);
     n?.done();
@@ -154,9 +162,10 @@ export class Sono {
   tic(): number {
     const n = this.now;
     if (!n) return 0;
-    const t = performance.now();
-    if (t > n.until) return this.tais(), 0;
-    if (!n.source || !this.a) return 0.35 + 0.35 * Math.sin(t / 47) * Math.sin(t / 131);
+    const t = performance.now(), { a } = this;
+    // Its own clock once it sounds; that of the wall when it cannot be heard, or has stopped.
+    if (n.source && a?.state === "running" ? a.currentTime > n.at + n.dure + 0.1 : t > n.until) return this.tais(), 0;
+    if (!n.source || !a) return 0.35 + 0.35 * Math.sin(t / 47) * Math.sin(t / 131);
     this.hear.getByteTimeDomainData(this.wave);
     let sum = 0;
     for (const x of this.wave) sum += (x - 128) ** 2;
@@ -165,7 +174,25 @@ export class Sono {
   /** The line being said, and how far along it is. */
   get parole() {
     const n = this.now;
-    return n ? { id: n.id, u: (performance.now() - n.from) / Math.max(1, n.until - n.from) } : null;
+    if (!n) return null;
+    return { id: n.id, u: n.source && this.a ? (this.a.currentTime - n.at) / Math.max(0.1, n.dure) : (performance.now() - n.from) / Math.max(1, n.until - n.from), cache: !!n.effet };
+  }
+  /** What is wrong with the microphone. */
+  private trouble(a: AudioContext, from: AudioNode, effet?: Effet): AudioNode {
+    if (effet !== "eau" && effet !== "bouche") return from;
+    const f = a.createBiquadFilter(), g = a.createGain(), o = a.createOscillator(), d = a.createGain();
+    f.frequency.value = effet === "eau" ? 620 : 900;
+    f.Q.value = effet === "eau" ? 5 : 2;
+    g.gain.value = 1.7;
+    o.frequency.value = effet === "eau" ? 5.5 : 7;
+    d.gain.value = effet === "eau" ? 320 : 380;
+    o.connect(d);
+    d.connect(f.frequency);
+    o.start();
+    o.stop(a.currentTime + 14);
+    from.connect(f);
+    f.connect(g);
+    return g;
   }
   jouer(name: Son, { vol = 1, rate = 1, pan = 0, apres = 0 } = {}) {
     void this.buffer("sons", name).then((b) => {
@@ -182,13 +209,14 @@ export class Sono {
       source.start(a.currentTime + apres);
     });
   }
-  musique(name: string | null) {
+  /** `net`: it stops at once, for those who must freeze. */
+  musique(name: string | null, net = false) {
     this.wanted = name;
     if (this.track?.name === name) return;
     const { a } = this, old = this.track;
     if (old && a) {
-      old.gain.gain.setTargetAtTime(0, a.currentTime, 0.35);
-      old.source.stop(a.currentTime + 2);
+      old.gain.gain.setTargetAtTime(0, a.currentTime, net ? 0.02 : 0.35);
+      old.source.stop(a.currentTime + (net ? 0.2 : 2));
     }
     this.track = null;
     if (!name || !a) return;

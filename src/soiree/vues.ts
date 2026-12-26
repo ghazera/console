@@ -1,4 +1,5 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
+import type { Clip } from "./clips";
 import type { Mode, Ronde, Tete } from "./textes";
 
 export interface Bouteille {
@@ -9,12 +10,22 @@ export interface Bouteille {
 export type Vue =
   | { t: "attente"; mot: string }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
-  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number }
+  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; clips?: Clip[] }
   | { t: "pret"; ronde: Ronde; titre: string; regle: string; fait?: boolean }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
-  | { t: "calme"; mot: string }
-  | { t: "carte"; mot: string; reste: number }
+  | { t: "calme"; mot: string; non?: string }
+  /** `seul`: nothing to answer, only to do. */
+  | { t: "carte"; mot: string; reste: number; dit?: string; seul?: true }
+  | { t: "prout" }
+  | { t: "grille"; trouve: boolean[]; vus: number[]; actif: boolean }
+  /** A maze: for each cell, 1 if one may go right, 2 if one may go down, 3 for both. */
+  | { t: "plan"; l: number; murs: string; ici: number; but: number; trous: number[]; papier: boolean; reste: number }
+  | { t: "fleches"; reste: number }
+  | { t: "danse" }
+  | { t: "nombre"; dit: string; max: number; unite: string }
+  | { t: "photo"; dit: string }
+  | { t: "tampon"; actif: boolean; dit: string }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
   | { t: "ecrit"; dit: string }
   | { t: "pouce" }
@@ -44,6 +55,12 @@ export type Reponse =
   | { r: "pouce"; n: number; bas: boolean }
   | { r: "verse"; n: number; i: number }
   | { r: "secoue"; n: number }
+  | { r: "prout"; n: number }
+  | { r: "va"; n: number; d: number }
+  | { r: "nombre"; n: number; v: number }
+  /** A face, in pieces. */
+  | { r: "photo"; n: number; k: number; sur: number; d: string }
+  | { r: "clip"; n: number; lien?: string; ote?: number }
   | { r: "peine"; n: number; oui: boolean }
   | { r: "toc"; n: number }
   | { r: "passe"; n: number }

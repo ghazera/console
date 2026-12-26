@@ -3,8 +3,8 @@ import { abs, atan2, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, P
 import type { Mode } from "./textes";
 
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
-export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe";
-const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9 };
+export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone";
+const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
   x: number;
@@ -49,6 +49,9 @@ export class Marcel {
     this.geste = null;
     this.suite = [];
   }
+  raccroche() {
+    if (this.geste === "phone") this.geste = null;
+  }
   /** Seconds of a gesture. */
   static dure = (g: Geste) => DURE[g];
   get occupe() {
@@ -84,6 +87,9 @@ export class Marcel {
     if (ge === "rit") [headY, headR, lid, smile, hipY] = [-26 + sin(u * 26) * 12, -0.3 + sin(u * 26) * 0.05, 0.8, 1, hipY + sin(u * 26) * 7];
     if (ge === "applaudit") [ax, ay, bx, by, smile] = [96 + sin(u * 22) * 26, -20, 64 - sin(u * 22) * 26, -16, 1];
     if (ge === "secoue") [headR, headX] = [sin(u * 42) * 0.4 * (1 - u), headX + sin(u * 42) * 30 * (1 - u)];
+    // He lifts what must be lifted, and looks elsewhere.
+    if (ge === "pete") [hipY, lean, headX, headY, headR, lid, brow, smile, wide, bx, by] = [-10 + sin(u * 60) * 5 * max(0, 1 - u), 0.3, 40, 30, -0.3, u > 0.8 ? 0.1 : 0.85, u > 0.8 ? 18 : -6, u > 0.8 ? 1 : -0.4, 2.2 * max(0, 1 - u), -150, 40];
+    if (ge === "phone") [bx, by, headR, lid] = [this.head.x + 4, this.head.y + 366 - s.hipY.x, 0.22 + sin(t * 1.3) * 0.06, 0.3];
     if (ge === "hoquet") [hipY, headY, lid] = [u < 0.14 ? 46 : -34 * exp(-u * 5), u < 0.14 ? 30 : -70 * exp(-u * 5), 0];
     if (ge === "boit" || ge === "eau") {
       const up = u > 0.35 && u < 2.3;
@@ -172,7 +178,7 @@ export class Marcel {
       g.restore();
     }
     // The far wing comes forward to bring something to the beak.
-    const near = (this.geste === "boit" || this.geste === "eau" || this.geste === "tire") && this.depuis < 2.4;
+    const near = this.geste === "phone" || ((this.geste === "boit" || this.geste === "eau" || this.geste === "tire") && this.depuis < 2.4);
     if (!near) this.wing(g, -14, -42, s.bx.x, s.by.x, OMBRE, "b");
     // --- Body, and the waistcoat of a man who has known better days --------------------------------
     const skin = g.createLinearGradient(-40, -90, 40, 90);
@@ -345,6 +351,17 @@ export class Marcel {
     g.restore();
   }
   private prop(g: G, x: number, y: number, r: number) {
+    if (this.geste === "phone") {
+      g.save();
+      g.translate(x + 8, y - 26);
+      g.rotate(-0.62);
+      g.fillStyle = "#1fb5a8";
+      box(g, -13, -56, 24, 112, 12);
+      g.fill();
+      for (const k of [-1, 1]) box(g, -6, k * 48 - 20, 40, 40, 13), g.fill();
+      g.restore();
+      return;
+    }
     const drinking = this.geste === "boit" || this.geste === "eau" ? this.depuis : -1;
     if (this.mode === "nuage") {
       if (this.geste === "tombe") return;

@@ -512,8 +512,154 @@ def s_craie(b):
     b.pose(filtre(bruit(n), 1700, 5200) * np.hanning(n) * (0.7 + 0.3 * np.sin(np.arange(n) / 60)), 0, 0, 0.8, 0.08)
 
 
-BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune)
+# --- Vents : une petite trompette de chair -----------------------------------------------------------
+def vent(points, d, serre=0.4, mou=0.05, eau=0.0, air=0.05, boite=(320, 900, 1900), hache=0.0, porte=None):
+    """Deux lèvres battent. `points` : (moment 0..1, hauteur) ; `serre` : brillant ; `mou` : tremblé ;
+    `eau` : gargouillis ; `hache` : coups par seconde ; `porte` : l'allure du volume."""
+    n = int(d * SR)
+    u = np.linspace(0, 1, n)
+    f = np.interp(u, *zip(*points))
+    # La hauteur hésite, lentement puis vite.
+    doux = lambda q: np.interp(np.arange(n), np.linspace(0, n, max(3, int(d * q))), rng.normal(0, 1, max(3, int(d * q))))
+    f = f * np.exp(mou * doux(9) + mou * 0.7 * doux(38))
+    ph = np.cumsum(f) / SR
+    k = np.floor(ph).astype(int)
+    q = ph - k
+    # Chaque battement a sa force : c'est ce qui le rend vivant.
+    coups = np.clip(1 + (0.14 + eau * 0.7) * rng.normal(0, 1, k[-1] + 2), 0, 2)[k]
+    ouvre = np.where(q < serre, np.sin(np.pi * q / serre) ** 2, 0) * coups
+    x = np.diff(ouvre, prepend=0) * SR / 900 + 0.5 * (ouvre - ouvre.mean())
+    x += air * bruit(n) * (0.25 + ouvre)
+    y = 0.35 * filtre(x, 45, 260) + sum(a * filtre(x, c * 0.72, c * 1.35) for a, c in zip((1.0, 0.75, 0.4), boite))
+    if eau:
+        for _ in range(int(eau * 60 * d)):
+            i = int(rng.random() * (n - 1400))
+            b = np.hanning(1200) * np.sin(TAU * np.cumsum(np.linspace(260, 900 + rng.random() * 700, 1200)) / SR)
+            y[i : i + 1200] += b * rng.random() * 0.7 * eau
+    if hache:
+        y = y * (0.08 + 0.92 * (np.sin(TAU * hache * d * u ** 1.12) > -0.35))
+    v = np.interp(u, *zip(*(porte or ((0, 0), (0.03, 1), (0.7, 0.8), (1, 0)))))
+    y = np.tanh(1.7 * y / (np.abs(y).max() + 1e-9)) * v
+    return y * env(n, 0.006, 0.03)
+
+
+def s_pet_trompette(b): b.pose(vent(((0, 170), (0.15, 235), (0.75, 215), (1, 150)), 0.95, 0.3, 0.02, boite=(620, 1300, 2600)), 0, 0, 0.8, 0.12)
+def s_pet_tuba(b): b.pose(vent(((0, 62), (0.2, 74), (0.8, 58), (1, 44)), 1.5, 0.5, 0.03, boite=(190, 480, 1000)), 0, 0, 0.9, 0.18)
+def s_pet_rafale(b): b.pose(vent(((0, 120), (0.5, 132), (1, 96)), 1.35, 0.36, 0.05, hache=11, air=0.09), 0, 0, 0.8, 0.12)
+def s_pet_timide(b): b.pose(vent(((0, 330), (0.4, 420), (1, 560)), 0.5, 0.26, 0.03, air=0.12, boite=(900, 1700, 3100), porte=((0, 0), (0.2, 0.55), (0.6, 0.5), (1, 0))), 0.05, 0, 0.5, 0.1)
+def s_pet_mouille(b): b.pose(vent(((0, 96), (0.3, 118), (0.7, 84), (1, 70)), 1.25, 0.42, 0.12, eau=0.75, air=0.14, boite=(280, 760, 1500)), 0, 0, 0.85, 0.12)
+def s_pet_ballon(b): b.pose(vent(((0, 300), (0.35, 460), (0.6, 390), (0.85, 620), (1, 240)), 1.7, 0.24, 0.05, air=0.2, boite=(820, 1900, 3300), porte=((0, 0), (0.03, 0.8), (0.9, 0.9), (1, 0))), 0, 0, 0.6, 0.12)
+def s_pet_question(b): b.pose(vent(((0, 118), (0.45, 112), (0.75, 170), (1, 265)), 0.8, 0.35, 0.03, porte=((0, 0), (0.05, 0.8), (0.8, 1), (1, 0))), 0, 0, 0.8, 0.12)
+def s_pet_moteur(b):
+    for i, d in enumerate((0.26, 0.3, 1.25)):
+        b.pose(vent(((0, 52 + i * 8), (0.3, 88 + i * 14), (1, 66 + i * 12)), d, 0.45, 0.06, air=0.1, boite=(230, 640, 1300)), (0, 0.36, 0.76)[i], 0, 0.85, 0.12)
+def s_pet_fantome(b):
+    n = int(2.1 * SR)
+    y = balaye(1500, 620, 2.1, 0.8) * np.sin(np.pi * np.linspace(0, 1, n) ** 0.6)
+    b.pose(y, 0, 0, 0.55, 0.3)
+    b.pose(vent(((0, 80), (1, 60)), 0.22, 0.4, 0.05), 1.85, 0, 0.4, 0.3)
+def s_pet_cathedrale(b): b.pose(vent(((0, 70), (0.2, 96), (0.8, 82), (1, 50)), 1.3, 0.45, 0.03, boite=(240, 620, 1400)), 0, 0, 0.7, 2.6)
+def s_pet_canard(b):
+    for i, (t, f) in enumerate(((0, 205), (0.2, 190), (0.4, 240), (0.72, 170))):
+        b.pose(vent(((0, f * 0.8), (0.3, f * 1.15), (1, f * 0.85)), 0.15 if i < 3 else 0.3, 0.2, 0.02, boite=(980, 1350, 2700)), t, 0, 0.75, 0.12)
+def s_pet_bouquet(b):
+    b.pose(vent(((0, 110), (0.3, 160), (1, 90)), 0.5, 0.36, 0.05), 0, -0.2, 0.7, 0.2)
+    b.pose(vent(((0, 150), (1, 230)), 0.3, 0.3, 0.05), 0.55, 0.2, 0.7, 0.2)
+    b.pose(vent(((0, 95), (0.2, 130), (0.6, 88), (0.85, 104), (1, 40)), 2.3, 0.46, 0.08, eau=0.3, air=0.12, boite=(230, 640, 1500)), 0.92, 0, 1.0, 0.35)
+    b.pose(frappe(90, 34, 8, 0.9, 0.2), 0.92, 0, 0.5, 0.3)
+def s_pet_court(b): b.pose(vent(((0, 125), (0.4, 165), (1, 105)), 0.3, 0.34, 0.04), 0, 0, 0.8, 0.1)
+
+# --- De quoi les couvrir -------------------------------------------------------------------------
+def s_tonnerre(b):
+    n = int(3.6 * SR)
+    t = temps(3.6)
+    gronde = filtre(bruit(n), 28, 240) * np.exp(-t * 0.7) * (0.55 + 0.45 * np.abs(np.interp(np.arange(n), np.linspace(0, n, 34), rng.normal(0, 1.2, 34))))
+    b.pose(gronde * env(n, 0.02, 1.0), 0, 0, 5.0, 0.3)
+    b.pose(filtre(bruit(9000), 600, 7000) * np.exp(-np.arange(9000) / 1300), 0, -0.2, 0.8, 0.8)
+def s_train(b):
+    n = int(3.6 * SR)
+    b.pose(filtre(bruit(n), 60, 420) * env(n, 0.5, 0.9), 0, 0, 1.6, 0.2)
+    for k in range(13):
+        for d in (0, 0.075):
+            b.pose(frappe(210, 95, 40, 0.1, 0.7), 0.08 + k * 0.262 + d, -0.8 + k * 0.13, 0.75, 0.2)
+    for m in (68, 71, 74, 78):
+        b.pose(souffle_(m, 1.1, 0.6, [1, 0.5, 0.35, 0.2], 0.12, 5, 0.004, 0.08), 0.35, 0.1, 0.24, 0.5)
+def s_marteau(b):
+    for k in range(38):
+        b.pose(frappe(150, 62, 60, 0.075, 1.1), k * 0.083 + rng.random() * 0.006, 0.1, 0.9, 0.12)
+        b.pose(filtre(bruit(1500), 1800, 6500) * np.exp(-np.arange(1500) / 260), k * 0.083, -0.1, 0.35, 0.1)
+def s_avion(b):
+    n = int(3.8 * SR)
+    b.pose(balaye(900, 260, 3.8, 0.9) * env(n, 1.0, 1.5), 0, 0, 2.0, 0.2)
+    t = temps(3.8)
+    y = sum(np.sin(TAU * np.cumsum(h * (128 - 38 / (1 + np.exp(-(t - 1.9) * 3)))) / SR) / h for h in range(1, 8))
+    b.pose(y * env(n, 1.0, 1.5), 0, 0, 0.34, 0.2)
+# --- Astérion et ses affaires ------------------------------------------------------------------------
+def s_meuh(b):
+    d = 1.7
+    t = temps(d)
+    u = t / d
+    f = np.interp(u, (0, 0.18, 0.7, 1), (92, 128, 118, 84)) * (1 + 0.012 * np.sin(TAU * 5.5 * t))
+    x = sum(np.sin(h * TAU * np.cumsum(f) / SR + rng.random()) / h ** 0.7 for h in range(1, 26))
+    bouche_ = np.clip((u - 0.12) * 5, 0, 1)
+    y = filtre(x, 180, 330) * 1.2 + (filtre(x, 480, 760) * 1.0 + filtre(x, 1500, 2300) * 0.3) * bouche_ + 0.03 * filtre(bruit(len(t)), 500, 3000)
+    b.pose(y * env(len(t), 0.12, 0.35), 0, 0, 0.5, 0.4)
+def s_sabots(b):
+    for k in range(4):
+        b.pose(frappe(620 if k % 2 else 520, 330, 70, 0.07, 0.5), k * 0.13, 0.2 * (-1) ** k, 0.6, 0.35)
+def s_photo(b):
+    b.pose(filtre(bruit(700), 1800, 9000) * np.exp(-np.arange(700) / 120), 0, 0, 0.7, 0.2)
+    b.pose(filtre(bruit(1500), 900, 5000) * np.exp(-np.arange(1500) / 200), 0.09, 0, 0.6, 0.2)
+    b.pose(glissando(5200, 9500, 0.7) * env(int(0.7 * SR), 0.05, 0.6), 0.12, 0, 0.03, 0.3)
+def s_sonnerie(b):
+    for k in range(2):
+        t = temps(0.55)
+        y = (np.sin(TAU * 1180 * t) + np.sin(TAU * 1490 * t) + 0.4 * np.sin(TAU * 2960 * t)) * (0.5 + 0.5 * np.sign(np.sin(TAU * 19 * t)))
+        b.pose(y * env(len(t), 0.004, 0.12), k * 0.85, 0.2, 0.3, 0.4)
+def s_gonfle(b):
+    y = balaye(700, 1500, 0.34, 0.9)
+    b.pose(y * np.sin(np.pi * np.linspace(0, 1, len(y))) ** 0.6, 0, 0, 0.55, 0.1)
+    b.pose(glissando(420, 700, 0.3) * env(int(0.3 * SR), 0.05, 0.1), 0.02, 0, 0.08, 0.1)
+def s_trappe(b):
+    b.pose(caisse(0.9), 0, 0, 0.6, 0.3)
+    y = glissando(900, 130, 0.75, 0.8)
+    b.pose(y * env(len(y), 0.02, 0.2), 0.08, 0, 0.35, 0.5)
+    b.pose(frappe(120, 45, 20, 0.4, 0.3), 0.88, 0, 0.9, 0.3)
+
+
+def danse():
+    """La danse du Minotaure, 124 : disco, et c'est lui qui fait la basse."""
+    q = 60 / 124 / 2
+    b = Bande(8 * 8 * q)
+    basse = [(33, 45), (33, 45), (29, 41), (31, 43), (33, 45), (33, 45), (38, 50), (28, 40)]
+    accords = [[57, 60, 64, 67], [57, 60, 64, 67], [57, 60, 65, 69], [59, 62, 67, 71], [57, 60, 64, 67], [57, 60, 64, 67], [57, 62, 65, 69], [56, 59, 64, 68]]
+    air = [[(0, 76, 1), (1, 76, 1), (3, 74, 1), (4, 72, 1), (6, 69, 2)], [(2, 72, 1), (3, 74, 1), (4, 76, 2), (6, 72, 1)], [(0, 77, 1), (1, 77, 1), (3, 76, 1), (4, 74, 1), (6, 72, 2)], [(1, 71, 1), (2, 74, 1), (4, 79, 3)], [(0, 81, 1), (1, 81, 1), (3, 79, 1), (4, 76, 1), (6, 72, 2)], [(2, 72, 1), (3, 74, 1), (4, 76, 2), (6, 81, 1)], [(0, 77, 1), (2, 81, 1), (4, 77, 1), (5, 76, 1), (6, 74, 2)], [(0, 76, 1), (2, 80, 1), (4, 83, 3)]]
+    for mes in range(8):
+        t0 = mes * 8 * q
+        for k in range(8):
+            t = t0 + k * q
+            f = hz(basse[mes][k % 2] + 12)
+            b.pose(vent(((0, f), (0.8, f), (1, f * 0.94)), q * 0.8, 0.42, 0.008, air=0.04, boite=(260, 620, 1500)), t, 0, 0.42, 0.05)
+            if k % 2 == 0:
+                b.pose(grosse(1.0), t, 0, 0.85, 0.02)
+            else:
+                b.pose(charley(1.0, 0.13), t, 0.25, 0.55, 0.08)
+                for i, m in enumerate(accords[mes]):
+                    b.pose(guitare(m + 12, 0.09, 0.7), t + i * 0.002, -0.45, 0.24, 0.15)
+            if k % 4 == 2:
+                b.pose(doigts(1.0), t, 0.05, 0.75, 0.4)
+                b.pose(caisse(0.7), t, 0, 0.4, 0.2)
+            b.pose(charley(0.4), t + q / 2, 0.3, 0.3, 0.05)
+        for pos, m, d in air[mes]:
+            note(b, cuivre, t0 + pos * q, m, d * q * 0.85, 0.8, 0.15, 0.5, 0.35)
+            note(b, cuivre, t0 + pos * q, m - 12, d * q * 0.85, 0.6, -0.15, 0.34, 0.35)
+    return b.mixe(1.0)
+
+
+BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3,
+              pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
+              tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse)
 
 
 def fin(x, rms=None, crete=0.89):
@@ -550,7 +696,7 @@ def main():
         x[-1600:] *= np.linspace(1, 0, 1600)[:, None]
         garde(nom, x, "64k")
     for nom, f in MUSIQUES.items():
-        x = fin(f(), {"lagune": 0.07, "nuage": 0.115}.get(nom, 0.125))
+        x = fin(f(), {"lagune": 0.07, "nuage": 0.115, "danse": 0.135}.get(nom, 0.125))
         s = len(x) / SR
         # Un peu de la fin avant, un peu du début après : la boucle passe au milieu, sans couture.
         m = SR // 2

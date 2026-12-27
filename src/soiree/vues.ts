@@ -2,7 +2,10 @@
 import type { Coup, Outil, Place } from "./cartouches";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
+import type { Chose } from "./choses";
 import type { Geste, Journal, Module } from "./engin";
+import type { Plan } from "./etages";
+import type { Habitant, Lubie } from "./mots-palais";
 import type { Piege } from "./siege";
 import type { Vu } from "./signes";
 import type { Mode, Ronde, Tete } from "./textes";
@@ -17,17 +20,19 @@ export interface Bouteille {
   forme: "ronde" | "longue" | "carrée";
   signe: "lune" | "étoile" | "cactus" | "moustache" | "poisson" | "cœur";
 }
+/** What may be played: id, title, and which shelf it is on. */
+export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 2;
+export const PAROLE = 3;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
   | { t: "plein"; tetes: (Tete | null)[] }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
-  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; camp?: Camp; lieu?: Lieu; prets: boolean[]; moi: number; clips?: Clip[] }
-  | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean }
+  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; camp?: Camp; lieu?: Lieu; prets: boolean[]; moi: number; clips?: Clip[]; jeux?: Jeux; sans?: string[] }
+  | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean; tordu?: string }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
   | { t: "calme"; mot: string; non?: string }
@@ -35,9 +40,10 @@ export type Vue =
   | { t: "carte"; mot: string; reste: number; dit?: string; seul?: true }
   | { t: "prout" }
   | { t: "grille"; trouve: boolean[]; vus: number[]; actif: boolean }
-  /** A maze: for each cell, 1 if one may go right, 2 if one may go down, 3 for both. */
-  | { t: "plan"; l: number; murs: string; ici: number; but: number; trous: number[]; papier: boolean; reste: number }
-  | { t: "fleches"; reste: number }
+  /** A floor of the labyrinth. `gens`: who, where, looking which way; `vue`: what is wrong with this plan; `pouvoir`: how many times one may still say boo. */
+  | { t: "plan"; e: Plan; ici: number; but: number; quoi: Chose | "asterion"; cle: boolean; gens: [Habitant, number, number][]; vue: Lubie | ""; dit: string; pouvoir: number; reste: number }
+  /** `axe`: only left and right, or only up and down; `dort`: it walks by itself. */
+  | { t: "fleches"; axe?: 0 | 1; dort?: true; pouvoir?: number; reste: number }
   | { t: "danse" }
   | { t: "nombre"; dit: string; max: number; unite: string }
   /** `encore`: how many were no picture at all. */
@@ -49,7 +55,7 @@ export type Vue =
   /** The picnic. `postes`: what stands where, and its level; `sup`: seconds before the great idea is ready again. */
   | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
   /** It looks at you. Nothing leaves the telephone but a few numbers. */
-  | { t: "oeil"; quoi: "visage" | "mains"; dit: string }
+  | { t: "oeil"; quoi: "visage" | "mains" | "corps"; dit: string }
   /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
   | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number }
   /** Cards, face down. `ote`: found already; `pris`, `autre`: yours, and the other one's. */
@@ -94,6 +100,29 @@ export type Vue =
   | { t: "instinct"; dit: string; pris: boolean }
   /** An order. `n`: how many times; `s`: in how many seconds; `moi`: it is in your hands. */
   | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
+  /** A knob to turn. */
+  | { t: "molette"; dit: string }
+  /** Held down, it takes three seconds of a voice, and sends them. */
+  | { t: "voix"; dit: string }
+  /** A telephone that hides, and sings: it is found when somebody picks it up. */
+  | { t: "cachette"; phase: "cache" | "chante"; mot: string }
+  /** A finger that must go as slowly as it can. */
+  | { t: "bave"; dit: string }
+  /** Three dice, those one keeps, and how many throws are left. */
+  | { t: "des"; tour: boolean; qui: string; des: number[]; garde: boolean[]; reste: number; roule: number; vies: number; bat: string }
+  | { t: "vingt"; tour: boolean; qui: string; main: number[]; refile: string; vies: number; stop: boolean }
+  /** Four racers, and three dirty tricks, once each. */
+  | { t: "tierce"; noms: string[]; mien: number; coups: boolean[] }
+  /** A paper to roll, to stick, to twist. */
+  | { t: "rouleau"; pas: "roule" | "colle" | "tortille"; dit: string }
+  /** A ticket: nine little pictures under the silver. */
+  | { t: "gratte"; cases: number[] }
+  /** Kept warm against somebody, then tapped. `chaud`: 0..1. */
+  | { t: "oeuf"; couleur: string; casse: boolean; chaud: number }
+  /** The fly is here, or it is not. */
+  | { t: "mouche"; la: boolean; vite: number }
+  /** A finger, or the whole telephone leaning: where it is, -1..1. `non`: another button, that lets go. */
+  | { t: "curseur"; dit: string; axe: "x" | "y" | "xy"; penche?: true; bouton?: string }
   | { t: "levier"; tire?: boolean }
   | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
@@ -110,16 +139,18 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
-  | { recharge: true } | { prepare: ("visage" | "mains")[] };
+  | { recharge: true } | { prepare: ("visage" | "mains" | "corps")[] };
 /** From a phone: `n` is the view it answers. */
 export type Reponse =
   | { r: "ok"; n: number }
   | { r: "choix"; n: number; i: number }
   | { r: "tete"; n: number; id: Tete }
-  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; camp?: Camp; lieu?: Lieu; pret?: boolean }
+  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; camp?: Camp; lieu?: Lieu; pret?: boolean; sans?: string; tout?: 0 | 1 | 2 }
+  /** It stutters; or it no longer does. */
+  | { r: "legere"; n: number; oui: boolean }
   | { r: "penche"; n: number; y: number }
   | { r: "bouge"; n: number; e: number }
   | { r: "carte"; n: number; ok: boolean }
@@ -132,6 +163,7 @@ export type Reponse =
   | { r: "secoue"; n: number }
   | { r: "prout"; n: number }
   | { r: "va"; n: number; d: number }
+  | { r: "pouvoir"; n: number }
   /** Which way, in radians. */
   | { r: "saute"; n: number; a: number }
   | { r: "tire"; n: number; h: number; x: number; y: number }
@@ -153,6 +185,21 @@ export type Reponse =
   | { r: "enchere"; n: number; a: "plus" | "defi" | "un" | "moins"; v?: number }
   | { r: "ordre"; n: number; ok: boolean }
   | { r: "levier"; n: number }
+  | { r: "molette"; n: number; v: number }
+  /** Eight thousand points a second, one byte each. */
+  | { r: "voix"; n: number; k: number; sur: number; d: string }
+  /** How far, how fast (in lengths a second), and whether the finger is still there. */
+  | { r: "bave"; n: number; x: number; v: number; b: boolean }
+  | { r: "des"; n: number; a: "lance" | "stop"; g: boolean[] }
+  | { r: "vingt"; n: number; a: "carte" | "reste" | "refile" }
+  | { r: "tierce"; n: number; o: number; c: number }
+  /** How much has been done, 1 for what is usually enough. */
+  | { r: "rouleau"; n: number; p: number }
+  /** How much of it is scratched, 0..1; `f`: all that matters is. */
+  | { r: "gratte"; n: number; p: number; f?: true }
+  | { r: "mouche"; n: number; ok: boolean }
+  /** `b`: held. */
+  | { r: "curseur"; n: number; x: number; y: number; b?: boolean }
   | { r: "gant"; n: number; a: "feinte" | "vol" | "tape" | "conteste" | "envoie" | "pare" }
   /** Is the finger in the circle, where the circle is, and how near the edge the finger is. */
   | { r: "colle"; n: number; la: boolean; x: number; y: number; d: number }
@@ -165,6 +212,10 @@ export type Reponse =
   | { r: "siege"; n: number; a: "vise" | "pose" | "monte" | "super"; c?: number; k?: Piege }
   /** A face, in pieces. */
   | { r: "photo"; n: number; k: number; sur: number; d: string }
+  /** Thirteen points of whoever is filmed, in thousandths of the height of the picture; -1: not seen. */
+  | { r: "corps"; n: number; p: number[] }
+  /** What the face in it was doing. */
+  | { r: "mine"; n: number; v: number[] }
   /** The eye, or the ear: on its way (`pc`), open, or refused. */
   | { r: "voit"; n: number; ok?: boolean; pc?: number }
   /** A face: seen or not, where (in a mirror), how open the mouth, how closed the eyes, how wide the smile. */

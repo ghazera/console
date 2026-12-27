@@ -13,21 +13,32 @@ const OS = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [1
 /** Told no, or cannot: it says so, and the wall plays something else. */
 const refus = (k: Main, quoi: string) => [k.el("h2", {}, `Pas de ${quoi}`), k.el("p", {}, "On passe à autre chose.")];
 
+/** Nose, shoulders, elbows, wrists, hips, knees, ankles. */
+const CORPS13 = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 // --- The one that looks ------------------------------------------------------------------------
 export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
-  const { el } = k, film = el("video", { playsinline: true, muted: true, autoplay: true }), dit = el("h2", { style: "text-align:center" }, v.dit), aide = el("p", { class: "aide" }, "Dites oui à la caméra."), oeil = new Oeil(film), t0 = performance.now();
+  const { el } = k, film = el("video", { playsinline: true, muted: true, autoplay: true }), dit = el("h2", { style: "text-align:center" }, v.dit), aide = el("p", { class: "aide" }, "Dites oui à la caméra."), oeil = new Oeil(film, v.quoi === "corps"), t0 = performance.now();
   film.muted = true;
   let r: Regard | null = null, la = -1, sent = 0, signe: Vu | null = null, depuis = 0, compte = 0, dehors = 0, vu = false;
   /** Where a point of the picture is on the screen: cut to fit, and in a mirror. */
   const place = (w: number, h: number) => {
     const vw = film.videoWidth || 640, vh = film.videoHeight || 480, s = max(w / vw, h / vh);
-    return { s: s * vh, at: (p: { x: number; y: number }) => [w / 2 - (p.x - 0.5) * vw * s, h / 2 + (p.y - 0.5) * vh * s] as const };
+    return { s: s * vh, at: (p: { x: number; y: number }) => [w / 2 - (p.x - 0.5) * vw * s * (v.quoi === "corps" ? -1 : 1), h / 2 + (p.y - 0.5) * vh * s] as const };
   }, dessin = k.toile((g, w, h, t) => {
     if (!r) return;
     const { s, at } = place(w, h);
     if (r.face) {
       const [x, y] = at(r.face.nez);
       bec(g, x, y, (r.face.large * s) / 150, -r.face.penche, r.face.o, t);
+    }
+    if (r.corps) {
+      // Seen from here: a puppet of light, so that one knows it is all in the picture.
+      const vr = (film.videoWidth || 640) / (film.videoHeight || 480), pt = (i: number) => at({ x: r!.corps![i].x / vr, y: r!.corps![i].y });
+      g.lineCap = g.lineJoin = "round";
+      for (const [c, q] of [["#2b1230", 15], ["#2ec4a6", 8]] as const) {
+        g.strokeStyle = c, (g.lineWidth = q);
+        for (const l of [[15, 13, 11, 12, 14, 16], [11, 23, 24, 12], [23, 25, 27], [24, 26, 28]]) g.beginPath(), l.forEach((i) => r!.corps![i].v > 0.4 && g.lineTo(...pt(i))), g.stroke();
+      }
     }
     // Hands get gloves: the same as his.
     g.lineCap = g.lineJoin = "round";
@@ -44,7 +55,7 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
     }
   }, true), cadre = el("div", { class: `glace ${v.quoi}` }, film, dessin);
   const envoie = (x: Regard) => {
-    const t = performance.now(), f = x.face, seen = !!f || x.mains.length > 0;
+    const t = performance.now(), f = x.face, seen = !!f || x.mains.length > 0 || !!x.corps;
     r = x;
     if (seen) la = t;
     cadre.classList.toggle("la", t - la < 500);
@@ -55,6 +66,14 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
       if (f) (dehors = 0), (vu = true);
       else if (++dehors === 7) aide.textContent = vu ? "Je ne vous vois plus ! Un peu de lumière ?" : "Je ne vous vois pas. Un peu de lumière ?";
       if (vu && dehors < 7) aide.textContent = "Marcel vous voit. Regardez le mur.";
+      return;
+    }
+    if (v.quoi === "corps") {
+      if (t - sent < (x.corps ? 60 : 220)) return;
+      sent = t;
+      const p = CORPS13.flatMap((i) => (x.corps && x.corps[i].v > 0.35 ? [Math.round(x.corps[i].x * 1000), Math.round(x.corps[i].y * 1000)] : [-1, -1])), pieds = p[22] >= 0 && p[24] >= 0;
+      k.dis({ r: "corps", p });
+      if (t - depuis > 500) (depuis = t), (aide.textContent = !x.corps ? "Filmez l’autre, en entier." : pieds ? "C’est cadré ! Ne bougez plus." : "Reculez : je veux voir les pieds.");
       return;
     }
     // A sign counts once it holds: a hand passes through many on its way.

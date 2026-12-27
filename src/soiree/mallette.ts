@@ -228,7 +228,7 @@ export function mallette(k: Main, v: Bombe): Enfant[] {
   const pose = (i: number) => {
     ici = i;
     face = FACES(k, etat.modules[i], (a, val, d) => !etat.fait[ici] && k.dis({ r: "bombe", m: ici, a, v: val, d: d === undefined ? undefined : Math.round(d * 100) / 100 }));
-    cadre.replaceChildren(face.node, k.el("div", { class: "fini" }, k.el("b", {}, "OK")));
+    cadre.replaceChildren(face.node, k.el("div", { class: "sceau" }, k.el("b", {}, "OK")));
     cadre.classList.toggle("ok", etat.fait[i]);
     marque();
   };

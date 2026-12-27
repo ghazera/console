@@ -2,6 +2,7 @@
 import { OVALE } from "./corps";
 import type { Main } from "./mallette";
 import type { Vue } from "./vues";
+import { mesure } from "./vision";
 
 type Etat = "demande" | "voit" | "dort" | "sans" | "compte" | "part" | "perdu";
 const W = 360, H = 450;
@@ -50,6 +51,9 @@ export function appareil(k: Main, v: Extract<Vue, { t: "photo" }>, eclair: () =>
     cadre.append(c);
     let url = "";
     for (let q = 0.8; q > 0.2 && (!url || url.length > 130000); q -= 0.15) url = c.toDataURL("image/jpeg", q);
+    // Measured here, in the picture that goes: the jury gets numbers.
+    const mine = mesure.lit(c);
+    if (mine) k.dis({ r: "mine", v: mine.v });
     dernier = Array.from({ length: Math.ceil(url.length / 45000) }, (_, i) => url.slice(i * 45000, (i + 1) * 45000));
     va("part");
     dis();
@@ -104,6 +108,7 @@ export function appareil(k: Main, v: Extract<Vue, { t: "photo" }>, eclair: () =>
   });
   va("demande");
   void ouvre();
+  void mesure.chauffe();
   return [el("h2", { class: "serre", style: "text-align:center" }, v.dit), el("div", { class: "milieu" }, cadre), dit, prise, album, bouton, autres];
 }
 /** A camera that is somebody else's, or asleep, gives a picture all the same: a black one. */

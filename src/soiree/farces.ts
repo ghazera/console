@@ -1,15 +1,14 @@
 // Twelve more rounds, less serious than the first ones.
-import { abs, back, box, clamp, cos, disc, exp, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
+import { abs, back, box, clamp, cos, disc, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { Nuage } from "./asterion";
 import { programme } from "./clips";
-import { CORPS, HT, L, portrait } from "./corps";
-import { aventure, distances, pas } from "./dedale";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { embleme } from "./objets";
-import { autre, blague, choisir, compteur, CX, deNom, enonce, maj, nomDe, pastille, points, regardezLeMur, reponses, revele, son, Ventres, vies, type Souvenir } from "./outils";
+import { autre, blague, choisir, compteur, CX, deNom, enonce, maj, nomDe, pastille, points, regardezLeMur, reponses, revele, son, Ventres, vies } from "./outils";
 import type { Son } from "./sono";
 import { tete } from "./tetes";
-import { AVEUX, BIZARRE, BRUITAGES, CHIFFRES, GRIMACES, MISSIONS, PETS, POEMES, THEMES, type Pet } from "./textes";
+import { PAIRES, REGLAGES } from "./mots-imprevus";
+import { AVEUX, BIZARRE, BRUITAGES, CHIFFRES, MISSIONS, PETS, POEMES, THEMES, type Effet, type Pet } from "./textes";
 
 const { round } = Math, nombre = (n: number) => String(round(n)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
 const ESPECES = Object.keys(PETS) as Pet[];
@@ -317,201 +316,6 @@ export async function memory(j: Jeu) {
   return { ok, note: ok ? clamp((left + 3) / 7) : trouve.filter(Boolean).length / 20 };
 }
 
-// --- A throne, no paper --------------------------------------------------------------------------
-function rouleau(g: G, x: number, y: number, r: number) {
-  g.fillStyle = "#fff";
-  box(g, x - r * 0.75, y - r * 0.6, r * 1.5, r * 1.3, r * 0.2);
-  g.fill();
-  disc(g, x, y - r * 0.6, r * 0.75, r * 0.34);
-  g.fillStyle = "#eef2fa";
-  g.fill();
-  g.fillStyle = "#b08a5e";
-  disc(g, x, y - r * 0.6, r * 0.26, r * 0.12);
-  g.fill();
-  g.fillStyle = "#fff";
-  g.fillRect(x + r * 0.45, y - r * 0.5, r * 0.3, r * 1.7);
-}
-export async function labyrinthe(j: Jeu) {
-  const S = 99, l = 7, h = 5, A = 112, X = CX - (l * A) / 2, Y = 122, { m, depart, papier, trone, trous } = aventure(l, h), centre = (c: number) => [X + (c % l + 0.5) * A, Y + (floor(c / l) + 0.5) * A] as const;
-  let jambes: Qui = pick(DEUX), ici = depart, but = papier, base = depart, a = false, fin: boolean | null = null, fou = -9, mord = -9, tombe = -9, dernier = -9, prochain = 7, avant = j.temps;
-  const at = j.temps, pos = [...centre(depart)], pieds: number[] = [depart], cogne: { c: number; d: number; t: number }[] = [], vent = new Nuage(), ouverts = new Set<number>();
-  const montre = () => {
-    j.montre(jambes, { t: "fleches", reste: j.reste });
-    j.montre(autre(jambes), { t: "plan", l, murs: m.murs.join(""), ici, but, trous, papier: a, reste: j.reste });
-  };
-  const arrive = async () => {
-    if (!a) {
-      a = true;
-      base = papier;
-      but = trone;
-      jambes = autre(jambes);
-      j.sono.jouer("papier");
-      j.scene.eclat(...centre(papier), "#ffffff", 20, 420);
-      DEUX.forEach((i) => j.signe(i, "oui"));
-      montre();
-      void j.dire(j.une("encore"), "joie").catch(() => 0);
-    } else fin = true;
-  };
-  const va = (d: number) => {
-    const T = j.temps;
-    if (fin !== null || T - dernier < 0.15 || T - tombe < 1) return;
-    dernier = T;
-    if (T - fou < 6) d = (d + 2) % 4;
-    const n = pas(m, ici, d);
-    if (n === ici) {
-      mord = T;
-      cogne.push({ c: ici, d, t: T });
-      j.sono.jouer("pop", { rate: 0.55, vol: 0.8 });
-      j.scene.secousse = max(j.scene.secousse, 0.25);
-      return;
-    }
-    ici = n;
-    pieds.push(n);
-    j.sono.jouer("sabots", { vol: 0.35, rate: 1.5 + random() * 0.3 });
-    if (trous.includes(n)) {
-      tombe = T;
-      ouverts.add(n);
-      j.sono.jouer("trappe");
-      j.signe(jambes, "non");
-      if (j.chrono) j.chrono.fin -= 6;
-      ici = base;
-    }
-    j.change(autre(jambes), { ici });
-    if (n === but) void arrive();
-  };
-  j.tableau((g, u) => {
-    const T = j.temps, dt = min(0.05, T - avant), [tx, ty] = T - tombe < 0.55 ? centre([...ouverts].pop()!) : centre(ici), chute = clamp((T - tombe) / 0.55), W2 = l * A, H2 = h * A;
-    avant = T;
-    vent.step(dt);
-    const k = 1 - exp(-dt * 16);
-    pos[0] = lerp(pos[0], tx, k);
-    pos[1] = lerp(pos[1], ty, k);
-    if (fin === null && T - at > prochain) {
-      // He calls for help, in his own way; and it is strong enough to turn heads.
-      const [mx, my] = centre(trone), far = Math.hypot(mx - pos[0], my - pos[1]) / A;
-      prochain = T - at + 15 + random() * 5;
-      fou = T;
-      j.sono.jouer(`pet_${pick(["tuba", "cathedrale", "mouille", "moteur"] as const)}`, { vol: clamp(1.25 - far * 0.11, 0.3, 1), pan: clamp((mx - pos[0]) / 400, -0.9, 0.9) });
-      vent.souffle(mx, my, mx > pos[0] ? -1 : 1, 26, 2.2);
-      if (random() < 0.75) void j.dire(j.une("mino_secours")).catch(() => 0);
-    }
-    g.save();
-    g.fillStyle = "#1a0d1f";
-    box(g, X - 16, Y - 16, W2 + 32, H2 + 32, 22);
-    g.fill();
-    g.clip();
-    for (let c = 0; c < l * h; c++) {
-      const [x, y] = centre(c);
-      g.fillStyle = (c + floor(c / l)) % 2 ? "#7b5a73" : "#8a6780";
-      g.fillRect(x - A / 2, y - A / 2, A, A);
-      g.fillStyle = "rgba(0,0,0,.12)";
-      const s = (c * 37) % 5;
-      if (s === 0) disc(g, x + 22, y + 26, 12, 7), g.fill();
-      if (s === 1) g.fillRect(x - 36, y - 30, 22, 5), g.fillRect(x - 30, y - 22, 12, 5);
-      if (ouverts.has(c)) (g.fillStyle = "#140a18"), disc(g, x, y, 36, 30), g.fill();
-    }
-    pieds.slice(-14).forEach((c, i, all) => {
-      const [x, y] = centre(c);
-      g.globalAlpha = (i / all.length) * 0.3;
-      g.fillStyle = "#fff6e2";
-      disc(g, x - 9, y + 24, 6, 9);
-      g.fill();
-      disc(g, x + 9, y + 32, 6, 9);
-      g.fill();
-    });
-    g.globalAlpha = 1;
-    if (!a) rouleau(g, centre(papier)[0], centre(papier)[1] + 4 * sin(u * 4), 28);
-    g.strokeStyle = "#e9cfa8";
-    g.lineWidth = 13;
-    g.lineCap = "round";
-    g.beginPath();
-    for (let c = 0; c < l * h; c++) {
-      const [x, y] = centre(c), d = A / 2;
-      if (!(m.murs[c] & 1) && c % l < l - 1) g.moveTo(x + d, y - d), g.lineTo(x + d, y + d);
-      if (!(m.murs[c] & 2) && c < l * (h - 1)) g.moveTo(x - d, y + d), g.lineTo(x + d, y + d);
-    }
-    g.stroke();
-    // One candle, for all that.
-    const q = 1 + 0.03 * sin(u * 11) + 0.02 * sin(u * 23), [px, py] = pos, big = fin ? 900 : 178 * q, dark = g.createRadialGradient(px, py, big * 0.25, px, py, big);
-    dark.addColorStop(0, "rgba(15,6,20,0)");
-    dark.addColorStop(0.6, "rgba(15,6,20,.5)");
-    dark.addColorStop(1, "rgba(15,6,20,.985)");
-    g.fillStyle = dark;
-    g.fillRect(X - 20, Y - 20, W2 + 40, H2 + 40);
-    for (const b of cogne) {
-      const v = 1 - (T - b.t) / 5;
-      if (v <= 0) continue;
-      const [x, y] = centre(b.c), d = A / 2, [ax, ay, bx, by] = [[-d, -d, d, -d], [d, -d, d, d], [-d, d, d, d], [-d, -d, -d, d]][b.d];
-      g.globalAlpha = v;
-      g.strokeStyle = j.tons.vif;
-      g.lineWidth = 13;
-      g.beginPath();
-      g.moveTo(x + ax, y + ay);
-      g.lineTo(x + bx, y + by);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    const kick = max(0, 1 - (T - mord) * 6) * 9, size = chute < 1 ? 38 * (1 - smooth(chute * 1.2)) : 38 * back((T - tombe - 0.55) * 4);
-    g.save();
-    g.translate(px + kick * sin(u * 60), py);
-    g.rotate(T - fou < 6 ? 0.5 * sin(u * 5) : chute < 1 ? chute * 5 : 0);
-    tete(g, j.nom(jambes), 0, 0, max(1, size), { t: j.scene.t, joie: T - fou < 6 ? -1 : 0.5 });
-    if (a) rouleau(g, 30, 22, 15);
-    g.restore();
-    vent.draw(g);
-    g.restore();
-    g.strokeStyle = j.tons.or;
-    g.lineWidth = 7;
-    box(g, X - 16, Y - 16, W2 + 32, H2 + 32, 22);
-    g.stroke();
-    const sick = T - fou < 6;
-    write(g, sick ? "Ça tourne ! Tout est à l’envers !" : a ? "Au trône !" : "Trouvez le papier", CX, 64, { size: 50, color: sick ? "#b6e052" : j.tons.or, shade: "rgba(0,0,0,.45)" });
-    write(g, `Jambes : ${nomDe(j, jambes)}   ·   Plan : ${nomDe(j, autre(jambes))}`, CX, 736, { size: 32, family: TEXTE, weight: 650, color: j.tons.texte });
-  });
-  j.compte(S);
-  montre();
-  j.ecoute = (i, r) => i === jambes && r.r === "va" && [0, 1, 2, 3].includes(r.d) && va(r.d);
-  await j.jusqua(() => fin !== null || j.reste <= 0, S + 1);
-  j.ecoute = null;
-  j.compte(null);
-  const ok = !!fin, d = distances(m, ici)[but];
-  fin = ok;
-  regardezLeMur(j, ok ? "Sauvé !" : "Trop tard…");
-  const { la, mino } = j.scene;
-  mino.allure = "assis";
-  j.sono.jouer(ok ? "bon" : "faux");
-  const t0 = j.temps;
-  let vu = t0;
-  j.tableau((g, u) => {
-    const dt = min(0.05, j.temps - vu);
-    vu = j.temps;
-    mino.allure = ok && u > 0.5 ? "content" : "assis";
-    mino.step(dt);
-    g.save();
-    box(g, CX - 380, 60, 760, 700, 30);
-    g.fillStyle = "#3f7f95";
-    g.fill();
-    g.clip();
-    g.strokeStyle = "rgba(255,255,255,.14)";
-    g.lineWidth = 3;
-    for (let x = 0; x < 11; x++) g.strokeRect(CX - 380 + x * 76, 60, 0, 520);
-    for (let y = 0; y < 8; y++) g.strokeRect(CX - 380, 60 + y * 74, 760, 0);
-    g.fillStyle = "#2a5a6c";
-    g.fillRect(CX - 380, 590, 760, 200);
-    g.save();
-    g.translate(CX, 712);
-    g.scale(0.92, 0.92);
-    mino.draw(g);
-    g.restore();
-    if (ok) rouleau(g, CX + 210, 250 + min(1, u * 1.4) * 40 - abs(sin(u * 5)) * 22, 40);
-    g.restore();
-  });
-  la.x = la.to = 1900;
-  await j.dire(ok ? j.une("mino_merci") : "mino_secours.2", ok ? "choc" : "doute");
-  await j.attendre(0.8);
-  return { ok, note: ok ? 0.65 + 0.35 * clamp(1 - (t0 - at) / S) : clamp(0.4 - d * 0.03) };
-}
-
 // --- He dances with his back to you ---------------------------------------------------------------
 export async function soleil(j: Jeu) {
   const S = 80, loin = [0, 0], vu = [-9, -9], { mino, la } = j.scene, pas_ = [0, 0], tempo = j.marcel.tempo;
@@ -816,136 +620,129 @@ export async function clown(j: Jeu) {
   return { ok: n > 0, note: n / 2 };
 }
 
-// --- Say cheese --------------------------------------------------------------------------------------
-export async function photo(j: Jeu, garde: (s: Souvenir) => void) {
-  let vraies = 0;
-  const corps = shuffle(CORPS);
-  for (let k = 0; k < 2; k++) {
-    const mot = GRIMACES[j.tire("grimace", GRIMACES)], got: (HTMLImageElement | null)[] = [null, null], bits: string[][] = [[], []], done = [false, false];
-    let dev = 0, rates = 0, tirages: HTMLCanvasElement[] = [];
-    j.tableau((g, u) => {
-      if (!tirages.length) {
-        carte(g, CX, 300, 860, 330, u, j.tons.carte, () => {
-          write(g, "Faites la tête", 0, -100, { size: 44, color: j.tons.or });
-          write(g, mot, 0, 24, { w: 770, size: 76, rows: 3, color: j.tons.texte });
-        }, -0.012);
-        DEUX.forEach((i) => {
-          const x = CX + (i ? 200 : -200);
-          embleme(g, "photo", x, 610, done[i] ? 60 : 84 + 3 * sin(u * 5 + i), u);
-          tete(g, j.nom(i), x + 92, 560, 42, { t: j.scene.t, joie: done[i] ? 1 : 0.2 });
-        });
-        return;
-      }
-      DEUX.forEach((i) => {
-        const v = u - dev - i * 1.1;
-        if (v < 0) return;
-        const z = back(v * 1.8), x = CX + (i ? 222 : -222);
-        g.save();
-        g.translate(x, 400 + (1 - z) * 260);
-        g.rotate((i ? 0.035 : -0.035) + (1 - z) * (i ? 0.7 : -0.7) + 0.012 * sin(u * 2 + i));
-        g.scale(1.02, 1.02);
-        g.fillStyle = "rgba(0,0,0,.4)";
-        g.fillRect(-194, -290, 404, 606);
-        g.fillStyle = "#fffaf0";
-        g.fillRect(-202, -300, 404, 606);
-        g.drawImage(tirages[i], -184, -282, 368, (368 * HT) / L);
-        write(g, maj(nomDe(j, i)), 0, 260, { size: 42, color: "#2b1230" });
-        g.restore();
-        g.fillStyle = `rgba(255,255,255,${0.9 * max(0, 1 - v * 3)})`;
-        g.fillRect(-400, -100, 2400, 1100);
-      });
-    });
-    j.tous({ t: "photo", dit: mot });
-    j.ecoute = (i, r) => {
-      if (done[i]) return;
-      if (r.r === "passe") return void (done[i] = j.fait[i] = true);
-      if (r.r !== "photo" || typeof r.d !== "string" || !(r.sur >= 1 && r.sur <= 8) || !(r.k >= 0 && r.k < r.sur) || r.d.length > 50000) return;
-      if (!r.k) bits[i] = [];
-      bits[i][r.k] = r.d;
-      if (bits[i].filter((x) => x !== undefined).length < r.sur) return;
-      const url = bits[i].join("");
-      bits[i] = [];
-      // Never a word lost: a picture that is none is asked for again.
-      const ratee = () => !done[i] && j.change(i, { encore: ++rates });
-      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)) return ratee();
-      const img = new Image();
-      img.onerror = ratee;
-      img.onload = () => {
-        if (done[i]) return;
-        got[i] = img;
-        done[i] = j.fait[i] = true;
-        j.sono.jouer("photo", son(i));
-        j.montre(i, { t: "mur", mot: "Dans la boîte" });
-      };
-      img.src = url;
-    };
-    j.compte(90);
-    await j.jusqua(() => done[0] && done[1], 90);
-    j.compte(null);
-    j.ecoute = null;
-    j.fait = [false, false];
-    regardezLeMur(j);
-    j.sono.jouer("roule");
-    await j.attendre(1.3);
-    dev = j.temps - at0(j);
-    tirages = DEUX.map((i) => portrait(corps[(k * 2 + i) % corps.length], got[i], j.nom(i)));
-    j.sono.jouer("photo");
-    j.sono.jouer("photo", { apres: 1.1, pan: 0.4 });
-    await j.attendre(1.9);
-    j.joie = [1, 1];
-    j.sono.jouer("applaudit", { vol: 0.7 });
-    j.scene.fete(CX, 280, 60);
-    await j.dire(j.une("clic"), "choc", "montre");
-    DEUX.forEach((i) => got[i] && (vraies++, garde({ photo: tirages[i], mot })));
-    await j.attendre(2.4);
-  }
-  return { ok: true, note: vraies ? 1 : 0.4 };
-}
-
 // --- Something is wrong with the microphone ------------------------------------------------------------
-const PANNES = { helium: "Trop d’hélium", eau: "Sous l’eau", lent: "Piles usées", envers: "À l’envers", bouche: "La bouche pleine" };
+const PANNES: Record<Effet, string> = { helium: "Trop d’hélium", eau: "Sous l’eau", lent: "Piles usées", envers: "À l’envers", bouche: "La bouche pleine", abeille: "Une abeille dedans", robot: "Mode robot", caverne: "Au fond d’une grotte", telephone: "Au bout du fil", ivre: "Il a pris un coup", hoquet: "Faux contact", hache: "Dans le désordre", regle: "Déréglé" };
+type Epreuve = "phrase" | "reglage" | "paire";
 export async function envers(j: Jeu) {
-  const score: (boolean | null)[] = [null, null, null], faites: string[] = [];
-  for (let n = 0; n < 3; n++) {
+  const ordre: Epreuve[] = shuffle(["phrase", "phrase", "reglage", "paire"] as const), score: (boolean | null)[] = ordre.map(() => null), faites: string[] = [];
+  let apres = "";
+  /** What his voice looks like, when it is not well. */
+  const onde = (g: G, u: number, loud: number, y: number, casse = 1) => {
+    g.strokeStyle = j.tons.frais, (g.lineWidth = 8), (g.lineCap = "round"), g.beginPath();
+    for (let x = -330; x <= 330; x += 11) g.lineTo(CX + x, y + sin(x * 0.07 + u * 16) * (4 + loud * 46) * cos((x / 330) * 1.5) * (1 - 0.6 * casse + 0.6 * casse * sin(x * 0.19 - u * 9)));
+    g.stroke();
+  };
+  for (let n = 0; n < ordre.length; n++) {
+    j.joie = [0.3, 0.3];
+    apres = "";
+    const ok = await { phrase, reglage, paire }[ordre[n]]();
+    score[n] = ok;
+    await revele(j, ok);
+    if (apres) await j.dire(apres, "fier");
+    const [oui, non] = [true, false].map((x) => score.filter((s) => s === x).length);
+    await j.attendre(0.5);
+    if (oui > 2 || non > 1) break;
+  }
+  const n = score.filter(Boolean).length;
+  return { ok: n > 2, note: n / score.filter((x) => x !== null).length };
+
+  /** Badly said, and only once or twice. */
+  async function phrase() {
     const q = j.tire("micro", BIZARRE, (b) => !faites.includes(b.effet)), b = BIZARRE[q], options = shuffle([b.dit, ...b.faux]), bonne = options.indexOf(b.dit);
     faites.push(b.effet);
     let got: [number, number] | null = null, shown = 0;
-    j.joie = [0.3, 0.3];
     j.tableau((g, u) => {
       points(g, j, score);
       if (!got) shown = u;
-      const loud = got ? 0 : j.marcel.voix;
       write(g, got ? "Marcel a dit" : PANNES[b.effet], CX, 178, { size: 74, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
-      g.strokeStyle = j.tons.frais;
-      g.lineWidth = 8;
-      g.lineCap = "round";
-      g.beginPath();
-      for (let x = -330; x <= 330; x += 11) g.lineTo(CX + x, 282 + sin(x * 0.07 + u * 16) * (4 + loud * 46) * cos((x / 330) * 1.5) * (0.6 + 0.4 * sin(x * 0.19 - u * 9)));
-      g.stroke();
+      onde(g, u, got ? 0 : j.marcel.voix, 282);
       reponses(g, j, options, u, got, shown, (i) => i === bonne, 440);
     });
-    let r: [number, number] = [-1, -1];
-    const dit = () => j.dire(`bizarre.${q}`, "doute", undefined, b.effet), vote = choisir(j, "Qu’a dit Marcel ?", options, 28);
-    let fini = false;
+    j.temoin = () => ({ k: "phrase", bonne });
+    let r: [number, number] = [-1, -1], fini = false;
+    const vote = choisir(j, "Qu’a dit Marcel ?", options, 28);
     vote.then((x) => ((r = x), (fini = true)), () => (fini = true));
-    for (let k = 0; k < 3 && !fini; k++) await dit(), await j.jusqua(() => fini, 2.6);
+    for (let k = 0; k < 3 && !fini; k++) await j.dire(`bizarre.${q}`, "doute", undefined, b.effet), await j.jusqua(() => fini, 2.6);
     await vote;
     if (r[0] !== r[1] && r[0] >= 0 && r[1] >= 0) {
       await j.dire("accord.0", "doute");
       r = await choisir(j, "Une seule réponse, à deux", options, 20);
     }
-    const ok = r[0] === bonne && r[1] === bonne;
     j.sono.jouer("revele");
     got = r;
     await j.attendre(0.5);
-    score[n] = ok;
-    await revele(j, ok);
-    await j.dire(`bizarre.${q}`, "fier");
-    await j.attendre(0.8);
-    if (n === 1 && score[0] === score[1]) break;
+    apres = `bizarre.${q}`;
+    return r[0] === bonne && r[1] === bonne;
   }
-  const n = score.filter(Boolean).length;
-  return { ok: n >= 2, note: n / score.filter((x) => x !== null).length };
+  /** A knob each: one for how high, one for how clear. By ear. */
+  async function reglage() {
+    const but = [(random() < 0.5 ? -1 : 1) * (0.35 + random() * 0.5), (random() < 0.5 ? -1 : 1) * (0.35 + random() * 0.5)], main = [0, 0], T = 40, ecart = (i: Qui) => abs(main[i] - but[i]);
+    let bien = 0, avant = j.temps, fini = false;
+    j.sono.boutons = [-but[0], -but[1]];
+    j.tableau((g, u) => {
+      const dt = clamp(j.temps - avant, 0, 0.05), juste = ecart(0) < 0.09 && ecart(1) < 0.13;
+      avant = j.temps;
+      if (!fini) bien = juste ? bien + dt : 0;
+      const mal = clamp((ecart(0) + ecart(1)) / 1.6);
+      points(g, j, score);
+      write(g, "Déréglé", CX, 178, { size: 74, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
+      onde(g, u * (1 + (main[0] - but[0]) * 0.8), 0.25 + j.marcel.voix, 300, mal);
+      DEUX.forEach((i) => {
+        const x = CX + (i ? 220 : -220), y = 520, a = main[i] * 2.35, k = back(u * 2 - i * 0.2);
+        g.save(), g.translate(x, y), g.scale(k, k);
+        g.fillStyle = "rgba(0,0,0,.4)", disc(g, 4, 10, 118), g.fill(), (g.fillStyle = "#3b1c44"), disc(g, 0, 0, 118), g.fill();
+        for (let q = 0; q <= 14; q++) (g.fillStyle = "rgba(255,255,255,.45)"), disc(g, sin(-2.35 + (q / 14) * 4.7) * 146, -cos(-2.35 + (q / 14) * 4.7) * 146, 6), g.fill();
+        g.save(), g.rotate(a), (g.fillStyle = "#6d3a7a"), disc(g, 0, 0, 92), g.fill(), (g.fillStyle = i ? "#5cc9ff" : "#ff5d8f"), box(g, -9, -88, 18, 56, 9), g.fill(), g.restore();
+        tete(g, j.nom(i), 0, 4, 46, { t: j.scene.t, joie: 0.3 });
+        write(g, i ? "le brouillard" : "la hauteur", 0, 204, { size: 44, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
+        g.restore();
+      });
+      if (bien > 0.15) write(g, "Bougez plus…", CX, 372, { size: 56 + 14 * min(1, bien), color: j.tons.frais, shade: "rgba(0,0,0,.45)" });
+    });
+    j.temoin = () => ({ k: "reglage", but, main: [...main] });
+    await j.dire(j.une("reglage"), "doute");
+    j.tous((i) => ({ t: "molette", dit: i ? "Le brouillard" : "La hauteur" }));
+    j.ecoute = (i, r) => {
+      if (r.r !== "molette") return;
+      main[i] = clamp(Number(r.v) || 0, -1, 1);
+      j.sono.boutons[i] = main[i] - but[i];
+    };
+    void j.dire(`reglage_voix.${j.tire("reglage_voix", REGLAGES)}`, "calme", undefined, "regle").catch(() => 0);
+    j.compte(T);
+    const ok = await j.jusqua(() => bien > 1.1, T);
+    fini = true;
+    j.compte(null);
+    j.ecoute = null;
+    j.sono.tais(), (j.sono.boutons = [0, 0]);
+    j.tous({ t: "mur", mot: ok ? "Du velours" : "Aïe" });
+    j.sono.jouer(ok ? "bon" : "faux");
+    await j.dire(j.une(ok ? "reglage_oui" : "reglage_non"), ok ? "fier" : "doute", undefined, ok ? undefined : "robot");
+    return ok;
+  }
+  /** Two of him at once. One each. */
+  async function paire() {
+    const q = j.tire("paire", PAIRES), dits = [PAIRES[q][0], PAIRES[q][1]], leurre = shuffle(PAIRES.filter((_, i) => i !== q).flat()).slice(0, 2), options = shuffle([...dits, ...leurre]), bonnes = dits.map((d) => options.indexOf(d));
+    let got: [number, number] | null = null, shown = 0;
+    j.tableau((g, u) => {
+      points(g, j, score);
+      if (!got) shown = u;
+      write(g, got ? "Ils ont dit" : "Deux Marcel", CX, 178, { size: 74, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
+      const v = got ? 0 : j.marcel.voix;
+      onde(g, u, v, 268, 0.2), onde(g, -u * 1.2, v, 300, 1);
+      reponses(g, j, options, u, got, shown, (i) => bonnes.includes(i), 440);
+    });
+    j.temoin = () => ({ k: "paire", bonnes });
+    await j.dire(j.une("paire"), "choc");
+    let r: [number, number] = [-1, -1], fini = false;
+    const vote = choisir(j, "Une phrase chacun, pas la même !", options, 30);
+    vote.then((x) => ((r = x), (fini = true)), () => (fini = true));
+    for (let k = 0; k < 4 && !fini; k++) await j.dire(`paire_a.${q}`, "doute", undefined, undefined, `paire_b.${q}`), await j.jusqua(() => fini, 2.2);
+    await vote;
+    j.sono.jouer("revele");
+    got = r;
+    await j.attendre(0.7);
+    return bonnes.includes(r[0]) && bonnes.includes(r[1]) && r[0] !== r[1];
+  }
 }
 
 // --- By eye --------------------------------------------------------------------------------------------

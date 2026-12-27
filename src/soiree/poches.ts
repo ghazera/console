@@ -4,9 +4,13 @@ import type { Outil, Place } from "./cartouches";
 import { carteJeu, crocodile, dent } from "./crocodile";
 import { NOMS_CARTES, type Carte } from "./menteurs";
 import type { Main } from "./mallette";
+import { cornet, de } from "./des";
+import { COUPS, COUREURS, somme } from "./hasards";
 import { min, sin } from "./pinceau";
 import { tete } from "./tetes";
 import type { Mode, Tete } from "./textes";
+import { coureur, farce } from "./tierce";
+import { carte21 } from "./vingtun";
 import type { Vue } from "./vues";
 
 type Enfants = (Node | string | null | false | undefined)[];
@@ -135,4 +139,89 @@ export function croco(k: Main, v: Dit<"croco">): Enfants {
   const id = setInterval(place, 400);
   k.fin(() => clearInterval(id));
   return [k.el("h2", { style: "text-align:center" }, v.n > 1 ? `Encore ${v.n} dents` : "Appuyez sur une dent"), z];
+}
+
+// --- The other tables ----------------------------------------------------------------------------------------
+/** Three dice in a hand: a touch keeps one. */
+export function des(k: Main, v: Dit<"des">): Enfants {
+  const boite = k.el("div", { class: "table" });
+  let pris = [...v.garde], envoye = false, saute = -9, t0 = 0;
+  const dis = (a: "lance" | "stop") => () => {
+    if (envoye || !v.tour) return;
+    (envoye = true), k.vibre(a === "lance" ? [20, 40, 20, 40, 60] : 30), a === "lance" ? k.bip(180, 0.25, "square", 420) : k.bip(520, 0.12);
+    k.dis({ r: "des", a, g: pris });
+  };
+  const dessine = () => {
+    const jeu = v.des.some((x) => x > 0), tous = pris.every(Boolean);
+    boite.replaceChildren(...[
+      k.el("div", { class: "rang-t" }, k.el("h2", {}, v.vies ? (v.tour ? "À vous !" : `Tour : ${v.qui}`) : "Fantôme"), coeurs(k, v.vies, 2)),
+      k.el("p", { class: "souffle" }, v.bat ? `À battre : ${v.bat}` : v.tour ? "Visez 4, 2, 1." : "Croisez les doigts."),
+      k.el("div", { class: "trois" }, ...(v.tour || jeu ? v.des.map((n, i) => k.el("button", { class: "le-de", "aria-pressed": String(!!pris[i]), "aria-label": n ? `Dé ${n}` : "Dé", disabled: !v.tour || !n || !v.reste, onclick: () => ((pris[i] = !pris[i]), k.vibre(12), k.bip(440 + 120 * i, 0.05), dessine()) }, k.toile((g, w, h, t) => {
+        t0 = t;
+        const q = Math.max(0, 1 - (t - saute) * 2.4);
+        de(g, q > 0.1 && !v.garde[i] ? 1 + (Math.floor(t * 19 + i * 2) % 6) : n, w / 2, h * 0.56 - h * 0.2 * q * Math.abs(sin(t * 14 + i)), min(w * 0.74, h * 0.46), q * 6, !!pris[i]);
+      }, true))) : [k.toile((g, w, h, t) => cornet(g, w / 2, h / 2, min(h * 0.7, w * 0.5), 0.12 * sin(t * 2)), true)])),
+      v.tour && jeu && v.reste ? k.el("p", { class: "souffle" }, "Touchez ceux que vous gardez") : null,
+      v.tour && v.reste ? k.el("button", { class: "gros rose", disabled: envoye || tous, onclick: dis("lance") }, jeu ? `Relancer (${v.reste})` : "Lancer !") : null,
+      v.tour && jeu ? k.el("button", { class: "gros vert", disabled: envoye, onclick: dis("stop") }, "Je garde") : null,
+    ].filter((x) => !!x) as HTMLElement[]);
+  };
+  dessine();
+  k.suivre((x) => {
+    if (x.t !== "des") return;
+    if (x.roule !== v.roule && x.tour) (saute = t0), k.vibre([15, 60, 15, 60, 15]);
+    if (x.tour && !v.tour) k.vibre([40, 60, 40]), k.bip(660, 0.14, "triangle", 990);
+    (pris = [...x.garde]), (envoye = false), (v = x), dessine();
+  });
+  return [boite];
+}
+export function vingt(k: Main, v: Dit<"vingt">): Enfants {
+  const boite = k.el("div", { class: "table" });
+  let envoye = false;
+  const dis = (a: "carte" | "reste" | "refile") => () => {
+    if (envoye || !v.tour) return;
+    (envoye = true), k.vibre(25), k.bip(a === "refile" ? 300 : 520, 0.12, "triangle", a === "refile" ? 900 : 640), k.dis({ r: "vingt", a }), dessine();
+  };
+  const dessine = () => {
+    const s = somme(v.main), n = v.main.length;
+    boite.replaceChildren(...[
+      k.el("div", { class: "rang-t" }, k.el("h2", {}, v.vies ? (v.tour ? "À vous !" : `Tour : ${v.qui}`) : "Fantôme"), coeurs(k, v.vies, 2)),
+      n ? k.el("p", { class: `total ${s > 21 ? "trop" : s === 21 ? "pile" : ""}` }, `${s}`, k.el("small", {}, " / 21")) : null,
+      k.el("div", { class: `mains ${v.tour ? "" : "attend"}` }, ...v.main.map((c, i) => k.el("div", { class: "carte-m", "data-cachee": i ? null : "1" }, k.toile((g, w, h) => carte21(g, c, w / 2, h / 2, min(h * 0.9, w * 1.3), 0, 1))))),
+      n ? k.el("p", { class: "souffle" }, v.stop && !v.tour ? "Vous restez là." : "La première est secrète.") : k.el("p", { class: "souffle" }, "Vous hantez la table."),
+      v.tour ? k.el("div", { class: "deux" }, k.el("button", { class: "gros vert", disabled: envoye, onclick: dis("carte") }, "Carte"), k.el("button", { class: "gros", disabled: envoye, onclick: dis("reste") }, "Je reste")) : null,
+      v.tour && v.refile ? k.el("button", { class: "gros rose", disabled: envoye, onclick: dis("refile") }, `Refiler le ${v.main[n - 1]}`) : null,
+    ].filter((x) => !!x) as HTMLElement[]);
+  };
+  dessine();
+  k.suivre((x) => {
+    if (x.t !== "vingt") return;
+    if (x.main.length > v.main.length && v.main.length) k.vibre(20);
+    if (x.tour && !v.tour) k.vibre([40, 60, 40]), k.bip(660, 0.14, "triangle", 990);
+    (envoye = false), (v = x), dessine();
+  });
+  return [boite];
+}
+/** First a bet; then four birds, three tricks, and no shame. */
+export function tierce(k: Main, v: Dit<"tierce">): Enfants {
+  const boite = k.el("div", { class: "table" });
+  const dessine = () => {
+    const mise = v.coups.length === 0;
+    boite.replaceChildren(
+      k.el("h2", { class: "centre" }, mise ? (v.mien < 0 ? "Vous misez sur…" : "C’est noté.") : "Trichez !"),
+      ...v.noms.map((nom, o) => k.el(mise ? "button" : "div", { class: `coureur ${v.mien === o ? "mien" : ""}`, style: `--c:${COUREURS[o].c}`, ...(mise ? { disabled: v.mien >= 0, onclick: () => (k.vibre(25), k.bip(520, 0.1), k.dis({ r: "tierce", o, c: -1 })) } : {}) },
+        k.toile((g, w, h, t) => coureur(g, o, w * 0.44, h * 0.95, h / 200, t + o, { v: mise ? 0.35 : 1 }), true),
+        mise && k.el("b", {}, nom),
+        ...(mise ? [] : COUPS.map((c, q) => k.el("button", { class: "farce", disabled: v.coups[q], "aria-label": `${["Banane", "Café", "Bisou"][q]} : ${nom}`, onclick: () => !v.coups[q] && ((v.coups = v.coups.map((x, z) => x || z === q)), k.vibre(40), k.bip([300, 700, 880][q], 0.15, "triangle", [90, 1100, 1200][q]), k.dis({ r: "tierce", o, c: q }), dessine()) }, k.toile((g, w, h) => farce(g, c, w / 2, h / 2, min(w, h) * 0.4)))))),
+      ),
+    );
+  };
+  dessine();
+  k.suivre((x) => {
+    if (x.t !== "tierce") return;
+    const neuf = x.mien !== v.mien || x.coups.length !== v.coups.length || x.coups.some((c, i) => c !== v.coups[i]);
+    v = { ...x, coups: [...x.coups] };
+    if (neuf) dessine();
+  });
+  return [boite];
 }

@@ -9,7 +9,12 @@ import { colonel } from "./colonel";
 import { bombe } from "./explosif";
 import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
 import { cartes as crevettes, nenuphars } from "./fete";
-import { bruiteur, clown, coussin, detecteur, envers, labyrinthe, louche, memory, photo, prout, soleil, zapping } from "./farces";
+import { palais } from "./palais";
+import { bruiteur, clown, coussin, detecteur, envers, louche, memory, prout, soleil, zapping } from "./farces";
+import { ardoise, perdu, smack, verlan } from "./bricoles";
+import { photo } from "./concours";
+import { escargots, fringale, philo, roule } from "./fumette";
+import { jacques, limbo, statues } from "./silhouettes";
 import { chante, louvre } from "./bruits";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
@@ -919,12 +924,12 @@ export const MANCHES: Record<Ronde, Manche> = {
   mot: { titre: "Petit mot", regle: "Finissez la phrase, pour l’autre.", joue: mot },
   prout: { titre: "Le prout furtif", regle: "Ça monte ! Lâchez tout pendant les grands bruits, jamais dans le silence.", joue: prout },
   memory: { titre: "Memory de prouts", regle: "Cinq paires à retrouver, à l’oreille. Douze essais, chacun son tour.", joue: memory },
-  labyrinthe: { titre: "Le trône d’Astérion", regle: "L’un a le plan, l’autre a les jambes. Du papier, puis le trône.", joue: labyrinthe },
+  labyrinthe: { titre: "Le trône d’Astérion", regle: "L’un a le plan, l’autre a les jambes. Deux étages, et une urgence.", joue: palais },
   soleil: { titre: "1, 2, 3, Minotaure", regle: "Il danse : secouez pour avancer. Il se retourne : statue !", joue: soleil },
   zapping: { titre: "Le zapping", regle: "Téléphone sur le ventre. Quatre clips, moins de trois fous rires.", joue: zapping },
   bruiteur: { titre: "Le bruiteur", regle: "L’un fait le bruit avec la bouche, l’autre devine. Quatre sur six.", joue: bruiteur },
   clown: { titre: "Fais-moi rire", regle: "L’un s’allonge, l’autre fait le clown. Un ventre qui bouge, et c’est gagné.", joue: clown },
-  photo: { titre: "Photomaton", regle: "Faites la tête demandée. Marcel s’occupe du corps.", joue: photo },
+  photo: { titre: "Photomaton", regle: "Faites la tête demandée. Le jury note, l’autre trinque.", joue: photo },
   envers: { titre: "Le micro cassé", regle: "Qu’a dit Marcel ? Concertez-vous. Deux sur trois.", joue: envers },
   louche: { titre: "À la louche", regle: "Un chiffre chacun. C’est votre moyenne qui compte.", joue: louche },
   detecteur: { titre: "Vrai ou pipeau", regle: "L’un raconte, l’autre renifle le mensonge. Trois sur quatre.", joue: detecteur },
@@ -942,7 +947,18 @@ export const MANCHES: Record<Ronde, Manche> = {
   lifting: { titre: "Le lifting", regle: "Tirez sur sa figure : l’un en haut, l’autre en bas. Comme le modèle.", joue: lifting },
   guimauve: { titre: "La guimauve", regle: "Tournez-la au-dessus du feu. Dorée partout, cramée nulle part.", joue: guimauve },
   colonel: { titre: "Garde à vous !", regle: "Le colonel ordonne, vous obéissez. Vite.", joue: colonel },
+  statues: { titre: "Le mur infernal", regle: "L’un filme, l’autre passe dans le trou. Cinq murs sur huit.", joue: statues },
+  verlan: { titre: "À l’envers", regle: "Imitez le charabia. Marcel le retourne. Trouvez la phrase.", joue: verlan },
+  ardoise: { titre: "Chacun son bouton", regle: "L’un fait les côtés, l’autre la hauteur. Un seul dessin.", joue: ardoise },
+  philo: { titre: "Philosophe ou perché ?", regle: "Un grand penseur, ou un type sur un canapé ? D’accord, tous les deux.", joue: philo },
+  roule: { titre: "Quatre pouces", regle: "Roulez vers le haut, chacun son bout. Arrêtez-vous dans le vert.", joue: roule },
+  fringale: { titre: "La fringale", regle: "L’un le sucré, l’autre le salé. Pas les chaussettes.", joue: fringale },
   // One against the other.
+  limbo: { titre: "Limbo", regle: "L’un filme, l’autre passe dessous. Sans toucher par terre.", joue: limbo },
+  jacques: { titre: "Debout, Marcel a dit", regle: "Obéissez. Sauf s’il n’a pas dit « Marcel a dit ».", joue: jacques },
+  smack: { titre: "Décibisous", regle: "Le plus fort, le plus long, le plus vite. Le téléphone écoute.", joue: smack },
+  piou: { titre: "Le poussin perdu", regle: "L’un cache son téléphone, l’autre le retrouve à l’oreille.", joue: perdu },
+  escargots: { titre: "Course d’escargots", regle: "Le dernier arrivé gagne. Qui s’arrête a perdu.", joue: escargots },
   goutte: { titre: "La goutte de trop", regle: "Versez au moins une goutte, chacun son tour. Qui fait déborder perd.", joue: goutte },
   garcon: { titre: "Garçon !", regle: "Le téléphone est un plateau. Obéissez à tout, sans renverser.", joue: garcon },
   pong: { titre: "Flamant-pong", regle: "Tirez en arrière, lâchez. Trois gobelets. Méfiez-vous du vent.", joue: pong },
@@ -960,11 +976,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere"];
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
 };

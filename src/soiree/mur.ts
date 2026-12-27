@@ -5,7 +5,8 @@ import { Fil, kept, keep, secret } from "./fil";
 import { Jeu } from "./jeu";
 import { MANCHES } from "./manches";
 import { Soiree } from "./meneur";
-import { box, font, TEXTE, write } from "./pinceau";
+import { Cadence, FINESSES, Pas, televiseur } from "./cadence";
+import { box, ECONOME, font, TEXTE, write } from "./pinceau";
 
 const canvas = document.getElementById("mur") as HTMLCanvasElement;
 /** The room survives a reload, and a browser that falls asleep. */
@@ -61,18 +62,46 @@ jeu.enPlus = (g) => {
   write(g, say, 0, 2, { size, family: TEXTE, weight: 650, color: muet ? "#2b1230" : "#fff" });
   g.restore();
 };
-let last = performance.now();
+// --- As fine as this wall can bear ----------------------------------------------------------------
+ECONOME.on = true;
+const appris = (): Cadence => {
+  try {
+    const { r, m, s, le } = JSON.parse(kept("soiree.finesse") ?? "");
+    // A browser is updated, a projector is replaced: after a month it is learned again.
+    if (Date.now() - le < 30 * 864e5) return new Cadence(r, m, s);
+  } catch {
+    // Nothing learned yet.
+  }
+  return new Cadence(televiseur(navigator.userAgent, navigator.hardwareConcurrency) ? 2 : 0);
+};
+let cadence = appris();
+const pas = new Pas(), regle = () => jeu.scene.finesse(FINESSES[cadence.rang], cadence.leger);
+regle();
+/** One of you says it stutters: lighter at once. Or: as fine as it gets, and it learns again. */
+jeu.leger = () => cadence.leger;
+soiree.image = {
+  get legere() {
+    return cadence.leger;
+  },
+  change(legere) {
+    cadence = new Cadence(legere ? 3 : 0, false);
+    keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: false, le: Date.now() }));
+    regle();
+    ([0, 1] as const).forEach((i) => jeu.renvoie(i));
+  },
+};
+let last = performance.now(), impaire = false;
 const loop = (now: number) => {
   requestAnimationFrame(loop);
+  if (cadence.moitie && (impaire = !impaire)) return;
   const ms = now - last;
   last = now;
-  jeu.tic(Math.min(0.25, ms / 1000));
-  // A tab that was away is not a slow one.
-  if (ms < 400) jeu.scene.watch(ms);
+  jeu.tic(pas.lisse(ms));
+  if (cadence.vu(ms)) keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: cadence.moitie, s: cadence.plafond, le: Date.now() })), regle();
 };
 void Promise.all([document.fonts.load("60px Shrikhand"), document.fonts.load(`600 30px ${TEXTE}`)]).catch(() => 0).then(() => {
   requestAnimationFrame(loop);
   void soiree.vit();
 });
 // For the tests, and for a curious person with a keyboard.
-Object.assign(window, { soiree: { jeu, soiree, salle, manches: MANCHES } });
+Object.assign(window, { soiree: { jeu, soiree, salle, manches: MANCHES, cadence: () => cadence } });

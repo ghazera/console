@@ -20,6 +20,12 @@ function envers(a: AudioContext, b: AudioBuffer) {
   for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).slice().reverse(), c);
   return out;
 }
+/** The same thing, in five pieces, in the wrong order. */
+function hache(a: AudioContext, b: AudioBuffer) {
+  const n = 5, m = Math.floor(b.length / n), out = a.createBuffer(b.numberOfChannels, m * n, b.sampleRate), ordre = [2, 0, 3, 1, 4];
+  for (let c = 0; c < b.numberOfChannels; c++) ordre.forEach((k, i) => out.copyToChannel(b.getChannelData(c).slice(k * m, (k + 1) * m), c, i * m));
+  return out;
+}
 export class Sono {
   mode: Mode = "verre";
   /** 0..1: how far gone he is. It is heard. */
@@ -31,6 +37,9 @@ export class Sono {
   private hear!: AnalyserNode;
   private echo!: GainNode;
   private wave = new Uint8Array(256);
+  /** Two knobs, while somebody is turning them: how high, how muffled. 0, 0: his own voice. */
+  boutons = [0, 0];
+  private regle: { source: AudioBufferSourceNode; filtre: BiquadFilterNode } | null = null;
   private packs: Morceaux;
   private buffers = new Map<string, AudioBuffer>();
   private track: { name: string; gain: GainNode; source: AudioBufferSourceNode } | null = null;
@@ -111,10 +120,10 @@ export class Sono {
     return this.mode === "nuage" ? 0.97 - 0.05 * n : this.mode === "verre" ? 1 - 0.06 * n : 1;
   }
   /** Says a line; resolves when it is over, or cut. */
-  dire(id: string, effet?: Effet): Promise<void> {
+  dire(id: string, effet?: Effet, avec?: string): Promise<void> {
     this.tais();
     return new Promise((done) => {
-      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = (this.duree(id) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(voixUrl, VOIX[id][0], VOIX[id][1]);
+      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = effet === "regle" ? 60000 : (this.duree(id) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(voixUrl, VOIX[id][0], VOIX[id][1]);
       // Not here yet: he holds his breath a moment. If it takes too long, he will be read.
       const me: NonNullable<Sono["now"]> = (this.now = { source: null, gain: null, done, from, at: 0, dure: 0, until: from + long, id, effet, attend: !la && this.entend });
       void this.buffer("voix", id).then((b) => {
@@ -124,7 +133,7 @@ export class Sono {
         // Too late to begin: half of it has been read already.
         if (!b || !a || a.state !== "running" || performance.now() - me.from > 1500) return;
         const source = a.createBufferSource(), gain = a.createGain(), speed = this.vitesse * slow;
-        source.buffer = effet === "envers" ? envers(a, b) : b;
+        source.buffer = effet === "envers" ? envers(a, b) : effet === "hache" ? hache(a, b) : b;
         source.playbackRate.value = speed;
         if (this.niveau > 0.4 && this.mode !== "eau") {
           // The voice sways a little, like the rest: less than one may notice.
@@ -138,12 +147,35 @@ export class Sono {
         }
         this.echo.gain.setTargetAtTime(this.mode === "nuage" ? 0.2 + this.niveau * 0.14 : 0.03, a.currentTime, 0.1);
         this.trouble(a, source, effet).connect(gain);
+        if (avec) void this.buffer("voix", avec).then((c) => {
+          // His echo has ideas of its own.
+          if (!c || this.now !== me) return;
+          const s = a.createBufferSource(), p = a.createStereoPanner();
+          s.buffer = c, (p.pan.value = 0.8), (s.playbackRate.value = 1.06 * speed), s.connect(p), p.connect(gain), s.start();
+        });
         gain.connect(this.speech);
         source.start();
-        Object.assign(me, { source, gain, at: a.currentTime, dure: b.duration / speed });
+        source.loop = effet === "regle";
+        Object.assign(me, { source, gain, at: a.currentTime, dure: source.loop ? 60 : b.duration / speed });
         this.music.gain.setTargetAtTime(0.17, a.currentTime, 0.08);
       });
     });
+  }
+  /** One of his lines, as a curve: to be drawn, and compared. */
+  async onde(id: string): Promise<{ x: Float32Array; rate: number } | null> {
+    const b = await this.buffer("voix", id);
+    return b ? { x: b.getChannelData(0), rate: b.sampleRate } : null;
+  }
+  /** Somebody else's voice, once, from the end if need be. Seconds it lasts. */
+  passe(x: Float32Array, rate: number, tourne = false): number {
+    const { a } = this, d = x.length / rate;
+    if (!a || a.state !== "running" || !x.length) return d;
+    const b = a.createBuffer(1, x.length, rate), s = a.createBufferSource(), g = a.createGain();
+    b.copyToChannel((tourne ? x.slice().reverse() : x) as Float32Array<ArrayBuffer>, 0);
+    s.buffer = b, (g.gain.value = 1.15), s.connect(g), g.connect(this.master);
+    this.music.gain.setTargetAtTime(0.08, a.currentTime, 0.05), this.music.gain.setTargetAtTime(0.42, a.currentTime + d, 0.3);
+    s.start();
+    return d;
   }
   tais() {
     const n = this.now;
@@ -159,6 +191,10 @@ export class Sono {
   /** Once a picture: ends lines on time, and tells how loud the voice is, 0..1. */
   tic(): number {
     const n = this.now;
+    if (this.regle && n?.effet === "regle" && this.a) {
+      const [h, f] = this.boutons, t = this.a.currentTime;
+      this.regle.source.playbackRate.setTargetAtTime(2 ** (h * 1.1), t, 0.05), this.regle.filtre.frequency.setTargetAtTime(9000 * 0.035 ** Math.min(1, Math.abs(f)), t, 0.05);
+    } else this.regle = null;
     if (!n) return 0;
     const t = performance.now(), { a } = this;
     if (n.attend) {
@@ -181,7 +217,58 @@ export class Sono {
   }
   /** What is wrong with the microphone. */
   private trouble(a: AudioContext, from: AudioNode, effet?: Effet): AudioNode {
-    if (effet !== "eau" && effet !== "bouche") return from;
+    if (!effet || effet === "helium" || effet === "lent" || effet === "envers" || effet === "hache") return from;
+    const lfo = (type: OscillatorType, hz: number, force: number, to: AudioParam) => {
+      const o = a.createOscillator(), d = a.createGain();
+      o.type = type, (o.frequency.value = hz), (d.gain.value = force);
+      o.connect(d), d.connect(to), o.start(), o.stop(a.currentTime + 30);
+    }, filtre = (type: BiquadFilterType, hz: number, q = 1) => {
+      const f = a.createBiquadFilter();
+      f.type = type, (f.frequency.value = hz), (f.Q.value = q);
+      return f;
+    }, gain = (v: number) => {
+      const g = a.createGain();
+      g.gain.value = v;
+      return g;
+    };
+    if (effet === "regle") {
+      const f = filtre("lowpass", 9000, 0.8);
+      from.connect(f);
+      this.regle = { source: from as AudioBufferSourceNode, filtre: f };
+      return f;
+    }
+    if (effet === "abeille" || effet === "robot") {
+      // One voice carried by another: a wing, or a machine.
+      const g = gain(effet === "robot" ? 0.12 : 0.25), out = gain(effet === "robot" ? 1.5 : 1.35);
+      lfo(effet === "robot" ? "square" : "sawtooth", effet === "robot" ? 52 : 118, effet === "robot" ? 0.7 : 0.75, g.gain);
+      if (effet === "abeille") lfo("sine", 5, 60, (from as AudioBufferSourceNode).detune ?? g.gain);
+      from.connect(g), g.connect(out);
+      return out;
+    }
+    if (effet === "caverne") {
+      const out = gain(0.8), d = a.createDelay(1), r = gain(0.62), f = filtre("lowpass", 1500);
+      d.delayTime.value = 0.21;
+      from.connect(out), from.connect(d), d.connect(f), f.connect(r), r.connect(d), r.connect(out);
+      return out;
+    }
+    if (effet === "telephone") {
+      const h = filtre("highpass", 1100, 1.4), l = filtre("lowpass", 1900, 1.6), w = a.createWaveShaper(), g = gain(0.6);
+      w.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 14));
+      from.connect(h), h.connect(l), l.connect(w), w.connect(g);
+      return g;
+    }
+    if (effet === "ivre") {
+      const s = from as AudioBufferSourceNode, f = filtre("lowpass", 1100, 2);
+      lfo("sine", 0.55, 0.26, s.playbackRate), lfo("sine", 0.31, 500, f.frequency);
+      from.connect(f);
+      return f;
+    }
+    if (effet === "hoquet") {
+      const g = gain(0.5);
+      lfo("square", 3.3, 0.5, g.gain);
+      from.connect(g);
+      return g;
+    }
     const f = a.createBiquadFilter(), g = a.createGain(), o = a.createOscillator(), d = a.createGain();
     f.frequency.value = effet === "eau" ? 620 : 900;
     f.Q.value = effet === "eau" ? 5 : 2;

@@ -11,6 +11,8 @@ const MOU = 2.5;
 const repos = (essai: number) => Math.min(8, 0.4 * 2 ** essai);
 
 const RANGE = "soiree-sons";
+/** Pieces kept at hand, twelve megabytes: a projector has little memory, and the cupboard is not far. */
+const PLEIN = 48;
 /** A cupboard that will not open is not a reason to wait. */
 const bref = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("trop long")), ms))]);
 /** What this browser has kept; null where it keeps nothing. */
@@ -36,7 +38,7 @@ async function lis(l: ReadableStreamDefaultReader<Uint8Array>, vit: () => void) 
     }
   }
 }
-const parLeReseau = (store: Promise<Cache | null>): Va => async (url, arret, vit) => {
+const parLeReseau = (store: Promise<Cache | null>, range: (url: string) => void): Va => async (url, arret, vit) => {
   const c = await store;
   try {
     const had = c && (await bref(c.match(url), 2000));
@@ -49,7 +51,7 @@ const parLeReseau = (store: Promise<Cache | null>): Va => async (url, arret, vit
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   const b = r.body ? await lis(r.body.getReader(), vit) : await r.arrayBuffer();
   // Kept if there is room; if not, too bad, it will be asked for again another night.
-  if (c) void c.put(url, new Response(b.slice(0), { headers: { "content-type": "application/octet-stream" } })).catch(() => 0);
+  if (c) void c.put(url, new Response(b.slice(0), { headers: { "content-type": "application/octet-stream" } })).then(() => range(url)).catch(() => 0);
   return b;
 };
 interface Bout {
@@ -57,12 +59,18 @@ interface Bout {
   taille: number;
   /** Somebody is waiting for it. */
   presse: boolean;
+  /** Among the first that are heard: read at once. */
+  tot?: boolean;
   essai: number;
   /** Not before. */
   des: number;
   b: ArrayBuffer | null;
+  /** It has been here once: counted, and maybe put away since. */
+  la: boolean;
+  /** It lies in the cupboard: it can leave the table. */
+  range: boolean;
   part: boolean;
-  /** When it last moved. */
+  /** When it last moved, or was last used. */
   vu: number;
   attend: ((b: ArrayBuffer) => void)[];
 }
@@ -71,6 +79,7 @@ export class Morceaux {
   private file: Bout[] = [];
   private va: Va;
   private aLaFois: number;
+  private placard: Promise<Cache | null> | null;
   private horloge = 0;
   /** Bytes here, and bytes in all. */
   recu = 0;
@@ -80,22 +89,45 @@ export class Morceaux {
   /** The server no longer knows these pieces: it has a newer version. */
   perime = false;
   constructor(tailles: Record<string, number>, va?: Va, aLaFois = 3) {
-    this.va = va ?? parLeReseau(armoire(Object.keys(tailles)));
+    const c = (this.placard = va ? null : armoire(Object.keys(tailles)));
+    this.va = va ?? parLeReseau(c!, (url) => this.rangee(url));
     this.aLaFois = aLaFois;
     for (const base of Object.keys(tailles)) {
-      const l = lesquels(0, tailles[base]).map((i): Bout => ({ url: nomMorceau(base, i), taille: Math.min(MORCEAU, tailles[base] - i * MORCEAU), presse: false, essai: 0, des: 0, b: null, part: false, vu: 0, attend: [] }));
+      const l = lesquels(0, tailles[base]).map((i): Bout => ({ url: nomMorceau(base, i), taille: Math.min(MORCEAU, tailles[base] - i * MORCEAU), presse: false, essai: 0, des: 0, b: null, la: false, range: false, part: false, vu: 0, attend: [] }));
       this.packs.set(base, l);
       this.total += tailles[base];
     }
+    // What another night has put away is not fetched, nor even read before it is needed.
+    void c?.then(async (x) => x && (await bref(x.keys(), 4000)).forEach((k) => this.rangee(k.url))).catch(() => 0);
+  }
+  private rangee(url: string) {
+    const nu = url.replace(/^.*\//, "");
+    this.packs.forEach((l) => l.forEach((m) => {
+      if (m.url.replace(/^.*\//, "") !== nu) return;
+      m.range = true;
+      if (m.la) return;
+      m.la = true;
+      this.recu += m.taille;
+      if (!m.presse && !m.part && !m.tot) this.file = this.file.filter((x) => x !== m);
+    }));
+    this.debarrasse();
+  }
+  /** Too much on the table: what has not been used for longest goes back where it was. */
+  private debarrasse() {
+    const la: Bout[] = [];
+    this.packs.forEach((l) => l.forEach((m) => m.b && la.push(m)));
+    if (la.length <= PLEIN) return;
+    la.sort((a, b) => a.vu - b.vu);
+    for (const m of la.slice(0, la.length - PLEIN)) if (m.range) m.b = null;
   }
   /** Everything will be needed in the end: this first, then that. */
   range(ordre: [base: string, i: number][]) {
     const vus = new Set<Bout>();
     for (const [base, i] of ordre) {
       const m = this.packs.get(base)?.[i];
-      if (m && !m.b) vus.add(m);
+      if (m && !m.b) (m.tot = true), vus.add(m);
     }
-    this.packs.forEach((l) => l.forEach((m) => !m.b && vus.add(m)));
+    this.packs.forEach((l) => l.forEach((m) => !m.b && !m.la && vus.add(m)));
     this.file = [...vus];
     this.avance();
   }
@@ -112,10 +144,10 @@ export class Morceaux {
   }
   la(base: string, at: number, n: number) {
     const l = this.packs.get(base)!;
-    return lesquels(at, n).every((i) => !!l[i].b);
+    return lesquels(at, n).every((i) => l[i].la);
   }
   private un(m: Bout): Promise<ArrayBuffer> {
-    if (m.b) return Promise.resolve(m.b);
+    if (m.b) return (m.vu = Date.now()), Promise.resolve(m.b);
     m.presse = true;
     if (this.file.indexOf(m) < 0 && !m.part) this.file.push(m);
     // One place more for what is being waited for.
@@ -145,15 +177,19 @@ export class Morceaux {
       const b = await Promise.race([this.va(m.url, arret.signal, () => (m.vu = Date.now())), muet]);
       if (b.byteLength !== m.taille) throw new Error("incomplet");
       m.b = b;
-      this.recu += m.taille;
+      if (!m.la) (m.la = true), (this.recu += m.taille);
+      m.presse = false;
       this.rates = 0;
       this.file = this.file.filter((x) => x !== m);
       for (const yes of m.attend.splice(0)) yes(b);
+      this.debarrasse();
     } catch (e) {
       arret.abort();
       this.rates++;
       m.essai++;
       m.des = Date.now() + repos(m.essai) * 1000;
+      // What was kept is torn: it is thrown away, not read again.
+      if ((e as Error).message === "incomplet") void this.placard?.then((c) => c?.delete(m.url)).catch(() => 0), (m.range = false);
       if (m.essai > 2 && /^404 /.test((e as Error).message ?? "")) this.perime = true;
     }
     clearInterval(trop);

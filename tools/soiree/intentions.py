@@ -61,12 +61,41 @@ FAMILLES = {
     "[impressed, amused]": "front_oui levres_oui enchere_oui secondes_oui",
     "[tender, playful]": "seconde",
     "[auctioneer, excited]": "enchere_q",
+    # Ce qui arrive entre deux épreuves.
+    "[theatrical, amused]": "gratte pince plinko mouche brocante faim dodo premier_mot betise pub meteo naissance grandit reglage lubie decor course paire_a tete_loutre tete_homard tete_chevre tete_hibou tete_meduse tete_ours tete_renard tete_panda tete_lama tete_requin tete_grenouille tete_raton tete_manchot tete_licorne tete_cochon tete_paresseux duo",
+    "[shouting to scare someone]": "course_bouh",
+    "[tense, theatrical]": "marche",
+    "[scared, whispering]": "panne panne_noir panne_aide palais_perdu palais_fantome couve_froid",
+    "[relieved, cheerful]": "panne_oui pince_oui mouche_oui faim_oui dodo_oui reglage_oui palais_etage course_fini casse_oeuf",
+    "[disappointed, teasing]": "panne_non gratte_rien pince_non mouche_non brocante_non faim_non dodo_non reglage_non deja_vu",
+    "[tender, whispering]": "couve mot_petit course_dort course_calme lot_bisou tordu_calin",
+    "[muffled, confused]": "reglage_voix paire_b",
+    # Le jury et les photos.
+    "[pompous art critic]": "jury vu_sourire vu_moue vu_sourcils vu_colere vu_yeux vu_dort vu_bouche vu_tordu vu_penche vu_rien vu_sage jury_gagne",
+    "[whispering, corrupt]": "corruption corrompu",
+    # Debout, au micro, et le téléphone caché.
+    "[energetic game show host]": "statues jacques limbo verlan ardoise smack piou cadre jac_dit jac_ordre smack_fort smack_long smack_vite verlan_retourne perdu_ferme perdu_cherche",
+    "[impressed, laughing]": "mur_oui limbo_oui jac_sage verlan_oui ardoise_oui smack_bravo perdu_oui",
+    "[laughing, mocking]": "mur_non limbo_non jac_piege verlan_non ardoise_non smack_mou smack_egal perdu_non perdu_froid cadre_non",
+    # Doucement, dans la fumée.
+    "[relaxed, stoned, amused]": "philo roule escargots fringale philo_oui philo_non roule_colle roule_tortille roule_note course_tombe fringale_oui fringale_non pensee_suite",
+    # Une règle de trop.
+    "[mischievous, playful]": "tordu tordu_qui",
+    "[laughing, delighted by the scandal]": "tordu_oui tordu_deux",
+    "[suspicious, amused]": "tordu_non",
+    # Les autres tables.
+    "[conspiratorial, amused]": "des421 des421_vite vingtun vingtun_vite tierce tierce_vite de_moi vu_moi table_gagne fantome_table",
+    "[amazed, shouting]": "de_421 vu_pile",
+    "[smug, amused]": "table_marcel vu_refile de_perd vu_perd",
+    "[mocking, delighted]": "de_nenette de_nul vu_saute vu_egal de_beau",
+    "[shouting like a horse race commentator]": "course_part course_banane course_cafe course_bisou course_arrive",
     # Le colonel ne parle pas : il commande.
     "[shouting like a drill sergeant]": "col_entre col_secoue col_statue col_retourne col_debout col_coups col_rien col_feuille col_roule col_tourne col_boulettes col_chips col_chacun col_non col_vite col_quiz col_faux col_ordre col_fait col_suite col_mission col_taffe col_perdu",
     "[shouting proudly]": "col_oui col_juste col_gagne",
     "[slow, stoned drill sergeant]": "col_sort",
 }
 SEULES = {
+    "tir.0": "[mischievously]",
     "tourne.0": "[suspicious]",
     "couronne.0": "[triumphant]",
     "telephone.0": "[on the phone, tender]",

@@ -7,7 +7,7 @@ import { Capteurs } from "./capteurs";
 import { Fil, keep, kept, secret } from "./fil";
 import { dessineMode, NOMS } from "./modes";
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
-import { pas } from "./dedale";
+import { fleches, plan } from "./guide";
 import { ecoute, regarde } from "./sens";
 import { prepare } from "./vision";
 import { panier } from "./panier";
@@ -16,13 +16,16 @@ import { broche, cartes, lance, levier, lifting, ordre, saute } from "./manettes
 import { boites, colle, degaine, envoi, patate, vole } from "./gants";
 import { gobelet, joint, unite } from "./mises";
 import * as bar from "./plateaux";
-import { croco, menteur, tromblon } from "./poches";
+import * as bidules from "./bidules";
+import * as jouets from "./jouets";
+import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
 import { tete } from "./tetes";
-import { TETES, type Mode, type Tete } from "./textes";
-import { ENCRES, PAROLE, type Ordre, type Reponse, type Vue } from "./vues";
+import { TETES, type Tete } from "./mots-tetes";
+import type { Mode } from "./textes";
+import { ENCRES, PAROLE, type Jeux, type Ordre, type Reponse, type Vue } from "./vues";
 
 type Sans<T> = T extends unknown ? Omit<T, "n"> : never;
 // An application on the home screen may start with an empty memory: a cookie travels better than the rest.
@@ -59,7 +62,7 @@ const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
 }) : null;
 const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
 /** What only matters now, and is said again a moment later: it may be lost. */
-const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire"]);
+const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "corps", "bave", "rouleau"]);
 /** Everything else is kept until the wall says it has heard it. */
 const serie = Math.floor(Math.random() * 1e9);
 let repond = false, numero = 0, attente: { m: number; text: string; de: number }[] = [], entendu = 0;
@@ -214,6 +217,7 @@ function recois(o: Ordre) {
     return;
   }
   document.body.dataset.ton = o.ton;
+  legere = !!o.leger;
   moi = o.qui ?? moi;
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
@@ -225,7 +229,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -270,8 +274,26 @@ const partage = () => toile((g, w, h) => {
   g.beginPath(), g.moveTo(w * 0.34, h * 0.4), g.lineTo(w * 0.2, h * 0.4), g.lineTo(w * 0.2, h * 0.9), g.lineTo(w * 0.8, h * 0.9), g.lineTo(w * 0.8, h * 0.4), g.lineTo(w * 0.66, h * 0.4), g.stroke();
   g.beginPath(), g.moveTo(w * 0.5, h * 0.64), g.lineTo(w * 0.5, h * 0.1), g.moveTo(w * 0.33, h * 0.26), g.lineTo(w * 0.5, h * 0.1), g.lineTo(w * 0.67, h * 0.26), g.stroke();
 }, false, "partage");
+/** Whether the wall is drawn lightly. */
+let legere = false;
 function menu() {
-  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
+  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
+  document.body.append(v);
+}
+/** What is played, and what is not, while it is open. */
+let rayons: ((sans: string[]) => void) | null = null;
+function nosJeux(jeux: Jeux, sans: string[]) {
+  const v = el("div", { class: "voile feuille jeux" }), ferme = () => ((rayons = null), v.remove());
+  const etages = ([0, 1, 2] as const).map((q) => {
+    const l = jeux.filter((x) => x[2] === q), tout = el("button", { class: "petit", onclick: () => dis({ r: "regle", tout: q }) }), pions = l.map(([id, titre]) => el("button", { onclick: () => dis({ r: "regle", sans: id }) }, titre));
+    return { l, tout, pions, boite: el("section", {}, el("h3", {}, ["À deux", "L’un contre l’autre", "Entre deux jeux"][q], tout), el("div", { class: "pions" }, ...pions)) };
+  });
+  rayons = (s) => etages.forEach(({ l, tout, pions }) => {
+    l.forEach(([id], i) => pions[i].setAttribute("aria-pressed", String(!s.includes(id))));
+    tout.textContent = l.some(([id]) => s.includes(id)) ? "Tout remettre" : "Tout enlever";
+  });
+  rayons(sans);
+  v.append(el("h2", {}, "Vos jeux"), el("p", {}, "Touchez ceux que vous ne voulez plus voir."), ...etages.map((e) => e.boite), el("button", { class: "gros vert", onclick: ferme }, "C’est bon"));
   document.body.append(v);
 }
 /** The list of clips, while it is open. */
@@ -297,8 +319,8 @@ function nosClips(l: Clip[]) {
   document.body.append(v);
 }
 function montre(v: Vue) {
-  if (v.t === "reglages") liste?.(v.clips ?? []);
-  else if (liste) (liste = null), document.querySelector(".feuille")?.remove();
+  if (v.t === "reglages") liste?.(v.clips ?? []), rayons?.(v.sans ?? []);
+  else if (liste || rayons) (liste = rayons = null), document.querySelector(".feuille")?.remove();
   stop.forEach((f) => f());
   stop = [];
   suite = null;
@@ -333,6 +355,18 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
   croco: (v) => croco(main, v),
+  des: (v) => des(main, v),
+  vingt: (v) => vingt(main, v),
+  tierce: (v) => tierce(main, v),
+  molette: (v) => jouets.molette(main, v),
+  gratte: (v) => jouets.gratte(main, v),
+  voix: (v) => bidules.voix(main, v),
+  cachette: (v) => bidules.cachette(main, v, sens),
+  bave: (v) => bidules.bave(main, v),
+  rouleau: (v) => bidules.rouleau(main, v),
+  oeuf: (v) => jouets.oeuf(main, v, sens),
+  mouche: (v) => jouets.mouche(main, v),
+  curseur: (v) => jouets.curseur(main, v, sens),
   goutte: (v) => bar.goutte(main, v, sens),
   garcon: (v) => bar.garcon(main, v, sens),
   fronde: (v) => bar.fronde(main, v),
@@ -373,12 +407,12 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     v.lieu !== "salle" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
     v.lieu !== "salle" && el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
     el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
-    v.lieu !== "salle" && el("button", { class: "epice", onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋")),
+    v.lieu !== "salle" && el("div", { class: "rang duo" }, el("button", { onclick: () => nosJeux(v.jeux ?? [], v.sans ?? []) }, "Vos jeux", el("em", {}, `${(v.jeux ?? []).filter((x) => x[2] < 2 && !v.sans?.includes(x[0])).length}`)), el("button", { onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋"))),
     milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],
   pret: (v) => [
-    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), el("p", { class: "enjeu" }, v.enjeu)),
+    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), v.tordu && el("p", { class: "tordu" }, v.tordu), el("p", { class: "enjeu" }, v.enjeu)),
     gros(v.fait ? "On attend l’autre…" : "Prêt !", () => !v.fait && dis({ r: "ok" }), v.fait ? "vert enfonce" : ""),
     v.fait ? null : petit("Une autre épreuve", passe),
   ],
@@ -456,80 +490,8 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     el("h2", { style: "text-align:center" }, v.actif ? (v.vus.length ? "Et sa moitié ?" : "Retournez-en une") : "Écoutez bien…"),
     el("div", { class: `grille ${v.actif ? "" : "sourd"}` }, ...v.trouve.map((ok, i) => el("button", { disabled: ok || v.vus.includes(i) || !v.actif, class: ok ? "ok" : v.vus.includes(i) ? "vu" : "", onclick: () => dis({ r: "choix", i }) }, String(i + 1)))),
   ],
-  plan: () => [
-    toile((g, w, h) => {
-      const v = vue as Extract<Vue, { t: "plan" }>, m = { l: v.l, h: v.murs.length / v.l, murs: [...v.murs].map(Number) }, a = Math.min(w / m.l, h / m.h), x = (w - a * m.l) / 2, y = (h - a * m.h) / 2, c = (i: number) => [x + ((i % m.l) + 0.5) * a, y + (Math.floor(i / m.l) + 0.5) * a] as const, t = performance.now() / 1000;
-      g.fillStyle = "#fff6e2";
-      box(g, x - 6, y - 6, a * m.l + 12, a * m.h + 12, 12);
-      g.fill();
-      for (const i of v.trous) {
-        g.fillStyle = "#2b1230";
-        disc(g, ...c(i), a * 0.3, a * 0.24);
-        g.fill();
-      }
-      const [bx, by] = c(v.but), [px, py] = c(v.ici), k = 1 + 0.1 * Math.sin(t * 5);
-      g.fillStyle = "rgba(46,196,166,.4)";
-      disc(g, bx, by, a * 0.44 * k);
-      g.fill();
-      if (v.papier) {
-        g.fillStyle = "#5b7fa8";
-        box(g, bx - a * 0.2, by - a * 0.32, a * 0.4, a * 0.24, 3);
-        g.fill();
-        disc(g, bx, by + a * 0.08, a * 0.26, a * 0.2);
-        g.fill();
-        g.fillStyle = "#fff";
-        disc(g, bx, by + a * 0.05, a * 0.17, a * 0.11);
-        g.fill();
-      } else {
-        g.fillStyle = "#5b7fa8";
-        box(g, bx - a * 0.2, by - a * 0.24, a * 0.4, a * 0.46, 4);
-        g.fill();
-        g.fillStyle = "#fff";
-        disc(g, bx, by - a * 0.2, a * 0.18, a * 0.09);
-        g.fill();
-      }
-      g.strokeStyle = "#7a1238";
-      g.lineWidth = Math.max(3, a * 0.1);
-      g.lineCap = "round";
-      g.beginPath();
-      for (let i = 0; i < m.murs.length; i++) {
-        const [cx, cy] = c(i), d = a / 2;
-        if (pas(m, i, 1) === i) g.moveTo(cx + d, cy - d), g.lineTo(cx + d, cy + d);
-        if (pas(m, i, 2) === i) g.moveTo(cx - d, cy + d), g.lineTo(cx + d, cy + d);
-      }
-      g.moveTo(x + a * m.l, y);
-      g.lineTo(x, y);
-      g.lineTo(x, y + a * m.h);
-      g.stroke();
-      g.fillStyle = "#ff5d8f";
-      disc(g, px, py, a * 0.26 * k);
-      g.fill();
-      g.strokeStyle = "#fff";
-      g.lineWidth = 3;
-      g.stroke();
-    }, true, "plan"),
-    el("div", { class: "legende" }, el("span", { class: "vous" }, "l’autre"), el("span", { class: "la" }, (vue as Extract<Vue, { t: "plan" }>).papier ? "le trône" : "le papier"), el("span", { class: "trou" }, "un trou !")),
-    el("h2", { style: "text-align:center" }, "Guidez à la voix"),
-  ],
-  fleches: () => {
-    const b = (d: number, cls: string, dit: string) => {
-      const e = el("button", { class: cls, "aria-label": dit }, toile((g, w) => {
-        g.translate(w / 2, w / 2);
-        g.rotate((d * Math.PI) / 2);
-        g.fillStyle = "#2b1230";
-        g.beginPath();
-        for (const [x, y] of [[0, -0.3], [0.28, 0.02], [0.1, 0.02], [0.1, 0.28], [-0.1, 0.28], [-0.1, 0.02], [-0.28, 0.02]]) g.lineTo(x * w, y * w);
-        g.fill();
-      }));
-      let id = 0;
-      const va = () => (vibre(15), dis({ r: "va", d })), lache = () => clearInterval(id);
-      e.addEventListener("pointerdown", (ev) => (e.setPointerCapture(ev.pointerId), va(), clearInterval(id), (id = window.setInterval(va, 330))));
-      for (const k of ["pointerup", "pointercancel"]) e.addEventListener(k, lache);
-      stop.push(lache);
-      return e;
-    };
-    return [el("h2", { style: "text-align:center" }, "Vous êtes les jambes"), el("div", { class: "croix" }, b(0, "n", "Haut"), b(3, "o", "Gauche"), b(1, "e", "Droite"), b(2, "s", "Bas"))];
-  },
+  plan: (v) => plan(main, v),
+  fleches: (v) => fleches(main, v),
   danse: () => {
     const z = milieu(el("h1", {}, sens.ok === false ? "Tapotez…" : "Secouez…"), el("p", {}, "…tant qu’il danse. Les yeux sur le mur !"), toile((g, w, h, t) => embleme(g, "soleil", w / 2, h / 2, w * 0.4, t * 2), true, "embleme")), hit = () => (vibre(15), dis({ r: "secoue" }));
     sens.secoue = hit;

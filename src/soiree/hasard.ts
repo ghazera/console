@@ -7,7 +7,7 @@ import { chanvre, miam, picto } from "./pictos";
 import { tete } from "./tetes";
 import type { Mode } from "./textes";
 
-export type Sort = { k: "marcel" | "vous" | "tous"; n: number } | { k: "double" | "gage" | "prout" | "mino" | "decret" | "rien" | "colonel" };
+export type Sort = { k: "marcel" | "vous" | "tous"; n: number } | { k: "un"; i: 0 | 1; n: number } | { k: "double" | "gage" | "prout" | "mino" | "decret" | "rien" | "colonel" | "bisou" };
 /** What is allowed tonight. `sobre`: nothing to swallow for the players right now. */
 export interface Regles {
   mode: Mode;
@@ -17,7 +17,7 @@ export interface Regles {
   colonel: boolean;
 }
 const doux = (s: Sort, r: Regles): Sort => ((s.k === "vous" || s.k === "tous") && r.sobre) || (s.k === "double" && !r.double) || (s.k === "mino" && !r.mino) || (s.k === "colonel" && !r.colonel) ? { k: s.k === "vous" ? "gage" : s.k === "double" ? "decret" : "prout" } : s;
-export const nomSort = (s: Sort, mode: Mode) => ("n" in s ? `${s.n} ${unite(mode, s.n)} ${s.k === "marcel" ? "pour Marcel" : s.k === "vous" ? "pour vous" : "pour tous"}` : { double: "Compte double !", gage: "Un gage !", prout: "Prouts !", mino: "Oh non…", decret: "Un décret !", rien: "Rien !", colonel: "Au rapport !" }[s.k]);
+export const nomSort = (s: Sort, mode: Mode) => ("n" in s ? `${s.n} ${unite(mode, s.n)} ${s.k === "marcel" ? "pour Marcel" : s.k === "vous" ? "pour vous" : s.k === "un" ? "pour toi" : "pour tous"}` : { double: "Compte double !", gage: "Un gage !", prout: "Prouts !", mino: "Oh non…", decret: "Un décret !", rien: "Rien !", colonel: "Au rapport !", bisou: "Un bisou !" }[s.k]);
 
 /** Something that smells, and is pleased with itself. */
 function nuage(g: G, x: number, y: number, r: number, t: number) {
@@ -254,9 +254,9 @@ export async function machine(j: Jeu, r: Regles): Promise<{ sort: Sort; trois: b
 }
 
 // --- The wheel ------------------------------------------------------------------------------------------
-const TEINTES: Record<Sort["k"], string> = { marcel: "#ff4f87", vous: "#5cc9ff", tous: "#a56bff", double: "#ffc531", gage: "#ff8a2b", prout: "#8fc94f", mino: "#8a5132", decret: "#2ec4a6", rien: "#5a4766", colonel: "#4c6a2f" };
+const TEINTES: Record<Sort["k"], string> = { marcel: "#ff4f87", vous: "#5cc9ff", tous: "#a56bff", double: "#ffc531", gage: "#ff8a2b", prout: "#8fc94f", mino: "#8a5132", decret: "#2ec4a6", rien: "#5a4766", colonel: "#4c6a2f", bisou: "#ff7aa8", un: "#5cc9ff" };
 export async function roue(j: Jeu, r: Regles): Promise<Sort> {
-  const { mode } = r, N = mode === "nuage", l: Sort[] = ([{ k: "marcel", n: N ? 1 : 2 }, { k: "vous", n: 1 }, { k: "double" }, { k: "prout" }, { k: "marcel", n: N ? 2 : 4 }, { k: "tous", n: 1 }, { k: "decret" }, { k: "marcel", n: 1 }, { k: N ? "colonel" : "mino" }, { k: "gage" }] as Sort[]).map((s) => doux(s, r)), n = l.length, pas = TAU / n;
+  const { mode } = r, N = mode === "nuage", l: Sort[] = ([{ k: "marcel", n: N ? 1 : 2 }, { k: "vous", n: 1 }, { k: "double" }, { k: "prout" }, { k: "marcel", n: N ? 2 : 4 }, { k: "tous", n: 1 }, { k: "decret" }, { k: "marcel", n: 1 }, { k: N ? "colonel" : "mino" }, { k: "bisou" }, { k: "gage" }] as Sort[]).map((s) => doux(s, r)), n = l.length, pas = TAU / n;
   let a = random() * TAU, jet: { de: number; v: number; t: number } | null = null, elan = [0, 0], languette = 0, last = 0, fin = -1, de = -9, avant = j.temps;
   const F = 2.05, X = CX + 20, Y = 446, R = 318, sous = () => (((floor((-PI / 2 - a) / pas) % n) + n) % n);
   j.scene.place = { x: 232, y: 812, k: 0.84 };

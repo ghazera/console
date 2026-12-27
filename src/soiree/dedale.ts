@@ -42,18 +42,3 @@ export function dedale(l: number, h: number, portes = 4): Dedale {
   }
   return { l, h, murs };
 }
-/** A maze, where one starts, the paper, the throne, and holes that never bar the only way. */
-export function aventure(l = 7, h = 5) {
-  for (;;) {
-    const m = dedale(l, h), all = m.murs.map((_, i) => i), depart = pick(all), d0 = distances(m, depart), papier = pick(all.filter((c) => d0[c] >= 6)), d1 = papier === undefined ? [] : distances(m, papier), trone = pick(all.filter((c) => d1[c] >= 6 && c !== depart));
-    if (papier === undefined || trone === undefined) continue;
-    const trous: number[] = [];
-    for (const c of shuffle(all)) {
-      if (trous.length === 4) break;
-      if ([depart, papier, trone].includes(c)) continue;
-      const t = [...trous, c], a = distances(m, depart, t), b = distances(m, papier, t);
-      if (a[papier] >= 0 && a[papier] <= d0[papier] + 4 && b[trone] >= 0 && b[trone] <= d1[trone] + 4) trous.push(c);
-    }
-    if (trous.length >= 3) return { m, depart, papier, trone, trous };
-  }
-}

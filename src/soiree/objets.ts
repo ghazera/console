@@ -1,4 +1,5 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
+import { escargot } from "./bidules";
 import { boite, chapeau, gant as gantelet, nuee, PAPIERS, petoire, pomme, saucisson } from "./accessoires";
 import { masque, neutre, poignee } from "./masque";
 import { chanvre } from "./pictos";
@@ -547,6 +548,51 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     fill("#5e1024", 0, 6, 66, o), arc("#ff5d8f", 20, 0, 6, 68, 0.1, PI - 0.1);
     g.strokeStyle = "#ff5d8f", (g.lineWidth = 20), (g.lineJoin = "round"), g.beginPath(), g.moveTo(-68, 10), g.bezierCurveTo(-46, -34 - o * 0.4, -14, -40 - o * 0.4, 0, -22 - o * 0.3), g.bezierCurveTo(14, -40 - o * 0.4, 46, -34 - o * 0.4, 68, 10), g.stroke();
     g.strokeStyle = "#fff6e2", (g.lineWidth = 12), (g.lineCap = "round"), g.beginPath(), g.moveTo(-84, 84), g.lineTo(84, -84), g.stroke();
+  } else if (r === "statues") {
+    rect("#ff8a3d", -84, -84, 168, 168, 16);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) (i + k) % 2 || rect("rgba(255,255,255,.18)", -80 + k * 42, -80 + i * 42, 36, 36, 6);
+    g.strokeStyle = INK, (g.lineWidth = 24), (g.lineCap = g.lineJoin = "round"), g.beginPath(), g.moveTo(-58, -40 - beat * 6), g.lineTo(0, -12), g.lineTo(58, -40 - beat * 6), g.moveTo(0, -12), g.lineTo(0, 26), g.moveTo(-28, 74), g.lineTo(0, 26), g.lineTo(28, 74), g.stroke(), fill(INK, 0, -48, 20);
+  } else if (r === "limbo") {
+    for (const k of [-1, 1]) rect("#8a4b22", k * 72 - 8, -52, 16, 134, 6), fill("#ff7a2a", k * 72, -70, 17, 26 + beat * 4), fill("#ffe36b", k * 72, -64, 8, 14);
+    for (let i = 0; i < 6; i++) rect(i % 2 ? "#fff6e2" : "#ff3f55", -72 + i * 24, 2, 24, 12, 0);
+    g.strokeStyle = "#5cc9ff", (g.lineWidth = 20), (g.lineCap = g.lineJoin = "round"), g.beginPath(), g.moveTo(24, 78), g.lineTo(26, 48), g.lineTo(-22, 38 + beat * 3), g.stroke(), fill("#5cc9ff", -48, 38 + beat * 3, 17);
+  } else if (r === "jacques") {
+    rect("#fff6e2", -86, -76, 172, 104, 26), poly("#fff6e2", -34, 20, 6, 20, -44, 62);
+    write(g, "« … »", 0, -20, { size: 62, color: INK });
+    g.save(), g.translate(52, 58), g.rotate(0.12 * beat), rect("#ff5d8f", -11, -52, 22, 62, 11), fill("#ff5d8f", 0, 20, 30, 26), g.restore();
+  } else if (r === "smack") {
+    g.scale(0.95 + beat * 0.05, 0.95 + beat * 0.05);
+    fill("#5e1024", 0, 4, 54, 15), poly("#ff3f6e", -92, 0, -44, -42, 0, -24, 44, -42, 92, 0, 40, -8, -40, -8), arc("#ff3f6e", 26, 0, -12, 58, 0.35, PI - 0.35);
+    fill("rgba(255,255,255,.5)", -26, 34, 18, 6, 0.1), signe(g, "cœur", 62, -70, 13 + beat * 2, "#ff5d8f");
+  } else if (r === "piou") {
+    rect("#2b2b36", -46, -84, 92, 168, 18), rect("#fff1b8", -37, -70, 74, 136, 8);
+    fill("#ffd23f", 0, 12 + beat * 3, 30), fill("#ffd23f", 0, -18 + beat * 3, 22), poly("#ff8a1f", -7, -16 + beat * 3, 7, -16 + beat * 3, 0, -6 + beat * 3);
+    for (const k of [-1, 1]) fill(INK, k * 9, -24 + beat * 3, 3.5), arc("#ffd23f", 7, k * 50, -10, 20 + 6 * (1 + beat), k > 0 ? -0.8 : PI - 0.8, k > 0 ? 0.8 : PI + 0.8);
+  } else if (r === "escargots") {
+    escargot(g, -4, 14, 74, "#ff5d8f", t, { va: 0.6 });
+  } else if (r === "verlan") {
+    for (const k of [-1, 1]) {
+      fill("#3b1c44", k * 46, 0, 42), fill(k < 0 ? "#ff5d8f" : "#5cc9ff", k * 46, 0, 35);
+      for (let i = 0; i < 3; i++) fill(INK, k * 46 + cos(-t * 2 + (i / 3) * TAU) * 19, sin(-t * 2 + (i / 3) * TAU) * 19, 8);
+    }
+    poly("#ffd23f", -34, 66, 0, 48, 0, 60, 40, 60, 40, 72, 0, 72, 0, 84);
+  } else if (r === "ardoise") {
+    rect("#e2343f", -88, -72, 176, 146, 20), rect("#cfd2c6", -68, -56, 136, 92, 8);
+    g.strokeStyle = "#2f3440", (g.lineWidth = 6), (g.lineJoin = "round"), g.beginPath(), g.moveTo(-46, 20), g.lineTo(-46, -8), g.lineTo(-16, -8), g.lineTo(-16, -36), g.lineTo(18, -36), g.lineTo(18, 6 + beat * 6), g.stroke();
+    for (const k of [-1, 1]) fill("#fffaf0", k * 66, 55, 15), g.save(), g.translate(k * 66, 55), g.rotate(t * k), rect("#c9c3b5", -2, -14, 4, 12, 2), g.restore();
+  } else if (r === "philo") {
+    rect("#b9b3a6", -50, 60, 100, 26, 6), fill("#e9e4d8", 0, 28, 44, 42), fill("#f1ece0", 0, -14, 42, 48);
+    for (let i = -3; i < 4; i++) fill("#d8d2c4", i * 11, 34, 9, 15), fill("#d8d2c4", sin(i * 0.5) * 44, -18 - cos(i * 0.5) * 44, 12);
+    for (const k of [-1, 1]) fill("#ff8f8f", k * 16, -16, 8), fill(INK, k * 16, -16, 4), rect("#c9c3b5", k * 16 - 13, -32 - beat * 2, 26, 7, 3);
+    fill("rgba(190,232,200,.8)", 58, -66, 26, 18), fill("rgba(190,232,200,.8)", 38, -44, 9, 7);
+  } else if (r === "roule") {
+    g.rotate(-0.3 + beat * 0.03);
+    poly("#fffaf0", -78, -11, 62, -25, 62, 25, -78, 11), fill("#fffaf0", 62, 0, 9, 25), rect("#e8b36a", -92, -12, 28, 24, 4);
+    for (let i = 0; i < 5; i++) fill(i % 2 ? "#6fae4e" : "#93cf62", 62 + (i % 2) * 6, -16 + i * 8, 6);
+    for (const k of [-1, 1]) fill("#ffd9c2", k * 34, 46, 14, 26, k * 0.3), fill("#fff1ea", k * 34, 30, 8, 9, k * 0.3);
+  } else if (r === "fringale") {
+    fill("#fffaf0", 0, 66, 78, 13), fill("#d9954e", 0, 40, 56, 18), rect("#7a3a1f", -54, 14, 108, 18, 8), poly("#ffd257", -58, 14, 58, 14, 40, 30, 24, 14, 0, 28, -22, 14), fill("#6fae4e", 0, 8, 58, 7), fill("#d9954e", 0, -10 + beat * 3, 54, 26);
+    fill("#ff7fb0", 0, -52 + beat * 4, 30, 24), fill("#fff1d6", 0, -52 + beat * 4, 9, 7);
   } else if (r === "secondes") {
     fill("#ffc94d", 0, 0, 92), fill("#fff6e2", 0, 0, 78);
     for (let i = 0; i < 12; i++) fill(INK, sin((i / 12) * TAU) * 64, -cos((i / 12) * TAU) * 64, i % 3 ? 3 : 6);

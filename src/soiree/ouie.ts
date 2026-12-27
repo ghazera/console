@@ -79,6 +79,17 @@ export class Ouie {
     const v = clamp((db - this.fond - 8) / 46, 0, 1.2);
     return { v, f: note && v > 0.1 ? hauteur(x, a.sampleRate) : 0 };
   }
+  /** Hands over the sound itself, piece after piece, until told to stop. */
+  capte(f: (x: Float32Array, rate: number) => void): () => void {
+    const { a, source } = this;
+    if (!a || !source) return () => 0;
+    // Old, but every telephone has it.
+    const p = a.createScriptProcessor(2048, 1, 1), muet = a.createGain();
+    muet.gain.value = 0;
+    p.onaudioprocess = (e) => f(new Float32Array(e.inputBuffer.getChannelData(0)), a.sampleRate);
+    source.connect(p), p.connect(muet), muet.connect(a.destination);
+    return () => ((p.onaudioprocess = null), source.disconnect(p), p.disconnect(), muet.disconnect());
+  }
   ferme() {
     this.fini = true;
     document.removeEventListener("visibilitychange", this.retour);

@@ -1,5 +1,6 @@
 // Behind the cabaret: which game, who pays for it, and one more.
 import { NIVEAUX, type Place } from "./cartouches";
+import { cornet, de, des } from "./des";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { tromblon as embleme } from "./arsenal";
 import { choisir, maj } from "./outils";
@@ -8,9 +9,12 @@ import { iris, Salle } from "./salle";
 import { sort } from "./envoi";
 import { tete } from "./tetes";
 import { unite } from "./mises";
+import type { Occasion } from "./textes";
 import { menteur } from "./menteur";
 import { crocodile } from "./crocodile";
-import { tromblon } from "./tromblon";
+import { coureur, tierce } from "./tierce";
+import { tromblon, type Maison } from "./tromblon";
+import { carte21, vingtun } from "./vingtun";
 
 /** What the evening remembers of it. */
 export interface Compte {
@@ -29,7 +33,20 @@ export interface Hote {
   garde: () => void;
   fond: (nom: string | null) => void;
 }
-const JEUX = ["Le Tromblon", "Menteur !", "On rentre"] as const;
+interface Table {
+  /** Said the first time, then afterwards, then when one of you wins, then when Marcel does. */
+  dit: [string, string, string, string];
+  c: string;
+  joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison) => Promise<Place>;
+}
+const TABLES: Record<string, Table> = {
+  "Le Tromblon": { dit: ["tromblon.0", "tromblon_vite", "tromblon_gagne", "tromblon_marcel"], c: "#7a1c3a", joue: (j, s, d, p, m) => tromblon(j, s, min(d, NIVEAUX.length - 1), p, m) },
+  "Menteur !": { dit: ["menteur.0", "menteur_vite", "menteur_gagne", "table_marcel"], c: "#1f5a50", joue: (j, s, _, p, m) => menteur(j, s, p, m) },
+  "Le 421": { dit: ["des421.0", "des421_vite", "table_gagne", "table_marcel"], c: "#7a4a1c", joue: (j, s, _, p, m) => des(j, s, p, m) },
+  "21 pourri": { dit: ["vingtun.0", "vingtun_vite", "table_gagne", "table_marcel"], c: "#243a7a", joue: (j, s, _, p, m) => vingtun(j, s, p, m) },
+  "Le tiercé": { dit: ["tierce.0", "tierce_vite", "table_gagne", "table_marcel"], c: "#2f6a3a", joue: (j, s, _, p, m) => tierce(j, s, p, m) },
+};
+const SORTIE = "On rentre", JEUX = [...Object.keys(TABLES), SORTIE];
 /** The black circle that closes on one place, and opens on another. */
 async function passe(j: Jeu, ferme: boolean, sous: ((g: G, u: number) => void) | null, s = 0.75) {
   j.tableau((g, u) => (sous?.(g, u), iris(g, ferme ? 1 - u / s : u / s)));
@@ -62,16 +79,16 @@ export async function arriere(j: Jeu, h: Hote) {
       j.tableau((g, u) => {
         vide(g, u);
         libres.forEach((n, i) => {
-          const k = back(u * 2.4 - i * 0.2), x = 800 + (i - (libres.length - 1) / 2) * 420, y = 470;
+          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, k = 0.8 * back(u * 2.4 - i * 0.12), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * 336, y = 330 + r * 306;
           if (k <= 0) return;
           g.save(), g.translate(x, y), g.scale(k, k), g.rotate(0.02 * sin(u * 2 + i));
           g.fillStyle = "rgba(0,0,0,.45)", g.fillRect(-176, -146, 368, 316);
-          g.fillStyle = ["#7a1c3a", "#1f5a50", "#3a2a52"][i % 3], g.fillRect(-184, -156, 368, 316);
+          g.fillStyle = TABLES[n]?.c ?? "#3a2a52", g.fillRect(-184, -156, 368, 316);
           g.strokeStyle = "#ffe9a8", (g.lineWidth = 5), g.strokeRect(-170, -142, 340, 288);
           affiche(g, n, u);
           write(g, n, 0, 106, { size: 46, w: 320, rows: 1, color: "#ffe9a8" });
           g.restore();
-          DEUX.forEach((q) => voix[q] === i && tete(g, j.nom(q), x + (q ? 130 : -130), y - 160, 52, { t: j.scene.t, joie: 0.7 }));
+          DEUX.forEach((q) => voix[q] === i && tete(g, j.nom(q), x + (q ? 112 : -112), y - 116, 46, { t: j.scene.t, joie: 0.7 }));
         });
       });
       j.seuls = true;
@@ -79,18 +96,17 @@ export async function arriere(j: Jeu, h: Hote) {
       j.sono.tais();
       await j.attendre(0.8);
       // Two against leaving is not needed: one who wants to play is enough.
-      const dits = voix.filter((v) => v >= 0), reste = dits.filter((v) => libres[v] !== "On rentre");
+      const dits = voix.filter((v) => v >= 0), reste = dits.filter((v) => libres[v] !== SORTIE);
       nom = libres[reste.length ? pick(reste) : dits.length ? dits[0] : 0];
     }
-    if (nom === "On rentre") break;
-    const deja = c.parties[nom] ?? 0;
+    if (nom === SORTIE) break;
+    const deja = c.parties[nom] ?? 0, table = TABLES[nom];
     j.tableau(vide);
     j.seuls = true;
     // --- The game --------------------------------------------------------------------------------
     j.tous({ t: "mur", mot: nom, non: "Passer" });
-    const tir = nom === "Le Tromblon";
-    await j.dire(deja ? j.une(tir ? "tromblon_vite" : "menteur_vite") : tir ? "tromblon.0" : "menteur.0", "fier", "montre");
-    if (deja === 1 && tir) await j.dire("tromblon_objets.0", "joie", "montre");
+    await j.dire(deja ? j.une(table.dit[1] as Occasion) : table.dit[0], "fier", "montre");
+    if (deja === 1 && nom === "Le Tromblon") await j.dire("tromblon_objets.0", "joie", "montre");
     const premier = (random() < 0.5 ? 0 : 1) as Place;
     const maison = {
       sert: async (i: Qui, n: number, sorti: boolean) => {
@@ -101,12 +117,12 @@ export async function arriere(j: Jeu, h: Hote) {
       },
       marcel: h.marcel,
     };
-    const roi = tir ? await tromblon(j, salle, min(deja, NIVEAUX.length - 1), premier, maison) : await menteur(j, salle, premier, maison);
+    const roi = await table.joue(j, salle, deja, premier, maison);
     // --- Who pays --------------------------------------------------------------------------------
     c.score[roi]++, salle.score[roi]++;
     c.parties[nom] = deja + 1;
     h.garde();
-    await finit(j, salle, h, roi, tir, vide);
+    await finit(j, salle, h, roi, table, vide);
     // What was poured at the end counts too, even if the wall goes dark.
     h.garde();
   }
@@ -118,13 +134,16 @@ export async function arriere(j: Jeu, h: Hote) {
 const affiche = (g: G, nom: string, u: number) => {
   if (nom === "Le Tromblon") embleme(g, -20, -26, 0.95, -0.22 + 0.05 * sin(u * 3), { gros: 0 });
   else if (nom === "Menteur !") crocodile(g, 0, -38, 0.42, { dents: [false, true, false, false], ouvre: 0.6 + 0.4 * sin(u * 2), dort: 1, t: u });
+  else if (nom === "Le 421") cornet(g, -56, -50, 118, -0.5 + 0.12 * sin(u * 5)), [4, 2, 1].forEach((n, i) => de(g, n, 6 + i * 62, 4 - (i % 2) * 14 - 8 * Math.abs(sin(u * 3 + i)), 58, 0.2 * (i - 1)));
+  else if (nom === "21 pourri") [10, 3, 8].forEach((n, i) => carte21(g, n, -72 + i * 72, -36 + Math.abs(i - 1) * 10, 138, 0.18 * (i - 1) + 0.03 * sin(u * 2 + i), 1));
+  else if (nom === "Le tiercé") coureur(g, 3, -8, 48, 0.98, u, { v: 1 });
   else {
     g.fillStyle = "#2a1410", g.fillRect(-52, -120, 104, 176);
     g.fillStyle = "#ffe9a8", g.globalAlpha = 0.6 + 0.3 * sin(u * 3), g.beginPath(), g.moveTo(-40, -110), g.lineTo(34, -96), g.lineTo(34, 40), g.lineTo(-40, 56), g.fill(), (g.globalAlpha = 1);
   }
 };
 /** The last one standing decides for the others. */
-async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, tir: boolean, vide: (g: G, u: number) => void) {
+async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, table: Table, vide: (g: G, u: number) => void) {
   const fume = j.mode === "nuage", n = fume ? 1 : 3;
   salle.approche(null);
   j.sono.jouer(roi === 2 ? "perdu" : "gagne");
@@ -139,7 +158,7 @@ async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, tir: boolean, vi
   });
   j.seuls = true;
   j.tous((i) => ({ t: "mur", mot: i === roi ? "Gagné !" : "Perdu…" }));
-  await j.dire(roi === 2 ? (tir ? j.une("tromblon_marcel") : "tromblon_marcel.0") : j.une(tir ? "tromblon_gagne" : "menteur_gagne"), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
+  await j.dire(j.une(table.dit[roi === 2 ? 3 : 2] as Occasion), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
   const gage = fume && h.sobre();
   if (roi === 2) {
     if (gage) return;

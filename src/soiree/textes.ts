@@ -4,17 +4,43 @@
 import { CONNAIS, DIT_DUELS, GAGES_DUEL, PATATES } from "./mots-duels.ts";
 import { DIT_COMPTOIR, ENCHERES, SECONDES } from "./mots-comptoir.ts";
 import { DIT_SALLE } from "./mots-salle.ts";
+import { DIT_TETES, DUOS } from "./mots-tetes.ts";
+import { CARTONS, DICTEE, DIT_IMPREVUS, METEOS, PAIRES, PUBS, REGLAGES } from "./mots-imprevus.ts";
+import { DIT_BRICOLES } from "./mots-bricoles.ts";
+import { DIT_CORPS } from "./mots-corps.ts";
+import { DIT_FUMETTE, PENSEES } from "./mots-fumette.ts";
+import { DIT_JURY } from "./mots-jury.ts";
+import { DIT_TABLE } from "./mots-table.ts";
+import { DIT_TORDUS } from "./mots-tordus.ts";
+import * as plus from "./mots-plus.ts";
+import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
+
+export { TETES, type Tete } from "./mots-tetes.ts";
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "photo" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | Duel;
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | Duel;
 /** One against the other. */
-export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere";
+export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots";
 
 /** What he says, by occasion. */
 export const DIT = {
   ...DIT_DUELS,
   ...DIT_SALLE,
   ...DIT_COMPTOIR,
+  ...DIT_TETES,
+  ...DIT_PALAIS,
+  ...DIT_IMPREVUS,
+  ...DIT_JURY,
+  ...DIT_TABLE,
+  ...DIT_TORDUS,
+  ...DIT_CORPS,
+  ...DIT_BRICOLES,
+  ...DIT_FUMETTE,
+  pensee: PENSEES.map((x) => x.dit),
+  pensee_suite: PENSEES.map((x) => x.suite),
+  ...DICTEE,
+  duo: DUOS,
+  deja_vu: plus.DEJA_VU,
   ouverture_verre: [
     "Bonsoir ! Moi, c'est Marcel. Flamant rose, animateur, légende. Ce soir, c'est vous deux contre moi. Vous réussissez, je bois. Vous ratez, vous trinquez. Que le meilleur foie gagne !",
     "Bonsoir bonsoir ! Marcel, pour vous servir. J'avais demandé une salle pleine. On m'a donné un canapé. Tant pis ! Vous jouez ensemble. Vous réussissez, je bois. Vous ratez, vous trinquez.",
@@ -93,6 +119,7 @@ export const DIT = {
   lot_double: ["La prochaine épreuve compte double ! Ce n'est pas moi qui décide. Enfin, si."],
   lot_prout: ["Trois prouts ! Chez moi, c'est le gros lot."],
   lot_mino: ["Trois Minotaures ! Oh non. Il a entendu."],
+  lot_bisou: ["Un bisou ! C'est le règlement. Je tiens la chandelle.", "Un bisou ! Sur la bouche, ou sur le front. Pas sur moi."],
   lot_gage: ["Un gage ! Le destin a parlé. Il a un petit cheveu sur la langue."],
   lot_rien: ["Rien ! C'est reposant, aussi, rien."],
   jackpot: ["Jackpot ! Non ! Mes économies ! Mes crevettes !"],
@@ -173,6 +200,7 @@ export const DIT = {
   num_dissous: ["J'ai bien réfléchi. ... Je dissous.", "Ah ! Ça pique le nez !"],
   num_everest: ["Je l'ai fait. L'Everest. ... Enfin, le tabouret.", "J'en ai fait un documentaire. Il dure six heures."],
   mino_laurent: ["C'est moi. C'est Laurent."],
+  mino_veau: ["Ce n'est pas le mien ! ... Il a mes yeux."],
   mino_chauve: ["Marcel ! ... Ton fils est chauve !"],
   mino_reveil: ["Hein ? Qui est là ? ... Ah. C'est la Joconde.", "J'ai entendu un moteur. Ou alors j'ai faim."],
   // --- What is at stake ----------------------------------------------------------------------
@@ -251,15 +279,6 @@ export const DIT = {
 export type Occasion = keyof typeof DIT;
 
 /** Who one can be tonight, and how he greets them. */
-export const TETES = [
-  { id: "loutre", nom: "la Loutre", dit: "La Loutre ! Douce, joueuse, un peu humide." },
-  { id: "homard", nom: "le Homard", dit: "Le Homard ! Élégant. Attention aux pinces." },
-  { id: "chevre", nom: "la Chèvre", dit: "La Chèvre ! Elle va manger le scénario." },
-  { id: "hibou", nom: "le Hibou", dit: "Le Hibou ! Il ne dort jamais, et ça se voit." },
-  { id: "meduse", nom: "la Méduse", dit: "La Méduse ! Pas de cerveau. Beaucoup de charme." },
-  { id: "ours", nom: "l'Ours", dit: "L'Ours ! Enfin quelqu'un qui aime les canapés." },
-] as const;
-export type Tete = (typeof TETES)[number]["id"];
 
 /** Same question, same answer. The last word is for the odd ones, after midnight. */
 export const TELEPATHIE: { dit: string; choix: [string, string, string, string]; nuage?: true }[] = [
@@ -484,7 +503,7 @@ export const PRIX = {
 export const NOMS_PICTOS = { crevette: "La crevette !", slip: "Le slip !", moustache: "La moustache !", pizza: "La pizza !", cactus: "Le cactus !", canard: "Le canard !", fromage: "Le fromage !", couronne: "La couronne !", chaussette: "La chaussette !", lune: "La lune !" } as const;
 export const COULEURS_EAU = [["rouge", "#ff4358"], ["bleu", "#3d8bff"], ["vert", "#2fc46b"], ["jaune", "#ffcc2e"], ["violet", "#a56bff"]] as const;
 /** What the wheel decides, until the next round. */
-export const DECRETS = ["Jusqu'à la prochaine épreuve, interdit de dire oui.", "Jusqu'à la prochaine épreuve, parlez comme quelqu'un de très important.", "Jusqu'à la prochaine épreuve, vous n'avez plus de pouces.", "Jusqu'à la prochaine épreuve, chuchotez. Le canapé dort.", "Appelez-moi Majesté. Jusqu'à la prochaine épreuve, au moins.", "Échangez vos places. Et vos caractères.", "Tenez-vous la main jusqu'à la prochaine épreuve. Même si ça gratte.", "Jusqu'à la prochaine épreuve, toutes vos phrases sont des questions. D'accord ?"] as const;
+export const DECRETS: string[] = ["Jusqu'à la prochaine épreuve, interdit de dire oui.", "Jusqu'à la prochaine épreuve, parlez comme quelqu'un de très important.", "Jusqu'à la prochaine épreuve, vous n'avez plus de pouces.", "Jusqu'à la prochaine épreuve, chuchotez. Le canapé dort.", "Appelez-moi Majesté. Jusqu'à la prochaine épreuve, au moins.", "Échangez vos places. Et vos caractères.", "Tenez-vous la main jusqu'à la prochaine épreuve. Même si ça gratte.", "Jusqu'à la prochaine épreuve, toutes vos phrases sont des questions. D'accord ?"];
 /** The colonel's lessons. Every one of them was looked up. */
 export const CHANVRE: { dit: string; vrai: boolean; suite: string }[] = [
   { dit: "Le houblon de la bière est un cousin du cannabis.", vrai: true, suite: "Vrai ! Même famille ! Les repas de Noël sont très longs." },
@@ -543,7 +562,7 @@ export const THEMES: { dit: string; epice?: true }[] = [
   { dit: "Des endroits où s'embrasser.", epice: true }, { dit: "Des raisons de rester au lit.", epice: true },
   { dit: "Des mots de passe trop faciles." }, { dit: "Des façons de raccrocher au nez d'un démarcheur." }, { dit: "Des compliments à faire à un chauve." },
 ];
-export type Effet = "helium" | "eau" | "lent" | "envers" | "bouche";
+export type Effet = "helium" | "eau" | "lent" | "envers" | "bouche" | "abeille" | "robot" | "caverne" | "telephone" | "ivre" | "hoquet" | "hache" | "regle";
 /** What Marcel really said comes first; then what one may believe. */
 export const BIZARRE: { dit: string; effet: Effet; faux: [string, string, string] }[] = [
   { dit: "Mon cousin a épousé sa tondeuse.", effet: "helium", faux: ["Mon coussin a mangé la tondeuse.", "Mon cousin a poussé sa danseuse.", "Mon coussin est tout poussiéreux."] },
@@ -581,6 +600,14 @@ export const CHIFFRES: { dit: string; vrai: number; max: number; unite: string; 
   { dit: "Combien de mètres fait l'Everest ?", vrai: 8849, max: 50000, unite: "mètres", suite: "Huit mille huit cent quarante-neuf. Moi, sur une patte, j'ai déjà le vertige." },
 ];
 
+// --- And more of each, always at the end: a line keeps its number ------------------------------------
+for (const [k, l] of Object.entries(plus.DIT_PLUS)) (DIT as unknown as Record<string, string[]>)[k].push(...l);
+const ajoute = <T>(a: T[], b: readonly T[]) => void a.push(...b);
+ajoute(TELEPATHIE, plus.TELEPATHIE_PLUS), ajoute(NOUS, plus.NOUS_PLUS), ajoute(FLAN, plus.FLAN_PLUS), ajoute(BLAGUES, plus.BLAGUES_PLUS as typeof BLAGUES), ajoute(QUESTIONS, plus.QUESTIONS_PLUS), ajoute(MOTS, plus.MOTS_PLUS);
+ajoute(GAGES, plus.GAGES_PLUS), ajoute(GRAND_GAGE, plus.GRAND_GAGE_PLUS), ajoute(POEMES, plus.POEMES_PLUS), ajoute(AVEUX, plus.AVEUX_PLUS), ajoute(THEMES, plus.THEMES_PLUS), ajoute(DECRETS, plus.DECRETS_PLUS), ajoute(CHANVRE, plus.CHANVRE_PLUS), ajoute(ORDRES, plus.ORDRES_PLUS);
+ajoute(CONNAIS, plus.CONNAIS_PLUS), ajoute(PATATES, plus.PATATES_PLUS), ajoute(GAGES_DUEL, plus.GAGES_DUEL_PLUS), ajoute(ENCHERES, plus.ENCHERES_PLUS), ajoute(SECONDES, plus.SECONDES_PLUS), ajoute(BIZARRE, plus.BIZARRE_PLUS), ajoute(CHIFFRES, plus.CHIFFRES_PLUS);
+ajoute(MIMES, plus.MIMES_PLUS), ajoute(DESSINS, plus.DESSINS_PLUS), ajoute(BRUITAGES, plus.BRUITAGES_PLUS), ajoute(GRIMACES, plus.GRIMACES_PLUS), ajoute(MISSIONS, plus.MISSIONS_PLUS), ajoute(MONSTRES, plus.MONSTRES_PLUS.map(([dit]) => dit)), ajoute(LEGENDES, plus.MONSTRES_PLUS.map(([, l]) => l));
+
 /** Who speaks: Astérion has a voice of his own. */
 export const estMino = (id: string) => id.startsWith("mino_");
 /** So has the colonel. */
@@ -589,7 +616,6 @@ export const estColonel = (id: string) => id.startsWith("col_");
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));
   for (const [name, l] of Object.entries(DIT)) list(name, l);
-  for (const t of TETES) out[`tete.${t.id}`] = t.dit;
   for (const [name, p] of Object.entries(PRIX)) out[`prix.${name}`] = p.dit;
   list("pensee", TELEPATHIE);
   list("qui", NOUS);
@@ -619,5 +645,11 @@ export function repliques(): Record<string, string> {
   list("connais_q", CONNAIS);
   list("patate_mot", PATATES);
   list("gage_duel", GAGES_DUEL);
+  list("meteo", METEOS), list("pub", PUBS), list("carton", CARTONS), list("reglage_voix", REGLAGES);
+  list("paire_a", PAIRES.map((p) => p[0])), list("paire_b", PAIRES.map((p) => p[1]));
+  list("course", Object.values(COURSES).map((c) => c[2]));
+  list("mino_course", Object.values(COURSES).map((c) => c[3]));
+  list("decor", Object.values(DECORS).map((d) => d[1]));
+  list("lubie", Object.values(LUBIES).map((d) => d[1]));
   return out;
 }

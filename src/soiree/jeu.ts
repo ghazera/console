@@ -54,21 +54,26 @@ export class Jeu {
   seuls = false;
   private bas = 0;
   tampon: { mot: string; color: string; de: number } | null = null;
-  private vus: Record<string, number[]> = this.lu();
+  /** What must not be forgotten while playing: stuck in a corner. */
+  rappel: ((g: G) => void) | null = null;
+  private vus: Record<string, number[]> = this.lu("soiree.vus");
+  /** What he has already said, on any night: he says the rest first. */
+  private dits: Record<string, number[]> = this.lu("soiree.dits");
+  /** Whether the wall is kept light: one of the telephones may ask for it. */
+  leger = () => false;
   private waits: { test: () => boolean; end: number; yes: (x: boolean) => void; no: (e: Error) => void }[] = [];
   private envoi: (lettre: string, text: string) => void;
   private tick = 0;
   private image_ = 0;
   /** What a robot may look at when it plays in our place. */
   temoin: (() => unknown) | null = null;
-  private dits = new Map<string, number>();
   constructor(canvas: HTMLCanvasElement, envoi: (lettre: string, text: string) => void) {
     this.scene = new Scene(canvas);
     this.envoi = envoi;
   }
-  private lu(): Record<string, number[]> {
+  private lu(ou: string): Record<string, number[]> {
     try {
-      return JSON.parse(kept("soiree.vus") ?? "{}");
+      return JSON.parse(kept(ou) ?? "{}") ?? {};
     } catch {
       return {};
     }
@@ -113,14 +118,14 @@ export class Jeu {
     const t = this.tels[i];
     // A clock that is sent again must be right now, not as it was.
     if ("reste" in t.vue && this.chrono) t.vue = { ...t.vue, reste: this.reste } as Vue;
-    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode } satisfies Ordre));
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger() } satisfies Ordre));
   }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
     const t = this.tels[i];
     if (t.lettre) this.envoi(t.lettre, JSON.stringify({ signe } satisfies Ordre));
   }
   /** What the telephones will need to see: fetched while they talk. */
-  prepare(i: Qui, prepare: ("visage" | "mains")[]) {
+  prepare(i: Qui, prepare: ("visage" | "mains" | "corps")[]) {
     const t = this.tels[i];
     if (t.lettre && prepare.length) this.envoi(t.lettre, JSON.stringify({ prepare } satisfies Ordre));
   }
@@ -145,13 +150,13 @@ export class Jeu {
     this.ecran.ferme();
     this.marcel.raccroche();
     this.scene.la.x = this.scene.la.to = this.scene.ici.x = this.scene.ici.to = 1900;
-    this.scene.derriere = this.scene.piece = null;
+    this.scene.derriere = this.scene.piece = this.scene.noir = null;
     this.scene.vise = { x: W / 2, y: H / 2, k: 1 };
     this.compte(null);
     this.tableau(null);
     this.fait = [false, false];
     this.joie = [0.3, 0.3];
-    this.tampon = null;
+    this.tampon = this.rappel = null;
     this.montreTetes = false;
     this.niveau = 0;
     this.scene.bu = this.scene.but = 0;
@@ -176,9 +181,12 @@ export class Jeu {
   }
   /** A card not seen yet, on this wall, on any night: then the oldest ones again. */
   tire<T>(pile: string, list: readonly T[], ok: (x: T) => boolean = () => true): number {
-    const all = list.map((_, i) => i).filter((i) => ok(list[i])), old = this.vus[pile] ?? [], fresh = all.filter((i) => !old.includes(i)), i = pick(fresh.length ? fresh : old.filter((k) => all.includes(k)).slice(0, Math.ceil(all.length / 3)));
-    this.vus[pile] = [...old.filter((k) => k !== i), i];
-    keep("soiree.vus", JSON.stringify(this.vus));
+    return this.pioche(this.vus, "soiree.vus", pile, list.map((_, i) => i).filter((i) => ok(list[i])));
+  }
+  private pioche(memoire: Record<string, number[]>, ou: string, pile: string, all: number[]): number {
+    const old = memoire[pile] ?? [], fresh = all.filter((i) => !old.includes(i)), i = pick(fresh.length ? fresh : old.filter((k) => all.includes(k)).slice(0, Math.ceil(all.length / 3)));
+    memoire[pile] = [...old.filter((k) => k !== i), i];
+    keep(ou, JSON.stringify(memoire));
     return i;
   }
   nom = (i: Qui) => this.tels[i].id ?? "loutre";
@@ -216,17 +224,17 @@ export class Jeu {
     this.scene.sombre = draw ? 1 : 0;
   }
   // --- Marcel ----------------------------------------------------------------------------------
-  /** Any line for the occasion, but not the one of last time. */
+  /** A line for the occasion: one never heard, as long as there is one; then those of long ago. */
   une(o: Occasion): string {
-    const all = DIT[o] as readonly string[], last = this.dits.get(o) ?? -1, i = all.length < 2 ? 0 : pick(all.map((_, k) => k).filter((k) => k !== last));
-    this.dits.set(o, i);
-    return `${o}.${i}`;
+    const all = DIT[o] as readonly string[];
+    return `${o}.${all.length < 2 ? 0 : this.pioche(this.dits, "soiree.dits", o, all.map((_, k) => k))}`;
   }
-  async dire(id: string, humeur?: Humeur, geste?: Geste, effet?: Effet) {
+  /** `avec`: another line, said at the same time. */
+  async dire(id: string, humeur?: Humeur, geste?: Geste, effet?: Effet, avec?: string) {
     if (humeur) this.marcel.humeur = humeur;
     if (geste) this.marcel.fait(geste);
     let over = false;
-    void this.sono.dire(id, effet).then(() => (over = true));
+    void this.sono.dire(id, effet, avec).then(() => (over = true));
     await this.jusqua(() => over);
   }
   /** Marcel, too, is only a bird. */
@@ -289,6 +297,7 @@ export class Jeu {
       g.stroke();
       write(g, String(Math.ceil(this.reste)), x, y + 4, { size: hot ? 52 + 8 * sin(t * 12) : this.reste > 99 ? 37 : 46, color: tons.texte });
     }
+    this.rappel?.(g);
     this.sousTitre(g);
     if (this.tampon) {
       const u = temps - this.tampon.de, k = back(u * 3.2);

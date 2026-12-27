@@ -70,13 +70,16 @@ export class Scene {
   private oeil = { ...this.vise };
   /** A place of its own, instead of the cabaret. */
   piece: ((g: G, t: number) => void) | null = null;
+  /** Over everybody: the dark, when the lights are out. */
+  noir: ((g: G, t: number) => void) | null = null;
   t = 0;
   private canvas: HTMLCanvasElement;
   private back: HTMLCanvasElement | null = null;
   private bits: Bit[] = [];
-  private k = 1;
-  private slow = 0;
-  private frames = 0;
+  /** Points across, at most. */
+  private large = 1920;
+  /** A wall that is out of breath does without what is only pretty. */
+  leger = false;
   private flies = Array.from({ length: 22 }, () => ({ a: random() * TAU, x: random() * W, y: 330 + random() * 430, s: 0.4 + random() }));
   /** What the wind brings, in this pond. */
   private feuilles = Array.from({ length: 5 }, (_, i) => ({ a: random() * TAU, x: random() * W, p: i / 5 + random() * 0.1, s: 0.7 + random() * 0.6 }));
@@ -94,21 +97,17 @@ export class Scene {
     return TONS[this.mode];
   }
   private size() {
-    const w = min(1920, innerWidth * min(2, devicePixelRatio)) * this.k;
+    const w = min(this.large, innerWidth * min(2, devicePixelRatio));
     this.canvas.width = round8(w);
     this.canvas.height = round8((w * innerHeight) / max(1, innerWidth));
     this.back = null;
   }
-  /** A projector is not a computer: draws fewer points when it is out of breath. */
-  watch(ms: number) {
-    this.frames++;
-    this.slow = lerp(this.slow, ms, 0.04);
-    if (this.frames > 90 && this.slow > 27 && this.k > 0.45) {
-      this.k *= 0.8;
-      this.frames = 0;
-      this.slow = 16;
-      this.size();
-    }
+  /** A projector is not a computer: fewer points when it is out of breath. */
+  finesse(large: number, leger: boolean) {
+    this.leger = leger;
+    if (large === this.large) return;
+    this.large = large;
+    this.size();
   }
   /** The whole picture always fits, whatever the shape of the wall. */
   private frame(g: G) {
@@ -117,6 +116,7 @@ export class Scene {
   }
   // --- Confetti, bubbles, petals ---------------------------------------------------------------
   fete(x = W / 2, y = 260, n = 90) {
+    if (this.leger) n = Math.ceil(n * 0.55);
     const { vif, or, frais, texte } = this.tons, c = [vif, or, frais, texte];
     for (let i = 0; i < n; i++) {
       const a = random() * TAU, v = 200 + random() * 620;
@@ -237,9 +237,10 @@ export class Scene {
       this.colonel.draw(g);
       g.restore();
     }
-    if (this.fils) this.fils.draw(g), this.fils.nom && etiquette(g, this.fils.nom, this.fils.x, 872);
+    if (this.fils) this.fils.draw(g), this.fils.nom && etiquette(g, this.fils.nom, this.fils.x, 812);
     this.vent.draw(g);
     if (this.mode === "nuage" && !this.piece) this.ripple(g);
+    this.noir?.(g, t);
     front(g);
     for (const b of this.bits) {
       g.globalAlpha = clamp((b.life - b.age) * 2.4);
@@ -406,16 +407,11 @@ export class Scene {
   }
   private bulbs(g: G) {
     const { t, tons } = this, n = 40, chase = this.marcel.tempo || 1.2;
+    const bulbe = lueur("#fff6d8", tons.or, 9, 22, 0.22);
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU, on = 0.35 + 0.65 * max(0, sin((i / n) * TAU * 4 - t * PI * chase)) ** 2;
-      g.globalAlpha = on;
-      g.fillStyle = "#fff6d8";
-      disc(g, 300 + cos(a) * 325, 470 + sin(a) * 325, 9);
-      g.fill();
-      g.globalAlpha = on * 0.22;
-      g.fillStyle = tons.or;
-      disc(g, 300 + cos(a) * 325, 470 + sin(a) * 325, 22);
-      g.fill();
+      const a = (i / n) * TAU;
+      g.globalAlpha = 0.35 + 0.65 * max(0, sin((i / n) * TAU * 4 - t * PI * chase)) ** 2;
+      g.drawImage(bulbe, 276 + cos(a) * 325, 446 + sin(a) * 325, 48, 48);
     }
     g.globalAlpha = 0.09;
     g.fillStyle = "#fff6d8";
@@ -437,7 +433,7 @@ export class Scene {
       g.fill();
     }
     // The later it is, the more the sky wanders.
-    if (high > 0.15) for (let k = 0; k < 3; k++) {
+    if (high > 0.15 && !this.leger) for (let k = 0; k < 3; k++) {
       g.globalAlpha = 0.1 * high;
       g.strokeStyle = ["#7be0a6", "#b794ff", "#5cd6ff"][k];
       g.lineWidth = 60;
@@ -473,15 +469,12 @@ export class Scene {
         g.fill();
       }
     }
+    const mouche = lueur("#d9ff9a", "#d9ff9a", 3.4, 13, 0.25);
     for (const f of this.flies) {
       const x = f.x + sin(t * 0.3 * f.s + f.a) * 90, y = f.y + cos(t * 0.42 * f.s + f.a * 2) * 46, on = max(0, sin(t * 1.3 * f.s + f.a * 3));
-      g.globalAlpha = on * 0.25;
-      g.fillStyle = "#d9ff9a";
-      disc(g, x, y, 13);
-      g.fill();
+      if (on < 0.02) continue;
       g.globalAlpha = on;
-      disc(g, x, y, 3.4);
-      g.fill();
+      g.drawImage(mouche, x - 14, y - 14, 28, 28);
     }
     g.globalAlpha = 1;
   }
@@ -501,6 +494,23 @@ export class Scene {
   private reserve(g: G) {
     if (this.but) reserve(g, this.mode, 478, 852, 1 - this.shown / this.but, this.bu, this.t);
   }
+}
+const lueurs = new Map<string, HTMLCanvasElement>();
+/** A small light and its halo, painted once. */
+function lueur(coeur: string, halo: string, r: number, R: number, a: number) {
+  const key = coeur + halo + r, had = lueurs.get(key), d = Math.ceil(R) + (R === 22 ? 2 : 1);
+  if (had) return had;
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = c.height = d * 4;
+  g.scale(2, 2);
+  g.fillStyle = halo;
+  g.globalAlpha = a;
+  disc(g, d, d, R), g.fill();
+  g.globalAlpha = 1;
+  g.fillStyle = coeur;
+  disc(g, d, d, r), g.fill();
+  lueurs.set(key, c);
+  return c;
 }
 const round8 = (x: number) => max(16, floor(x / 8) * 8);
 let sprite: HTMLCanvasElement | null = null;

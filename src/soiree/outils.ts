@@ -19,7 +19,7 @@ export interface Manche {
   titre: string;
   regle: string;
   /** Won, lost; how brilliantly, for the prizes: 0..1; whether Marcel pays more than once; `duel`: who won, when it was one against the other; `annule`: it could not take place. */
-  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1 }>;
+  joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1; dette?: [number, number] }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
 export const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;

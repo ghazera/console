@@ -96,7 +96,11 @@ async def mur(lien, nom, cle):
         return lien.finir(4403)
     if not s:
         if len(salles) >= SALLES:
-            return lien.finir(4429)
+            # Tout est pris : la salle vide depuis le plus longtemps laisse sa place.
+            vides = [n for n, x in salles.items() if not x.mur and not x.tels]
+            if not vides:
+                return lien.finir(4429)
+            del salles[min(vides, key=lambda n: salles[n].vue)]
         s = salles[nom] = Salle(cle)
     if s.mur:
         s.mur.finir(4409)

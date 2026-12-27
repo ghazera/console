@@ -74,13 +74,17 @@ export class Visages {
   o = [0, 0];
   c = [0, 0];
   s = [0, 0];
-  readonly base = { c: [0.12, 0.12], s: [0.05, 0.05] };
+  /** Eyebrows, eyes wide open, and which way it is turned, -1..1. */
+  b = [0, 0];
+  w = [0, 0];
+  l = [0, 0];
+  readonly base = { c: [0.12, 0.12], s: [0.05, 0.05], b: [0.08, 0.08] };
   private la = [-9, -9];
-  private cible = { x: [0.5, 0.5], y: [0.5, 0.5], o: [0, 0], c: [0, 0], s: [0, 0] };
+  private cible = { x: [0.5, 0.5], y: [0.5, 0.5], o: [0, 0], c: [0, 0], s: [0, 0], b: [0, 0], w: [0, 0], l: [0, 0] };
   private j: Jeu;
   /** While true, it learns what a resting face looks like. */
   apprend = true;
-  private vus: { c: number[]; s: number[] }[] = [{ c: [], s: [] }, { c: [], s: [] }];
+  private vus: { c: number[]; s: number[]; b: number[] }[] = [{ c: [], s: [], b: [] }, { c: [], s: [], b: [] }];
   constructor(j: Jeu) {
     this.j = j;
   }
@@ -91,9 +95,13 @@ export class Visages {
       const v = Number(r[k]);
       if (Number.isFinite(v)) cible[k][i] = clamp(v);
     }
+    for (const k of ["b", "w", "l"] as const) {
+      const v = Number(r[k]);
+      if (Number.isFinite(v)) cible[k][i] = clamp(v, -1, 1);
+    }
     this.la[i] = this.j.temps;
     if (!this.apprend) return;
-    for (const k of ["c", "s"] as const) {
+    for (const k of ["c", "s", "b"] as const) {
       const l = vus[i][k];
       l.push(cible[k][i]);
       if (l.length > 60) l.shift();
@@ -104,13 +112,17 @@ export class Visages {
   /** Follows, without shaking; once a picture. */
   pas(dt: number) {
     const k = 1 - Math.exp(-dt * 16);
-    for (const q of ["x", "y", "o", "c", "s"] as const) for (const i of DEUX) this[q][i] = lerp(this[q][i], this.cible[q][i], q === "x" || q === "y" ? k : k * 1.4 > 1 ? 1 : k * 1.4);
+    for (const q of ["x", "y", "o", "c", "s", "b", "w", "l"] as const) for (const i of DEUX) this[q][i] = lerp(this[q][i], this.cible[q][i], q === "x" || q === "y" ? k : k * 1.4 > 1 ? 1 : k * 1.4);
   }
   vu = (i: Qui) => this.j.temps - this.la[i] < 0.9;
   depuis = (i: Qui) => this.j.temps - this.la[i];
   ferme = (i: Qui) => this.vu(i) && this.cible.c[i] > clamp(this.base.c[i] + 0.28, 0.36, 0.72);
   ouvre = (i: Qui) => this.vu(i) && this.cible.o[i] > 0.34;
   sourit = (i: Qui) => this.vu(i) && this.cible.s[i] > clamp(this.base.s[i] + 0.3, 0.38, 0.8);
+  /** 0..1: how surprised they look. */
+  etonne = (i: Qui) => (this.vu(i) ? clamp((this.b[i] - this.base.b[i] - 0.06) / 0.34) : 0);
+  /** Turned that far, as it was last seen. */
+  cap = (i: Qui) => this.cible.l[i];
   /** 0..1: how near a smile is. */
   presque = (i: Qui) => (this.vu(i) ? clamp((this.s[i] - this.base.s[i]) / 0.3) : 0);
 }

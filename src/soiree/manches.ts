@@ -14,6 +14,15 @@ import { bruiteur, clown, coussin, detecteur, envers, louche, memory, prout, sol
 import { ardoise, perdu, smack, verlan } from "./bricoles";
 import { photo } from "./concours";
 import { escargots, fringale, philo, roule } from "./fumette";
+import { caddie } from "./caddie";
+import { gps } from "./gps";
+import { pompiers } from "./pompiers";
+import { traite } from "./traite";
+import { sourcils } from "./sourcils";
+import { clin, dort, hante, hurle } from "./frousse";
+import { couloir } from "./couloir";
+import { esprit } from "./esprit";
+import { torches } from "./torches";
 import { jacques, limbo, statues } from "./silhouettes";
 import { chante, louvre } from "./bruits";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
@@ -1108,6 +1117,18 @@ export const MANCHES: Record<Ronde, Manche> = {
   jacques: { titre: "Debout, Marcel a dit", regle: "Obéissez. Sauf s’il n’a pas dit « Marcel a dit ».", joue: jacques },
   smack: { titre: "Décibisous", regle: "Le plus fort, le plus long, le plus vite. Le téléphone écoute.", joue: smack },
   piou: { titre: "Le poussin perdu", regle: "L’un cache son téléphone, l’autre le retrouve à l’oreille.", joue: perdu },
+  caddie: { titre: "Mamie est pressée", regle: "Deux caddies, deux mamies. Un seul bouton, et il change tout le temps.", joue: caddie },
+  gps: { titre: "Le GPS vexé", regle: "L’un a le volant, l’autre les pédales. Et le GPS fait la tête.", joue: gps },
+  pompiers: { titre: "La grande bâche", regle: "Chacun tient un bout. Tout le monde saute. Pas le piano.", joue: pompiers },
+  traite: { titre: "La traite", regle: "Tirez à gauche, à droite. Quand elle vous regarde, vous n’avez rien fait.", joue: traite },
+  sourcils: { titre: "Les sourcils", regle: "Levez les sourcils pour voler. Oui, les vôtres.", joue: sourcils },
+  hante: { titre: "Derrière toi", regle: "Quelque chose arrive derrière vous. Tournez vite la tête vers lui.", joue: hante },
+  esprit: { titre: "Esprit, es-tu là ?", regle: "Deux doigts, une planche, deux mots secrets. Tirez du vôtre.", joue: esprit },
+  torches: { titre: "La panne", regle: "Visez le mur, le pouce éclaire. Trouvez les fusibles. Ne le perdez pas de vue.", joue: torches },
+  clin: { titre: "Ne clignez pas", regle: "À chaque clignement, il avance.", joue: clin },
+  dort: { titre: "Ça dort", regle: "Faites ce qui est écrit. En vrai. Sans le réveiller.", joue: dort },
+  couloir: { titre: "Le couloir", regle: "Pareil ? On avance. Un détail a changé ? Demi-tour.", joue: couloir },
+  hurle: { titre: "Le hurlement muet", regle: "Hurlez avec le visage. Sans un bruit, le voisin dort.", joue: hurle },
   escargots: { titre: "Course d’escargots", regle: "Le dernier arrivé gagne. Qui s’arrête a perdu.", joue: escargots },
   goutte: { titre: "La goutte de trop", regle: "Versez au moins une goutte, chacun son tour. Qui fait déborder perd.", joue: goutte },
   garcon: { titre: "Garçon !", regle: "Le téléphone est un plateau. Obéissez à tout, sans renverser.", joue: garcon },
@@ -1126,11 +1147,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot"];
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "esprit"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "torches", "clin", "dort", "couloir", "hurle"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale", "gps", "pompiers", "torches", "clin", "dort", "couloir", "hurle"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "torches", "clin", "dort", "couloir", "hurle"] },
 };

@@ -17,6 +17,8 @@ import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_VANNES } from "./mots-vannes.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
 import { BLAGUES_MINO, CHAINES, DIT_VERSIONS, VERSIONS } from "./mots-versions.ts";
+import { DIT_CAVE_NOIRE } from "./mots-noirs.ts";
+import { DIT_MONDE, VILLAGES } from "./mots-monde.ts";
 import { DIT_GAGS, GARNITURES, INTERDITS, repliquesDialogues, SOUVENIRS } from "./mots-gags.ts";
 import * as encore from "./mots-encore.ts";
 import * as plus from "./mots-plus.ts";
@@ -25,9 +27,9 @@ import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
 export { TETES, type Tete } from "./mots-tetes.ts";
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | "episode" | Duel;
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | "episode" | "gps" | "pompiers" | "clin" | "dort" | "couloir" | "torches" | "hurle" | Duel;
 /** One against the other. */
-export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus" | "vannes" | "doublage" | "proces" | "rot";
+export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus" | "vannes" | "doublage" | "proces" | "rot" | "caddie" | "traite" | "sourcils" | "hante" | "esprit";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -49,6 +51,8 @@ export const DIT = {
   ...DIT_CORPS,
   ...DIT_BRICOLES,
   ...DIT_FUMETTE,
+  ...DIT_MONDE,
+  ...DIT_CAVE_NOIRE,
   pensee: PENSEES.map((x) => x.dit),
   pensee_suite: PENSEES.map((x) => x.suite),
   ...DICTEE,
@@ -632,7 +636,7 @@ export const estMino = (id: string) => id.startsWith("mino_");
 /** So has the colonel. */
 export const estColonel = (id: string) => id.startsWith("col_");
 /** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
-export const estInvite = (id: string) => /^(voisin|livreur|maman)_/.test(id);
+export const estInvite = (id: string) => /^(voisin|livreur|maman|mamie|gps|vache|nain|fantome)_(?!table)/.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));
@@ -673,6 +677,7 @@ export function repliques(): Record<string, string> {
   list("decor", Object.values(DECORS).map((d) => d[1]));
   list("lubie", Object.values(LUBIES).map((d) => d[1]));
   list("version", VERSIONS), list("mino_blague", BLAGUES_MINO), list("chaine", CHAINES.map((c) => `${c} !`));
+  list("gps_vers", VILLAGES.map((v) => `Suivez le panneau ${v}.`));
   list("garniture", GARNITURES), list("interdit_mot", INTERDITS), list("souvenir", SOUVENIRS);
   for (const [id, dit] of repliquesDialogues()) out[id] = dit;
   return out;

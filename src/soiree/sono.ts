@@ -2,18 +2,24 @@
 // travels in two packs, cut in small pieces; here it is only played, and a little drunk when he is.
 import sonsUrl from "./sons.bin?url";
 import sons from "./sons.json";
+import mondeUrl from "./monde.bin?url";
+import monde from "./monde.json";
 import voixUrl from "./voix.bin?url";
 import table from "./voix.json";
+import suiteUrl from "./suite.bin?url";
+import suite from "./suite.json";
 import { MORCEAU } from "./couteau";
 import { Morceaux } from "./morceaux";
 import type { Effet, Mode } from "./textes";
 
 type Table = Record<string, number[]>;
-const VOIX = table as Table, SONS = sons as Table;
+/** Each in two packs: what was there first, and what came with the last games. */
+const VOIX2 = suite as Table, SONS2 = monde as Table, VOIX = { ...(table as Table), ...VOIX2 }, SONS = { ...(sons as Table), ...SONS2 };
+const ouVoix = (id: string) => (id in VOIX2 ? suiteUrl : voixUrl), ouSon = (id: string) => (id in SONS2 ? mondeUrl : sonsUrl);
 const fin = (t: Table) => Object.keys(t).reduce((n, k) => Math.max(n, t[k][0] + t[k][1]), 0);
-export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village";
+export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique";
 /** A noise. Never a whole piece of music: played as one, nothing could stop it. */
-export type Son = Exclude<keyof typeof sons, Musique>;
+export type Son = Exclude<keyof typeof sons | keyof typeof monde, Musique>;
 /** A piece being played; `sort`: what will stop it, once it fades. */
 interface Piste {
   name: Musique;
@@ -58,7 +64,7 @@ export class Sono {
   private eteint = false;
   /** `at`, `dure`: on the clock of the sound, which a tired projector lets run late. */
   private now: { source: AudioBufferSourceNode | null; gain: GainNode | null; done: () => void; until: number; from: number; at: number; dure: number; id: string; effet?: Effet; attend: boolean } | null = null;
-  constructor(packs = new Morceaux({ [voixUrl]: fin(VOIX), [sonsUrl]: fin(SONS) })) {
+  constructor(packs = new Morceaux({ [voixUrl]: fin(table as Table), [sonsUrl]: fin(sons as Table), [suiteUrl]: fin(VOIX2), [mondeUrl]: fin(SONS2) })) {
     this.packs = packs;
   }
   /** Must be called from a key or a click: browsers insist. */
@@ -109,14 +115,14 @@ export class Sono {
   }
   /** Fetches everything, little by little, beginning with what is heard first. */
   charge() {
-    const de = (base: string, t: Table, noms: string[]) => noms.map((k) => [base, Math.floor(t[k][0] / MORCEAU)] as [string, number]), debut = Object.keys(VOIX).filter((k) => /^(ouverture|attente|tete|sommeil|enjeu|gorgee|bouffee)/.test(k));
-    this.packs.range([...de(sonsUrl, SONS, Object.keys(SONS).filter((k) => SONS[k].length < 3)), ...de(sonsUrl, SONS, ["apero"]), ...de(voixUrl, VOIX, debut)]);
+    const de = (ou: (k: string) => string, t: Table, noms: string[]) => noms.map((k) => [ou(k), Math.floor(t[k][0] / MORCEAU)] as [string, number]), debut = Object.keys(VOIX).filter((k) => /^(ouverture|attente|tete|sommeil|enjeu|gorgee|bouffee)/.test(k));
+    this.packs.range([...de(ouSon, SONS, Object.keys(SONS).filter((k) => SONS[k].length < 3)), ...de(ouSon, SONS, ["apero"]), ...de(ouVoix, VOIX, debut)]);
   }
   private async buffer(kind: "voix" | "sons", name: string): Promise<AudioBuffer | null> {
     const key = `${kind}:${name}`, had = this.buffers.get(key), at = (kind === "voix" ? VOIX : SONS)[name], { a } = this;
     if (had) return had;
     if (!a || !at) return null;
-    const pack = await this.packs.prend(kind === "voix" ? voixUrl : sonsUrl, at[0], at[1]);
+    const pack = await this.packs.prend(kind === "voix" ? ouVoix(name) : ouSon(name), at[0], at[1]);
     // The old way, with callbacks: projectors have old browsers.
     const b = await new Promise<AudioBuffer | null>((yes) => a.decodeAudioData(pack, yes, () => yes(null)));
     // Noises are kept; what is long is read again: a projector has little memory.
@@ -136,7 +142,7 @@ export class Sono {
   dire(id: string, effet?: Effet, avec?: string): Promise<void> {
     this.tais();
     return new Promise((done) => {
-      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = effet === "regle" ? 60000 : (this.duree(id) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(voixUrl, VOIX[id][0], VOIX[id][1]);
+      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = effet === "regle" ? 60000 : (this.duree(id) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(ouVoix(id), VOIX[id][0], VOIX[id][1]);
       // Not here yet: he holds his breath a moment. If it takes too long, he will be read.
       const me: NonNullable<Sono["now"]> = (this.now = { source: null, gain: null, done, from, at: 0, dure: 0, until: from + long, id, effet, attend: !la && this.entend });
       void this.buffer("voix", id).then((b) => {

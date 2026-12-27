@@ -38,7 +38,7 @@ export class Ressort {
   }
 }
 export function box(g: G, x: number, y: number, w: number, h: number, r: number) {
-  r = min(r, w / 2, h / 2);
+  r = max(0, min(r, w / 2, h / 2));
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + h, r);

@@ -43,6 +43,11 @@ import { PRISES } from "../src/soiree/mots-doublage";
 import { IMPOSES, VANNES } from "../src/soiree/mots-vannes";
 import { degats, ECHELLE, Rot, titre } from "../src/soiree/rots";
 import { SCENES } from "../src/soiree/scenes";
+import { appuie, avance as roule2, depart as chariotNeuf, LONG, ouEst, TERRAINS, trace } from "../src/soiree/piste";
+import { itineraire } from "../src/soiree/itineraire";
+import { LETTRES, MOTS_MORTS } from "../src/soiree/alphabet";
+import { VILLAGES } from "../src/soiree/mots-monde";
+import { ETAGES, FROUSSES, plan } from "../src/soiree/descente";
 
 /** Reads the page aloud like a person would: the first true sentence says what to pour. */
 function lit(regles: string[], r: Bouteille[]): number {
@@ -193,9 +198,13 @@ test("la bombe se désamorce toujours en lisant le journal, et jamais au hasard"
 });
 test("chaque réplique a sa voix, chaque bruit a son enregistrement", () => {
   expect(LEGENDES.length).toBe(MONSTRES.length);
-  for (const name of ["voix", "sons"]) {
+  const lis = (n: string) => Object.keys(JSON.parse(readFileSync(`src/soiree/${n}.json`, "utf8")));
+  // What was said first, and what has been said since: nothing without a voice, nothing for nobody.
+  const dites = new Set([...lis("voix"), ...lis("suite")]), toutes = repliques();
+  expect(Object.keys(toutes).filter((k) => !dites.has(k))).toEqual([]);
+  expect(lis("suite").filter((k) => !(k in toutes))).toEqual([]);
+  for (const name of ["voix", "suite", "sons", "monde"]) {
     const table: Record<string, number[]> = JSON.parse(readFileSync(`src/soiree/${name}.json`, "utf8")), pack = readFileSync(`src/soiree/${name}.bin`);
-    if (name === "voix") expect(Object.keys(table).sort()).toEqual(Object.keys(repliques()).sort());
     let at = 0;
     for (const [id, [from, size]] of Object.entries(table)) {
       expect(from, id).toBe(at);
@@ -664,6 +673,68 @@ test("la garde-robe : ce qui arrive d’un téléphone est propre, ou refusé", 
   const L = DIT_LOOKS as unknown as Record<string, string[]>;
   [PELAGES, null, CHAPEAUX, LUNETTES, BOUCHES, COUS, YEUX, JOUES, ALLURES].forEach((l, k) => l && expect(L[`look_${k}`].length, `look_${k}`).toBe(l.length - 1));
 });
+test("les caddies : six terrains, et l’on arrive toujours, même sans jamais appuyer", () => {
+  let chutes = 0, durees = 0;
+  for (let n = 0; n < 60; n++) {
+    const c = trace();
+    expect([c.lieux[0], new Set(c.lieux).size]).toEqual(["rayon", 6]);
+    // Somebody who sees what comes, and somebody who has put the telephone down.
+    for (const joue of [true, false]) {
+      const q = chariotNeuf(), vus = new Set<string>();
+      let t = 0;
+      for (; q.x < c.lieux.length * LONG && t < 240; t += 1 / 60) {
+        const l = c.lieux[ouEst(c, q.x)], suivant = c.trucs.find((o, k) => o.x > q.x + 20 && !q.touche.has(k)), d = suivant ? suivant.x - q.x : 999;
+        vus.add(l);
+        const non = !suivant || ["promo", "bosse", "champagne"].includes(suivant.k), oui = l === "plage" ? t % 0.24 < 0.12 : l === "lune" ? d < 420 && suivant!.k !== "meteore" && q.y < 120 : l === "glace" && q.y > 0 ? q.tours < 5.6 && q.vy > -640 : !non && d < Math.max(q.v, 200) * 0.32 && q.y <= 0;
+        if (joue && oui !== q.tient) appuie(c, q, oui, t);
+        chutes += joue ? roule2(c, q, 1 / 60, t, 0).filter((f) => f === "chute").length : (roule2(c, q, 1 / 60, t, 0), 0);
+      }
+      expect(t, c.lieux.join()).toBeLessThan(joue ? 90 : 240);
+      expect(vus.size).toBe(6);
+      if (joue) durees += t;
+    }
+  }
+  // Seeing what comes is worth something: less than one fall per place.
+  expect(chutes / 60).toBeLessThan(5);
+  expect(durees / 60).toBeGreaterThan(35);
+  expect(Object.values(TERRAINS).every((x) => x.mot && x.nom)).toBe(true);
+});
+test("le GPS ne ment pas : ce qu’il dit mène bien du bon côté", () => {
+  const dit = repliques();
+  expect(new Set(VILLAGES).size).toBe(VILLAGES.length);
+  for (let n = 0; n < 200; n++) {
+    const F = itineraire((o) => `${o}.0`);
+    expect(F.length).toBe(5);
+    for (const f of F) {
+      const [q, non] = f.bon < 0 ? ["gauche", "droite"] : ["droite", "gauche"], texte = dit[f.dit];
+      expect(texte, f.dit).toBeTruthy();
+      if (f.sorte === "vers") expect(texte).toContain(f.noms[f.bon < 0 ? 0 : 1]);
+      else if (f.sorte === "pas") expect(f.dit).toContain(non);
+      else if (f.sorte !== "vache") expect(f.dit).toContain(q);
+      expect(new Set(F.flatMap((x) => x.noms)).size).toBe(10);
+    }
+  }
+  // Every way of saying it names the side it means, and only that one.
+  for (const [q, non] of [["gauche", "droite"], ["droite", "gauche"]]) {
+    const l = Object.entries(dit).filter(([k]) => k.startsWith(`gps_${q}.`));
+    expect(l.length).toBeGreaterThan(0);
+    for (const [k, x] of l) expect(x.toLowerCase().match(/gauche|droite/)?.[0], k).toBe(q), expect(x.toLowerCase(), k).not.toContain(non);
+  }
+});
+test("le sous-sol : cinq étages, jamais deux fois le même, et ce qui est décoché n’y est pas", () => {
+  for (let n = 0; n < 200; n++) {
+    const l = plan(() => Math.random() * 4, () => false);
+    expect([l.length, new Set(l).size, l[0], l[4]]).toEqual([ETAGES, ETAGES, "torches", "hurle"]);
+    const sans = plan(() => 0, (r) => r === "clin" || r === "torches");
+    expect([sans.length, sans.includes("clin"), sans.includes("torches")]).toEqual([ETAGES, false, false]);
+  }
+  expect(plan(() => 0, () => true).length).toBe(ETAGES);
+  expect(FROUSSES.length).toBe(7);
+  // The dead spell with letters that are on the board.
+  expect(new Set(MOTS_MORTS).size).toBe(MOTS_MORTS.length);
+  for (const m of MOTS_MORTS) expect(/^[A-Z]{6}$/.test(m) && !/(.)\1/.test(m), m).toBe(true);
+  for (const m of MOTS_MORTS) for (const c of m) expect(c in LETTRES, c).toBe(true);
+});
 test("les sons arrivent en morceaux : perdus, tronqués ou dans le désordre, il ne manque pas un octet", async () => {
   const pack = new Uint8Array(MORCEAU * 3 + 1234).map((_, i) => (i * 31 + (i >> 9)) & 255);
   let demandes = 0;
@@ -716,8 +787,9 @@ test.describe("la soirée", () => {
     setInterval(() => {
       const f = w.coup || w.force * (0.6 + 0.4 * Math.random());
       w.coup = 0;
+      if (w.muet) return;
       dispatchEvent(new DeviceMotionEvent("devicemotion", { acceleration: { x: f, y: 0, z: 0 } }));
-      dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: w.beta, gamma: w.gamma ?? 0 }));
+      dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: w.alpha ?? 0, beta: w.beta, gamma: w.gamma ?? 0 }));
     }, 16);
   };
   async function ouvre(browser: Browser, { sensible = true, taille = { width: 393, height: 700 }, hasard = 0, miroir = false, prepare = async (_mur: Page) => {} } = {}) {
@@ -933,7 +1005,8 @@ test.describe("la soirée", () => {
       { t: "foule", dit: "Trouvez l’intrus", qui: "loutre", motif: "files", seed: 0.3, n: 24, looks: [[0, 0, 1, 1, 0, 0], [0, 0, 2, 1, 0, 0]], porte: Array(24).fill(0), ou: 5, modele: false, aide: false },
       { t: "vanne", dit: "Votre grand-mère vous écrit. Je suis coincée dans la machine à laver, mais ça sent bon, qu’est-ce que je fais ?", bouee: "Merci", impose: "belle-mère", max: 70 }, { t: "vanne", dit: "Quelque chose qui se boit, avec du ou de la", de: "3 sur 4", bouee: "Merci", impose: "", max: 30, exemple: "de l'eau de moules", idee: "Une idée ?" },
       { t: "proces", role: "accuse", dit: "", mots: ["congélateur", "cathédrale", "clarinette"], places: [true, true, true], n: 2 }, { t: "proces", role: "procureur", dit: "L’Ours", mots: [], places: [], n: 0 },
-      { t: "proces", role: "soupcon", dit: "Quels étaient les 3 mots ?", mots: ["congélateur", "cathédrale", "clarinette", "imprimante", "ventilateur", "horoscope"], places: [], n: 3 }, { t: "voix", dit: "J'ai une famille nombreuse d'estomacs.", ton: "avec un petit sourire de comédien" },
+      { t: "proces", role: "soupcon", dit: "Quels étaient les 3 mots ?", mots: ["congélateur", "cathédrale", "clarinette", "imprimante", "ventilateur", "horoscope"], places: [], n: 3 }, { t: "touches", dit: "La patinoire", l: [["Pirouette", "#8fdcff"]] }, { t: "touches", dit: "Les pédales", l: [["Accélère", "#2ec4a6"], ["Klaxon", "#ffcf3f"]] }, { t: "pis", dit: "Tirez !" }, { t: "torche", dit: "Visez le mur", pile: 0.4 }, { t: "curseur", dit: "Le volant", axe: "x", penche: true, volant: true }, { t: "curseur", dit: "Votre mot", axe: "xy", mot: "FLAMBE" },
+      { t: "oeil", quoi: "visage", dit: "Regardez le mur. Ne clignez pas.", nuit: true, cliche: 0 }, { t: "oeil", quoi: "visage", dit: "Tournez la tête vers lui", nuit: true, hante: [1, -1, 0.5, 2], cliche: 0 }, { t: "micro", jeu: "cri", dit: "Enlevez une chaussette", actif: true, bouton: "C’est fait" }, { t: "voix", dit: "J'ai une famille nombreuse d'estomacs.", ton: "avec un petit sourire de comédien" },
     ];
     for (const v of vues) {
       await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, v), v);
@@ -997,7 +1070,8 @@ test.describe("la soirée", () => {
       }
       return { la: compte(), juste };
     });
-    expect(juste).toBe(6);
+    // Four cupboards by now, three places in each.
+    expect(juste).toBe(12);
     expect(la).toBeLessThanOrEqual(48);
   });
   test("une nuit de vingt-quatre manches ne se répète qu’après avoir tout joué", async ({ browser }) => {
@@ -1017,7 +1091,7 @@ test.describe("la soirée", () => {
       if (suite > 0) expect(suite - i, r).toBeGreaterThan(15);
     }
     // One in three is a duel; one warms up together first, and nobody fights twice in a row.
-    const duels = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot"], ou = nuit.flatMap((r, i) => (duels.includes(r) ? [i] : []));
+    const duels = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "esprit"], ou = nuit.flatMap((r, i) => (duels.includes(r) ? [i] : []));
     expect(ou.length).toBe(8);
     expect(ou[0]).toBeGreaterThan(0);
     ou.slice(1).forEach((x, i) => expect(x - ou[i]).toBeGreaterThan(1));
@@ -1691,7 +1765,7 @@ test.describe("la soirée", () => {
     const c = await browser.newContext({ viewport: { width: 640, height: 360 } }), wall = await c.newPage(), demandes: string[] = [];
     let coince = true;
     watch(wall);
-    await c.route(/(voix|sons)-.*\.bin$/, async (r) => {
+    await c.route(/(voix|sons|suite|monde)-.*\.bin$/, async (r) => {
       demandes.push(r.request().url());
       // The way it was seen on a projector: no answer, and no refusal either.
       if (!coince || !/voix/.test(r.request().url())) await r.continue();
@@ -2431,6 +2505,325 @@ test.describe("la soirée", () => {
     await t1.wall.context().close();
     const t2 = await table(browser, "La pile", "grue", async (t, v) => (v.tour ? t.locator(".lache").tap({ timeout: 700 }) : false));
     expect(t2.coups).toBeGreaterThan(1);
+  });
+  /** The wall goes `n` times faster; the telephones, at the speed of fingers. */
+  const vite = (wall: Page, n: number) => wall.evaluate((n) => {
+    const j = (window as any).soiree.jeu, t = j.tic.bind(j), D = j.scene.draw;
+    j.tic = (d: number) => {
+      j.scene.draw = () => 0;
+      for (let k = 1; k < n; k++) t(d);
+      j.scene.draw = D;
+      t(d);
+    };
+  }, n);
+  const attend = (wall: Page, jeu: string, quoi = "true", timeout = 40000) => wall.waitForFunction(([jeu, quoi]) => {
+    const m = (window as any).soiree.jeu.temoin?.();
+    return m?.jeu === jeu && new Function("m", `return ${quoi}`)(m);
+  }, [jeu, quoi], { timeout });
+  /** What was lost gets drunk; a forfeit is done, more or less. */
+  const paie = async (wall: Page, tels: Page[], v: string[]) => {
+    if (v[0] === "trinque") await wall.evaluate(() => [0, 1].forEach((i) => (window as any).soiree.jeu.ecoute?.(i, { r: "toc", n: 0 })));
+    if (v[0] === "mur") await tels[0].getByRole("button", { name: "C’est fait" }).tap({ timeout: 200 }).catch(() => 0);
+    for (const [i, t] of tels.entries()) if (v[i] === "gorgees") await t.locator(".avale").tap({ timeout: 400 }).catch(() => 0);
+  };
+  /** And round `n` begins. */
+  const suite = async (wall: Page, tels: Page[], n: number) => {
+    await expect.poll(async () => {
+      const { ou, v } = await etat<{ ou: number; v: string[] }>(wall, "({ ou: s.p.n, v: j.tels.map((t) => t.vue?.t) })");
+      if (ou >= n && v[0] === "pret") return "";
+      await paie(wall, tels, v);
+      return `${ou} ${v}`;
+    }, { timeout: 60000 }).toBe("");
+    await prets(tels);
+  };
+  /** A finger somewhere on the big pad, in fractions of it. */
+  const doigt = (t: Page, type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number) => t.locator(".pave").evaluate((e, [type, x, y]) => {
+    const r = e.getBoundingClientRect();
+    e.dispatchEvent(new PointerEvent(type as string, { pointerId: 1, isPrimary: true, bubbles: true, cancelable: true, clientX: r.left + r.width * (x as number), clientY: r.top + r.height * (y as number) }));
+  }, [type, x, y] as const, { timeout: 3000 }).catch(() => 0);
+  /** Two faces that the camera of a robot does not have. */
+  const visages = (wall: Page, code: string) => wall.evaluate((code) => {
+    const { jeu: j } = (window as any).soiree, vrai = j.recoit.bind(j), fait = new Function("m", "i", "t", `return ${code}`);
+    j.recoit = (i: number, r: any) => r.r !== "visage" && vrai(i, r);
+    clearInterval((window as any).robot);
+    (window as any).robot = setInterval(() => {
+      const m = j.temoin?.() ?? {};
+      for (const i of [0, 1]) j.ecoute?.(i, { r: "visage", n: 0, la: true, x: 0.5, y: 0.5, o: 0.02, c: 0.1, s: 0.1, l: 0, b: 0.1, w: 0, ...fait(m, i, j.temps) });
+    }, 25);
+  }, code);
+
+  test("la course de caddies : un seul bouton, qui change de métier à chaque terrain", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Alcool", ["caddie", "mot"]);
+    await prets(tels);
+    await attend(wall, "caddie", "m.parti");
+    for (const t of tels) await expect(t.locator(".commande")).toHaveText("Saute");
+    await tels[0].locator(".commande").tap();
+    await attend(wall, "caddie", "m.q[0].y > 0 && !m.q[1].y", 3000);
+    // One goes on pressing, the other has left: on the beach it shows.
+    for (const t of tels) await t.evaluate(() => {
+      const w = window as any;
+      w.mots = new Set();
+      setInterval(() => w.mots.add(document.querySelector(".commande")?.textContent), 60);
+    });
+    await vite(wall, 4);
+    let e = await temoin<{ q: { x: number }[]; fini: boolean }>(wall);
+    for (let n = 0; n < 900 && e && !e.fini; n++) {
+      await tels[0].locator(".commande").tap({ timeout: 1000 }).catch(() => 0);
+      e = await temoin(wall);
+    }
+    await expect.poll(() => etat(wall, "s.p.duels[0] + s.p.duels[1] + (s.p.n > 0 ? 1 : 0)"), { timeout: 30000 }).toBeGreaterThan(0);
+    const mots = await tels[0].evaluate(() => [...(window as any).mots] as string[]);
+    for (const m of ["Saute", "Pousse", "Pirouette", "Prout"]) expect(mots).toContain(m);
+  });
+  test("la traite : on tire quand elle broute ; quand elle regarde, la main dans le seau, c’est un coup de sabot", async ({ browser }) => {
+    test.setTimeout(100000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Eau", ["traite", "mot"]);
+    await prets(tels);
+    await attend(wall, "traite", "m.va");
+    type E = { etat: string; plein: number[]; puni: number[]; roi: number };
+    let e = (await temoin<E>(wall))!, puni = 0, k = 0;
+    expect(e.plein).toEqual([0, 0]);
+    // The first one stops when she looks. The second one never does.
+    for (let n = 0; n < 700 && e && e.roi < 0; n++, k = 1 - k) {
+      for (const i of [0, 1]) {
+        if (!i && !/ailleurs|raconte/.test(e.etat)) continue;
+        const x = k ? 0.75 : 0.25;
+        await doigt(tels[i], "pointerdown", x, 0.45), await doigt(tels[i], "pointermove", x, 0.8), await doigt(tels[i], "pointerup", x, 0.8);
+      }
+      const m = await temoin<E>(wall);
+      if (!m) break;
+      e = m, (puni = Math.max(puni, e.puni[1]));
+    }
+    expect(puni).toBeGreaterThan(0);
+    await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 20000 }).toEqual([1, 0]);
+  });
+  test("pompiers : deux doigts tiennent la bâche, et ce qui tombe rebondit", async ({ browser }) => {
+    test.setTimeout(180000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Alcool", ["pompiers", "mot"]);
+    await prets(tels);
+    await attend(wall, "pompiers");
+    // This robot sees late: the wall goes at half speed.
+    await wall.evaluate(() => {
+      const j = (window as any).soiree.jeu, t = j.tic.bind(j);
+      j.tic = (d: number) => t(d * 0.5);
+    });
+    type C = { k: string; x: number; y: number; vx: number; vy: number; etat: string };
+    for (const [i, t] of tels.entries()) await doigt(t, "pointerdown", i ? 0.9 : 0.1, 0.5);
+    await attend(wall, "pompiers", "m.bout[1] - m.bout[0] > 380", 5000);
+    for (let n = 0; n < 4000 && !(await etat<number>(wall, "s.p.notes.length")); n++) {
+      const m = await temoin<{ jeu: string; corps: C[] }>(wall);
+      if (m?.jeu !== "pompiers") break;
+      const c = m.corps.filter((c) => c.etat === "tombe" && c.vy > -200).sort((a, b) => b.y - a.y)[0], piege = c && /piano|enclume/.test(c.k);
+      let x = c ? c.x + c.vx * Math.max(0, (690 - c.y) / Math.max(200, c.vy + 400)) + 18 : 755;
+      if (piege) x += x > 755 ? -420 : 420;
+      await Promise.all(tels.map((t, i) => doigt(t, "pointermove", 0.5 + 0.36 * Math.max(-1, Math.min(1, (x + (i ? 150 : -150) - (i ? 890 : 620)) / 340)), 0.5)));
+    }
+    await expect.poll(() => etat(wall, "s.p.notes[0]?.[0]"), { timeout: 45000 }).toBe("pompiers");
+    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeGreaterThan(0.4);
+  });
+  test("le GPS : l’un a le volant, l’autre les pédales, puis on échange", async ({ browser }) => {
+    test.setTimeout(180000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Joint", ["gps", "mot"]);
+    await prets(tels);
+    await attend(wall, "gps");
+    type R = { jeu: string; x: number; v: number; pos: number; pilote: number; n: number; bon: number; z: number; c: number; fini: boolean; retour: number; attend: boolean };
+    const roles = new Set<number>();
+    let e = (await temoin<R>(wall))!;
+    await expect(tels[e.pilote].getByText("Le volant")).toBeVisible({ timeout: 10000 });
+    await expect(tels[1 - e.pilote].locator(".commande")).toHaveCount(2);
+    for (let qui = -1, fin = Date.now() + 120000; Date.now() < fin && e?.jeu === "gps" && !e.fini; await wall.waitForTimeout(15)) {
+      if (qui !== e.pilote) {
+        qui = e.pilote, roles.add(qui);
+        const b = tels[1 - qui].locator(".commande").first();
+        await b.waitFor({ timeout: 5000 });
+        const r = (await b.boundingBox())!;
+        await tels[qui].mouse.up();
+        // The foot stays down.
+        await tels[1 - qui].mouse.move(r.x + r.width / 2, r.y + r.height / 2), await tels[1 - qui].mouse.down();
+        await doigt(tels[qui], "pointerdown", 0.5, 0.5);
+      }
+      const but = !e.retour && e.z - e.pos < 330 ? 0.55 * e.bon : 0, k = 1.55 * Math.max(0.25, Math.min(1.1, e.v / 50));
+      await doigt(tels[qui], "pointermove", 0.5 + 0.36 * Math.max(-1, Math.min(1, ((but - e.x) * 1.6 + e.c * e.v * e.v * 0.42) / k)), 0.5);
+      e = (await temoin<R>(wall))!;
+    }
+    expect([...roles].sort()).toEqual([0, 1]);
+    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 40000 }).toEqual(["gps", 1]);
+  });
+  test("les sourcils : deux moustaches volent, et seule celle qui s’étonne passe les portes", async ({ browser }) => {
+    test.setTimeout(150000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Joint", ["sourcils", "mot"]);
+    await prets(tels);
+    await attend(wall, "sourcils");
+    await visages(wall, "({ b: t % 2 < 1 ? 0.6 : 0.1 })");
+    await attend(wall, "sourcils", "m.va");
+    await visages(wall, "(({ portes, y }) => { if (i) return { b: 0.1 }; const p = portes.find((p) => p[0] > 330), but = p ? p[1] : 480; return { b: 0.1 + 0.5 * Math.max(0, Math.min(1, (330 + (y[0] - but) * 2.4) / 640)) }; })(m.portes ? m : { portes: [], y: [480, 480] })");
+    await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 120000 }).toEqual([1, 0]);
+  });
+  test("ne clignez pas : le nain arrive, la photo part, et ne reste nulle part", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Eau", ["clin", "hurle", "mot"]);
+    await prets(tels);
+    await attend(wall, "clin");
+    // Nobody can hold for ever: he comes nearer with each blink.
+    await visages(wall, "({ c: m.va && t % 1.1 < 0.25 ? 0.95 : 0.1 })");
+    await attend(wall, "clin", "m.n > 2");
+    await attend(wall, "clin", "m.perdu", 40000);
+    await expect.poll(() => etat(wall, "s.p.notes[0]?.[0]"), { timeout: 40000 }).toBe("clin");
+    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeLessThan(0.9);
+    await suite(wall, tels, 1);
+    await attend(wall, "hurle");
+    // A big face that says nothing, then no eyes at all.
+    await visages(wall, 'm.etat === "nous" ? { o: 0.9, b: 0.6, w: 0.5 } : m.etat === "gare" || m.etat === "lui" ? { c: 0.95 } : {}');
+    await attend(wall, "hurle", 'm.etat === "gagne"', 60000);
+    // Both pictures have travelled; they are on the wall, and in nobody's cupboard.
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.recus?.every(Boolean), null, { timeout: 10000 });
+    await expect.poll(() => etat(wall, "s.p.notes[1]?.[0]"), { timeout: 40000 }).toBe("hurle");
+    for (const p of [wall, ...tels]) expect(await p.evaluate(() => JSON.stringify({ ...localStorage }).includes("data:image"))).toBe(false);
+  });
+  test("le duel des fantômes : on les chasse du regard, et la preuve est en photo", async ({ browser }) => {
+    test.setTimeout(140000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Alcool", ["hante", "mot"]);
+    await prets(tels);
+    await attend(wall, "hante", "m.va");
+    // The first one looks where it is. The second one looks at the wall.
+    await visages(wall, "({ l: i || !m.la || !m.la[0] ? 0 : 0.6 * m.la[0].cote })");
+    await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 110000 }).toEqual([1, 0]);
+  });
+  test("chut : on fait tout sans bruit, et une seule voix réveille le monstre", async ({ browser }) => {
+    test.setTimeout(150000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await commence(wall, tels, "Eau", ["dort", "dort", "mot"]);
+    await prets(tels);
+    const voix = async (v: number) => { for (const t of tels) await t.evaluate((v) => void ((window as any).voix = v), v); };
+    await voix(0.3);
+    await expect.poll(async () => (await temoin<{ jeu: string }>(wall))?.jeu, { timeout: 25000 }).toBe("dort");
+    await voix(0);
+    await attend(wall, "dort", "m.va");
+    // Seven little things, both of them, without a word.
+    for (let n = 0; n < 7; n++) {
+      await attend(wall, "dort", `m.n === ${n}`, 8000);
+      for (const t of tels) await t.getByRole("button", { name: "C’est fait" }).tap();
+    }
+    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 20000 }).toEqual(["dort", expect.any(Number)]);
+    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeGreaterThan(0.7);
+    // Once more, and somebody sings.
+    await suite(wall, tels, 1);
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.().n === 0, null, { timeout: 30000 });
+    await attend(wall, "dort", "m.va");
+    await voix(0.5);
+    await attend(wall, "dort", "m.debout", 25000);
+    await expect.poll(() => etat(wall, "s.p.notes[1]?.[1]"), { timeout: 20000 }).toBeLessThan(0.5);
+  });
+  test("à la lampe et dans le couloir : on éclaire, on ramasse, puis on dit si c’est le même", async ({ browser }) => {
+    test.setTimeout(170000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Joint", ["torches", "couloir", "mot"]);
+    // One points the telephone at the wall; the other one feels nothing, and slides a finger.
+    await tels[1].evaluate(() => void ((window as any).muet = true));
+    await prets(tels);
+    await attend(wall, "torches", "m.va");
+    type L = { jeu: string; fusibles: { x: number; y: number; pris: boolean }[]; lampes: { x: number; y: number; on: boolean; pile: number }[] };
+    // The first press is where the lamp is: from there it slides.
+    const base2 = [[0, 0], [0, 0]], tenu = [false, false];
+    for (let n = 0; n < 1200; n++) {
+      const m = await temoin<L>(wall);
+      if (m?.jeu !== "torches") break;
+      const l = m.fusibles.filter((f) => !f.pris);
+      if (!l.length) break;
+      for (const i of [0, 1]) {
+        const f = i ? l[l.length - 1] : l[0], x = Math.max(-1, Math.min(1, (f.x - 800) / 780)), y = Math.max(-1, Math.min(1, (f.y - 450) / 430)), pile = m.lampes[i].pile;
+        if (tenu[i] && pile < 0.12) await doigt(tels[i], "pointerup", 0.5, 0.5), (tenu[i] = false);
+        else if (!tenu[i] && pile > 0.6) await doigt(tels[i], "pointerdown", 0.5, 0.5), (tenu[i] = true), (base2[i] = [(m.lampes[i].x - 800) / 780, (m.lampes[i].y - 450) / 430]);
+        if (tenu[i] && !i) await tels[0].evaluate(([x, y]) => Object.assign(window as any, { alpha: (360 - 22 * x) % 360, beta: 45 - 14 * y }), [x, y]);
+        else if (tenu[i]) await doigt(tels[i], "pointermove", 0.5 + (x - base2[i][0]) / 2.4, 0.5 + (y - base2[i][1]) / 2.4);
+      }
+    }
+    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 60000 }).toEqual(["torches", expect.any(Number)]);
+    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeGreaterThan(0.5);
+    await suite(wall, tels, 1);
+    await attend(wall, "couloir");
+    for (let n = 0; n < 7; n++) {
+      await attend(wall, "couloir", `m.n === ${n} && !m.juge && m.marche <= 0`, 25000);
+      const a = await etat<string | null>(wall, "j.temoin().a");
+      for (const t of tels) await t.getByRole("button", { name: a ? "Demi-tour" : "On avance" }).tap();
+      await attend(wall, "couloir", "m.juge", 5000);
+    }
+    await expect.poll(() => etat(wall, "s.p.notes[1]"), { timeout: 30000 }).toEqual(["couloir", 1]);
+  });
+  test("esprit, es-tu là : la goutte va où l’on tire, et le premier mot écrit gagne", async ({ browser }) => {
+    test.setTimeout(140000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Alcool", ["esprit", "mot"]);
+    await prets(tels);
+    await attend(wall, "esprit", "m.va");
+    const lettres = await wall.evaluate(() => (window as any).soiree.jeu.temoin().lettres as Record<string, [number, number]>), secret = await etat<string[]>(wall, "j.temoin().mots");
+    // Each reads one word; nobody reads the other's.
+    for (const i of [0, 1]) await expect(tels[i].locator(".motsecret")).toContainText(secret[i]), await expect(tels[1 - i].locator(".motsecret")).not.toContainText(secret[i]);
+    await doigt(tels[0], "pointerdown", 0.5, 0.5);
+    for (let n = 0; n < 1500; n++) {
+      const m = await temoin<{ jeu: string; mots: string[]; la: number[]; P: { x: number; y: number }; roi: number }>(wall);
+      if (m?.jeu !== "esprit" || m.roi >= 0) break;
+      const c = lettres[m.mots[0][m.la[0]]];
+      if (c) await doigt(tels[0], "pointermove", 0.5 + 0.34 * Math.max(-1, Math.min(1, (c[0] - m.P.x) / 120)), 0.5 + 0.34 * Math.max(-1, Math.min(1, (c[1] - m.P.y) / 110)));
+    }
+    await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 30000 }).toEqual([1, 0]);
+  });
+  test("le sous-sol : le noir, cinq étages, une bougie soufflée qui le reste mur éteint, et la photo du retour", async ({ browser }) => {
+    test.setTimeout(230000);
+    const { wall, tels } = await ouvre(browser);
+    await sens(tels, "tout");
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await tels[1].getByRole("button", { name: "À l’eau" }).tap();
+    await tels[0].getByRole("button", { name: "Le sous-sol" }).tap();
+    await expect(tels[1].getByRole("button", { name: "Le sous-sol" })).toHaveAttribute("aria-pressed", "true");
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.cave);
+    expect(await etat(wall, "[s.p.ordre.length, s.p.ordre[0], s.p.ordre[4], s.p.cave.bougies]")).toEqual([5, "torches", "hurle", 3]);
+    // Something short, and everybody blinks: the first candle goes out.
+    await wall.evaluate(() => void Object.assign((window as any).soiree.soiree.p, { ordre: ["clin", "hurle"], mises: [[2, 1], [2, 1]] }));
+    await vite(wall, 2);
+    const passe = async () => {
+      const v = await etat<string[]>(wall, "j.tels.map((t) => t.vue?.t)");
+      if (v[0] === "pret") for (const t of tels) await t.getByRole("button", { name: "Prêt !" }).tap({ timeout: 200 }).catch(() => 0);
+      await paie(wall, tels, v);
+    };
+    await visages(wall, "({ c: m.va && t % 0.9 < 0.3 ? 0.95 : 0.1 })");
+    await expect.poll(async () => (await passe(), etat(wall, "[s.p.n, s.p.cave.bougies]")), { timeout: 110000 }).toEqual([1, 2]);
+    // The wall dies: two candles, and the second floor.
+    await wall.reload();
+    await wall.waitForFunction(() => (window as any).soiree);
+    await rapide(wall);
+    await expect.poll(() => etat(wall, "[s.p?.n, s.p?.cave?.bougies]"), { timeout: 15000 }).toEqual([1, 2]);
+    await vite(wall, 2);
+    await visages(wall, 'm.etat === "nous" ? { o: 0.9, b: 0.6, w: 0.5 } : m.etat === "gare" || m.etat === "lui" ? { c: 0.95 } : {}');
+    await expect.poll(async () => (await passe(), (await temoin<{ jeu: string }>(wall))?.jeu), { timeout: 60000 }).toBe("hurle");
+    await expect.poll(async () => (await temoin<{ jeu: string }>(wall))?.jeu, { timeout: 80000 }).toBe("levier");
+    expect(await etat(wall, "s.p.cave.bougies")).toBe(2);
+    // One alone is not enough.
+    await tels[0].getByRole("button", { name: "Baisse !" }).tap();
+    await wall.waitForTimeout(700);
+    expect((await temoin<{ ok: boolean }>(wall))?.ok).toBe(false);
+    await Promise.all(tels.map((t) => t.getByRole("button", { name: "Baisse !" }).tap()));
+    await attend(wall, "levier", "m.ok", 4000);
+    // Upstairs, the picture is on both telephones, and only there.
+    await expect.poll(async () => (await passe(), etat<string[]>(wall, "j.tels.map((t) => t.vue?.t)")), { timeout: 80000 }).toEqual(["fin", "fin"]);
+    for (const t of tels) await expect(t.locator("img.affiche")).toBeVisible({ timeout: 10000 });
+    const image = await tels[0].locator("img.affiche").evaluate((e: HTMLImageElement) => [e.naturalWidth, e.naturalHeight]);
+    expect(image).toEqual([1200, 900]);
+    expect(await wall.evaluate(() => JSON.stringify({ ...localStorage }).includes("data:image"))).toBe(false);
   });
   test("l’appli : elle s’installe, retrouve la salle toute seule, et se passe de réseau pour s’ouvrir", async ({ browser }) => {
     test.setTimeout(60000);

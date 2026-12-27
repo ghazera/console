@@ -1,0 +1,143 @@
+"""Fait jouer par ElevenLabs les musiques et les bruits des derniers jeux, une fois pour toutes.
+
+  python tools/soiree/onze.py DOSSIER [musiques|bruits|monte]      (numpy, scipy et ffmpeg)
+
+La clé se donne dans ELEVENLABS_API_KEY ; elle n'est écrite nulle part. Ce qui est déjà dans DOSSIER n'est pas redemandé.
+Écrit src/soiree/monde.bin (les mp3 bout à bout) et src/soiree/monde.json, comme sons.py.
+"""
+import json, os, pathlib, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+
+ICI = pathlib.Path(__file__).resolve().parents[2]
+SR = 32000
+FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
+# (durée demandée, force, ce qu'on veut entendre)
+MUSIQUES = {
+    "rayon": (32, 0.125, "Frantic comedic supermarket chase: cheesy bossa nova muzak played far too fast, electric organ, brushed drums, walking bass, clarinet, slide whistle. 150 bpm, D major."),
+    "pente": (32, 0.13, "Out of control downhill chase: comedic surf rock with twangy guitar, galloping drums, honking baritone sax, cowbell. 172 bpm, E minor, breathless and silly."),
+    "plage": (32, 0.12, "Lazy sunburnt beach comedy: ukulele, kazoo, bongos, marimba, steel drum, a little out of breath. 104 bpm, G major, cheerful and clumsy."),
+    "glace": (32, 0.115, "Ice rink comedy waltz: celesta, sleigh bells, pizzicato strings, tuba slipping on wrong notes, theatre organ. 168 bpm in three four, C major, elegant and then clumsy."),
+    "noce": (32, 0.125, "French village wedding going wrong: accordion java, clarinet, snare drum, tuba, joyful, tipsy and much too fast. 160 bpm, A minor to A major."),
+    "lune": (32, 0.115, "Space age bachelor pad lounge on the moon: theremin melody, vibraphone, soft analog synth bass, slow brushed drums, floating and ridiculous. 92 bpm, F major."),
+    "route": (36, 0.12, "1980s French road trip synth pop on a car radio: gated drums, slap bass, bright analog synth arpeggio, saxophone hook, sunny and slightly cheesy. 122 bpm, B minor."),
+    "pompe": (32, 0.125, "Fire brigade brass band galop, slapstick silent movie: tuba, trombones with slides, piccolo, snare, cymbal crashes, hurried and heroic and stupid. 144 bpm, B flat major."),
+    "ferme": (32, 0.115, "Deadpan farm music: slow plucky banjo, jew's harp, washboard, upright bass, one lonely tired trombone, bored but groovy. 88 bpm, G major."),
+    "yeye": (32, 0.125, "1960s French yé-yé twist: tremolo electric guitar, combo organ, handclaps, tambourine, bouncy bass, cheeky. 152 bpm, A major."),
+    "soussol": (60, 0.07, "Dark basement ambience for a horror comedy: low humming drone, distant dripping, detuned music box playing a few notes slowly, creaking pipes, bowed metal, very quiet and unsettling, sparse. No drums."),
+    "torche": (45, 0.1, "Sneaking in the dark, horror comedy: tiptoeing pizzicato double bass, ticking clock percussion, bass clarinet, nervous tremolo strings, celesta, suspense that never resolves. 84 bpm, C sharp minor."),
+    "couloir": (45, 0.085, "Empty hotel corridor muzak that is slightly wrong: slow easy listening strings and vibraphone from an old worn tape, wow and flutter, warped pitch, reverb, lonely and uncanny but polite. 66 bpm."),
+    "esprit": (45, 0.09, "Spiritualist seance in a parlour, comedic: wheezing old harmonium, musical saw, tiny bells, slow tango bass, candlelight, mysterious and a bit pompous. 76 bpm, D minor."),
+    "monstre": (36, 0.13, "Horror comedy boss fight: pounding low piano, stabbing brass, church organ, timpani, xylophone skeletons, panicked and grotesque. 138 bpm, C minor."),
+    "boutique": (30, 0.12, "Cheap amusement park gift shop jingle after a scary ride: glockenspiel, toy piano, bright synth, handclaps, absurdly cheerful. 126 bpm, C major."),
+}
+# (secondes, ce qu'on veut entendre)
+BRUITS = json.loads((pathlib.Path(__file__).parent / "bruits.json").read_text())
+
+
+def curl(corps, ou, f):
+    cle = os.environ.get("ELEVENLABS_API_KEY")
+    for attente in (4, 12, 30, 0):
+        r = subprocess.run(["curl", "-sS", "-m", "170", "-K", "-", "-o", str(f), "-w", "%{http_code}", "-H", "Content-Type: application/json", "-d", json.dumps(corps), f"https://api.elevenlabs.io/v1/{ou}?output_format=mp3_44100_128"], input=f'header = "xi-api-key: {cle}"\n' if cle else "", capture_output=True, text=True)
+        if r.stdout.strip().endswith("200"):
+            return True
+        print(f.name, r.stdout, f.read_text(errors="replace")[:200] if f.exists() else r.stderr[:200], flush=True)
+        f.unlink(missing_ok=True)
+        time.sleep(attente)
+    return False
+
+
+def lit(f):
+    p = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(f), "-f", "s16le", "-ar", str(SR), "-ac", "2", "-"], stdout=subprocess.PIPE, check=True).stdout
+    return np.frombuffer(p, "<i2").reshape(-1, 2).astype(np.float64) / 32768
+
+
+def boucle(x):
+    """Les deux instants qui se ressemblent le plus : on y passe de l'un à l'autre sans que cela s'entende."""
+    n, saut = 2048, 320
+    m = x.mean(1)
+    T = np.lib.stride_tricks.sliding_window_view(m, n)[::saut]
+    S = np.log1p(40 * np.abs(np.fft.rfft(T * np.hanning(n), axis=1)))
+    bandes = np.unique(np.geomspace(3, 640, 42).astype(int))
+    S = np.add.reduceat(S, bandes, axis=1)
+    S = S - S.mean(0)
+    S /= np.linalg.norm(S, axis=1, keepdims=True) + 1e-9
+    w, r = int(1.6 * SR / saut), SR / saut
+    fin_ = len(S) - w - int(0.6 * r)
+    mieux = (-9, 0, 0)
+    for a in range(int(1.0 * r), int(6 * r), 2):
+        # Assez long pour qu'on ne la reconnaisse pas trop vite.
+        l = np.arange(a + int(max(14 * r, 0.62 * len(S))), fin_)
+        if not len(l):
+            continue
+        k = np.arange(0, w, 4)
+        c = np.zeros(len(l))
+        for q in k:
+            c += S[l + q] @ S[a + q]
+        i = int(c.argmax())
+        if c[i] / len(k) > mieux[0]:
+            mieux = (c[i] / len(k), a * saut, int(l[i]) * saut)
+    note, a, b = mieux
+    # Au dixième de milliseconde : les ondes doivent se superposer.
+    u = m[a : a + 6400]
+    d = max(range(-400, 401, 1), key=lambda d: float(np.dot(u, m[b + d : b + d + 6400])))
+    b += d
+    F = 3200
+    y = x[a:b].copy()
+    f = np.linspace(0, 1, F)[:, None]
+    # La fin de la boucle glisse vers ce qui précédait son début.
+    y[-F:] = x[b - F : b] * np.cos(f * np.pi / 2) + x[a - F : a] * np.sin(f * np.pi / 2)
+    return y, note
+
+
+def mp3(x, debit):
+    p = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
+    return subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", "-b:a", debit, "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "-"], input=p, stdout=subprocess.PIPE, check=True).stdout
+
+
+def bords(x, d):
+    """Commence quand le bruit commence, finit sans être coupé net."""
+    fort = np.flatnonzero(np.abs(x).max(1) > 0.02 * np.abs(x).max())
+    x = x[max(0, fort[0] - 160) : min(len(x), fort[-1] + 1600)][: int(d * SR)].copy()
+    x[-1600:] *= np.linspace(1, 0, min(1600, len(x)))[:, None][-1600:]
+    return x
+
+
+def monte(dossier):
+    table, tout = {}, bytearray()
+
+    def garde(nom, x, debit, *b):
+        m = mp3(x, debit)
+        table[nom] = [len(tout), len(m), *b]
+        tout.extend(m)
+
+    for nom, (d, _) in BRUITS.items():
+        x = bords(lit(dossier / f"{nom}.mp3"), d)
+        garde(nom, x * (0.86 / np.abs(x).max()), "64k")
+    for nom, (_, force, _) in MUSIQUES.items():
+        x, note = boucle(lit(dossier / f"{nom}.mp3"))
+        x = x - x.mean(0)
+        x *= force / np.sqrt((x**2).mean())
+        x = np.tanh(x / 0.95) * 0.95
+        s, m = len(x) / SR, SR // 2
+        garde(nom, np.concatenate([x[-m:], x, x[:m]]), "96k", 0.3, round(0.3 + s, 6))
+        print(nom, round(s, 1), "s, couture", round(note, 2), flush=True)
+    (ICI / "src/soiree/monde.bin").write_bytes(tout)
+    (ICI / "src/soiree/monde.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
+    print(len(table), "sons,", round(len(tout) / 1e6, 2), "Mo")
+
+
+if __name__ == "__main__":
+    d, quoi = pathlib.Path(sys.argv[1]), sys.argv[2:] or ["musiques", "bruits", "monte"]
+    d.mkdir(exist_ok=True)
+    taches = []
+    if "bruits" in quoi:
+        taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
+    if "musiques" in quoi:
+        taches += [({"prompt": t + ("" if n == "soussol" else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+    taches = [t for t in taches if not t[2].exists()]
+    with ThreadPoolExecutor(2) as e:
+        for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):
+            print(t[2].stem, "fait" if ok else "RATÉ", flush=True)
+    if "monte" in quoi:
+        monte(d)

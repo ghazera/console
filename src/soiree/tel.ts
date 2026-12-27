@@ -19,6 +19,8 @@ import { gobelet, joint, unite } from "./mises";
 import * as bar from "./plateaux";
 import * as bidules from "./bidules";
 import * as jouets from "./jouets";
+import * as lampe from "./lampe";
+import { nain } from "./nain";
 import * as dessous from "./tablettes";
 import { foule } from "./jumelles";
 import { plaidoirie } from "./plaidoirie";
@@ -69,7 +71,7 @@ const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
 }) : null;
 const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
 /** What only matters now, and is said again a moment later: it may be lost. */
-const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "corps", "bave", "rouleau"]);
+const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "corps", "bave", "rouleau"]);
 /** Everything else is kept until the wall says it has heard it. */
 const serie = Math.floor(Math.random() * 1e9);
 let repond = false, numero = 0, attente: { m: number; text: string; de: number }[] = [], entendu = 0;
@@ -256,7 +258,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -407,6 +409,9 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   oeuf: (v) => jouets.oeuf(main, v, sens),
   mouche: (v) => jouets.mouche(main, v),
   curseur: (v) => jouets.curseur(main, v, sens),
+  touches: (v) => lampe.touches(main, v),
+  pis: (v) => lampe.pis(main, v),
+  torche: (v) => lampe.torche(main, v, sens),
   goutte: (v) => bar.goutte(main, v, sens),
   garcon: (v) => bar.garcon(main, v, sens),
   fronde: (v) => bar.fronde(main, v),
@@ -441,13 +446,14 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     !posee && petit("Installer l’appli", pose),
   ],
   reglages: (v) => [
-    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
+    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "cave" ? nain(g, w / 2, h * 0.98, h * 0.96, 0) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
     v.lieu === "salle" && el("p", { class: "dit-salle" }, "Trois chaises, un tromblon, et de la tarte à la crème. Chacun pour soi."),
-    v.lieu !== "salle" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
-    v.lieu !== "salle" && el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
+    v.lieu === "cave" && el("p", { class: "dit-salle" }, "Cinq étages sous terre, trois bougies, un nain. Avec caméras, sursauts et photo souvenir sur votre mur."),
+    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
+    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
     el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
-    v.lieu !== "salle" && el("div", { class: "rang duo" }, el("button", { onclick: () => nosJeux(v.jeux ?? [], v.sans ?? []) }, "Vos jeux", el("em", {}, `${(v.jeux ?? []).filter((x) => x[2] < 2 && !v.sans?.includes(x[0])).length}`)), el("button", { onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋"))),
+    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang duo" }, el("button", { onclick: () => nosJeux(v.jeux ?? [], v.sans ?? []) }, "Vos jeux", el("em", {}, `${(v.jeux ?? []).filter((x) => x[2] < 2 && !v.sans?.includes(x[0])).length}`)), el("button", { onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋"))),
     milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],

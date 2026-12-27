@@ -22,7 +22,7 @@ const morceaux = (): Plugin => ({
   name: 'soiree-morceaux',
   generateBundle(_, tout) {
     for (const [nom, f] of Object.entries(tout)) {
-      if (f.type !== 'asset' || !/\/(voix|sons)-[^/]+\.bin$/.test(nom)) continue
+      if (f.type !== 'asset' || !/\/(voix|sons|suite|monde)-[^/]+\.bin$/.test(nom)) continue
       const b = f.source as Uint8Array
       for (let i = 0; i * MORCEAU < b.length; i++) this.emitFile({ type: 'asset', fileName: nomMorceau(nom, i), source: b.slice(i * MORCEAU, (i + 1) * MORCEAU) })
       delete tout[nom]
@@ -30,7 +30,7 @@ const morceaux = (): Plugin => ({
   },
   configureServer(s) {
     s.middlewares.use((q, r, next) => {
-      const [, nom, i] = /\/src\/soiree\/(voix|sons)-(\d{3})\.bin/.exec(q.url ?? '') ?? []
+      const [, nom, i] = /\/src\/soiree\/(voix|sons|suite|monde)-(\d{3})\.bin/.exec(q.url ?? '') ?? []
       if (!nom) return next()
       r.end(readFileSync(`src/soiree/${nom}.bin`).subarray(Number(i) * MORCEAU, (Number(i) + 1) * MORCEAU))
     })

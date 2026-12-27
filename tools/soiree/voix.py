@@ -8,7 +8,8 @@ La clé se donne dans ELEVENLABS_API_KEY ; elle n'est écrite nulle part. Enviro
 Astérion, le voisin, le livreur et la maman sont lus hors ligne : DOSSIER_VOIX contient sherpa-onnx-supertonic-3-tts (Supertone, OpenRAIL-M).
 DOSSIER_ECOUTE contient sherpa-onnx-whisper-small : chaque réplique finie est réécoutée par la
 machine, mot à mot, et redite jusqu'à être comprise. NOMBRE : lecteurs en parallèle (4).
-Écrit src/soiree/voix.bin (les mp3 bout à bout) et src/soiree/voix.json (où commence chacun).
+Écrit les mp3 bout à bout, et où commence chacun. Ce qui est déjà dans src/soiree/voix.bin y reste ;
+le reste va dans src/soiree/suite.bin et suite.json : un fichier de cent mégaoctets ne passe plus.
 """
 import difflib, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, unicodedata
 from multiprocessing import Pool
@@ -19,15 +20,16 @@ ICI = pathlib.Path(__file__).resolve().parents[2]
 TAUX, ESSAIS, VERSION = 24000, 6, "3"
 # Qui parle : la voix, la vitesse, et de combien le corps est plus gros que la voix.
 HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1.12, 1.04), "maman": (1, 1.0, 1.06)}
-# « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel.
-ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr"}
+# « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel. Les cinq autres sont inventées.
+ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie": "CPWiUqGoikryBNk6tdXJ", "gps": "qWlC17LTDoOJA9alrR2H", "vache": "3660ZJapsiEesh3uPKn9", "nain": "c4gXAy2od1VDiKekhOBI", "fantome": "PAsaTvnbqpYPI4rPwIE5"}
 MODELE = "eleven_v4"
 # Au-delà, on s'arrête : personne ne veut d'une surprise sur la facture.
 PLAFOND = 25000
 # Ce que la voix lit mal, écrit comme il faut l'entendre.
 SONS = {r"DJ\b": "didjé", r"selfie": "selfi", r"burgers": "beurgueurs", r"vu\(e\)": "vu", r"O\.N\.U\.": "ONU", r"\bMeuh\b": "Meuuuh", r"\bJonathan\b": "Jaune attend"}
 tts = asr = None
-qui = lambda nom: nom.split("_")[0] if nom.split("_")[0] in ("col", *HORS_LIGNE) else "marcel"
+# « fantome_table » : c'est Marcel qui parle d'un fantôme.
+qui = lambda nom: nom.split("_")[0] if not nom.startswith("fantome_table") and nom.split("_")[0] in (*[v for v in ONZE if v != "marcel"], *HORS_LIGNE) else "marcel"
 
 
 def prepare(voix, ecoute):
@@ -159,7 +161,7 @@ def entend(mp3):
 def fait(tache):
     nom, texte, f = tache
     ici, cout, mieux = HORS_LIGNE.get(qui(nom)), 0, (-1.0, b"", "")
-    for essai in range(ESSAIS if ici else 3):
+    for essai in range(ESSAIS if ici else 5 if len(texte) < 40 else 3):
         if ici:
             mp3 = finit(*lire(texte, *ici[:2], essai), ici[2])
         else:
@@ -208,16 +210,20 @@ if __name__ == "__main__":
                     p.terminate()
                     sys.exit(f"Arrêt : {total} crédits.")
             print(total, "crédits", flush=True)
+    ici = ICI / "src/soiree"
+    avant, dedans = json.loads((ici / "voix.json").read_text()), (ici / "voix.bin").read_bytes()
     table, tout, notes = {}, bytearray(), []
     for nom, f in fichiers.items():
         b = f.read_bytes()
         n, entendu = json.loads(f.with_suffix(".json").read_text())
         notes.append((n, nom, lignes[nom], entendu))
+        if nom in avant and dedans[avant[nom][0] : sum(avant[nom])] == b:
+            continue
         table[nom] = [len(tout), len(b)]
         tout += b
-    (ICI / "src/soiree/voix.bin").write_bytes(tout)
-    (ICI / "src/soiree/voix.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
-    print(len(table), "répliques,", round(len(tout) / 1e6, 1), "Mo,", round(len(tout) / 6000), "s ; compréhension moyenne", round(float(np.mean([n[0] for n in notes])), 3))
+    (ici / "suite.bin").write_bytes(tout)
+    (ici / "suite.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
+    print(len(table), "répliques nouvelles,", round(len(tout) / 1e6, 1), "Mo,", round(len(tout) / 6000), "s ; compréhension moyenne", round(float(np.mean([n[0] for n in notes])), 3))
     for n, nom, dit, entendu in sorted(notes):
         if n < 0.88:
             print(f"{n:.2f} {nom} : {dit}\n     entendu : {entendu}")

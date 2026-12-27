@@ -1,5 +1,6 @@
 // Things that are drawn on both screens: bottles, signs, strokes of a pen.
 import { escargot } from "./bidules";
+import { enseigne } from "./enseignes";
 import { boite, chapeau, gant as gantelet, nuee, PAPIERS, petoire, pomme, saucisson } from "./accessoires";
 import { masque, neutre, poignee } from "./masque";
 import { chanvre } from "./pictos";
@@ -201,6 +202,7 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
   g.translate(x, y);
   g.scale(size / 100, size / 100);
   g.lineCap = g.lineJoin = "round";
+  if (enseigne(g, r, t)) return g.restore();
   if (r === "telepathie") {
     for (const k of [-1, 1]) {
       fill(k < 0 ? "#ff5d8f" : "#5cc9ff", k * 52, 18, 34);

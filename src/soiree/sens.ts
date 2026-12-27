@@ -1,12 +1,14 @@
 // Two screens of the telephone: the one that looks at you, and the one that listens.
 import type { Main } from "./mallette";
 import { Ouie } from "./ouie";
+import { spectre } from "./nain";
 import { clamp, cos, disc, lerp, max, min, PI, sin, type G } from "./pinceau";
 import type { Vu } from "./signes";
 import { Oeil, type Regard } from "./vision";
 import type { Vue } from "./vues";
 
 type Enfant = Node | string | null;
+const floorT = Math.floor;
 const mil = (x: number) => Math.round(x * 1000) / 1000;
 /** Every hand has its five fingers: the points, from the wrist to each tip. */
 const OS = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
@@ -24,12 +26,40 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
   const place = (w: number, h: number) => {
     const vw = film.videoWidth || 640, vh = film.videoHeight || 480, s = max(w / vw, h / vh);
     return { s: s * vh, at: (p: { x: number; y: number }) => [w / 2 - (p.x - 0.5) * vw * s * (v.quoi === "corps" ? -1 : 1), h / 2 + (p.y - 0.5) * vh * s] as const };
-  }, dessin = k.toile((g, w, h, t) => {
+  };
+  /** The dark, and who is in it: always behind the one who looks. */
+  let visage = [0, 0, 0], qui: { n: number; cote: number; s: number; q: number; de: number; part: number } | null = null, cliche = v.cliche ?? 0;
+  const nuit = (g: G, w: number, h: number, t: number) => {
+    const n = performance.now() / 1000;
+    if (v.hante && qui?.n !== v.hante[0]) qui = { n: v.hante[0], cote: v.hante[1], s: v.hante[2], q: v.hante[3], de: n, part: 0 }, k.bip(90, 0.25, "sawtooth", 60);
+    if (!v.hante && qui && !qui.part) qui.part = n;
+    if (qui) {
+      const u = (n - qui.de) / qui.s, p = qui.part ? (n - qui.part) * 3.4 : 0, R = max(46, visage[2] * 0.62 || w * 0.2), a = clamp(u * 1.15);
+      if (p > 1) qui = null;
+      else g.globalAlpha = 1 - p, spectre(g, qui.q, w / 2 + qui.cote * (w * (0.62 - 0.33 * a) + p * w * 0.5), h * 0.5 - p * 40 + 5 * sin(t * 3), R * (0.7 + 0.4 * a), t, a > 0.7 ? (a - 0.7) * 3 : 0), (g.globalAlpha = 1);
+    }
+    // The old camera of a caretaker: lines, and a date nobody has set.
+    g.fillStyle = "rgba(0,20,8,.16)";
+    for (let y = (t * 40) % 6; y < h; y += 6) g.fillRect(0, y, w, 2);
+    const c = g.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.86);
+    c.addColorStop(0, "rgba(0,0,0,0)"), c.addColorStop(1, "rgba(0,8,3,.86)"), (g.fillStyle = c), g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(190,255,200,.8)", (g.font = "600 13px monospace"), g.fillText("CAM 2  03:33", 14, 24);
+    if (floorT(t * 2) % 2) (g.fillStyle = "#ff4040"), disc(g, w - 20, 19, 5), g.fill();
+  }, prend = () => {
+    const c = document.createElement("canvas"), W = 460, H = 575, vw = film.videoWidth, vh = film.videoHeight, z = max(W / vw, H / vh), g = c.getContext("2d")!;
+    if (!vw) return;
+    c.width = W, (c.height = H), g.translate(W, 0), g.scale(-1, 1), g.drawImage(film, (W - vw * z) / 2, (H - vh * z) / 2, vw * z, vh * z);
+    const d = c.toDataURL("image/jpeg", 0.74), sur = Math.ceil(d.length / 45000);
+    for (let i = 0; i < sur; i++) k.dis({ r: "photo", k: i, sur, d: d.slice(i * 45000, (i + 1) * 45000) });
+  };
+  const dessin = k.toile((g, w, h, t) => {
+    if (v.nuit) nuit(g, w, h, t);
     if (!r) return;
     const { s, at } = place(w, h);
     if (r.face) {
       const [x, y] = at(r.face.nez);
-      bec(g, x, y, (r.face.large * s) / 150, -r.face.penche, r.face.o, t);
+      if (!v.nuit) bec(g, x, y, (r.face.large * s) / 150, -r.face.penche, r.face.o, t);
+      else visage = [x, y, r.face.large * s];
     }
     if (r.corps) {
       // Seen from here: a puppet of light, so that one knows it is all in the picture.
@@ -53,7 +83,7 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
       g.fill();
       g.stroke();
     }
-  }, true), cadre = el("div", { class: `glace ${v.quoi}` }, film, dessin);
+  }, true), cadre = el("div", { class: `glace ${v.quoi}${v.nuit ? " nuit" : ""}` }, film, dessin);
   const envoie = (x: Regard) => {
     const t = performance.now(), f = x.face, seen = !!f || x.mains.length > 0 || !!x.corps;
     r = x;
@@ -62,7 +92,7 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
     if (v.quoi === "visage") {
       if (t - sent < (f ? 50 : 220)) return;
       sent = t;
-      k.dis(f ? { r: "visage", la: true, x: mil(f.x), y: mil(f.y), o: mil(f.o), c: mil(f.c), s: mil(f.s) } : { r: "visage", la: false, x: 0, y: 0, o: 0, c: 0, s: 0 });
+      k.dis(f ? { r: "visage", la: true, x: mil(f.x), y: mil(f.y), o: mil(f.o), c: mil(f.c), s: mil(f.s), l: mil(f.l), b: mil(f.b), w: mil(f.w) } : { r: "visage", la: false, x: 0, y: 0, o: 0, c: 0, s: 0 });
       if (f) (dehors = 0), (vu = true);
       else if (++dehors === 7) aide.textContent = vu ? "Je ne vous vois plus ! Un peu de lumière ?" : "Je ne vous vois pas. Un peu de lumière ?";
       if (vu && dehors < 7) aide.textContent = "Marcel vous voit. Regardez le mur.";
@@ -101,9 +131,12 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
   });
   k.fin(() => oeil.ferme());
   k.suivre((x) => {
-    if (x.t === "oeil" && x.dit !== v.dit) (v = x), dit.replaceChildren(x.dit);
+    if (x.t !== "oeil") return;
+    if (x.dit !== v.dit) dit.replaceChildren(x.dit);
+    if ((x.cliche ?? 0) > cliche) (cliche = x.cliche!), prend();
+    v = x;
   });
-  return [dit, el("div", { class: "milieu" }, cadre), aide, el("small", { class: "secret" }, "Rien n’est filmé, rien ne sort de ce téléphone.")];
+  return [dit, el("div", { class: "milieu" }, cadre), aide, el("small", { class: "secret" }, v.cliche === undefined ? "Rien n’est filmé, rien ne sort de ce téléphone." : "Photo souvenir comprise : elle va sur votre mur et vos deux téléphones, nulle part ailleurs.")];
 }
 /** Everybody deserves a beak. */
 function bec(g: G, x: number, y: number, k: number, turn: number, open: number, t: number) {
@@ -221,5 +254,5 @@ export function ecoute(k: Main, v: Extract<Vue, { t: "micro" }>): Enfant[] {
     ici = x;
   });
   cercle.className = "ouie";
-  return [dit, cercle, aide, el("small", { class: "secret" }, "Rien n’est enregistré, rien ne sort de ce téléphone.")];
+  return [dit, cercle, aide, ...(v.bouton ? [el("button", { class: "gros rose", onclick: () => (k.vibre(15), k.dis({ r: "toc" })) }, v.bouton)] : []), el("small", { class: "secret" }, "Rien n’est enregistré, rien ne sort de ce téléphone.")];
 }

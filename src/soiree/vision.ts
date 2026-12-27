@@ -16,6 +16,10 @@ export interface Face {
   o: number;
   c: number;
   s: number;
+  /** Turned, -1..1: to the right of the mirror; eyebrows up; eyes wide. */
+  l: number;
+  b: number;
+  w: number;
   /** For the beak: the nose, the width of the face, how it leans. In the picture, not in the mirror. */
   nez: Point;
   large: number;
@@ -166,5 +170,5 @@ function lire(l: Lecteur, film: HTMLVideoElement, t: number): Regard {
   const w = film.videoWidth / film.videoHeight, v = (n: string) => b.find((c) => c.categoryName === n)?.score ?? 0, [a, z] = [p[234], p[454]], haut = hypot((p[10].x - p[152].x) * w, p[10].y - p[152].y) || 1;
   // The lips themselves: a mouth held wide open is not always so for the machine. Teeth alone do not count.
   const levres = hypot((p[13].x - p[14].x) * w, p[13].y - p[14].y) / haut;
-  return { mains: [], signes: [], face: { x: 1 - p[1].x, y: p[1].y, o: clamp(Math.max(v("jawOpen") * 1.3, (levres - 0.05) * 4.2)), c: Math.min(v("eyeBlinkLeft"), v("eyeBlinkRight")), s: (v("mouthSmileLeft") + v("mouthSmileRight")) / 2, nez: { x: p[1].x, y: p[1].y }, large: hypot((a.x - z.x) * w, a.y - z.y), penche: Math.atan2(z.y - a.y, (z.x - a.x) * w) } };
+  return { mains: [], signes: [], face: { x: 1 - p[1].x, y: p[1].y, o: clamp(Math.max(v("jawOpen") * 1.3, (levres - 0.05) * 4.2)), c: Math.min(v("eyeBlinkLeft"), v("eyeBlinkRight")), s: (v("mouthSmileLeft") + v("mouthSmileRight")) / 2, l: clamp((z.x + a.x - 2 * p[1].x) / (z.x - a.x || 1), -1, 1), b: Math.max(v("browInnerUp"), (v("browOuterUpLeft") + v("browOuterUpRight")) / 2), w: clamp((v("eyeWideLeft") + v("eyeWideRight")) * 0.8), nez: { x: p[1].x, y: p[1].y }, large: hypot((a.x - z.x) * w, a.y - z.y), penche: Math.atan2(z.y - a.y, (z.x - a.x) * w) } };
 }

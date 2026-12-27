@@ -191,6 +191,13 @@ export function mouche(k: Main, v: Dit<"mouche">): Enfants {
   return [titre(k, "Elle est là ! Écrasez-la !"), z];
 }
 /** What is wanted on it, so that nobody asks. */
+function volant(g: G, x: number, y: number, r: number, a: number) {
+  g.save(), g.translate(x, y), g.rotate(a * 1.7);
+  g.strokeStyle = "rgba(0,0,0,.4)", (g.lineWidth = r * 0.24), disc(g, 4, 10, r), g.stroke(), (g.strokeStyle = "#2b2b36"), (g.lineWidth = r * 0.22), disc(g, 0, 0, r), g.stroke();
+  g.strokeStyle = "#4a4a5a", (g.lineWidth = r * 0.06), disc(g, 0, 0, r * 1.05), g.stroke(), (g.strokeStyle = "#ffcf3f"), (g.lineWidth = r * 0.22), g.beginPath(), g.arc(0, 0, r, -PI / 2 - 0.1, -PI / 2 + 0.1), g.stroke();
+  g.strokeStyle = "#3a3a48", (g.lineWidth = r * 0.2), g.beginPath(), g.moveTo(-r, 0), g.lineTo(r, 0), g.moveTo(0, 0), g.lineTo(0, r), g.stroke();
+  g.fillStyle = "#ff5d8f", disc(g, 0, 0, r * 0.3), g.fill(), (g.fillStyle = "#fff6e2"), disc(g, 0, 0, r * 0.14), g.fill(), g.restore();
+}
 function assiette(g: G, q: 0 | 1, x: number, y: number, r: number, t: number) {
   const [a, b, c] = q ? [12, 7, 10] : [0, 4, 1], s = r / 62, met = (k: number, dx: number, dy: number, e: number) => (g.save(), g.translate(dx, dy + 2 * sin(t * 3 + k)), g.rotate(0.06 * sin(t * 2 + k)), g.scale(e, e), PLUIE[k][1](g, t), g.restore());
   g.save(), g.translate(x, y), g.scale(s, s);
@@ -220,6 +227,7 @@ export function curseur(k: Main, v: Dit<"curseur">, sens: Capteurs): Enfants {
     if (lx) f(0, cx + lx, cy), f(PI, cx - lx, cy);
     if (ly) f(PI / 2, cx, cy + ly), f(-PI / 2, cx, cy - ly);
     const px = cx + x * lx, py = cy + y * ly, r = min(R, 62) * (tenu ? 0.92 : 1);
+    if (v.volant) return volant(g, cx, cy, min(w, h) * 0.4, x);
     if (v.assiette !== undefined) return assiette(g, v.assiette, px, py, r, t);
     g.fillStyle = "rgba(0,0,0,.35)", disc(g, px + 3, py + 8, r), g.fill(), (g.fillStyle = "#ff5d8f"), disc(g, px, py, r), g.fill(), (g.fillStyle = "rgba(255,255,255,.35)"), disc(g, px - r * 0.3, py - r * 0.34, r * 0.34, r * 0.24, -0.6), g.fill();
   }, true)), va = (e: PointerEvent) => {
@@ -228,8 +236,8 @@ export function curseur(k: Main, v: Dit<"curseur">, sens: Capteurs): Enfants {
     if (v.axe !== "x") y = clamp((py - h / 2) / max(1, h / 2 - 54), -1, 1);
   };
   surZone(k, z, { bas: (e) => ((tenu = main = true), va(e)), bouge: (e) => tenu && va(e), haut: () => ((tenu = false), (der = 0)) });
-  const dit = titre(k, v.dit);
+  const dit = titre(k, v.dit), mot = k.el("p", { class: "motsecret" }, v.mot);
   // What one is after may change; not where the finger is.
-  k.suivre((x) => x.t === "curseur" && ((v = x), (dit.textContent = x.dit)));
-  return [dit, z, v.assiette !== undefined && k.el("p", { class: "souffle" }, "Glissez l’assiette"), v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
+  k.suivre((x) => x.t === "curseur" && ((v = x), (dit.textContent = x.dit), (mot.textContent = x.mot ?? "")));
+  return [dit, v.mot && mot, z, v.assiette !== undefined && k.el("p", { class: "souffle" }, "Glissez l’assiette"), v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
 }

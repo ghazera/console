@@ -15,7 +15,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle";
+export type Lieu = "soiree" | "salle" | "cave";
 
 export interface Bouteille {
   couleur: "rouge" | "jaune" | "bleue" | "verte";
@@ -27,7 +27,7 @@ export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 5;
+export const PAROLE = 6;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
@@ -57,9 +57,16 @@ export type Vue =
   /** The picnic. `postes`: what stands where, and its level; `sup`: seconds before the great idea is ready again. */
   | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
   /** It looks at you. Nothing leaves the telephone but a few numbers. */
-  | { t: "oeil"; quoi: "visage" | "mains" | "corps"; dit: string }
+  /** `nuit`: seen in the dark, green; `hante`: who comes up behind, from which side, in how many seconds; `cliche`: one more picture each time it grows. */
+  | { t: "oeil"; quoi: "visage" | "mains" | "corps"; dit: string; nuit?: true; hante?: [n: number, cote: -1 | 1, s: number, qui: number]; cliche?: number }
+  /** Buttons that do something as long as they are held. `c`: their colour. */
+  | { t: "touches"; dit: string; l: [mot: string, c: string][] }
+  /** Two teats, and a cow at the other end. */
+  | { t: "pis"; dit: string }
+  /** It lights up what it is pointed at, while the thumb is on it. `pile`: what is left. */
+  | { t: "torche"; dit: string; pile: number }
   /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
-  | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number }
+  | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number; /** Something to press when it is done; it says `toc`. */ bouton?: string }
   /** Cards, face down. `ote`: found already; `pris`, `autre`: yours, and the other one's. */
   | { t: "cartes"; dit: string; n: number; ote: boolean[]; pris: number; autre: number }
   /** A finger that slides: a hop that way. */
@@ -137,7 +144,7 @@ export type Vue =
   /** The fly is here, or it is not. */
   | { t: "mouche"; la: boolean; vite: number }
   /** A finger, or the whole telephone leaning: where it is, -1..1. `non`: another button, that lets go. */
-  | { t: "curseur"; dit: string; axe: "x" | "y" | "xy"; penche?: true; bouton?: string; /** A plate instead of a ball: for sweets, or not; and where it is. */ assiette?: 0 | 1; x?: number }
+  | { t: "curseur"; dit: string; axe: "x" | "y" | "xy"; penche?: true; bouton?: string; /** A plate instead of a ball: for sweets, or not; and where it is. */ assiette?: 0 | 1; x?: number; /** A wheel to steer with. */ volant?: true; /** For one pair of eyes. */ mot?: string }
   | { t: "levier"; tire?: boolean }
   | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
@@ -250,7 +257,11 @@ export type Reponse =
   /** The eye, or the ear: on its way (`pc`), open, or refused. */
   | { r: "voit"; n: number; ok?: boolean; pc?: number }
   /** A face: seen or not, where (in a mirror), how open the mouth, how closed the eyes, how wide the smile. */
-  | { r: "visage"; n: number; la: boolean; x: number; y: number; o: number; c: number; s: number }
+  | { r: "visage"; n: number; la: boolean; x: number; y: number; o: number; c: number; s: number; /** Turned that way, eyebrows up, eyes wide. */ l?: number; b?: number; w?: number }
+  | { r: "touche"; n: number; i: number; b: boolean }
+  /** Which one has been pulled, and how well. */
+  | { r: "pis"; n: number; i: 0 | 1; v: number }
+  | { r: "torche"; n: number; x: number; y: number; b: boolean }
   | { r: "main"; n: number; s: Vu[] }
   /** How loud, and which note; 0: none. */
   | { r: "son"; n: number; v: number; f: number }

@@ -14,6 +14,8 @@ export const DEUX: Qui[] = [0, 1];
 export interface Tel {
   /** Its letter on the relay; null: the seat is empty. */
   lettre: string | null;
+  /** The telephone itself, from one evening to the next. */
+  qui: string | null;
   id: Tete | null;
   la: boolean;
   vue: Vue;
@@ -41,6 +43,8 @@ export class Jeu {
   /** What the round draws, with the seconds since it was hung. */
   private peint: ((g: G, u: number) => void) | null = null;
   pendu = 0;
+  /** How low the clock hangs, when there are heads above. */
+  horloge = 118;
   chrono: { fin: number; total: number; cache: boolean } | null = null;
   /** -1..1: how each of you takes it. */
   joie: [number, number] = [0.3, 0.3];
@@ -70,7 +74,7 @@ export class Jeu {
     }
   }
   vide(): Tel {
-    return { lettre: null, id: null, la: false, vue: { t: "attente", mot: "" }, n: Math.floor(Math.random() * 1e6), capteurs: false };
+    return { lettre: null, qui: null, id: null, la: false, vue: { t: "attente", mot: "" }, n: Math.floor(Math.random() * 1e6), capteurs: false };
   }
   get tons() {
     return this.scene.tons;
@@ -120,9 +124,15 @@ export class Jeu {
     const t = this.tels[i];
     if (t.lettre && prepare.length) this.envoi(t.lettre, JSON.stringify({ prepare } satisfies Ordre));
   }
-  /** A third telephone: no seat for it. */
+  /** A third telephone: no seat for it, unless it is one of you with another page. */
   plein(lettre: string) {
-    this.envoi(lettre, JSON.stringify({ v: { t: "attente", mot: "Vous êtes déjà deux." }, n: 0, ton: this.mode } satisfies Ordre));
+    this.envoi(lettre, JSON.stringify({ v: { t: "plein", tetes: this.tels.map((t) => t.id) }, n: 0, ton: this.mode } satisfies Ordre));
+  }
+  accuse(lettre: string, recu: number) {
+    this.envoi(lettre, JSON.stringify({ recu } satisfies Ordre));
+  }
+  recharge(lettre: string) {
+    this.envoi(lettre, JSON.stringify({ recharge: true } satisfies Ordre));
   }
   /** A picture, in pieces: the relay does not carry large loads. */
   image(i: Qui, url: string) {
@@ -135,7 +145,8 @@ export class Jeu {
     this.ecran.ferme();
     this.marcel.raccroche();
     this.scene.la.x = this.scene.la.to = this.scene.ici.x = this.scene.ici.to = 1900;
-    this.scene.derriere = null;
+    this.scene.derriere = this.scene.piece = null;
+    this.scene.vise = { x: W / 2, y: H / 2, k: 1 };
     this.compte(null);
     this.tableau(null);
     this.fait = [false, false];
@@ -199,6 +210,7 @@ export class Jeu {
   /** Hangs a picture in front of the decor; null takes it down. */
   tableau(draw: ((g: G, u: number) => void) | null) {
     this.seuls = false;
+    this.horloge = 118;
     this.peint = draw;
     this.pendu = this.temps;
     this.scene.sombre = draw ? 1 : 0;
@@ -263,7 +275,7 @@ export class Jeu {
       g.globalAlpha = 1;
     }
     if (this.chrono && !this.chrono.cache) {
-      const u = clamp(this.reste / this.chrono.total), x = 1500, y = 118, hot = this.reste < 6;
+      const u = clamp(this.reste / this.chrono.total), x = 1500, y = this.horloge, hot = this.reste < 6;
       g.lineWidth = 13;
       g.strokeStyle = "rgba(0,0,0,.4)";
       disc(g, x, y, 48);
@@ -298,7 +310,7 @@ export class Jeu {
       g.fillRect(0, 0, W, H);
       const i = DEUX.find((k) => !this.tels[k].la)!;
       tete(g, this.nom(i), W / 2, 360, 120, { t, joie: -0.8 });
-      write(g, "Rallumez ce téléphone", W / 2, 560, { size: 74, color: tons.texte });
+      write(g, this.tels[i].vue.t === "photo" ? "On attend sa photo" : "Rallumez ce téléphone", W / 2, 560, { size: 74, color: tons.texte });
       write(g, "Tout s’est arrêté pour vous attendre.", W / 2, 640, { size: 34, family: TEXTE, weight: 500, color: tons.texte });
     }
   }

@@ -1076,14 +1076,123 @@ def buffet():
     return b.mixe(0.9)
 
 
+# --- L'arrière-salle, et ce qui s'y casse -----------------------------------------------------------------
+def s_cartouche(b):
+    # Du laiton qui glisse, puis qui trouve sa place.
+    y = balaye(1400, 3600, 0.1, 0.6)
+    b.pose(y * env(len(y), 0.02, 0.03), 0, 0, 0.4, 0.15)
+    b.pose(frappe(520, 210, 60, 0.12, 0.9), 0.08, 0, 0.9, 0.25)
+    b.pose(verre_(2100, 0.2, 0.35), 0.082, 0.1, 0.25, 0.3)
+def s_culasse(b):
+    b.pose(frappe(300, 90, 50, 0.16, 1.0), 0, -0.1, 0.8, 0.3)
+    b.pose(frappe(210, 62, 34, 0.3, 1.0), 0.13, 0.05, 1.1, 0.4)
+    b.pose(verre_(1500, 0.35, 0.4), 0.135, 0, 0.22, 0.4)
+def s_chien(b):
+    for at, f in ((0, 900), (0.07, 640)):
+        b.pose(frappe(f, f * 0.4, 90, 0.07, 1.3), at, 0, 0.9, 0.35)
+    b.pose(verre_(2700, 0.12, 0.3), 0.072, 0, 0.2, 0.35)
+def s_coeur(b):
+    for at, v in ((0, 1.0), (0.17, 0.72)):
+        b.pose(filtre(frappe(92, 38, 26, 0.24), haut=300), at, 0, v * 1.3, 0.1)
+def s_tromblon(b):
+    # Un canon, et la trompette qu'il a été dans une autre vie.
+    b.pose(frappe(240, 34, 12, 0.9, 1.2), 0, 0, 1.5, 0.5)
+    b.pose(filtre(bruit(int(0.7 * SR)), 200, 5200) * np.exp(-temps(0.7) * 9), 0, 0, 1.3, 0.7)
+    for m in (46, 53):
+        n = int(0.42 * SR)
+        t = np.arange(n) / SR
+        y = sum(np.sin(h * TAU * np.cumsum(hz(m) * (1 + 0.5 * np.exp(-t * 14)) * (1 - 0.1 * t)) / SR) / h ** 0.8 for h in range(1, 12))
+        b.pose(y * env(n, 0.01, 0.3), 0.01, 0.15, 0.16, 0.6)
+def s_splatch(b):
+    n = int(0.5 * SR)
+    b.pose(filtre(bruit(n), 180, 2400) * np.exp(-temps(0.5) * 11), 0, 0, 1.2, 0.2)
+    b.pose(frappe(190, 60, 30, 0.2, 0.6), 0, 0, 0.9, 0.1)
+    for k in range(11):
+        f = 300 + 600 * rng.random()
+        y = glissando(f, f * (0.45 + 0.3 * rng.random()), 0.09, 0.7)
+        b.pose((y * 0.6 + filtre(bruit(len(y)), 300, 2200) * 0.5) * env(len(y), 0.005, 0.05), 0.05 + 0.055 * k + 0.03 * rng.random(), rng.random() - 0.5, 0.4 * (1 - k / 14), 0.2)
+def s_dent(b):
+    y = glissando(420, 260, 0.08, 0.8)
+    b.pose(y * env(len(y), 0.004, 0.04), 0, 0, 0.5, 0.15)
+    b.pose(frappe(700, 300, 70, 0.09, 1.0), 0.05, 0, 0.8, 0.25)
+def s_machoire(b):
+    b.pose(frappe(420, 80, 30, 0.22, 1.6), 0, 0, 1.3, 0.35)
+    for k in range(4):
+        b.pose(frappe(900 - 90 * k, 380, 80, 0.06, 1.2), 0.008 * k, -0.4 + 0.27 * k, 0.6, 0.3)
+    b.pose(filtre(bruit(5200), 150, 900) * np.exp(-np.arange(5200) / 1500), 0.03, 0, 0.6, 0.3)
+def s_grogne(b):
+    t = temps(1.3)
+    f = 58 + 10 * np.sin(TAU * 0.9 * t)
+    y = sum(np.sin(h * TAU * np.cumsum(f) / SR + rng.random() * 6) / h ** 0.7 for h in range(1, 18)) * (0.55 + 0.45 * np.sign(np.sin(TAU * 27 * t)))
+    b.pose(filtre(y + bruit(len(t)) * 0.8, 70, 900) * np.sin(np.pi * np.linspace(0, 1, len(t))) ** 0.7, 0, 0, 0.9, 0.3)
+def s_goutte(b):
+    y = glissando(700, 1500, 0.06, 0.6)
+    b.pose(y * env(len(y), 0.003, 0.03), 0, 0, 0.7, 0.4)
+def s_deborde(b):
+    n = int(0.9 * SR)
+    b.pose(filtre(bruit(n), 400, 5200) * env(n, 0.02, 0.6), 0, 0, 0.9, 0.3)
+    for k in range(14):
+        f = 420 + 800 * rng.random()
+        y = glissando(f, f * 1.6, 0.06, 0.8)
+        b.pose(y * env(len(y), 0.005, 0.03), 0.05 * k + 0.02 * rng.random(), rng.random() - 0.5, 0.3, 0.25)
+def s_balle(b):
+    b.pose(frappe(1250, 820, 60, 0.07, 0.5), 0, 0, 1.0, 0.2)
+def s_dedans(b):
+    b.pose(frappe(900, 620, 60, 0.08, 0.5), 0, 0, 0.6, 0.2)
+    b.pose(frappe(520, 300, 40, 0.1, 0.4), 0.07, 0, 0.7, 0.2)
+    y = glissando(360, 900, 0.1, 0.6)
+    b.pose(y * env(len(y), 0.004, 0.05), 0.13, 0, 0.6, 0.35)
+def s_adjuge(b):
+    for at in (0, 0.2):
+        b.pose(frappe(520, 170, 50, 0.16, 1.2), at, 0, 1.0, 0.45)
+def s_clochette(b):
+    for at in (0, 0.16):
+        b.pose(cloche_(96, 0.8, 0.8) if at else cloche_(96, 0.5, 0.6), at, 0.1, 0.6, 0.35)
+
+
+def salle():
+    """L'arrière-salle, 88 : une contrebasse qui rôde, des balais, une guitare qui tremble, et la goutte d'un robinet."""
+    q = 60 / 88
+    s = lambda x: (int(x) + (0.62 if x % 1 else 0)) * q
+    b = Bande(16 * 4 * q)
+    basse = [[38, 38, 41, 39], [38, 45, 44, 43], [38, 38, 41, 39], [36, 37, 38, 44], [43, 43, 46, 44], [43, 50, 49, 48], [38, 38, 41, 39], [45, 44, 43, 40]]
+    accords = [(53, 57, 64), (53, 57, 62), (53, 57, 64), (52, 58, 61), (55, 58, 65), (55, 58, 62), (53, 57, 64), (55, 61, 65)]
+    chant = {4: [(0.5, 74, 1), (2, 77, .5), (2.5, 76, 1.4)], 5: [(1, 73, .5), (1.5, 74, 2)], 6: [(0.5, 69, 1), (2, 72, .5), (2.5, 70, 1.4)], 7: [(1, 69, 2.6)],
+             12: [(0.5, 81, 1), (2, 79, .5), (2.5, 77, 1.4)], 13: [(1, 76, .5), (1.5, 74, 2)], 14: [(0, 77, 1), (1.5, 76, .5), (2, 73, 1.8)], 15: [(0.5, 74, 3)]}
+    for mes in range(16):
+        t0 = mes * 4 * q
+        for k, m in enumerate(basse[mes % 8]):
+            note(b, contrebasse, t0 + k * q, m, q * 0.9, 0.9 if k % 2 == 0 else 0.7, 0, 0.62, 0.08)
+        note(b, contrebasse, t0 + s(3.5), basse[(mes + 1) % 8][0] + 1, q * 0.3, 0.5, 0, 0.5, 0.05)
+        for k in range(4):
+            b.pose(balai(0.6 if k % 2 else 0.4, 0.3), t0 + k * q, -0.3, 0.4, 0.2)
+            b.pose(charley(0.3), t0 + s(k + 0.5), 0.35, 0.22, 0.15)
+        b.pose(filtre(grosse(0.8), haut=600), t0, 0, 0.4, 0.05)
+        # La guitare, dans un ampli fatigué.
+        for i, m in enumerate(accords[mes % 8]):
+            y = guitare(m, 3.2 * q, 0.7)
+            y = y * (0.62 + 0.38 * np.sin(TAU * 5.5 * np.arange(len(y)) / SR))
+            b.pose(filtre(y, haut=2600), t0 + (s(0.5) if mes % 2 else 0) + i * 0.03, -0.45, 0.42, 0.7)
+        if mes >= 8:
+            for k in (1.5, 3):
+                note(b, vibra, t0 + s(k), accords[mes % 8][2] + 12, q, 0.35, 0.5, 0.24, 0.8)
+        for k, m, d in chant.get(mes, []):
+            note(b, bouchee if mes < 8 else siffle, t0 + s(k), m - (0 if mes < 8 else -12), d * q, 0.6, 0.2, 0.36 if mes < 8 else 0.12, 0.8)
+        if mes % 2 == 1:
+            y = glissando(900, 1700, 0.05, 0.6)
+            b.pose(y * env(len(y), 0.003, 0.03), t0 + s(2.5) + 0.05, 0.7, 0.12, 1.4)
+    return b.mixe(1.9, 4200)
+
+
 BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3,
               pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
               tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
               gorgee=0.6, bouffee=1.4, double=1.6, bip=0.2, biiip=1.1, coupe=0.5, alarme=0.9, kaboum=4.2, desarme=1.6, cloque=0.9, piece=0.6, pose=0.5, tape=0.4, crache=0.25, spray=0.6, croque=0.8, vague=1.6, flac=0.35,
               sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4,
               bond=0.35, plouf=1.0, coule=1.3, tire=0.5, gresille=0.65, flambe=1.2, levier=0.9, cran=0.12, rouleau=0.6, jackpot=3.4, clairon=1.7, gronde=1.2,
-              sifflote=3.0, cloche=2.4, claque=0.45, fouet=0.35, ressort=0.9, meche=2.3, retour=0.9, etoiles=1.8)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel)
+              sifflote=3.0, cloche=2.4, claque=0.45, fouet=0.35, ressort=0.9, meche=2.3, retour=0.9, etoiles=1.8,
+              cartouche=0.4, culasse=0.7, chien=0.35, coeur=0.5, tromblon=1.6, splatch=0.95, dent=0.3, machoire=0.7, grogne=1.4, goutte=0.25, deborde=1.1, balle=0.15, dedans=0.4, adjuge=0.6, clochette=1.2)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel, salle=salle)
 
 
 def fin(x, rms=None, crete=0.89):

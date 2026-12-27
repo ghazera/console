@@ -195,7 +195,7 @@ export class Marcel {
     if (this.mode === "nuage" && ge !== "tombe" && random() < dt * 5) this.smoke.push({ x: this.hand.x + 34, y: this.hand.y - 12, vx: 6 - random() * 12, vy: -46, r: 3, age: 0, life: 1.6 });
   }
   /** Tip of the neck, seen from the feet. */
-  private get head() {
+  get head() {
     const { s } = this;
     return { x: 74 + s.headX.x + s.lean.x * 60, y: -560 + s.hipY.x + s.headY.x };
   }

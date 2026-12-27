@@ -47,6 +47,16 @@ export class Fil {
   say(text: string) {
     if (this.ws?.readyState === WebSocket.OPEN && this.ws.bufferedAmount < 2e6) this.ws.send(text);
   }
+  /** It says it is tied, and nothing comes: a phone that slept, a wifi that changed. Tied again, at once. */
+  relance() {
+    if (this.over) return;
+    const old = this.ws;
+    this.ws = null;
+    old?.close();
+    if (this.open) (this.open = false), this.state(false, 0);
+    this.tries = 0;
+    this.tie();
+  }
   end() {
     this.over = true;
     this.ws?.close();

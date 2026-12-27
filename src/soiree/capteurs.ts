@@ -7,6 +7,13 @@ export class Capteurs {
   ok: boolean | null = null;
   /** Degrees, from flat on its back to standing. */
   penche = 45;
+  /** Which way the sky is, for the telephone itself: its right, its top, its screen. */
+  haut: [number, number, number] = [0, 0.7, 0.7];
+  /** The same, for the picture on it, which turns when it is held sideways. */
+  ciel(): [x: number, y: number, z: number] {
+    const a = (((screen.orientation as ScreenOrientation | undefined)?.angle ?? Number((window as { orientation?: number }).orientation ?? 0)) * Math.PI) / 180, [x, y, z] = this.haut, c = Math.cos(a), s = Math.sin(a);
+    return [x * c - y * s, x * s + y * c, z];
+  }
   /** Strongest movement since the last time it was read, gravity left out, m/s². */
   private pic = 0;
   private g = [0, 0, 0];
@@ -38,6 +45,8 @@ export class Capteurs {
   private lean = (e: DeviceOrientationEvent) => {
     if (e.beta === null) return;
     this.penche = e.beta;
+    const b = (e.beta * Math.PI) / 180, q = ((e.gamma ?? 0) * Math.PI) / 180;
+    this.haut = [-Math.cos(b) * Math.sin(q), Math.sin(b), Math.cos(b) * Math.cos(q)];
     this.dit(true);
   };
   private motion = (e: DeviceMotionEvent) => {

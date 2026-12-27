@@ -10,17 +10,19 @@ import { box, font, TEXTE, write } from "./pinceau";
 const canvas = document.getElementById("mur") as HTMLCanvasElement;
 /** The room survives a reload, and a browser that falls asleep. */
 const salle = kept("soiree.salle", () => secret(10)) ?? secret(10), cle = kept("soiree.cle", () => secret(24)) ?? secret(24);
-let fil: Fil | null = null, open = false, refused = 0;
+let fil: Fil | null = null, open = false, refused = 0, entendu = 0, echo = false;
 const jeu = new Jeu(canvas, (lettre, text) => fil?.say(`${lettre}|${text}`));
 const soiree = new Soiree(jeu, `${location.origin}/soiree/t#${salle}`);
 fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
   const cut = m.indexOf("|"), who = m.slice(0, cut), text = m.slice(cut + 1);
-  if (who !== "!") soiree.recoit(who, text);
+  entendu = Date.now();
+  if (text === "?" && who === "!") echo = true;
+  else if (who !== "!") soiree.recoit(who, text);
   else if (text[0] === "+") soiree.arrive(text.slice(1));
   else soiree.part(text.slice(1));
 }, (on, code) => {
   open = on;
-  if (on) refused = 0;
+  if (on) (refused = 0), (entendu = Date.now()), (echo = false);
   else {
     refused = code;
     // While the thread is cut, nobody is there: the show waits.
@@ -28,6 +30,13 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
     if (code === 4403) keep("soiree.salle", null);
   }
 });
+// The relay answers when it is spoken to: if it does not, the thread is dead and nobody has been told.
+setInterval(() => {
+  soiree.veille();
+  if (!open) return;
+  fil?.say("?|");
+  if (echo && Date.now() - entendu > 8000) fil?.relance();
+}, 1000);
 // Any key of the remote, any click: the browser then lets Marcel speak.
 for (const kind of ["keydown", "pointerdown", "click"]) addEventListener(kind, () => jeu.sono.start());
 jeu.sono.start();
@@ -37,7 +46,7 @@ document.addEventListener("visibilitychange", wake);
 wake();
 jeu.enPlus = (g) => {
   const son = jeu.sono.arrive;
-  const say = !open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : son.perime ? "Nouvelle version : rechargez la page" : !jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "";
+  const say = !open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : son.perime || soiree.vieux ? "Nouvelle version : rechargez la page" : !jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "";
   if (!say) return;
   // Without that key there is no sound at all: this one is not whispered.
   const muet = say.indexOf("OK") > 0, size = muet ? 32 : 26;

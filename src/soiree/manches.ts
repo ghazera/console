@@ -1,5 +1,7 @@
 // The first twelve rounds. Each one is played by both of you against Marcel, and says how it ended.
+import { garcon, goutte, pong } from "./comptoir";
 import { boites, saucissonnade, sumo, western } from "./duels";
+import { enchere, front, levres, secondes } from "./paroles";
 import { barbichette, colle, connais, patate } from "./duels-mots";
 import { guimauve, lifting } from "./atelier";
 import { buffet } from "./buffet";
@@ -941,6 +943,13 @@ export const MANCHES: Record<Ronde, Manche> = {
   guimauve: { titre: "La guimauve", regle: "Tournez-la au-dessus du feu. Dorée partout, cramée nulle part.", joue: guimauve },
   colonel: { titre: "Garde à vous !", regle: "Le colonel ordonne, vous obéissez. Vite.", joue: colonel },
   // One against the other.
+  goutte: { titre: "La goutte de trop", regle: "Versez au moins une goutte, chacun son tour. Qui fait déborder perd.", joue: goutte },
+  garcon: { titre: "Garçon !", regle: "Le téléphone est un plateau. Obéissez à tout, sans renverser.", joue: garcon },
+  pong: { titre: "Flamant-pong", regle: "Tirez en arrière, lâchez. Trois gobelets. Méfiez-vous du vent.", joue: pong },
+  enchere: { titre: "Surenchère", regle: "« J’en cite plus ! » Jusqu’à ce qu’on vous demande des preuves.", joue: enchere },
+  front: { titre: "Sur le front", regle: "Téléphone sur le front, l’autre fait deviner. Tête en bas : trouvé. Tête en arrière : on passe.", joue: front },
+  levres: { titre: "Sans le son", regle: "Articulez sans un bruit. L’autre lit sur vos lèvres.", joue: levres },
+  secondes: { titre: "Sept secondes", regle: "Comptez dans votre tête, appuyez au bon moment. N’écoutez pas Marcel.", joue: secondes },
   western: { titre: "Prout Corral", regle: "Pouce sur l’étui. Lâchez au vrai signal.", joue: western },
   sumo: { titre: "Sumo sur pizza", regle: "Glissez le doigt pour foncer. Poussez l’autre à l’eau.", joue: sumo },
   colle: { titre: "Le doigt collé", regle: "Suivez le rond sans lâcher. L’autre main a tous les droits.", joue: colle },
@@ -951,11 +960,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette"];
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "photo", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "photo", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes"] },
 };

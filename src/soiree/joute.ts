@@ -59,6 +59,7 @@ export class Joute {
   /** Heads, and lamps that light up, on either side of the top. */
   affiche(g: G, y = 94) {
     const { j } = this;
+    j.horloge = y + 122;
     DEUX.forEach((i) => {
       const s = cote(i), x = CX + s * 440, u = j.temps - this.quand[i], pop = u < 0.6 ? sin((u / 0.6) * PI) : 0;
       g.fillStyle = "rgba(0,0,0,.42)";

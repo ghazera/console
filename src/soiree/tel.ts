@@ -2,11 +2,11 @@
 import "@fontsource/shrikhand";
 import "@fontsource-variable/archivo";
 import "./tel.css";
+import { appareil } from "./appareil";
 import { Capteurs } from "./capteurs";
-import { Fil, kept, secret } from "./fil";
+import { Fil, keep, kept, secret } from "./fil";
 import { dessineMode, NOMS } from "./modes";
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
-import { OVALE } from "./corps";
 import { pas } from "./dedale";
 import { ecoute, regarde } from "./sens";
 import { prepare } from "./vision";
@@ -15,11 +15,14 @@ import { gazette, mallette, type Main } from "./mallette";
 import { broche, cartes, lance, levier, lifting, ordre, saute } from "./manettes";
 import { boites, colle, degaine, envoi, patate, vole } from "./gants";
 import { gobelet, joint, unite } from "./mises";
+import * as bar from "./plateaux";
+import { croco, menteur, tromblon } from "./poches";
+import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
 import { tete } from "./tetes";
 import { TETES, type Mode, type Tete } from "./textes";
-import { ENCRES, type Ordre, type Reponse, type Vue } from "./vues";
+import { ENCRES, PAROLE, type Ordre, type Reponse, type Vue } from "./vues";
 
 type Sans<T> = T extends unknown ? Omit<T, "n"> : never;
 // An application on the home screen may start with an empty memory: a cookie travels better than the rest.
@@ -36,17 +39,54 @@ let n = -1, vue: Vue | null = null, moi: Tete | null = null, mur = false, relie 
 const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
   if (m === "!+" || m === "!-") {
     mur = m === "!+";
-    if (mur && sens.ok !== null) dis({ r: "capteurs", ok: sens.ok });
+    if (mur) {
+      brut({ r: "moi", qui: jeton.slice(0, 12), v: PAROLE });
+      if (sens.ok !== null) brut({ r: "capteurs", ok: sens.ok });
+      // Everything said while nobody could hear.
+      attente.forEach(redis);
+      bat();
+    }
     return voile();
   }
+  entendu = performance.now();
   recois(JSON.parse(m));
 }, (on, c) => {
   relie = on;
   code = c;
-  if (!on) mur = false;
+  if (on) entendu = performance.now();
+  else mur = false;
   voile();
 }) : null;
-const dis = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
+const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
+/** What only matters now, and is said again a moment later: it may be lost. */
+const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire"]);
+/** Everything else is kept until the wall says it has heard it. */
+const serie = Math.floor(Math.random() * 1e9);
+let repond = false, numero = 0, attente: { m: number; text: string; de: number }[] = [], entendu = 0;
+const redis = (x: { text: string; de: number }) => ((x.de = performance.now()), fil?.say(x.text));
+function dis(r: Sans<Reponse>) {
+  if (COULE.has(r.r)) return brut(r);
+  const x = { m: ++numero, text: JSON.stringify({ ...r, n, m: numero, s: serie }), de: 0 };
+  attente = [...attente.slice(-300), x];
+  // In order, always: what waits goes first.
+  if (mur) redis(x);
+}
+const bat = () => brut({ r: "bat" });
+setInterval(() => {
+  if (document.hidden || !relie || !mur) return;
+  bat();
+  const t = performance.now();
+  if (attente.length && t - attente[0].de > 2400) attente.forEach(redis);
+  // It should have answered: the thread is dead, whatever it says.
+  if (repond && t - entendu > 7000) (entendu = t), fil?.relance();
+}, 2500);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return brut({ r: "dort" });
+  if (!relie) return;
+  const t = performance.now();
+  bat();
+  setTimeout(() => !document.hidden && relie && repond && entendu < t && fil?.relance(), 1800);
+});
 
 // --- Small things ------------------------------------------------------------------------------
 type Enfant = Node | string | null | false | undefined;
@@ -156,6 +196,13 @@ function recois(o: Ordre) {
     else bip(220, 0.25, "square", 110);
     return;
   }
+  if ("recu" in o) return void ((repond = true), attente = attente.filter((x) => x.m > o.recu));
+  if ("recharge" in o) {
+    // Once: if the page is still too old after that, better an old page than none.
+    if (kept(`soiree.recharge.${PAROLE}`) && Date.now() - Number(kept(`soiree.recharge.${PAROLE}`)) < 60000) return;
+    keep(`soiree.recharge.${PAROLE}`, String(Date.now()));
+    return location.reload();
+  }
   if ("prepare" in o) return void prepare(o.prepare);
   if ("image" in o) {
     images[o.k] = o.image;
@@ -171,12 +218,15 @@ function recois(o: Ordre) {
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
   if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
+  // The same thing said twice changes nothing: neither what is written, nor what has just been pressed.
+  if (same && vue && dit(vue) === dit(o.v)) return void (vue = o.v);
   // Something said again after a broken thread must not wipe out a drawing.
   if (same && GARDE.has(o.v.t)) return (vue = o.v), suite?.(o.v);
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle"]);
+const GARDE = new Set<Vue["t"]>(["dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "garcon", "front", "levres", "instinct"]);
+const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
 function voile() {
@@ -280,6 +330,16 @@ const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () =>
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
+  tromblon: (v) => tromblon(main, v),
+  menteur: (v) => menteur(main, v),
+  croco: (v) => croco(main, v),
+  goutte: (v) => bar.goutte(main, v, sens),
+  garcon: (v) => bar.garcon(main, v, sens),
+  fronde: (v) => bar.fronde(main, v),
+  front: (v) => bar.front(main, v, sens),
+  levres: (v) => bar.levres(main, v),
+  enchere: (v) => bar.enchere(main, v),
+  instinct: (v) => bar.instinct(main, v),
   oeil: (v) => regarde(main, v),
   cartes: (v) => cartes(main, v),
   saute: () => saute(main),
@@ -296,6 +356,10 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   envoi: (v) => envoi(main, v),
   micro: (v) => ecoute(main, v),
   attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot))],
+  plein: (v) => [
+    milieu(el("h1", {}, "Vous êtes déjà deux"), el("p", {}, "Une autre page ouverte ? Reprenez votre place ici.")),
+    ...v.tetes.map((id, i) => gros(id ? `Je suis ${TETES.find((t) => t.id === id)!.nom}` : `Place ${i + 1}`, () => dis({ r: "place", i }), i ? "" : "rose")),
+  ],
   tete: (v) => [
     el("h1", {}, "Qui êtes-vous ?"),
     el("div", { class: "tetes" }, ...TETES.map((t) => el("button", { disabled: v.prises.includes(t.id), onclick: () => dis({ r: "tete", id: t.id }) }, toile((g, w, _, u) => tete(g, t.id, w / 2, w / 2, w / 2, { t: u, joie: 0.6 }), true), el("span", {}, maj(t.nom))))),
@@ -303,12 +367,13 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     !posee && petit("Installer l’appli", pose),
   ],
   reglages: (v) => [
-    el("h2", {}, "Ce soir, c’est…"),
+    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
-    el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
-    el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
+    v.lieu === "salle" && el("p", { class: "dit-salle" }, "Trois chaises, un tromblon, et de la tarte à la crème. Chacun pour soi."),
+    v.lieu !== "salle" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
+    v.lieu !== "salle" && el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
     el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
-    el("button", { class: "epice", onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋")),
+    v.lieu !== "salle" && el("button", { class: "epice", onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋")),
     milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],
@@ -483,7 +548,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
       el("div", { class: "touches" }, ..."123456789".split("").map(chiffre), k("⌫", () => (s = s.slice(0, -1)), "Effacer"), chiffre("0"), el("button", { class: "vert", onclick: () => s && dis({ r: "nombre", v: Number(s) }) }, "OK")),
     ];
   },
-  photo: (v) => appareil(v),
+  photo: (v) => appareil(main, v, () => eclair("#fff")),
   tampon: (v) => [el("p", { style: "text-align:center" }, v.dit), v.actif ? el("button", { class: "tampon", onclick: () => (vibre(30), dis({ r: "ok" })) }, el("span", {}, "Un mot…"), "puis ici !") : milieu(el("h1", {}, "À l’autre !"), el("p", {}, "Cherchez déjà votre mot."))],
   bombe: (v) => mallette(main, v),
   journal: (v) => gazette(main, v),
@@ -564,56 +629,6 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     gros("Une autre partie", () => dis({ r: "ok" })),
   ],
 };
-/** A face in an oval. It goes to the wall, and nowhere else. */
-function appareil(v: Extract<Vue, { t: "photo" }>): Enfant[] {
-  const W = 360, H = 450, film = el("video", { playsinline: true, muted: true, autoplay: true }), compte = el("b", {}), cadre = el("div", { class: "cadre" }, film, el("i"), compte), rang = el("div", { class: "milieu" }, cadre), fichier = el("input", { type: "file", accept: "image/*", capture: "user", hidden: true });
-  let flux: MediaStream | null = null, parti = false, fini = false;
-  film.muted = true;
-  Object.assign((cadre.querySelector("i") as HTMLElement).style, { left: `${(OVALE.x - OVALE.rx) * 100}%`, top: `${(OVALE.y - OVALE.ry) * 100}%`, width: `${OVALE.rx * 200}%`, height: `${OVALE.ry * 200}%` });
-  const envoie = (img: CanvasImageSource, w: number, h: number, miroir: boolean) => {
-    const c = el("canvas"), g = c.getContext("2d")!, z = Math.max(W / w, H / h);
-    c.width = W;
-    c.height = H;
-    if (miroir) g.translate(W, 0), g.scale(-1, 1);
-    g.drawImage(img, (W - w * z) / 2, (H - h * z) / 2, w * z, h * z);
-    cadre.replaceChildren(c);
-    let url = "";
-    for (let q = 0.8; q > 0.2 && (!url || url.length > 130000); q -= 0.15) url = c.toDataURL("image/jpeg", q);
-    const sur = Math.ceil(url.length / 45000);
-    for (let k = 0; k < sur; k++) dis({ r: "photo", k, sur, d: url.slice(k * 45000, (k + 1) * 45000) });
-  };
-  const bouton = gros("Photo !", () => {
-    if (parti) return;
-    if (!flux) return fichier.click();
-    parti = true;
-    let n = 3;
-    const pas = () => {
-      if (fini) return;
-      if (n) return void ((compte.textContent = String(n--)), bip(620, 0.08), setTimeout(pas, 750));
-      compte.textContent = "";
-      eclair("#fff");
-      bip(1500, 0.05, "square");
-      envoie(film, film.videoWidth, film.videoHeight, true);
-    };
-    pas();
-  }, "rose");
-  fichier.addEventListener("change", () => {
-    const f = fichier.files?.[0];
-    if (!f) return;
-    const img = new Image();
-    img.onload = () => (envoie(img, img.width, img.height, false), URL.revokeObjectURL(img.src));
-    img.src = URL.createObjectURL(f);
-  });
-  stop.push(() => ((fini = true), flux?.getTracks().forEach((t) => t.stop())));
-  // Without a camera on the page, the telephone has its own.
-  void ((navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }) ?? Promise.reject<MediaStream>(new Error("no camera"))).then((s) => {
-    flux = s;
-    if (fini) return s.getTracks().forEach((t) => t.stop());
-    film.srcObject = s;
-    void film.play().catch(() => 0);
-  }, () => cadre.classList.add("vide"));
-  return [el("h2", { class: "serre", style: "text-align:center" }, v.dit), rang, fichier, bouton, petit("Sans ma tête", passe)];
-}
 /** Paper, eight pens, two sizes. What is drawn leaves in small bits, for the wall to follow. */
 function dessin(v: Extract<Vue, { t: "dessin" }>): Enfant[] {
   const list: Trait[] = [], all = v.part === "tout";

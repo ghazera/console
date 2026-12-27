@@ -822,7 +822,7 @@ export async function photo(j: Jeu, garde: (s: Souvenir) => void) {
   const corps = shuffle(CORPS);
   for (let k = 0; k < 2; k++) {
     const mot = GRIMACES[j.tire("grimace", GRIMACES)], got: (HTMLImageElement | null)[] = [null, null], bits: string[][] = [[], []], done = [false, false];
-    let dev = 0, tirages: HTMLCanvasElement[] = [];
+    let dev = 0, rates = 0, tirages: HTMLCanvasElement[] = [];
     j.tableau((g, u) => {
       if (!tirages.length) {
         carte(g, CX, 300, 860, 330, u, j.tons.carte, () => {
@@ -860,12 +860,16 @@ export async function photo(j: Jeu, garde: (s: Souvenir) => void) {
       if (done[i]) return;
       if (r.r === "passe") return void (done[i] = j.fait[i] = true);
       if (r.r !== "photo" || typeof r.d !== "string" || !(r.sur >= 1 && r.sur <= 8) || !(r.k >= 0 && r.k < r.sur) || r.d.length > 50000) return;
+      if (!r.k) bits[i] = [];
       bits[i][r.k] = r.d;
       if (bits[i].filter((x) => x !== undefined).length < r.sur) return;
       const url = bits[i].join("");
       bits[i] = [];
-      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)) return;
+      // Never a word lost: a picture that is none is asked for again.
+      const ratee = () => !done[i] && j.change(i, { encore: ++rates });
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)) return ratee();
       const img = new Image();
+      img.onerror = ratee;
       img.onload = () => {
         if (done[i]) return;
         got[i] = img;
@@ -875,8 +879,8 @@ export async function photo(j: Jeu, garde: (s: Souvenir) => void) {
       };
       img.src = url;
     };
-    j.compte(75);
-    await j.jusqua(() => done[0] && done[1], 75);
+    j.compte(90);
+    await j.jusqua(() => done[0] && done[1], 90);
     j.compte(null);
     j.ecoute = null;
     j.fait = [false, false];

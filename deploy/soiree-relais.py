@@ -6,7 +6,7 @@ Python seul, sans rien à installer.   python3 soiree-relais.py [PORT] [DOSSIER_
 
 Le mur ouvre  /soiree/ws?salle=XXXX&cle=YYYY       et envoie  « a|texte », « b|texte » ou « *|texte »
 Un téléphone  /soiree/ws?salle=XXXX&jeton=ZZZZ     et envoie  « texte », que le mur reçoit « a|texte »
-Le relais dit au mur « !|+a » et « !|-a » ; aux téléphones « !+ » et « !- » (le mur est là, ou plus).
+Le relais dit au mur « !|+a » et « !|-a », et « !|? » quand le mur demande « ?| » ; aux téléphones « !+ » et « !- » (le mur est là, ou plus).
 """
 import asyncio, base64, hashlib, hmac, mimetypes, pathlib, re, struct, sys, time
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -107,6 +107,8 @@ async def mur(lien, nom, cle):
     while (m := await lien.lire()) is not None:
         s.vue = time.monotonic()
         a, _, texte = m.partition("|")
+        if a == "?":
+            lien.dire("!|?")
         for l, t in list(s.tels.items()):
             if a in (l, "*"):
                 t.dire(texte)

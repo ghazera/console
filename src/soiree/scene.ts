@@ -65,6 +65,11 @@ export class Scene {
   sombre = 0;
   private dim = 0;
   secousse = 0;
+  /** What the eye is brought closer to: a point of the picture, and how much. */
+  vise = { x: W / 2, y: H / 2, k: 1 };
+  private oeil = { ...this.vise };
+  /** A place of its own, instead of the cabaret. */
+  piece: ((g: G, t: number) => void) | null = null;
   t = 0;
   private canvas: HTMLCanvasElement;
   private back: HTMLCanvasElement | null = null;
@@ -131,6 +136,7 @@ export class Scene {
     at.y = lerp(at.y, place.y, k);
     at.k = lerp(at.k, place.k, k);
     this.dim = lerp(this.dim, this.sombre, 1 - exp(-dt * 5));
+    for (const c of ["x", "y", "k"] as const) this.oeil[c] = lerp(this.oeil[c], this.vise[c], 1 - exp(-dt * 3.4));
     this.shown = this.bu > this.shown ? min(this.bu, this.shown + dt * 4) : this.bu;
     this.secousse = max(0, this.secousse - dt * 2.2);
     this.marcel.step(dt);
@@ -158,6 +164,11 @@ export class Scene {
   pose(x: number, y = 812, k = 0.98) {
     this.place = { x, y, k };
     this.at = { x, y, k };
+  }
+  /** Where his face is, on the wall. */
+  get bec() {
+    const { at } = this, h = this.marcel.head;
+    return { x: at.x + (h.x + 26) * at.k, y: at.y + h.y * at.k };
   }
   get minoLa() {
     return this.la.x > -220 && this.la.x < W + 220;
@@ -189,12 +200,16 @@ export class Scene {
     if (!this.back) this.paint();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
-    g.drawImage(this.back!, 0, 0);
+    if (this.piece) (g.fillStyle = "#0b0610"), g.fillRect(0, 0, canvas.width, canvas.height);
+    else g.drawImage(this.back!, 0, 0);
     this.frame(g);
     if (this.secousse) g.translate(sin(t * 71) * 16 * this.secousse, cos(t * 57) * 12 * this.secousse);
-    if (this.mode === "nuage") this.pond(g);
+    const { oeil } = this;
+    if (abs(oeil.k - 1) > 0.002) g.translate(W / 2, H / 2), g.scale(oeil.k, oeil.k), g.translate(-oeil.x, -oeil.y);
+    if (this.piece) this.piece(g, t);
+    else if (this.mode === "nuage") this.pond(g);
     else this.bulbs(g);
-    if (this.dim > 0.01) {
+    if (this.dim > 0.01 && !this.piece) {
       g.fillStyle = tons.nuit;
       g.globalAlpha = this.dim * 0.5;
       g.fillRect(-W, -H, W * 3, H * 3);
@@ -224,7 +239,7 @@ export class Scene {
     }
     if (this.fils) this.fils.draw(g), this.fils.nom && etiquette(g, this.fils.nom, this.fils.x, 872);
     this.vent.draw(g);
-    if (this.mode === "nuage") this.ripple(g);
+    if (this.mode === "nuage" && !this.piece) this.ripple(g);
     front(g);
     for (const b of this.bits) {
       g.globalAlpha = clamp((b.life - b.age) * 2.4);

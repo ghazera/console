@@ -513,6 +513,45 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     arc(INK, 5, 0, -4 + 10 * (1 - beat), 14, 0.2, PI - 0.2);
     poly("#8a4a2a", -28, 30, 0, 40, 28, 30, 18, 58, 26 + 14 * beat, 94, -6, 66);
     gantelet(g, 40 + 10 * beat, 88, 0.42, PI * 1.02, 0.9, "#5cc9ff");
+  } else if (r === "goutte") {
+    poly("rgba(255,255,255,.22)", -60, -30, 60, -30, 46, 96, -46, 96), poly("#ffb21c", -59, -24, 59, -24, 45, 92, -45, 92);
+    fill("#ffb21c", 0, -24, 59, 13), arc("#fff6e2", 5, 0, 24, 76, -2.44, -0.7);
+    g.strokeStyle = "#fff", (g.lineWidth = 7), (g.lineJoin = "round"), g.beginPath(), g.moveTo(-62, -34), g.lineTo(-47, 96), g.lineTo(47, 96), g.lineTo(62, -34), g.stroke();
+    const q = (t * 0.9) % 1;
+    fill("#ffb21c", 0, -100 + 62 * q * q, 9, 13);
+    if (q > 0.7) fill("#ffb21c", 74, -20 + 90 * (q - 0.7) * 3, 6, 9);
+  } else if (r === "garcon") {
+    g.save(), g.rotate(0.1 * beat);
+    fill("#9aa6bb", 0, 44, 100, 24), fill("#eef2f9", 0, 38, 100, 22), fill("#c3cddd", 0, 38, 76, 15);
+    poly("rgba(255,255,255,.3)", -34 + 14 * beat, -74, 34 + 14 * beat, -74, 24 + 14 * beat, 36, -24 + 14 * beat, 36), poly("#ffb21c", -30 + 14 * beat, -46 - 5 * beat, 30 + 14 * beat, -46 + 5 * beat, 23 + 14 * beat, 34, -23 + 14 * beat, 34);
+    g.restore();
+    for (const k of [-1, 1]) poly("#ff5d8f", 0, 84, k * 34, 66, k * 34, 102);
+    fill("#fff6e2", 0, 84, 9);
+  } else if (r === "pong") {
+    for (const [ax, ay] of [[-52, -14], [52, -14], [0, 22]]) poly("#e8304f", ax - 38, ay - 30, ax + 38, ay - 30, ax + 27, ay + 58, ax - 27, ay + 58), fill("#fff6e2", ax, ay - 30, 40, 13), fill("#ffb21c", ax, ay - 29, 33, 9);
+    const q = (t * 0.8) % 1;
+    fill("#fff", -86 + 86 * q, 10 - 250 * q * (1 - q) - 20 * q, 15), arc("rgba(182,224,82,.7)", 8, 84, -76, 18 + 5 * beat, 0.5, 4.6);
+  } else if (r === "enchere") {
+    rect("#6e3524", -64, 62, 128, 30, 12);
+    g.save(), g.translate(20, 30), g.rotate(-0.75 + 0.3 * beat);
+    rect("#8a4b22", -9, -20, 18, 120, 9), rect("#5a2d14", -62, -58, 124, 56, 14), rect("#ffcf3f", -48, -62, 13, 64, 5), rect("#ffcf3f", 35, -62, 13, 64, 5);
+    g.restore();
+  } else if (r === "front") {
+    fill("#ffd9c2", 0, 26, 70, 66);
+    for (const k of [-1, 1]) fill(INK, k * 24, 26, 7), arc(INK, 5, k * 24, 12, 13, PI + 0.4, TAU - 0.4);
+    arc(INK, 5, 0, 48, 16, 0.2, PI - 0.2);
+    rect("#12060f", -78, -62, 156, 66, 14), rect("#ff5d8f", -70, -54, 140, 50, 9);
+    write(g, "???", 0, -28, { size: 38 + 3 * beat, color: INK });
+  } else if (r === "levres") {
+    const o = 14 + 14 * (1 + beat);
+    fill("#5e1024", 0, 6, 66, o), arc("#ff5d8f", 20, 0, 6, 68, 0.1, PI - 0.1);
+    g.strokeStyle = "#ff5d8f", (g.lineWidth = 20), (g.lineJoin = "round"), g.beginPath(), g.moveTo(-68, 10), g.bezierCurveTo(-46, -34 - o * 0.4, -14, -40 - o * 0.4, 0, -22 - o * 0.3), g.bezierCurveTo(14, -40 - o * 0.4, 46, -34 - o * 0.4, 68, 10), g.stroke();
+    g.strokeStyle = "#fff6e2", (g.lineWidth = 12), (g.lineCap = "round"), g.beginPath(), g.moveTo(-84, 84), g.lineTo(84, -84), g.stroke();
+  } else if (r === "secondes") {
+    fill("#ffc94d", 0, 0, 92), fill("#fff6e2", 0, 0, 78);
+    for (let i = 0; i < 12; i++) fill(INK, sin((i / 12) * TAU) * 64, -cos((i / 12) * TAU) * 64, i % 3 ? 3 : 6);
+    for (const [w, h, v] of [[10, 34, t * -1.3], [7, 54, t * 2.1]]) g.save(), g.rotate(v), rect(INK, -w / 2, -h, w, h + 10, 4), g.restore();
+    fill("#ff5d8f", 0, 0, 9);
   } else {
     poly("#fff1d6", -72, -44, 72, -44, 72, 48, -72, 48);
     poly("#ffdfa8", -72, -44, 72, -44, 0, 14);

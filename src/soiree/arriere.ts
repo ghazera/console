@@ -1,0 +1,162 @@
+// Behind the cabaret: which game, who pays for it, and one more.
+import { NIVEAUX, type Place } from "./cartouches";
+import { DEUX, type Jeu, type Qui } from "./jeu";
+import { tromblon as embleme } from "./arsenal";
+import { choisir, maj } from "./outils";
+import { back, clamp, max, min, pick, random, sin, write, type G } from "./pinceau";
+import { iris, Salle } from "./salle";
+import { sort } from "./envoi";
+import { tete } from "./tetes";
+import { unite } from "./mises";
+import { menteur } from "./menteur";
+import { crocodile } from "./crocodile";
+import { tromblon } from "./tromblon";
+
+/** What the evening remembers of it. */
+export interface Compte {
+  score: [number, number, number];
+  /** How many games of each. */
+  parties: Record<string, number>;
+}
+export interface Hote {
+  compte: Compte;
+  /** One sip, or one puff, for one of you. */
+  bu: (i: Qui) => void;
+  marcel: (n: number) => Promise<void>;
+  /** Too soon for a puff; or no alcohol at all. */
+  sobre: () => boolean;
+  taffe: () => void;
+  garde: () => void;
+  fond: (nom: string | null) => void;
+}
+const JEUX = ["Le Tromblon", "Menteur !", "On rentre"] as const;
+/** The black circle that closes on one place, and opens on another. */
+async function passe(j: Jeu, ferme: boolean, sous: ((g: G, u: number) => void) | null, s = 0.75) {
+  j.tableau((g, u) => (sous?.(g, u), iris(g, ferme ? 1 - u / s : u / s)));
+  j.seuls = true;
+  await j.attendre(s);
+}
+export async function arriere(j: Jeu, h: Hote) {
+  const { compte: c } = h, salle = new Salle(j), fume = j.mode === "nuage";
+  salle.score.splice(0, 3, ...c.score);
+  j.montreTetes = true;
+  j.tous({ t: "mur", mot: "Suivez Marcel…", non: "Passer" });
+  h.fond(null);
+  await passe(j, true, null);
+  salle.entre();
+  const vide = (g: G, u: number) => (salle.joueurs(g, {}, u + 2), salle.table(g), salle.bras(g, {}, 0.016), salle.ombre(g));
+  j.sono.jouer("trappe", { vol: 0.7 });
+  h.fond("salle");
+  await passe(j, false, vide);
+  j.tableau(vide);
+  j.seuls = true;
+  if (!Object.keys(c.parties).length) await j.dire(j.une("ouverture_salle"), "fier", "salue");
+  for (let tour = 0; ; tour++) {
+    // --- What are we playing? ---------------------------------------------------------------------
+    // Nobody leaves before having played; a wall that comes back remembers that one has.
+    const joue = tour > 0 || Object.keys(c.parties).length > 0, libres = JEUX.slice(0, joue ? undefined : -1);
+    let nom: string = libres[0];
+    if (libres.length > 1) {
+      void j.dire(j.une(joue ? "salle_encore" : "salle_choix"), "fier", "montre").catch(() => 0);
+      let voix: [number, number] = [-1, -1];
+      j.tableau((g, u) => {
+        vide(g, u);
+        libres.forEach((n, i) => {
+          const k = back(u * 2.4 - i * 0.2), x = 800 + (i - (libres.length - 1) / 2) * 420, y = 470;
+          if (k <= 0) return;
+          g.save(), g.translate(x, y), g.scale(k, k), g.rotate(0.02 * sin(u * 2 + i));
+          g.fillStyle = "rgba(0,0,0,.45)", g.fillRect(-176, -146, 368, 316);
+          g.fillStyle = ["#7a1c3a", "#1f5a50", "#3a2a52"][i % 3], g.fillRect(-184, -156, 368, 316);
+          g.strokeStyle = "#ffe9a8", (g.lineWidth = 5), g.strokeRect(-170, -142, 340, 288);
+          affiche(g, n, u);
+          write(g, n, 0, 106, { size: 46, w: 320, rows: 1, color: "#ffe9a8" });
+          g.restore();
+          DEUX.forEach((q) => voix[q] === i && tete(g, j.nom(q), x + (q ? 130 : -130), y - 160, 52, { t: j.scene.t, joie: 0.7 }));
+        });
+      });
+      j.seuls = true;
+      voix = await choisir(j, "On joue à quoi ?", [...libres], 60);
+      j.sono.tais();
+      await j.attendre(0.8);
+      // Two against leaving is not needed: one who wants to play is enough.
+      const dits = voix.filter((v) => v >= 0), reste = dits.filter((v) => libres[v] !== "On rentre");
+      nom = libres[reste.length ? pick(reste) : dits.length ? dits[0] : 0];
+    }
+    if (nom === "On rentre") break;
+    const deja = c.parties[nom] ?? 0;
+    j.tableau(vide);
+    j.seuls = true;
+    // --- The game --------------------------------------------------------------------------------
+    j.tous({ t: "mur", mot: nom, non: "Passer" });
+    const tir = nom === "Le Tromblon";
+    await j.dire(deja ? j.une(tir ? "tromblon_vite" : "menteur_vite") : tir ? "tromblon.0" : "menteur.0", "fier", "montre");
+    if (deja === 1 && tir) await j.dire("tromblon_objets.0", "joie", "montre");
+    const premier = (random() < 0.5 ? 0 : 1) as Place;
+    const maison = {
+      sert: async (i: Qui, n: number, sorti: boolean) => {
+        // Smoke needs time: only what puts one out of the game costs a puff.
+        if (fume && (!sorti || h.sobre())) return;
+        if (fume) h.taffe();
+        await salle.boit([i], fume ? 1 : n, h.bu);
+      },
+      marcel: h.marcel,
+    };
+    const roi = tir ? await tromblon(j, salle, min(deja, NIVEAUX.length - 1), premier, maison) : await menteur(j, salle, premier, maison);
+    // --- Who pays --------------------------------------------------------------------------------
+    c.score[roi]++, salle.score[roi]++;
+    c.parties[nom] = deja + 1;
+    h.garde();
+    await finit(j, salle, h, roi, tir, vide);
+    // What was poured at the end counts too, even if the wall goes dark.
+    h.garde();
+  }
+  j.tous({ t: "mur", mot: "On rentre…" });
+  await j.dire("salle_sort.0", "tendre", "salue");
+  await passe(j, true, vide);
+  salle.sort();
+}
+const affiche = (g: G, nom: string, u: number) => {
+  if (nom === "Le Tromblon") embleme(g, -20, -26, 0.95, -0.22 + 0.05 * sin(u * 3), { gros: 0 });
+  else if (nom === "Menteur !") crocodile(g, 0, -38, 0.42, { dents: [false, true, false, false], ouvre: 0.6 + 0.4 * sin(u * 2), dort: 1, t: u });
+  else {
+    g.fillStyle = "#2a1410", g.fillRect(-52, -120, 104, 176);
+    g.fillStyle = "#ffe9a8", g.globalAlpha = 0.6 + 0.3 * sin(u * 3), g.beginPath(), g.moveTo(-40, -110), g.lineTo(34, -96), g.lineTo(34, 40), g.lineTo(-40, 56), g.fill(), (g.globalAlpha = 1);
+  }
+};
+/** The last one standing decides for the others. */
+async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, tir: boolean, vide: (g: G, u: number) => void) {
+  const fume = j.mode === "nuage", n = fume ? 1 : 3;
+  salle.approche(null);
+  j.sono.jouer(roi === 2 ? "perdu" : "gagne");
+  j.sono.jouer("applaudit", { vol: 0.5 });
+  if (roi < 2) (j.joie[roi as Qui] = 1), (j.joie[(1 - roi) as Qui] = -0.7), j.scene.fete(800, 260, 90);
+  j.tableau((g, u) => {
+    vide(g, u);
+    const k = clamp(back(u * 2), 0, 1.1);
+    g.save(), g.translate(800, 440), g.scale(max(0.01, k), max(0.01, k)), g.rotate(-0.03);
+    write(g, `${maj(salle.nom(roi))} gagne !`, 0, 0, { size: 124, w: 1200, rows: 1, color: roi === 2 ? "#ff85a6" : "#ffe36b", shade: "rgba(0,0,0,.7)" });
+    g.restore();
+  });
+  j.seuls = true;
+  j.tous((i) => ({ t: "mur", mot: i === roi ? "Gagné !" : "Perdu…" }));
+  await j.dire(roi === 2 ? (tir ? j.une("tromblon_marcel") : "tromblon_marcel.0") : j.une(tir ? "tromblon_gagne" : "menteur_gagne"), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
+  const gage = fume && h.sobre();
+  if (roi === 2) {
+    if (gage) return;
+    if (fume) h.taffe();
+    return salle.boit([0, 1], fume ? 1 : 2, h.bu);
+  }
+  const q = roi as Qui, l = [...(gage ? [] : [`${n} ${unite(j.mode, n)} pour l’autre`]), "Un gage pour l’autre", "Tout pour Marcel"];
+  let pris = -1;
+  j.montre(q, { t: "choix", dit: "Vous régalez qui ?", options: l });
+  j.montre((1 - q) as Qui, { t: "mur", mot: "Souriez. Ça aide." });
+  j.ecoute = (i, r) => i === q && r.r === "choix" && l[r.i] && (pris = r.i);
+  await j.jusqua(() => pris >= 0, 40);
+  j.ecoute = null;
+  const mot = l[max(0, pris)];
+  j.sono.jouer("revele");
+  if (mot === "Tout pour Marcel") return h.marcel(n);
+  if (mot === "Un gage pour l’autre") return sort(j, (1 - q) as Qui);
+  if (fume) h.taffe();
+  return salle.boit([(1 - q) as Qui], n, h.bu);
+}

@@ -53,6 +53,8 @@ export class Scene {
   readonly ici = { x: 1900, y: 838, k: 0.94, to: 1900, vite: 420 };
   /** Hung behind everybody, for a while. */
   derriere: ((g: G, t: number) => void) | null = null;
+  /** What hangs from the ceiling, for the rest of the night. */
+  plafond: ((g: G, t: number) => void) | null = null;
   mode: Mode = "verre";
   /** Where Marcel stands, and how big. */
   place = { x: 300, y: 812, k: 0.98 };
@@ -209,6 +211,7 @@ export class Scene {
     if (this.piece) this.piece(g, t);
     else if (this.mode === "nuage") this.pond(g);
     else this.bulbs(g);
+    if (!this.piece) this.plafond?.(g, t);
     if (this.dim > 0.01 && !this.piece) {
       g.fillStyle = tons.nuit;
       g.globalAlpha = this.dim * 0.5;

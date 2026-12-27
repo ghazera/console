@@ -6,6 +6,7 @@ import { battement, cadre, CAMP, claque, cote, Joute, rayons, type Issue } from 
 import { autre, CX, maj, nomDe, pastille, son } from "./outils";
 import { miam, picto } from "./pictos";
 import { TEINTES, tete } from "./tetes";
+import { est, glace, yeux } from "./versions";
 import { DIT, type Pet } from "./textes";
 
 const INK = "#2b1230";
@@ -86,13 +87,13 @@ const cowboy = (g: G, j: Jeu, i: Qui, x: number, sol: number, k: Tireur, tendu: 
   if (tombe) chapeau(g, x - d * (60 + hit * 60), sol - 340 - 230 * sin(min(1, hit / 1.5) * PI) + min(1, hit / 1.5) * 318, 74, i ? "#33466e" : "#6e2f22", d * min(hit, 1.5) * 5);
 };
 export async function western(j: Jeu): Promise<Issue> {
-  const J = new Joute(j, 3), X = 474, Y = 38, L = 1064, H = 732, SOL = 700, k: Tireur[] = DEUX.map(() => ({ bas: false, tir: -9, touche: -9 })), leurres = shuffle(DIT.leurre.map((_, i) => i));
+  const J = new Joute(j, 3), X = 474, Y = 38, L = 1064, H = 732, SOL = 700, k: Tireur[] = DEUX.map(() => ({ bas: false, tir: -9, touche: -9 })), nuit = est(j, "nuit"), LEURRES = nuit ? DIT.nuit_leurre : DIT.leurre, leurres = shuffle(LEURRES.map((_, i) => i));
   let phase: "pose" | "attend" | "feu" | "fin" = "pose", plan = 0, coupe = 0, mot = "", dit = -9, signal = -1, temps = "", de: Qui = 0, vol = -9, nl = 0;
   const xs = [X + 296, X + L - 296];
   j.marcel.habille("cowboy");
   j.scene.place = { x: 232, y: 812, k: 0.86 };
   j.tableau((g) => {
-    const t = j.scene.t, now = j.temps, gros = phase === "attend" && plan > 0;
+    const t = j.scene.t, now = j.temps, gros = phase === "attend" && plan > 0 && !nuit;
     cadre(g, X, Y, L, H, () => {
       g.save();
       if (gros) {
@@ -132,7 +133,14 @@ export async function western(j: Jeu): Promise<Issue> {
           else if (now - vol < 2.4) nuee(g, to, SOL - 210 - (now - vol) * 34, 130 + (now - vol) * 34, t, max(0, 1 - (now - vol) / 2.4));
         }
       }
-      claque(g, mot, CX + 6, gros ? 404 : 236, now - dit, 150, phase === "feu" || phase === "fin" ? "#ffe36b" : "#fff6e2");
+      // Nothing but the stars, and two people who stare.
+      if (nuit && phase !== "fin") {
+        g.fillStyle = "rgba(6,4,20,.955)", g.fillRect(X, Y, L, H), (g.fillStyle = "#fff");
+        for (let i = 0; i < 26; i++) (g.globalAlpha = 0.25 + 0.4 * abs(sin(t * 1.3 + i * 2))), disc(g, X + ((i * 173) % L), Y + 24 + ((i * 97) % 300), 1.6 + (i % 3)), g.fill();
+        g.globalAlpha = 1, (g.fillStyle = "#fff6d8"), disc(g, X + L - 150, Y + 262, 40), g.fill(), (g.fillStyle = "#0b0720"), disc(g, X + L - 132, Y + 252, 36), g.fill();
+        DEUX.forEach((i) => yeux(g, xs[i] + 3 * sin(t * 2 + i), SOL - 262, 34, t + i * 3, -cote(i), phase === "attend" ? 1 : 0));
+      }
+      if (!nuit || phase === "fin") claque(g, mot, CX + 6, gros ? 404 : 236, now - dit, 150, phase === "feu" || phase === "fin" ? "#ffe36b" : "#fff6e2");
       if (phase === "fin" && temps) pastille(g, temps, xs[de], SOL + 36, "#fff6e2", INK, 40);
       g.restore();
     });
@@ -170,12 +178,12 @@ export async function western(j: Jeu): Promise<Issue> {
     plan = 0;
     DEUX.forEach((i) => j.change(i, { dit: "Attendez le signal…", pret: true }));
     j.sono.jouer("sifflote", { vol: 0.8 });
-    const combien = J.pts[0] + J.pts[1] ? pick([0, 1, 1, 2]) : 1;
+    const combien = nuit ? pick([1, 2, 2, 3]) : J.pts[0] + J.pts[1] ? pick([0, 1, 1, 2]) : 1;
     const attend = async (s: number) => {
       // The camera cannot keep still either.
       const fin = j.temps + s;
       while (faute < 0 && j.temps < fin) {
-        plan = plan ? 0 : 1 + floor(random() * 4);
+        plan = plan || nuit ? 0 : 1 + floor(random() * 4);
         coupe = j.temps;
         j.sono.jouer("boum", { vol: 0.35, rate: 0.7 });
         await j.jusqua(() => faute >= 0, min(fin - j.temps, 0.9 + random() * 0.9));
@@ -184,9 +192,9 @@ export async function western(j: Jeu): Promise<Issue> {
     await attend(2.2 + random() * 1.8);
     for (let n = 0; n < combien && faute < 0; n++) {
       const q = leurres[nl++ % leurres.length];
-      mot = DIT.leurre[q];
+      mot = LEURRES[q];
       dit = j.temps;
-      void j.dire(`leurre.${q}`, "choc").catch(() => 0);
+      void j.dire(`${nuit ? "nuit_leurre" : "leurre"}.${q}`, "choc").catch(() => 0);
       await j.jusqua(() => faute >= 0, 1.1);
       if (faute < 0) await attend(1 + random() * 2.2);
     }
@@ -209,11 +217,10 @@ export async function western(j: Jeu): Promise<Issue> {
     phase = "feu";
     plan = 0;
     const q = floor(random() * 2);
-    mot = DIT.degaine[q];
+    mot = nuit ? "Prout !" : DIT.degaine[q];
     dit = signal = j.temps;
-    j.scene.secousse = 0.3;
-    j.sono.jouer("cloche", { vol: 0.7 });
-    void j.dire(`degaine.${q}`, "choc", "montre").catch(() => 0);
+    if (!nuit) (j.scene.secousse = 0.3), j.sono.jouer("cloche", { vol: 0.7 });
+    void j.dire(nuit ? "nuit_prout.0" : `degaine.${q}`, "choc", "montre").catch(() => 0);
     await j.jusqua(() => tirs.length > 0, 3);
     if (!tirs.length) continue;
     // Two shots in the same breath: both fall, and nobody wins.
@@ -280,8 +287,15 @@ const pizza = (g: G, parts: { bas: number; tremble: number }[], t: number) => {
   });
   g.globalAlpha = 1;
 };
+/** Ice, on the slices that are still there. */
+const givree = (g: G, bas: number[], t: number) => {
+  g.save(), g.beginPath();
+  bas.forEach((b, i) => b < 0.05 && (g.moveTo(PIZZA.x, PIZZA.y), g.ellipse(PIZZA.x, PIZZA.y, PIZZA.r + 20, (PIZZA.r + 20) * PIZZA.k, 0, (i / 8) * TAU, ((i + 1) / 8) * TAU), g.closePath()));
+  g.clip(), glace(g, PIZZA.x, PIZZA.y, PIZZA.r, PIZZA.k, t), g.restore();
+};
 export async function sumo(j: Jeu): Promise<Issue> {
   const J = new Joute(j, 3), tic = battement(j), { r: R, k: K } = PIZZA, gens: Lutteur[] = DEUX.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, gras: 0, fonce: -9, gros: -9, eau: -9, cible: 0 })), parts = Array.from({ length: 8 }, () => ({ bas: 0, tremble: false, coule: false }));
+  const givre = est(j, "givre");
   let on = false, noye: Qui | -1 = -1, champi: { x: number; y: number; de: number } | null = null, mot = "", dit = -9, choc = -9, cx = 0, cy = 0;
   const rayon = (i: Qui) => (j.temps < gens[i].gros ? 92 : 62), poids = (i: Qui) => (j.temps < gens[i].gros ? 2.4 : 1), sur = (p: { x: number; y: number }) => floor((((atan2(p.y, p.x) + TAU) % TAU) / TAU) * 8) % 8;
   const ecran = (p: { x: number; y: number }) => [PIZZA.x + p.x, PIZZA.y + p.y * K] as const;
@@ -298,7 +312,7 @@ export async function sumo(j: Jeu): Promise<Issue> {
       const p = gens[i];
       if (p.eau > 0) continue;
       p.x += p.vx * dt, p.y += p.vy * dt;
-      const f = exp(-dt * (now - p.fonce < 0.18 ? 0.6 : 3.1));
+      const f = exp(-dt * (now - p.fonce < 0.18 ? 0.6 : givre ? 0.75 : 3.1));
       p.vx *= f, p.vy *= f;
       if (champi && hypot(p.x - champi.x, p.y - champi.y) < rayon(i) + 24 && now - champi.de > 0.4) {
         champi = null;
@@ -354,6 +368,7 @@ export async function sumo(j: Jeu): Promise<Issue> {
       g.save(), g.translate(x, y + 4 * sin(u * 3 + i)), g.scale(sin(a) > 0 ? 1 : -1, 1), picto(g, "canard", 0, 0, 34, u + i), g.restore();
     }
     pizza(g, parts.map((p) => ({ bas: p.bas, tremble: p.tremble ? 1 : 0 })), u);
+    if (givre) givree(g, parts.map((p) => p.bas), u);
     if (champi) {
       const [x, y] = ecran(champi), s = back((now - champi.de) * 3), q = y - 26 - 8 * abs(sin(u * 4));
       g.fillStyle = "rgba(0,0,0,.25)", disc(g, x, y, 26 * s, 10 * s), g.fill();
@@ -392,7 +407,10 @@ export async function sumo(j: Jeu): Promise<Issue> {
     const p = gens[i];
     if (r.r !== "saute" || !on || p.eau > 0 || !Number.isFinite(r.a) || j.temps - p.fonce < 0.42) return;
     p.fonce = j.temps;
-    p.vx += cos(r.a) * 900, p.vy += sin(r.a) * 900;
+    const elan = givre ? 560 : 900, vmax = givre ? 760 : 9999;
+    p.vx += cos(r.a) * elan, p.vy += sin(r.a) * elan;
+    const v = hypot(p.vx, p.vy);
+    if (v > vmax) p.vx *= vmax / v, p.vy *= vmax / v;
     j.sono.jouer("fouet", { vol: 0.5, ...son(i) });
   };
   j.temoin = () => ({ on, gens, parts: parts.map((p) => p.coule || p.tremble), champi });

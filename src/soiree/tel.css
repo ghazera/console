@@ -502,3 +502,23 @@ header.tete .look canvas { margin: 0; }
 .choix.six button { min-height: 72px; }
 @media (max-height: 640px) { .secret-mot { min-height: 58px; font-size: 26px; } .choix.six button { min-height: 56px; } .objection { font-size: 38px; } }
 .ton { align-self: center; padding: 6px 18px; border-radius: 12px; background: #ffcf3f; color: #2a1c26; font-size: 21px; transform: rotate(-1.5deg); }
+/* What runs through the evening: a shrimp to spot, a word not to say, a secret to read. */
+.vigie { display: flex; align-items: center; gap: 10px; }
+.vigie .petit { flex: 1; min-width: 0; }
+.vigie .crevette { flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 20px; background: var(--carte); color: var(--texte); font: 400 25px/1 Shrikhand, serif; box-shadow: 0 4px 0 rgba(0, 0, 0, .28); transition: transform .08s, box-shadow .08s, opacity .2s; }
+.vigie .crevette:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+.vigie .crevette:disabled { opacity: .35; }
+.vigie .crevette canvas { width: 62px; height: 62px; flex: none; }
+.interdit { align-self: center; margin: 2px auto; padding: 5px 16px; border: 3px solid var(--vif); border-radius: 10px; font: 400 22px/1.15 Shrikhand, serif; opacity: 1; transform: rotate(-1.5deg); }
+.interdit s { text-decoration-color: var(--vif); text-decoration-thickness: 4px; }
+.arret.cogne { margin: auto; background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .55), transparent 34%), var(--or); color: var(--nuit); font-size: min(16vw, 66px); box-shadow: 0 16px 0 rgba(0, 0, 0, .35); touch-action: none; }
+.arret.cogne:active { transform: translateY(13px); box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+.arret.cogne:disabled { opacity: .4; transform: none; box-shadow: 0 16px 0 rgba(0, 0, 0, .35); }
+.pli { flex: 1.3; min-height: 0; display: grid; place-items: center; padding: 18px 20px; border-radius: 22px; background: repeating-linear-gradient(-45deg, #c0304a 0 16px, #a3243c 16px 32px); box-shadow: inset 0 0 0 5px rgba(255, 246, 226, .5); text-align: center; }
+.pli p { opacity: 0; color: #2b1230; font: 400 clamp(25px, 7.6vw, 36px)/1.18 Shrikhand, serif; }
+.pli.lu { background: #fffaf0; }
+.pli.lu p { opacity: 1; }
+.v-secret .tiens { flex: .8; background: var(--carte); color: var(--texte); font-size: clamp(24px, 7.4vw, 34px); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.rubans { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; }
+.rubans p { margin: 2px 0; }
+@media (max-height: 640px) { .v-pret .milieu { gap: 9px; } .v-pret .embleme { height: 21dvh; width: 21dvh; } .rubans .tordu { padding: 6px 14px; font-size: 19px; } .rubans .interdit { font-size: 18px; border-width: 2px; padding: 4px 12px; } }

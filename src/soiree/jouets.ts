@@ -17,7 +17,7 @@ export const ou = (z: HTMLElement, e: PointerEvent) => {
 
 // --- A knob --------------------------------------------------------------------------------------------
 export function molette(k: Main, v: Dit<"molette">): Enfants {
-  let a = 0, tenu: number | null = null, sent = 9, der = 0, cran = 0;
+  let a = v.de ?? 0, tenu: number | null = null, sent = 9, der = 0, cran = 0;
   const z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
     const r = min(w, h) * 0.36, x = w / 2, y = h / 2;
     if (t - der > 0.05 && abs(a - sent) > 0.004) (der = t), (sent = a), k.dis({ r: "molette", v: mil(a) });
@@ -48,7 +48,9 @@ export function molette(k: Main, v: Dit<"molette">): Enfants {
     },
     haut: () => (tenu = null),
   });
-  return [titre(k, v.dit), z];
+  const dit = titre(k, v.dit);
+  k.suivre((x) => x.t === "molette" && ((dit.textContent = x.dit), x.de !== undefined && ((a = x.de), (sent = 9))));
+  return [dit, z];
 }
 // --- A ticket --------------------------------------------------------------------------------------------
 export function gratte(k: Main, v: Dit<"gratte">): Enfants {
@@ -214,5 +216,8 @@ export function curseur(k: Main, v: Dit<"curseur">, sens: Capteurs): Enfants {
     if (v.axe !== "x") y = clamp((py - h / 2) / max(1, h / 2 - 54), -1, 1);
   };
   surZone(k, z, { bas: (e) => ((tenu = true), va(e)), bouge: (e) => tenu && va(e), haut: () => ((tenu = false), (der = 0)) });
-  return [titre(k, v.dit), z, v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
+  const dit = titre(k, v.dit);
+  // What one is after may change; not where the finger is.
+  k.suivre((x) => x.t === "curseur" && (dit.textContent = x.dit));
+  return [dit, z, v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
 }

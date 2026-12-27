@@ -5,6 +5,8 @@ import { DEUX, type Jeu, type Qui } from "./jeu";
 import { compteur, CX, son } from "./outils";
 import { nenuphar, nomPicto, picto, PICTOS, type Picto } from "./pictos";
 import { tete } from "./tetes";
+import { crocodile } from "./crocodile";
+import { est } from "./versions";
 import { COULEURS_EAU, NOMS_PICTOS } from "./textes";
 
 // --- Cards: seen, turned over, shuffled ------------------------------------------------------------
@@ -182,6 +184,9 @@ export async function nenuphars(j: Jeu) {
   const teintes = shuffle([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]), signes = shuffle(PICTOS).slice(0, 5), marques = shuffle([...signes, ...signes]);
   const l: Feuille[] = GRILLE.map(([x, y, r], i) => ({ x, y, r, c: teintes[i], s: marques[i], turn: i * 1.7, bas: 0, coule: false, dip: 0, v: 0, mue: -9 }));
   const gens = DEUX.map((i) => ({ sur: i ? 5 : 4, de: i ? 5 : 4, t0: -9, file: -1, eau: -9, canard: 0, sens: 1 }));
+  // Something with teeth, under one of the good ones.
+  const croco = est(j, "croco");
+  let sous = -1, sousDe = -9, happe = -9, ou_ = [0, 0];
   let appel: Appel | null = null, dit = -9, T0 = 4, ploufs = 0, vague = 0, avant = j.temps, ouvert = false;
   const enLAir = (p: (typeof gens)[0]) => j.temps - p.t0 < SAUT, saute = (i: Qui, vers: number) => {
     const p = gens[i];
@@ -246,7 +251,7 @@ export async function nenuphars(j: Jeu) {
     else if (appel.k === "mot") write(g, "Lisez !", 0, -46, { size: 26, color: "#8a6a80" }), write(g, nom.toUpperCase(), 0, 8, { size: 92, color: COULEURS_EAU[appel.encre][1] });
     else {
       const x = appel.k === "couleur" ? 0 : 128;
-      if (appel.k !== "couleur") write(g, appel.k === "sauf" ? "Tout sauf" : "Un chacun", -66, 0, { size: 54, w: 260, rows: 1, color: appel.k === "sauf" ? "#e02348" : "#2b1230" });
+      if (appel.k !== "couleur") write(g, appel.k === "sauf" ? "Tout sauf" : "Un chacun", -92, 0, { size: 54, w: 204, rows: 1, color: appel.k === "sauf" ? "#e02348" : "#2b1230" });
       nenuphar(g, x, 0, 78, color, -0.6);
       if (appel.k === "sauf") (g.strokeStyle = "#e02348"), (g.lineWidth = 13), (g.lineCap = "round"), g.beginPath(), g.moveTo(x - 56, 38), g.lineTo(x + 56, -44), g.stroke();
       if (appel.k === "couleur") write(g, nom, x, 2, { size: 44, color: "#fff", shade: "rgba(0,0,0,.4)" });
@@ -270,7 +275,7 @@ export async function nenuphars(j: Jeu) {
       f.v += (-f.dip * 170 - f.v * 9) * dt;
       f.dip += f.v * dt;
       if (f.bas >= 1) return;
-      const m = now - f.mue, turn = m < 0.4 ? abs(cos((m / 0.4) * PI)) : 1, tremble = warn && !f.coule ? 2.2 * sin(u * 55 + i) : 0, bob = sin(u * 1.5 + i * 1.9) * 3 + f.dip * 26 + f.bas * 34, k = 1 - f.bas * 0.35;
+      const m = now - f.mue, turn = m < 0.4 ? abs(cos((m / 0.4) * PI)) : 1, tremble = i === sous ? 7 * sin(u * 46) : warn && !f.coule ? 2.2 * sin(u * 55 + i) : 0, bob = sin(u * 1.5 + i * 1.9) * 3 + f.dip * 26 + f.bas * 34, k = 1 - f.bas * 0.35;
       g.globalAlpha = 1 - f.bas ** 2;
       // Rings on the water around it.
       g.strokeStyle = "rgba(210,250,255,.25)";
@@ -287,6 +292,13 @@ export async function nenuphars(j: Jeu) {
       g.globalAlpha = 1;
       if (f.bas > 0.05) for (let b = 0; b < 5; b++) (g.fillStyle = "rgba(220,250,255,.6)"), disc(g, f.x + sin(b * 2.4 + i) * f.r * 0.6, f.y + 14 - ((u * 60 + b * 23) % 50), 4 + (b % 3) * 2), g.fill();
     });
+    if (sous >= 0) {
+      const f = l[sous], c = now - sousDe;
+      // Two eyes beside the leaf, and bubbles that come from no fish.
+      for (let b = 0; b < 7; b++) (g.fillStyle = "rgba(220,250,255,.75)"), disc(g, f.x + cos(b * 2.3) * f.r * 1.2, f.y + 12 + sin(b * 2.3) * f.r * 0.7 - ((u * 46 + b * 17) % 30), 5 + (b % 3) * 3), g.fill();
+      const h = back(c * 2.4) * 16;
+      for (const s of [-1, 1]) (g.fillStyle = "#3f9a4e"), disc(g, f.x + s * 21, f.y + f.r * 0.72 + 12 - h, 17, 16), g.fill(), (g.fillStyle = "#ffe14d"), disc(g, f.x + s * 21, f.y + f.r * 0.72 + 9 - h, 10), g.fill(), (g.fillStyle = "#0e2a1c"), disc(g, f.x + s * 21 + 2 * sin(u * 3), f.y + f.r * 0.72 + 9 - h, 3, 9), g.fill();
+    }
     [...DEUX].sort((a, b) => l[gens[a].sur].y - l[gens[b].sur].y).forEach((i) => {
       const p = gens[i], w = now - p.eau;
       if (w < 1.25) {
@@ -309,6 +321,10 @@ export async function nenuphars(j: Jeu) {
       if (p.canard) picto(g, "canard", 4, -108, 25 * back_, u);
       g.restore();
     });
+    if (now - happe < 1.1) {
+      const c = now - happe, k = smooth(c * 6) * (1 - smooth((c - 0.75) * 3.4));
+      if (k > 0.02) crocodile(g, ou_[0], ou_[1] + 40 * (1 - k) - 20, 0.36 * k, { dents: Array(7).fill(false), ouvre: c < 0.2 ? 1 : max(0, 1 - (c - 0.2) * 9), dort: 0, t: u, colere: 1 });
+    }
     panneau(g, u);
     for (let i = 0; i < BOUEES; i++) {
       const on = i < BOUEES - ploufs, x = 736 + (i - 2) * 50, y = 846;
@@ -327,7 +343,7 @@ export async function nenuphars(j: Jeu) {
   j.ecoute = (i, r) => {
     if (r.r === "saute" && ouvert && Number.isFinite(r.a)) saute(i, voisin(l, enLAir(gens[i]) ? gens[i].sur : gens[i].sur, r.a));
   };
-  j.temoin = () => ({ l: l.map((f) => ({ x: f.x, y: f.y, ok: sur(f) })), gens: gens.map((p) => p.sur), appel, reste: j.reste });
+  j.temoin = () => ({ l: l.map((f) => ({ x: f.x, y: f.y, ok: sur(f) && l[sous] !== f })), gens: gens.map((p) => p.sur), appel, reste: j.reste });
   const sur = (f: Feuille) => !appel || (appel.k === "signe" ? f.s === appel.s : appel.k === "sauf" ? f.c !== appel.c : f.c === appel.c);
   await j.attendre(1.2);
   ouvert = true;
@@ -355,11 +371,22 @@ export async function nenuphars(j: Jeu) {
     if (k !== "mot") void j.dire(appel.k === "signe" ? `picto.${appel.s}` : k === "chacun" && !dejaChacun ? "chacun.0" : k === "sauf" ? `sauf.${c}` : `teinte.${c}`, "joie", "montre").catch(() => 0);
     if (k === "chacun") dejaChacun = true;
     for (let b = 0; b < 3; b++) j.sono.jouer("tic", { apres: T0 * (0.7 + b * 0.1), rate: 1 + b * 0.12, vol: 0.8 });
-    await j.attendre(T0);
+    const bonnes = l.map((_, i) => i).filter((i) => sur(l[i])), la = croco && vague && k !== "chacun" && bonnes.length > 1;
+    if (la) {
+      await j.attendre(T0 * 0.28);
+      // Under a leaf somebody has already chosen, if there is one.
+      const prises = bonnes.filter((i) => gens.some((p) => p.sur === i));
+      (sous = pick(prises.length ? prises : bonnes)), (sousDe = j.temps);
+      j.sono.jouer("cloque", { vol: 0.8, rate: 0.7 });
+      if (!j.sono.parole && Math.random() < 0.4) void j.dire(j.une("croco_la"), "choc").catch(() => 0);
+      await j.attendre(T0 * 0.72);
+    } else await j.attendre(T0);
     j.compte(null);
     const seul = appel.k === "chacun" && gens[0].sur === gens[1].sur;
-    l.forEach((f, i) => (f.coule = !sur(f) || (seul && i === gens[0].sur)));
+    l.forEach((f, i) => (f.coule = !sur(f) || i === sous || (seul && i === gens[0].sur)));
     j.sono.jouer("coule");
+    const mordu = sous >= 0 && gens.some((p) => p.sur === sous);
+    if (sous >= 0) (ou_ = [l[sous].x, l[sous].y]), (happe = j.temps), (sous = -1), j.sono.jouer("machoire"), j.sono.jouer("croque", { rate: 0.6, apres: 0.2 });
     ouvert = false;
     await j.attendre(0.16);
     let n = 0;
@@ -369,7 +396,8 @@ export async function nenuphars(j: Jeu) {
     l.forEach((f) => (f.coule = false));
     if (n && ploufs < BOUEES) {
       j.marcel.humeur = "joie";
-      if (vague % 2 || n > 1) await j.dire(j.une("plouf"), "joie", "rit");
+      if (mordu) await j.dire(j.une("croco_miam"), "choc", "rit");
+      else if (vague % 2 || n > 1) await j.dire(j.une("plouf"), "joie", "rit");
       else await j.attendre(0.7);
     } else if (!n) j.sono.jouer("bon", { vol: 0.55, rate: 1 + vague * 0.03 });
     j.joie = [0.5, 0.5];

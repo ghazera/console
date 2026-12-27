@@ -7,6 +7,7 @@ import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { battement, CAMP, claque, cote, Joute, rayons, type Issue } from "./joute";
 import { autre, CX, deNom, nomDe, pastille, son } from "./outils";
 import { TEINTES, tete } from "./tetes";
+import { est } from "./versions";
 import { CONNAIS, PATATES, PITRERIES } from "./mots-duels";
 import { DIT } from "./textes";
 
@@ -188,7 +189,16 @@ export async function connais(j: Jeu): Promise<Issue> {
 export async function patate(j: Jeu): Promise<Issue> {
   const J = new Joute(j, 2), VOL = 0.5;
   let main: Qui = random() < 0.5 ? 0 : 1, vol = -9, recu = -9, T = 0, fuse = 20, on = false, boum = -9, theme = 0, conteste: [number, number] = [2, 2], mot = "", dit = -9, dernier = false;
-  const purees: { x: number; y: number; r: number; de: number }[] = [];
+  const purees: { x: number; y: number; r: number; de: number }[] = [], zappe = est(j, "theme");
+  let lancers = 0, mue = -9;
+  /** Every third throw, he gets bored; and gives a little time, all the same. */
+  const ennui = () => {
+    if (!zappe || ++lancers % 3) return;
+    theme = j.tire("patate_mot", PATATES, (x) => j.epice || !x.epice);
+    (mue = j.temps), (T += 1.6), (dernier = false);
+    j.sono.jouer("cloche", { vol: 0.8 }), j.sono.tais();
+    void j.dire(`patate_mot.${theme}`, "choc", "montre").catch(() => 0);
+  };
   const montre = () => {
     j.montre(main, { t: "patate", moi: true, dit: PATATES[theme].dit, jokers: dernier ? conteste[main] : 0 });
     j.montre(autre(main), { t: "patate", moi: false, dit: PATATES[theme].dit, jokers: 0 });
@@ -202,7 +212,7 @@ export async function patate(j: Jeu): Promise<Issue> {
       tete(g, j.nom(i), x + (brule ? 3 * sin(t * 30) : 0), y + 72, 104, { t, joie: boum > 0 ? j.joie[i] : tient ? -0.4 - 0.6 * k : 0.7, oeil: -cote(i) * (tient ? 0 : 0.9), rond: false });
       for (const d of [-1, 1]) bras(g, x + d * 62, y + 172, x + d * (on && main === i ? 88 : 150), y + (on && main === i ? -30 : 74) + (tient ? 9 * abs(sin(t * 13 + d)) : 5 * sin(t * 3 + d + i)), 0.62, 0.1, CAMP[i], 60);
     });
-    carte(g, CX, 206, 760, 128, u, j.tons.or, () => write(g, PATATES[theme].dit.replace(/\.$/, ""), 0, 2, { w: 700, size: 50, rows: 2, color: j.tons.nuit }), -0.008);
+    carte(g, CX, 206, 760, 128, min(u, now - mue), j.tons.or, () => write(g, PATATES[theme].dit.replace(/\.$/, ""), 0, 2, { w: 700, size: 50, rows: 2, color: j.tons.nuit }), -0.008);
     if (on) {
       const [bx, by] = place(main), [ax, ay] = place(autre(main)), q = clamp(w), x = lerp(ax, bx, q), y = lerp(ay, by, q) - 118 - sin(q * PI) * 96;
       pomme(g, x, y + (w >= 1 ? -26 * abs(sin(t * 6.5)) : 0), 78 * (1 + 0.24 * k), t, chaud, clamp(k * 1.4 - 0.2), w < 1 ? cote(main) * q * TAU : 0.1 * sin(t * 8));
@@ -226,6 +236,7 @@ export async function patate(j: Jeu): Promise<Issue> {
       dernier = true;
       j.sono.jouer("fouet", { ...son(i), vol: 0.8 });
       void j.attendre(VOL).then(() => j.sono.jouer("tape", son(main)), () => 0);
+      ennui();
       montre();
     } else if (r.r === "gant" && r.a === "conteste" && i === main && conteste[i] > 0 && dernier) {
       // "That one was said already!" It goes back where it came from.
@@ -255,7 +266,8 @@ export async function patate(j: Jeu): Promise<Issue> {
     await j.dire(`patate_mot.${theme}`, "fier", "montre");
     on = true;
     T = j.temps;
-    fuse = 11 + random() * 15;
+    fuse = (zappe ? 15 : 11) + random() * 15;
+    lancers = 0;
     vol = -9;
     recu = j.temps;
     montre();

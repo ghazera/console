@@ -13,6 +13,10 @@ import { POSES } from "../src/soiree/mots-corps";
 import { FAIT, MONTRE, notes, trait } from "../src/soiree/juges";
 import { desserre, enOctets, enTexte, relief, semblable, serre } from "../src/soiree/ondes";
 import { possibles } from "../src/soiree/mots-tordus";
+import { DIALOGUES, SUITES, type Gag } from "../src/soiree/mots-gags";
+import { VERSIONS } from "../src/soiree/mots-versions";
+import { prochains, restes, trame } from "../src/soiree/trame";
+import { version } from "../src/soiree/versions";
 import { ASSIETTES, BETES as AFFAMES, CHEMIN, NIVEAUX, PIEGES, PLACES, prixDe, robot, Siege, type Piege } from "../src/soiree/siege";
 import { hauteur, justesse } from "../src/soiree/ouie";
 import { bilanGuimauve, guimauveNeuve, rotit, voisin } from "../src/soiree/cuisson";
@@ -23,7 +27,7 @@ import { double, PLAFOND, vaut as pese, type Mise } from "../src/soiree/mises";
 import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
-import { LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
+import { FLAN, LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
 import { MORCEAU } from "../src/soiree/couteau";
 import { Morceaux } from "../src/soiree/morceaux";
 import type { Bouteille } from "../src/soiree/vues";
@@ -315,6 +319,66 @@ test("les notes du jury : une grimace vaut mieux qu’un visage sage, et personn
   expect(trait(null)).toBe("vu_rien");
   expect(trait(sage)).toBe("vu_sage");
   expect(trait([1, 0, 0, 0, 0, 0, 0, 0, 0])).toBe("vu_bouche");
+});
+test("les fils rouges : une chose à la fois, dans l’ordre, et tout ce qui commence finit", () => {
+  const garde = () => { const m = new Map<string, string>(); return { garde: (k: string, v?: string) => (v === undefined ? m.get(k) ?? null : (m.set(k, v), v)) }; };
+  for (const D of [5, 10, 16, 24]) {
+    const m = garde(), vus = new Set<Gag>();
+    for (let soir = 0; soir < 60; soir++) {
+      const t = trame(m, D, () => false), pas: Partial<Record<Gag, number[]>> = {}, tours: number[] = [];
+      const passe = ([, g, p]: (typeof t.suite)[number]) => {
+        vus.add(g), (pas[g] ??= []).push(p), (t.vus ??= []).push(g);
+        if (g === "pizza" && !p) t.garn = [0, 1];
+        if (g === "missions" && !p) t.secrets = [0, 1];
+        if (g === "interdit") t.mot = 3;
+      };
+      for (let n = 1; n < D; n++) {
+        const l = prochains(t, n);
+        expect(l.length, `soirée de ${D}, avant la ${n + 1}e`).toBeLessThanOrEqual(2);
+        tours.push(l.length), l.forEach(passe);
+      }
+      // Two at once is the exception; and the first round is left alone with one thing.
+      expect(tours.filter((x) => x > 1).length).toBeLessThanOrEqual(2);
+      expect(tours[0]).toBeLessThanOrEqual(1);
+      const fin = restes(t);
+      expect(fin.length).toBeLessThanOrEqual(4);
+      fin.forEach(passe);
+      expect(t.suite).toEqual([]);
+      for (const [g, l] of Object.entries(pas)) expect([...l].sort((a, b) => a - b), `${g} dans l’ordre`).toEqual(l);
+      for (const g of ["voisin", "pizza"] as const) if (pas[g]) expect(pas[g]![0]).toBe(0), expect(pas[g]!.at(-1)).toBe(4);
+      if (pas.missions) expect(pas.missions.at(-1)).toBe(2);
+    }
+    // From one evening to the next, everything has its turn.
+    for (const g of ["voisin", "pizza", "interdit", "missions"] as const) expect(vus.has(g)).toBe(true);
+  }
+  // Switched off, a thread is not there at all.
+  expect(trame(garde(), 16, () => true).suite).toEqual([]);
+  expect(SUITES.length).toBeGreaterThan(5);
+  expect(DIALOGUES.length).toBeGreaterThan(5);
+});
+test("les versions inédites : jamais la première fois, les moins vues d’abord", () => {
+  const m = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  try {
+    expect(new Set(VERSIONS.map((v) => v.id)).size).toBe(VERSIONS.length);
+    expect(new Set(VERSIONS.map((v) => v.r)).size).toBe(VERSIONS.length);
+    for (const [n, v] of VERSIONS.entries()) {
+      expect(version(v.r, 0, () => 0)).toBeNull();
+      expect(version(v.r, 1, () => 0.7)).toBe(n);
+      expect(v.regle.length, v.regle).toBeLessThanOrEqual(74);
+    }
+    expect(version("bombe", 9, () => 0)).toBeNull();
+    // Seen every time: it becomes a surprise again.
+    m.set("soiree.versions", JSON.stringify({ [VERSIONS[0].id]: 5 }));
+    expect(version(VERSIONS[0].r, 5, () => 0.7)).toBeNull();
+    expect(version(VERSIONS[0].r, 5, () => 0.2)).toBe(0);
+    // The one that is asked for, and no other.
+    m.set("soiree.version", VERSIONS[2].id);
+    expect(version(VERSIONS[2].r, 0)).toBe(2);
+    expect(version(VERSIONS[1].r, 5, () => 0)).toBeNull();
+  } finally {
+    delete (globalThis as any).localStorage;
+  }
 });
 test("une règle tordue ne tombe que là où l’on peut la suivre", () => {
   // Nothing about the voice when it is the voice that plays, nothing spicy unless asked, and nothing long to hold with a joint.
@@ -683,7 +747,9 @@ test.describe("la soirée", () => {
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.soiree.p);
     // The rounds asked for, without one more rule on top.
-    await wall.evaluate((l) => ((window as any).soiree.soiree.sans.add("i:tordu"), void ((window as any).soiree.soiree.p.ordre = l)), ordre);
+    await wall.evaluate((l) => ((window as any).soiree.soiree.sans.add("i:tordu").add("i:version"), void ((window as any).soiree.soiree.p.ordre = l)), ordre);
+    // And nobody from upstairs: the threads of the evening have tests of their own.
+    await wall.evaluate(() => void ((window as any).soiree.soiree.p.gags = undefined));
     // Two sips each time, never doubled.
     await wall.evaluate(() => void ((window as any).soiree.soiree.p.mises = (window as any).soiree.soiree.p.ordre.map(() => [2, 1])));
   }
@@ -1376,6 +1442,75 @@ test.describe("la soirée", () => {
     await tels[1].locator(".avale").tap({ timeout: 30000 });
     await expect.poll(() => etat(wall, "s.p.nous"), { timeout: 15000 }).toEqual([avant[0], avant[1] + 1]);
     expect(await etat(wall, "!!j.rappel")).toBe(false);
+  });
+  test("les gags de la soirée : une crevette sur la carte, un mot interdit qui survit au mur éteint, et l’heure des comptes", async ({ browser }) => {
+    test.setTimeout(120000);
+    // The shrimp is there as soon as somebody asks whether there is one.
+    const { wall, tels } = await ouvre(browser, { prepare: (p) => p.addInitScript(() => {
+      const r = Math.random, w = window as any;
+      Math.random = () => (w.pile ? ((w.pile = false), 0.1) : r());
+    }) });
+    const vite = () => wall.evaluate(() => {
+      const { soiree: s, manches } = (window as any).soiree;
+      s.imprevu = async () => {}, (s.verdict = async () => {});
+      for (const r of ["telepathie", "mot"]) manches[r].joue = async () => ({ ok: true, note: 1 });
+    });
+    await vite();
+    await commence(wall, tels, "Alcool", ["telepathie", "mot"]);
+    await wall.evaluate(() => {
+      const t = { suite: [[1, "interdit", 0], [99, "interdit", 1]], pris: [0, 0], du: [0, 0], faits: [], dits: [], dernier: 0 };
+      Object.defineProperty(t, "crevette", { enumerable: true, get: () => ((window as any).pile = true) });
+      (window as any).soiree.soiree.p.gags = t;
+      for (const g of ["suites", "souvenirs"]) (window as any).soiree.soiree.sans.add(`g:${g}`);
+    });
+    await expect(tels[0].getByRole("button", { name: "Vue !" })).toBeVisible({ timeout: 20000 });
+    await prets(tels);
+    // Both are ready: it comes at once, or it would not have come.
+    await wall.waitForTimeout(350);
+    await tels[0].getByRole("button", { name: "Vue !" }).tap();
+    await expect.poll(() => etat(wall, "s.p.gags.pris")).toEqual([1, 0]);
+    await tels[1].locator(".avale").tap({ timeout: 20000 });
+    await expect.poll(() => etat(wall, "s.p.nous"), { timeout: 15000 }).toEqual([0, 1]);
+    // One word may not be said any more: it stays under everybody's eyes.
+    for (const t of tels) await expect(t.locator(".interdit")).toBeVisible({ timeout: 25000 });
+    const mot = await tels[0].locator(".interdit").textContent();
+    await expect(tels[1].locator(".interdit")).toHaveText(mot!);
+    await wall.reload();
+    await wall.waitForFunction(() => (window as any).soiree);
+    await rapide(wall), await vite();
+    await expect.poll(() => etat(wall, "s.p?.gags?.mot ?? -1"), { timeout: 10000 }).toBeGreaterThan(-1);
+    await expect(tels[0].locator(".interdit")).toHaveText(mot!, { timeout: 20000 });
+    await wall.evaluate(() => void ((window as any).soiree.soiree.p.gags.crevette = false));
+    await prets(tels);
+    // Before the end: each counts for the other.
+    await tels[0].getByRole("button", { name: "Une fois" }).tap({ timeout: 25000 });
+    await tels[1].getByRole("button", { name: "Jamais" }).tap({ timeout: 25000 });
+    await tels[1].locator(".avale").tap({ timeout: 20000 });
+    await expect.poll(() => etat(wall, "s.p?.nous ?? [0, 2]"), { timeout: 15000 }).toEqual([0, 2]);
+  });
+  test("une version inédite : trois infos, un flan, et l’étiquette partout", async ({ browser }) => {
+    test.setTimeout(90000);
+    const { wall, tels } = await ouvre(browser);
+    await wall.evaluate(() => {
+      const { soiree: s, jeu: j } = (window as any).soiree, d = j.dire.bind(j);
+      localStorage.setItem("soiree.version", "trois");
+      s.imprevu = async () => {}, ((window as any).dits = []);
+      j.dire = (id: string, ...a: unknown[]) => ((window as any).dits.push(id), d(id, ...a));
+    });
+    await commence(wall, tels, "Eau", ["flan", "mot"]);
+    await wall.evaluate(() => (window as any).soiree.soiree.sans.delete("i:version"));
+    for (const t of tels) await expect(t.locator(".tordu")).toHaveText("Trois infos, un flan", { timeout: 20000 });
+    await prets(tels);
+    for (let n = 0; n < 2; n++) {
+      // Three pieces of news; two are true, and the third one is his.
+      const lues = () => wall.evaluate(() => (window as any).dits.filter((x: string) => x.startsWith("fait.")).map((x: string) => Number(x.slice(5)))) as Promise<number[]>;
+      await expect.poll(async () => (await lues()).length, { timeout: 25000 }).toBe(3 * (n + 1));
+      const l = (await lues()).slice(-3);
+      expect(l.filter((q) => !FLAN[q].vrai).length).toBe(1);
+      await pareil(wall, tels, l.findIndex((q) => !FLAN[q].vrai));
+    }
+    await expect.poll(() => etat(wall, "[s.p.marcel, s.p.n, j.version]"), { timeout: 20000 }).toEqual([2, 1, ""]);
+    expect(await wall.evaluate(() => JSON.parse(localStorage.getItem("soiree.versions")!))).toEqual({ trois: 1 });
   });
   /** A finger that slides: from, to, in fractions of what it touches. */
   const glisse = (p: Page, sur: string, chemin: [number, number][], id = 7, lache = true) => p.locator(sur).evaluate(async (n, { chemin, id, lache }) => {

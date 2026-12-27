@@ -6,7 +6,8 @@
 # Monolith. Les autres sites ne sont pas touchés, et tout est remis comme avant si l'un d'eux change.
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
-SOMME="${SOMME:-acb3f47918e11113355b0d6089c3a4b1f18d207cb20c42c96f5760dbb41cfc10}"
+MORCEAUX="${MORCEAUX:-2}"
+SOMME="${SOMME:-5c2d2d7f3b3167dd08687a86f330f116fd0afa8f46bf722b4f8b927016250e35}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d
@@ -54,7 +55,11 @@ AVANT=$(temoins)
 dire "Téléchargement du jeu..."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-curl -fL --retry 3 --progress-bar -o "$TMP/jeu.tar.gz" "$SOURCE"
+# Trop gros pour un seul fichier : il arrive en morceaux, que l'on recolle.
+for n in $(seq "$MORCEAUX"); do
+  curl -fL --retry 3 --progress-bar -o "$TMP/morceau.$n" "$SOURCE.$n"
+  cat "$TMP/morceau.$n" >> "$TMP/jeu.tar.gz" && rm "$TMP/morceau.$n"
+done
 echo "$SOMME  $TMP/jeu.tar.gz" | sha256sum -c --quiet - || non "le fichier reçu n'est pas le bon."
 mkdir -p "$TMP/jeu" "$DOSSIER"
 tar -xzf "$TMP/jeu.tar.gz" -C "$TMP/jeu" --no-same-owner

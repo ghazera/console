@@ -6,6 +6,7 @@ import { PENSEES } from "./mots-fumette";
 import { choisir, CX, maj, nomDe, points, revele, son, type Manche } from "./outils";
 import { abs, back, box, clamp, cos, disc, exp, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { tete } from "./tetes";
+import { echange, est } from "./versions";
 
 // --- A great mind, or a sofa ---------------------------------------------------------------------------------
 function buste(g: G, x: number, y: number, r: number, t: number, k: number) {
@@ -302,11 +303,17 @@ export const fringale: Manche["joue"] = async (j) => {
   const pos = [-0.4, 0.4], but = [-0.4, 0.4], pile: number[][] = [[], []], chutes: Chute[] = [], quand = [-9, -9], rate = [-9, -9], dt = battement(j), DUREE = 45, inclin = [0, 0], X = (v: number) => CX + v * 430;
   let bons = 0, sales = 0, perdus = 0, debut = 0, prochain = 0, fini = false;
   const bonnet = shuffle([0, 1]);
-  const [sucre] = bonnet, veut = (i: Qui) => (i === sucre ? 0 : 1);
+  const troque = est(j, "echange") ? [13 + random() * 3, 25 + random() * 3, 35 + random() * 2] : [];
+  let [sucre] = bonnet, mue = -9;
+  const veut = (i: Qui) => (i === sucre ? 0 : 1);
   j.sono.musique("danse");
   const hautDe = (i: Qui) => 640 - min(9, pile[i].length) * 26;
   j.tableau((g, u) => {
     const d = dt(), v = debut ? j.temps - debut : 0;
+    if (debut && !fini && troque.length && v > troque[0]) {
+      troque.shift(), (sucre = 1 - sucre), (mue = j.temps), DEUX.forEach((i) => ((pile[i].length = 0), j.signe(i, "toc"), j.change(i, { dit: veut(i) ? "Le salé pour vous" : "Le sucré pour vous" })));
+      j.sono.jouer("sifflet", { vol: 0.8 }), j.sono.parole || void j.dire(j.une("troc"), "choc").catch(() => 0);
+    }
     if (debut && !fini && v > prochain && v < DUREE - 1.6) {
       prochain = v + max(0.5, 1.25 - v * 0.017);
       const r = random(), kind = r < 0.2 ? 2 : r < 0.6 ? 0 : 1, l = PLUIE.map((_, k) => k).filter((k) => PLUIE[k][0] === kind);
@@ -331,6 +338,7 @@ export const fringale: Manche["joue"] = async (j) => {
           pile[i].push(c.k);
           if (pile[i].length > 9) pile[i].shift();
           if (ok) bons++, (quand[i] = j.temps), j.sono.jouer("croque", { vol: 0.6, ...son(i), rate: 0.9 + min(0.5, bons * 0.02) }), j.scene.eclat(c.x, h, CAMP[i], 7, 180);
+          else if (j.temps - mue < 1.4) j.sono.jouer("pop", { vol: 0.4 });
           else sales++, (rate[i] = j.temps), j.sono.jouer("faux", { vol: 0.5, ...son(i) }), j.signe(i, "non");
           j.joie[i] = ok ? 1 : -1;
           break;
@@ -354,6 +362,7 @@ export const fringale: Manche["joue"] = async (j) => {
       g.fillStyle = CAMP[i], box(g, w - 130, 40, 260, 78, 39), g.fill(), tete(g, j.nom(i), w - 88, 79, 32, { t: u, joie: 0.6 }), write(g, veut(i) ? "Le salé" : "Le sucré", w + 26, 82, { size: 42, color: j.tons.nuit });
     });
     write(g, String(bons), CX, 86, { size: 100, color: j.tons.or, shade: "rgba(0,0,0,.5)" });
+    echange(g, CX, 330, 96, j.temps - mue, j.tons.or);
     if (sales) write(g, `− ${sales}`, CX, 156, { size: 44, color: j.tons.vif, shade: "rgba(0,0,0,.5)" });
   });
   j.temoin = () => ({ quoi: "fringale", sucre, pos, chutes: chutes.map((c) => ({ g: PLUIE[c.k][0], x: (c.x - CX) / 430, y: c.y })) });

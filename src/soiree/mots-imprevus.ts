@@ -44,6 +44,11 @@ export const METEOS = [
   { dit: "La météo ! Il va pleuvoir des crevettes. Je confirme. Je suis dehors avec un seau.", titre: "Pluie de crevettes", ciel: "crevette" },
   { dit: "La météo ! Températures en hausse. L'un de vous a déjà enlevé ses chaussettes.", titre: "Canicule locale", ciel: "soleil" },
   { dit: "La météo ! Verglas dans la cuisine. Quelqu'un a renversé. Quelqu'un n'a rien dit.", titre: "Verglas en cuisine", ciel: "neige" },
+  { dit: "La météo ! Tempête de coussins sur le salon. Accrochez vos lunettes.", titre: "Tempête de coussins", ciel: "coussin" },
+  { dit: "La météo ! Grosse chaleur, entre vous deux. Ouvrez une fenêtre. Ou pas.", titre: "Ça chauffe", ciel: "soleil" },
+  { dit: "La météo ! Nuit étoilée. Une étoile est tombée dans la cuisine. C'était une assiette.", titre: "Chute d’assiettes", ciel: "assiette" },
+  { dit: "La météo ! Pluie fine de miettes, sur tout le canapé. Ça va durer jusqu'à dimanche.", titre: "Miettes éparses", ciel: "miette" },
+  { dit: "La météo ! Pour demain : flou. Pour ce soir : flou aussi, mais plus joyeux.", titre: "Flou général", ciel: "brume" },
 ] as const;
 /** A word from the sponsors. */
 export const PUBS = [
@@ -55,6 +60,10 @@ export const PUBS = [
   { dit: "Une page de pub ! La télécommande pour conjoint. Pause. Retour. Volume.", nom: "Conjoint Contrôle", prix: "Hors stock", objet: "telecommande" },
   { dit: "Une page de pub ! L'eau. Goûtez l'eau. C'est comme rien, mais mouillé.", nom: "L’Eau", prix: "Au robinet", objet: "eau" },
   { dit: "Une page de pub ! La crème anti-lundi. Étalez-la sur le réveil.", nom: "Crème Anti-Lundi", prix: "Un dimanche", objet: "creme" },
+  { dit: "Une page de pub ! La crevette sans fil. Un an de batterie. Aucune utilité.", nom: "Crevette sans fil", prix: "Avec câble", objet: "crevette" },
+  { dit: "Une page de pub ! Les excuses en bouteille. Une goutte, et c'était pas toi.", nom: "C’est pas moi", prix: "Pardon", objet: "flacon" },
+  { dit: "Une page de pub ! Le pull pour deux. Entrez ensemble. Sortez si vous pouvez.", nom: "Le Pull à Deux", prix: "2 têtes", objet: "pull" },
+  { dit: "Une page de pub ! Le réveil lâche. Il sonne une fois, tout bas, et il s'excuse.", nom: "Réveil Lâche", prix: "Désolé", objet: "reveil" },
 ] as const;
 /** What was in the box. */
 export const CARTONS = [

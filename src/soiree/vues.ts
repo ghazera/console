@@ -27,19 +27,19 @@ export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 4;
+export const PAROLE = 5;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
   | { t: "plein"; tetes: (Tete | null)[] }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
   | { t: "reglages"; mode: Mode; duree: number; epice: boolean; camp?: Camp; lieu?: Lieu; prets: boolean[]; moi: number; clips?: Clip[]; jeux?: Jeux; sans?: string[] }
-  | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean; tordu?: string }
+  | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean; tordu?: string; /** 1: a shrimp may be seen; 0: one has already cried out. */ crevette?: 0 | 1; interdit?: string }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
   | { t: "calme"; mot: string; non?: string }
   /** `seul`: nothing to answer, only to do. */
-  | { t: "carte"; mot: string; reste: number; dit?: string; seul?: true }
+  | { t: "carte"; mot: string; reste: number; dit?: string; seul?: true; ruban?: string }
   | { t: "prout" }
   | { t: "grille"; trouve: boolean[]; vus: number[]; actif: boolean }
   /** A floor of the labyrinth. `gens`: who, where, looking which way; `vue`: what is wrong with this plan; `pouvoir`: how many times one may still say boo. */
@@ -103,7 +103,7 @@ export type Vue =
   /** An order. `n`: how many times; `s`: in how many seconds; `moi`: it is in your hands. */
   | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
   /** A knob to turn. */
-  | { t: "molette"; dit: string }
+  | { t: "molette"; dit: string; de?: number }
   /** Held down, it takes three seconds of a voice, and sends them. */
   | { t: "voix"; dit: string; ton?: string }
   /** A telephone that hides, and sings: it is found when somebody picks it up. */
@@ -141,7 +141,7 @@ export type Vue =
   | { t: "levier"; tire?: boolean }
   | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
-  | { t: "ecrit"; dit: string }
+  | { t: "ecrit"; dit: string; ruban?: string }
   /** A stupid answer. `bouee`: one ready to use, worth less; `impose`: a word worth a point. */
   | { t: "vanne"; dit: string; de?: string; bouee: string; impose: string; max: number; exemple?: string; idee?: string }
   | { t: "pouce" }
@@ -151,7 +151,11 @@ export type Vue =
   | { t: "camp"; camp: string; parle: boolean; reste: number }
   /** One tap, one sip. */
   | { t: "gorgees"; mode: Mode; n: number; bu: number; non: string }
-  | { t: "stop" }
+  | { t: "stop"; mot?: string }
+  /** Something to hit, as often as one likes. `repos`: listen first. */
+  | { t: "cogne"; dit: string; mot: string; repos?: true }
+  /** For one pair of eyes: it only shows while it is held. */
+  | { t: "secret"; dit: string }
   | { t: "trinque"; non: string }
   /** The court: the one who lies, the one who listens, then the one who guesses. */
   | { t: "proces"; role: "accuse" | "procureur" | "soupcon"; dit: string; mots: string[]; places: boolean[]; n: number }
@@ -254,6 +258,7 @@ export type Reponse =
   | { r: "gorgee"; n: number }
   | { r: "stop"; n: number }
   | { r: "toc"; n: number }
+  | { r: "crevette"; n: number }
   | { r: "passe"; n: number }
   | { r: "capteurs"; n: number; ok: boolean }
   | { r: "quitte"; n: number }

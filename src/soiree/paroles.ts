@@ -6,6 +6,7 @@ import { battement, CAMP, claque, cote, Joute, rayons, type Issue } from "./jout
 import { ENCHERES, FRONTS, LEVRES, SECONDES } from "./mots-comptoir";
 import { autre, CX, enonce, maj, nomDe, pastille, points, regardezLeMur, revele, son, vies } from "./outils";
 import { tete } from "./tetes";
+import { chiffres, est } from "./versions";
 import { DIT } from "./textes";
 
 const INK = "#2b1230", MANCHE = ["#c2265e", "#1c6fa0"];
@@ -312,7 +313,14 @@ export async function enchere(j: Jeu): Promise<Issue> {
 // --- A clock without hands ------------------------------------------------------------------------------------------------
 export async function secondes(j: Jeu): Promise<Fin> {
   const N = 5, epices = shuffle(SECONDES.map((_, i) => i).filter((i) => SECONDES[i].epice)), sages = shuffle(SECONDES.map((_, i) => i).filter((i) => !SECONDES[i].epice)), l = shuffle(j.epice ? [...epices.slice(0, 2), ...sages.slice(0, 3)] : sages.slice(0, N)), got: (boolean | null)[] = Array(N).fill(null), pris: [number, number] = [-1, -1], faux = shuffle(DIT.compte_faux.map((_, i) => i));
-  let k = SECONDES[l[0]], top = -1, vu = -9, n = 0;
+  const ment = est(j, "horloge");
+  let k = SECONDES[l[0]], top = -1, vu = -9, n = 0, allure = 1;
+  /** It runs, it stops, it jumps; and it goes past the right number, of course, at the wrong time. */
+  const horloge = (g: G, c: number) => {
+    const v = c * allure + 0.9 * sin(c * 1.9) + (floor(c / 2.3) % 3 === 2 ? 3 : 0), s = floor(max(0, v)), cent = floor((v - floor(v)) * 100);
+    g.fillStyle = "rgba(0,0,0,.4)", box(g, CX - 244, 408, 500, 210, 30), g.fill(), (g.fillStyle = j.tons.or), box(g, CX - 250, 398, 500, 210, 30), g.fill(), (g.fillStyle = "#1a0510"), box(g, CX - 232, 416, 464, 174, 18), g.fill();
+    chiffres(g, s, CX - 66, 503, 118, "#ff3b4e"), chiffres(g, max(0, cent), CX + 128, 526, 70, "#ff8a5c");
+  };
   const cadran = (g: G, x: number, y: number, r: number, t: number, fou: boolean) => {
     g.fillStyle = "rgba(0,0,0,.35)", disc(g, x + 6, y + 14, r), g.fill();
     g.fillStyle = j.tons.or, disc(g, x, y, r), g.fill();
@@ -331,7 +339,8 @@ export async function secondes(j: Jeu): Promise<Fin> {
     enonce(g, j, k.court, u, 168, 74);
     write(g, `${k.n} secondes`, CX, 246, { size: 54, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
     if (vu < 0) {
-      cadran(g, CX, 510, 210 * back(u * 2), t, true);
+      if (ment && top >= 0) horloge(g, now - top);
+      else cadran(g, CX, 510, 210 * back(u * 2), t, true);
       DEUX.forEach((i) => tete(g, j.nom(i), CX + cote(i) * (330 - (top >= 0 ? 26 : 0)), 560, 96, { t, joie: pris[i] >= 0 ? 0.9 : 0.4, oeil: -cote(i) }));
       if (top < 0) return;
       for (let i = 0; i < 4; i++) {
@@ -366,7 +375,9 @@ export async function secondes(j: Jeu): Promise<Fin> {
     DEUX.forEach((i) => j.montre(i, { t: "instinct", dit: `Appuyez après ${k.n} secondes`, pris: false }));
     await j.dire("top.0", "joie", "montre");
     top = j.temps;
+    allure = pick([0.62, 0.7, 1.4, 1.55]);
     j.sono.jouer("gong", { vol: 0.8 });
+    let tac = 0;
     j.ecoute = (i, r) => {
       if (r.r !== "stop" || pris[i] >= 0 || j.temps - top < 0.6) return;
       pris[i] = j.temps - top;
@@ -378,6 +389,7 @@ export async function secondes(j: Jeu): Promise<Fin> {
     let parle: Promise<unknown> | null = null;
     const quand = 1 + random() * k.n * 0.3;
     await j.jusqua(() => {
+      if (ment && floor((j.temps - top) * allure + 0.3 * sin(j.temps * 2)) > tac) tac++, j.sono.jouer("tic", { vol: 0.5, rate: 0.8 });
       if (aide !== undefined && !parle && j.temps - top > quand && pris.some((p) => p < 0)) parle = j.dire(`compte_faux.${aide}`, "fier", "montre").catch(() => 0);
       return pris[0] >= 0 && pris[1] >= 0;
     }, k.n * 2 + 4);

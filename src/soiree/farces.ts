@@ -7,10 +7,12 @@ import { embleme } from "./objets";
 import { autre, blague, choisir, compteur, CX, deNom, enonce, maj, nomDe, pastille, points, regardezLeMur, reponses, revele, son, Ventres, vies } from "./outils";
 import type { Son } from "./sono";
 import { tete } from "./tetes";
+import { binette, est } from "./versions";
+import { CHAINES } from "./mots-versions";
 import { PAIRES, REGLAGES } from "./mots-imprevus";
 import { AVEUX, BIZARRE, BRUITAGES, CHIFFRES, MISSIONS, PETS, POEMES, THEMES, type Effet, type Pet } from "./textes";
 
-const { round } = Math, nombre = (n: number) => String(round(n)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+const { round } = Math, nombre = (n: number) => String(round(n)).replace(/\B(?=(\d{3})+$)/g, " ");
 const ESPECES = Object.keys(PETS) as Pet[];
 const TEINTE: Record<Pet, string> = { trompette: "#ffd23f", tuba: "#c98be8", rafale: "#ff8a4c", timide: "#ffb3cf", mouille: "#7bd66b", ballon: "#5cc9ff", question: "#ff9f1c", moteur: "#a9b4c6", fantome: "#dfeaff", cathedrale: "#b794ff", canard: "#ffe45c", bouquet: "#ff5d8f" };
 /** A smell with a face. */
@@ -319,7 +321,9 @@ export async function memory(j: Jeu) {
 // --- He dances with his back to you ---------------------------------------------------------------
 export async function soleil(j: Jeu) {
   const S = 80, loin = [0, 0], vu = [-9, -9], { mino, la } = j.scene, pas_ = [0, 0], tempo = j.marcel.tempo;
-  let danse = true, tourne = 0, over = false, avant = j.temps, vole = -1, prises = 0;
+  // The version where the music lies: the floor follows the music, and only his back tells the truth.
+  const ment = est(j, "ment");
+  let danse = true, tourne = 0, over = false, avant = j.temps, vole = -1, prises = 0, bruit = true;
   const bouge = (i: Qui) => {
     const T = j.temps;
     if (over || loin[i] >= 1) return;
@@ -355,14 +359,14 @@ export async function soleil(j: Jeu) {
     g.clip();
     const beat = floor(T * mino.tempo);
     for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) {
-      g.fillStyle = danse && vole < 0 ? ["#ff5d8f", "#ffc94d", "#2ec4a6", "#5cc9ff", "#b794ff"][(x * 3 + y * 7 + beat) % 5] : "#ff3355";
-      g.globalAlpha = danse && vole < 0 ? 0.24 + 0.2 * abs(sin(T * mino.tempo * PI + x)) : 0.12;
+      g.fillStyle = (ment ? bruit : danse) && vole < 0 ? ["#ff5d8f", "#ffc94d", "#2ec4a6", "#5cc9ff", "#b794ff"][(x * 3 + y * 7 + beat) % 5] : "#ff3355";
+      g.globalAlpha = (ment ? bruit : danse) && vole < 0 ? 0.24 + 0.2 * abs(sin(T * mino.tempo * PI + x)) : 0.12;
       g.fillRect(584 + x * 95, 404 + y * 98, 89, 92);
     }
     g.globalAlpha = 1;
     g.restore();
-    write(g, vole >= 0 ? "À vous la pizza !" : danse ? "Avancez !" : "Statue !", CX, 170 + (danse ? 6 * sin(u * 12) : 0), { size: vole >= 0 ? 100 : 128, color: danse || vole >= 0 ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.5)" });
-    if (danse && vole < 0) for (let i = 0; i < 5; i++) {
+    write(g, vole >= 0 ? "À vous la pizza !" : ment ? "Quand il tourne le dos !" : danse ? "Avancez !" : "Statue !", CX - (ment ? 30 : 0), 170 + (danse && !ment ? 6 * sin(u * 12) : 0), { size: vole >= 0 ? 100 : ment ? 74 : 128, color: danse || ment || vole >= 0 ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.5)" });
+    if ((ment ? bruit : danse) && vole < 0) for (let i = 0; i < 5; i++) {
       const v = (T * 0.5 + i / 5) % 1;
       g.globalAlpha = 1 - v;
       write(g, i % 2 ? "♪" : "♫", 1240 + i * 66 + 20 * sin(v * 9), 380 - v * 90, { size: 46, family: "sans-serif", color: j.tons.or });
@@ -404,15 +408,16 @@ export async function soleil(j: Jeu) {
   j.compte(S);
   while (!over && j.reste > 0) {
     danse = true;
-    j.sono.musique("danse");
-    j.marcel.tempo = mino.tempo;
+    const joue = (on: boolean) => ((bruit = on), j.sono.musique(on ? "danse" : null, !on), (j.marcel.tempo = on ? mino.tempo : 0));
+    if (!ment) j.sono.musique("danse"), (j.marcel.tempo = mino.tempo);
+    else joue(random() < 0.6);
+    if (ment) void j.attendre(0.7 + random() * 1.6).then(() => danse && !over && joue(!bruit), () => 0);
     await j.jusqua(() => loin[0] >= 1 && loin[1] >= 1, min(j.reste + 0.05, 2.4 + random() * 3.4));
     if ((loin[0] >= 1 && loin[1] >= 1) || j.reste <= 0) break;
     danse = false;
     tourne = j.temps;
-    j.marcel.tempo = 0;
-    j.sono.musique(null, true);
-    j.sono.jouer("casse", { vol: 0.25, rate: 0.6 });
+    if (ment) random() < 0.5 && joue(!bruit);
+    else (j.marcel.tempo = 0), j.sono.musique(null, true), j.sono.jouer("casse", { vol: 0.25, rate: 0.6 });
     if (random() < 0.3) j.pete("question", "mino", 0.8);
     await j.attendre(min(j.reste + 0.05, 2.3 + random() * 1.4));
     mino.regard = 0;
@@ -747,9 +752,11 @@ export async function envers(j: Jeu) {
 
 // --- By eye --------------------------------------------------------------------------------------------
 export async function louche(j: Jeu) {
-  const score: (boolean | null)[] = [null, null, null], T = 1.7;
+  const score: (boolean | null)[] = [null, null, null], contre = est(j, "duel");
   for (let n = 0; n < 3; n++) {
-    const q = j.tire("chiffre", CHIFFRES), c = CHIFFRES[q], got: (number | null)[] = [null, null], place = (v: number) => CX - 400 + 800 * (Math.log(clamp(v, 0, c.max) + 1) / Math.log(c.max + 1));
+    // Against Marcel: how wrong he is decides how wrong one may be.
+    const q = j.tire("chiffre", CHIFFRES), c = CHIFFRES[q], T = contre ? 1.3 + random() ** 1.6 * 2.4 : 1.7, haut = c.vrai * T <= c.max && random() < 0.5, lui = max(0, round(haut ? c.vrai * T : c.vrai / T));
+    const got: (number | null)[] = [null, null], place = (v: number) => CX - 400 + 800 * (Math.log(clamp(v, 0, c.max) + 1) / Math.log(c.max + 1));
     let phase = 0, since = 0, moy = 0;
     j.joie = [0.3, 0.3];
     j.tableau((g, u) => {
@@ -764,6 +771,7 @@ export async function louche(j: Jeu) {
             write(g, j.fait[i] ? "Noté" : "…", 0, 78, { size: 46, color: j.fait[i] ? j.tons.nuit : j.tons.texte });
           }, (i ? 1 : -1) * 0.015);
         });
+        if (contre) binette(g, CX - 220, 740, 58 * back(u * 2 - 0.8), j.scene.t), u > 1 && write(g, "Marcel a son chiffre", CX + 80, 744, { size: 40, color: "#ff8fb4", shade: "rgba(0,0,0,.4)" });
         return;
       }
       const y = 560, bon = moy <= c.vrai * T && moy >= c.vrai / T;
@@ -781,7 +789,8 @@ export async function louche(j: Jeu) {
         g.moveTo(lerp(place(c.vrai), place(c.vrai / T), k), y);
         g.lineTo(lerp(place(c.vrai), place(min(c.max, c.vrai * T)), k), y);
         g.stroke();
-        write(g, `${nombre(c.vrai)} ${c.unite}`, clamp(place(c.vrai), CX - 250, CX + 250), y + 142, { size: 82 * back(v * 2.4), color: j.tons.frais, shade: "rgba(0,0,0,.45)" });
+        if (contre) binette(g, place(lui), y + 66, 46, j.scene.t), write(g, nombre(lui), place(lui) + (place(lui) > CX ? -150 : 150), y + 66, { size: 40, color: "#ff8fb4", shade: "rgba(0,0,0,.5)" });
+        write(g, `${nombre(c.vrai)} ${c.unite}`, clamp(place(c.vrai), CX - 250, CX + 250), y + (contre ? 180 : 142), { size: 82 * back(v * 2.4), color: j.tons.frais, shade: "rgba(0,0,0,.45)" });
       }
       DEUX.forEach((i) => {
         const a = got[i];
@@ -821,6 +830,7 @@ export async function louche(j: Jeu) {
     score[n] = ok;
     await revele(j, ok);
     await j.dire(`reponse.${q}`, "fier");
+    if (contre) await j.dire(j.une(ok ? "mieux_oui" : "mieux_non"), ok ? "choc" : "joie", ok ? "secoue" : "rit");
     await j.attendre(0.7);
     if (n === 1 && score[0] === score[1]) break;
   }
@@ -896,10 +906,10 @@ export async function detecteur(j: Jeu) {
 
 // --- Words, before it blows ---------------------------------------------------------------------------------
 export async function coussin(j: Jeu) {
-  const BUT = 14, vent = new Nuage();
+  const chaine = est(j, "marabout"), BUT = chaine ? 12 : 14, vent = new Nuage();
   let qui: Qui = pick(DEUX), n = 0, essai = 0, gagne = false;
   for (; essai < 2 && !gagne; essai++) {
-    const q = j.tire("theme", THEMES, (x) => j.epice || !x.epice), { dit } = THEMES[q];
+    const q = chaine ? j.tire("chaine", CHAINES) : j.tire("theme", THEMES, (x) => j.epice || !x.epice), dit = chaine ? `${CHAINES[q]}…` : THEMES[q].dit;
     let debut = -1, meche = 9, boum = -9, avant = j.temps, dernier = -9;
     n = 0;
     j.joie = [0.3, 0.3];
@@ -943,17 +953,18 @@ export async function coussin(j: Jeu) {
       compteur(g, j, n, 0, 770);
     });
     const montre = () => DEUX.forEach((i) => j.montre(i, { t: "tampon", actif: i === qui, dit }));
-    regardezLeMur(j, "Écoutez le thème");
-    await j.dire(`theme.${q}`, "fier", "montre");
+    regardezLeMur(j, chaine ? "Le début de la chaîne" : "Écoutez le thème");
+    await j.dire(`${chaine ? "chaine" : "theme"}.${q}`, "fier", "montre");
     await j.attendre(0.4);
     debut = j.temps;
+    if (chaine) meche = 12;
     j.sono.jouer("gong");
     montre();
     j.ecoute = (i, r) => {
       if (i !== qui || r.r !== "ok" || j.temps - debut < 0.7) return;
       n++;
       dernier = debut = j.temps;
-      meche = max(4.2, 9 - n * 0.36);
+      meche = chaine ? max(6, 12 - n * 0.45) : max(4.2, 9 - n * 0.36);
       j.sono.jouer("gonfle", { rate: 0.9 + n * 0.03, pan: son(i).pan });
       if (n >= BUT) return;
       qui = autre(qui);

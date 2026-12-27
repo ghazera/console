@@ -5,11 +5,12 @@ import { BASSE, borne, cadre, HAUTE, masque, modele, neutre, ressemble, type For
 import { bilanGuimauve, CRAME, CUIT, guimauveNeuve, PARTS, rotit, type Guimauve } from "./cuisson";
 import { autre, CX, points, son } from "./outils";
 import { tete } from "./tetes";
+import { est, rafale } from "./versions";
 
 // --- A new face -------------------------------------------------------------------------------------
 const TITRES = ["Marcel au réveil", "Marcel et le fisc", "Marcel amoureux", "Marcel a marché sur un Lego", "Marcel en photo d’identité", "Marcel goûte les huîtres", "Marcel a vu sa facture", "Marcel fait un selfie", "Marcel sort de chez le dentiste", "Marcel, dimanche soir"];
 export async function lifting(j: Jeu) {
-  const S = [24, 22, 26], BUT = 0.74, titres = shuffle(TITRES), notes: number[] = [], score: (boolean | null)[] = [null, null, null];
+  const S = [24, 22, 26], memoire = est(j, "memoire"), BUT = memoire ? 0.68 : 0.74, titres = shuffle(TITRES), notes: number[] = [], score: (boolean | null)[] = [null, null, null];
   let but = neutre(), lui: Forme = neutre(), vu: Forme = neutre(), de = j.temps, cache = false, compte = -1, montre = -9, cri = 0, haut: Qui = pick(DEUX), avant = j.temps, n = 0;
   const vit: Forme = neutre();
   j.scene.place = { x: 214, y: 812, k: 0.8 };
@@ -19,7 +20,7 @@ export async function lifting(j: Jeu) {
     // Rubber: it goes past the mark, then comes back.
     for (let i = 0; i < 16; i++) (vit[i] += ((lui[i] - vu[i]) * 260 - vit[i] * 17) * dt), (vu[i] += vit[i] * dt);
     points(g, j, score, 810);
-    write(g, titres[n], CX + 10, 128, { size: 56, w: 900, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
+    write(g, titres[n], CX + 10, 128, { size: 56, w: 790, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.4)" });
     const pan = (x: number, f: Forme, fond: string, nom: string, voile: boolean, t: number) => {
       cadre(g, x, 456, 440, 500, u - (x > 1000 ? 0.12 : 0), fond, () => {
         g.fillStyle = "rgba(255,255,255,.1)";
@@ -76,7 +77,7 @@ export async function lifting(j: Jeu) {
     haut = autre(haut);
     j.joie = [0.4, 0.4];
     j.sono.jouer("carte");
-    if (n === 2) void j.dire("de_memoire.0", "fier").catch(() => 0);
+    if (n === 2 && !memoire) void j.dire("de_memoire.0", "fier").catch(() => 0);
     let dit = 0, sale = false;
     j.tous((i) => ({ t: "lifting", part: i === haut ? 0 : 1, p: lui.map((x) => Math.round(x * 100) / 100), dit: titres[n], reste: S[n] }));
     j.ecoute = (i, r) => {
@@ -95,7 +96,7 @@ export async function lifting(j: Jeu) {
       await j.attendre(0.16);
       // Each sees the other's half move: a few times a second is plenty.
       if (sale) (sale = false), DEUX.forEach((i) => j.change(i, { p: lui.map((x) => Math.round(x * 100) / 100) }));
-      if (n === 2 && !cache && fin - j.temps < S[n] - 7) (cache = true), (cacheDe = j.temps), j.sono.jouer("glisse", { rate: 0.8 });
+      if ((n === 2 || memoire) && !cache && fin - j.temps < S[n] - (memoire ? 5 - n * 0.6 : 7)) (cache = true), (cacheDe = j.temps), j.sono.jouer("glisse", { rate: 0.8 });
       if (j.temps > plainte) (plainte = 1e9), n < 2 && void j.dire(j.une("tire_moi"), "choc", "secoue").catch(() => 0);
       if (fin - j.temps > 1.6 && ressemble(but, lui) > 0.985) break;
     }
@@ -192,7 +193,8 @@ function flamme(g: G, x: number, y: number, h: number, t: number, vent: number) 
   }
 }
 export async function guimauve(j: Jeu) {
-  const S = [32, 30], score: (boolean | null)[] = [null, null, null, null];
+  const S = [32, 30], score: (boolean | null)[] = [null, null, null, null], tempete = est(j, "tempete");
+  let bourrasque = 0;
   let m = DEUX.map(guimauveNeuve), avant = j.temps, feu = 1, alerte = -9, ouvert = false, vent = 0, ventVers = 0, flambee = false, juge = -9, tour = 0, gresille = 0, cran = [0, 0];
   const haut = (h: number) => lerp(330, 474, smooth(h));
   j.scene.place = { x: 216, y: 812, k: 0.82 };
@@ -201,7 +203,11 @@ export async function guimauve(j: Jeu) {
     avant = T;
     // Before it jumps, a fire crouches.
     feu = lerp(feu, flambee ? (montee < 1 ? 0.5 : 2.5) : 1, 1 - Math.exp(-dt * (flambee && montee >= 1 ? 16 : 5)));
-    vent = lerp(vent, ventVers, 1 - Math.exp(-dt * 1.6));
+    if (tempete && ouvert && T > bourrasque) {
+      bourrasque = T + 3.2 + random() * 1.6, (ventVers = -Math.sign(ventVers || random() - 0.5) * (0.9 + random() * 0.7));
+      j.sono.jouer("expire", { vol: 0.7, rate: 0.7 + random() * 0.3, pan: -Math.sign(ventVers) * 0.4 }), (j.scene.secousse = max(j.scene.secousse, 0.12));
+    }
+    vent = lerp(vent, ventVers, 1 - Math.exp(-dt * (tempete ? 3 : 1.6)));
     if (ouvert) m.forEach((x, i) => {
       const f0 = x.feu;
       rotit(x, dt, (tour ? 0.31 : 0.27) * (feu > 1.4 ? feu * 1.8 : 1), vent * 0.8);
@@ -243,11 +249,12 @@ export async function guimauve(j: Jeu) {
       if (ouvert && !tour && !flambee && m[i].bas && b.dore >= 0.92) write(g, "Stop !", x, y - 8, { size: 64 + 5 * sin(u * 12), color: j.tons.or, shade: "rgba(0,0,0,.7)" });
       if (juge > 0) {
         const k = back((T - juge - i * 0.5) * 3.4), ok = b.dore >= 0.7 && b.crame < 0.2;
-        if (k > 0) g.save(), g.translate(x, y - 8), g.rotate(i ? 0.12 : -0.12), g.scale(k, k), write(g, ok ? "Dorée !" : b.crame >= 0.2 ? "Cramée !" : "Pas cuite !", 0, 0, { size: 82, color: ok ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.75)" }), g.restore();
+        if (k > 0) g.save(), g.translate(x, y - 8), g.rotate(i ? 0.12 : -0.12), g.scale(k, k), write(g, ok ? "Dorée !" : b.crame >= 0.2 ? "Cramée !" : "Pas cuite !", 0, 0, { size: 74, w: 330, rows: 1, color: ok ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.75)" }), g.restore();
       }
     });
+    if (tempete) rafale(g, vent, T);
     if (flambee) write(g, "Lâchez !", CX, 214, { size: 108 + 8 * sin(u * 30), color: j.tons.vif, shade: "rgba(0,0,0,.7)" });
-    else if (Math.abs(ventVers) > 0.1 && ouvert) write(g, ventVers > 0 ? "Vent  →" : "←  Vent", CX, 132, { size: 42, color: j.tons.texte, shade: "rgba(0,0,0,.5)" });
+    else if (Math.abs(ventVers) > 0.1 && ouvert) write(g, ventVers > 0 ? "Vent  →" : "←  Vent", CX, 158, { size: 42, color: j.tons.texte, shade: "rgba(0,0,0,.5)" });
   });
   j.seuls = true;
   for (tour = 0; tour < 2; tour++) {
@@ -269,7 +276,7 @@ export async function guimauve(j: Jeu) {
     ouvert = true;
     j.compte(S[tour]);
     const fin = j.temps + S[tour], quand = tour ? [5, 11.5, 18, 24] : [8.5, 17, 24.5];
-    if (tour) quand.splice(1, 0, 8.5);
+    if (tour && !tempete) quand.splice(1, 0, 8.5);
     // Both golden, and both out of the fire: nobody has to wait.
     let servi = -1;
     const pret = () => {
@@ -280,7 +287,7 @@ export async function guimauve(j: Jeu) {
     while (j.temps < fin) {
       const next = quand.shift() ?? S[tour];
       if ((await j.jusqua(pret, max(0.01, fin - S[tour] + next - j.temps))) || next === S[tour]) break;
-      if (tour && next === 8.5) {
+      if (tour && !tempete && next === 8.5) {
         ventVers = pick([-1, 1]);
         j.sono.jouer("expire", { vol: 0.6 });
         void j.dire("vent.0", "doute").catch(() => 0);

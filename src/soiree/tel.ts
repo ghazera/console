@@ -7,6 +7,7 @@ import { Capteurs } from "./capteurs";
 import { Fil, keep, kept, secret } from "./fil";
 import { dessineMode, NOMS } from "./modes";
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
+import { crevette } from "./gens";
 import { fleches, plan } from "./guide";
 import { ecoute, regarde } from "./sens";
 import { prepare } from "./vision";
@@ -437,9 +438,9 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
   ],
   pret: (v) => [
-    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), v.tordu && el("p", { class: "tordu" }, v.tordu), el("p", { class: "enjeu" }, v.enjeu)),
+    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), (v.tordu || v.interdit) && el("div", { class: "rubans" }, v.tordu && el("p", { class: "tordu" }, v.tordu), v.interdit && el("p", { class: "interdit" }, el("s", {}, v.interdit))), el("p", { class: "enjeu" }, v.enjeu)),
     gros(v.fait ? "On attend l’autre…" : "Prêt !", () => !v.fait && dis({ r: "ok" }), v.fait ? "vert enfonce" : ""),
-    v.fait ? null : petit("Une autre épreuve", passe),
+    v.crevette === undefined ? (v.fait ? null : petit("Une autre épreuve", passe)) : el("div", { class: "vigie" }, v.fait ? null : petit("Une autre épreuve", passe), el("button", { class: "crevette", disabled: !v.crevette, onclick: () => (vibre(35), dis({ r: "crevette" })) }, toile((g, w, h, t) => crevette(g, w / 2 - w * 0.02, h / 2 + h * 0.05, h * 0.32, v.crevette ? t : 0), true), "Vue !")),
   ],
   choix: (v) => {
     const done = v.pris !== undefined;
@@ -488,7 +489,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     }
     return [milieu(el("h1", {}, "Pas un sourire"), el("p", {}, "Ce téléphone ne sent pas les mouvements. Soyez honnête.")), gros("J’ai ri", () => dis({ r: "bouge", e: 3 }), "rose"), v.non && petit(v.non, passe)];
   },
-  carte: (v) => [milieu(el("p", {}, v.dit ?? "Mimez, sans un bruit"), el("h1", {}, maj(v.mot))), ...(v.seul ? [] : [gros("Trouvé !", () => dis({ r: "carte", ok: true }), "vert"), petit("Passer", () => dis({ r: "carte", ok: false }))])],
+  carte: (v) => [milieu(el("p", {}, v.dit ?? "Mimez, sans un bruit"), el("h1", {}, maj(v.mot)), v.ruban && el("p", { class: "tordu" }, v.ruban)), ...(v.seul ? [] : [gros("Trouvé !", () => dis({ r: "carte", ok: true }), "vert"), petit("Passer", () => dis({ r: "carte", ok: false }))])],
   prout: () => {
     let at = -9, n = 0;
     const z = el("button", { class: "prout", "aria-label": "Prout" }, toile((g, w, h, t) => {
@@ -543,7 +544,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   dessin: (v) => dessin(v),
   ecrit: (v) => {
     const t = el("textarea", { maxlength: 140, rows: 3, placeholder: "…", enterkeyhint: "done" });
-    return [el("h2", {}, v.dit.replace(/\.\.\.$/, "…")), t, gros("Envoyer", () => t.value.trim() && (t.blur(), dis({ r: "ecrit", mot: t.value })), "rose"), el("small", {}, "Ce sera affiché sur le mur, en très grand.")];
+    return [el("h2", {}, v.dit.replace(/\.\.\.$/, "…")), v.ruban && el("p", { class: "tordu" }, v.ruban), t, gros("Envoyer", () => t.value.trim() && (t.blur(), dis({ r: "ecrit", mot: t.value })), "rose"), el("small", {}, "Ce sera affiché sur le mur, en très grand.")];
   },
   pouce: () => {
     const z = el("div", { class: "pouce" }, el("span", {}, "Les yeux sur la lune")), set = (bas: boolean) => {
@@ -597,7 +598,15 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
       petit(v.non, passe),
     ];
   },
-  stop: () => [milieu(el("button", { class: "arret", onclick: (e: Event) => ((e.currentTarget as HTMLButtonElement).disabled = true, vibre(50), bip(330, 0.12, "square"), dis({ r: "stop" })) }, "Stop"))],
+  stop: (v) => [milieu(el("button", { class: "arret", onclick: (e: Event) => ((e.currentTarget as HTMLButtonElement).disabled = true, vibre(50), bip(330, 0.12, "square"), dis({ r: "stop" })) }, v.mot ?? "Stop"))],
+  cogne: (v) => [el("h2", {}, v.dit), el("button", { class: "arret cogne", disabled: !!v.repos, onpointerdown: () => (vibre(22), dis({ r: "toc" })) }, v.mot)],
+  secret: (v) => {
+    const pli = el("div", { class: "pli" }, el("p", {}, v.dit)), z = el("button", { class: "gros grand tiens" }, "Gardez le doigt pour lire"), fini = gros("C’est lu", () => dis({ r: "ok" }), "vert"), montre = (on: boolean) => (pli.classList.toggle("lu", on), on && (fini.disabled = false));
+    fini.disabled = true;
+    z.addEventListener("pointerdown", () => (vibre(14), montre(true)));
+    for (const k of ["pointerup", "pointercancel", "pointerleave"]) z.addEventListener(k, () => montre(false));
+    return [el("h2", {}, "Rien que pour vous"), pli, z, fini];
+  },
   trinque: (v) => {
     const hit = () => {
       vibre(50);

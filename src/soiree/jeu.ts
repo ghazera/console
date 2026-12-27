@@ -7,7 +7,7 @@ import { H, Scene, W } from "./scene";
 import { Sono } from "./sono";
 import { habille, tete } from "./tetes";
 import type { Look } from "./garde-robe";
-import { DIT, estColonel, estMino, repliques, TETES, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
+import { DIT, estColonel, estInvite, estMino, repliques, TETES, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
 
 export type Qui = 0 | 1;
@@ -58,6 +58,8 @@ export class Jeu {
   tampon: { mot: string; color: string; de: number } | null = null;
   /** What must not be forgotten while playing: stuck in a corner. */
   rappel: ((g: G) => void) | null = null;
+  /** What is changed tonight in the round being played. */
+  version = "";
   private vus: Record<string, number[]> = this.lu("soiree.vus");
   /** What he has already said, on any night: he says the rest first. */
   private dits: Record<string, number[]> = this.lu("soiree.dits");
@@ -159,7 +161,7 @@ export class Jeu {
     this.ecran.ferme();
     this.marcel.raccroche();
     this.scene.la.x = this.scene.la.to = this.scene.ici.x = this.scene.ici.to = 1900;
-    this.scene.derriere = this.scene.piece = this.scene.noir = null;
+    this.scene.derriere = this.scene.piece = this.scene.noir = this.scene.plafond = null;
     this.scene.vise = { x: W / 2, y: H / 2, k: 1 };
     this.compte(null);
     this.tableau(null);
@@ -253,11 +255,14 @@ export class Jeu {
     this.scene.petDe(qui);
   }
   // --- Every picture ---------------------------------------------------------------------------
+  /** How open the mouth of a passer-by is. */
+  invite = 0;
   tic(dt: number) {
     if (!this.absent) this.temps += dt;
     this.bas += ((this.seuls && !this.absent ? 1 : 0) - this.bas) * min(1, dt * 5);
-    const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id), col = !!p && estColonel(p.id);
-    this.marcel.voix = him || col ? 0 : v;
+    const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id), col = !!p && estColonel(p.id), autre = !!p && estInvite(p.id);
+    this.marcel.voix = him || col || autre ? 0 : v;
+    this.invite = autre ? v : 0;
     this.scene.mino.voix = him ? v : 0;
     this.scene.colonel.voix = col ? v : 0;
     this.scene.step(dt);

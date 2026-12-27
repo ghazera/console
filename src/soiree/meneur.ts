@@ -12,6 +12,9 @@ import { affiche, NUMEROS, numero } from "./numeros";
 import { betise, berce, couve, eclot, faim, nid, parle, prenom, rentre, taille } from "./berceau";
 import { bille, bisou, brocante, grattage, meteo, mouche, panne, pince, pub } from "./imprevus";
 import { machine, roue, type Regles, type Sort } from "./hasard";
+import { accroche, apart, dialogue, gag, Guet, interdit } from "./gags";
+import { prochains, restes, trame, type Memoire, type Trame } from "./trame";
+import { GAGS, type Gag } from "./mots-gags";
 import { chanvre } from "./pictos";
 import { but, double, gobelet, joint, molette, PLAFOND, tireMises, unite, vaut, type Mise } from "./mises";
 import { dessineMode, NOMS } from "./modes";
@@ -22,6 +25,8 @@ import { qr } from "./qr";
 import { ETAT, tete } from "./tetes";
 import { bande, denonce, tord } from "./tordus";
 import { TORDUS } from "./mots-tordus";
+import { version, vue } from "./versions";
+import { VERSIONS } from "./mots-versions";
 import { CHANVRE, DECRETS, GAGES, GRAND_GAGE, ORDRES, PETS, PRIX, type Pet, type Mode, type Occasion, type Ronde, type Tete, TETES } from "./textes";
 import { propre, type Look } from "./garde-robe";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
@@ -43,6 +48,8 @@ const IMPREVUS = {
   roue: "La roue de Marcel", machine: "La machine à sous", grattage: "Les tickets à gratter", pince: "La pince à peluches", bille: "La planche à billes", panne: "Les pannes de courant", mouche: "La mouche", brocante: "Le vide-grenier", poussin: "L’œuf", bebe: "La vie du petit",
   mino: "Les visites d’Astérion", colonel: "Les visites du colonel", numero: "Les numéros en costume", telephone: "Les coups de fil", pensee: "Les pensées de Marcel", quoi: "Une nouvelle à annoncer", meteo: "La météo", pub: "La page de pub", pet: "Les instants de poésie",
 };
+/** What an evening keeps in mind, and this wall from one evening to the next. */
+const memoire: Memoire = { garde: (k, v) => (v === undefined ? kept(k) : (keep(k, v), v)) };
 /** Those that give something away. */
 const FETES = ["roue", "machine", "grattage", "pince", "bille", "panne", "mouche", "brocante"] as const;
 type Imprevu = keyof typeof IMPREVUS;
@@ -81,6 +88,8 @@ interface Partie {
   ecartes?: Ronde[];
   /** Not a night of rounds: the back room, and what was won there. */
   salle?: Compte | null;
+  /** What comes back all evening long. */
+  gags?: Trame;
   vu: number;
 }
 /** Somebody at the mirror: seen in large, while they try things on. */
@@ -306,6 +315,7 @@ export class Soiree {
       j.epice = this.p.epice;
       this.score();
       if (this.p.fils) this.adopte(this.p);
+      accroche(j, this.p.gags);
       await this.accueil();
     } else {
       this.fond("apero");
@@ -318,12 +328,38 @@ export class Soiree {
     if (p.salle) await this.derriere(p);
     while (p.n < p.ordre.length) {
       if (p.n && p.n % (p.duree > 12 ? 5 : 4) === 0) await this.pause();
-      else if (p.n > 1 && (p.n === 2 || random() < 0.65)) await this.imprevu(p);
+      else {
+        const long = await this.fils(p);
+        if (p.n > 1 && random() < (long ? 0.3 : p.n === 2 ? 1 : 0.75)) await this.imprevu(p);
+      }
       await this.manche(p);
       p.n++;
       this.garde();
     }
+    // What was begun comes to an end.
+    if (p.gags) {
+      this.fond("apero");
+      for (const x of restes(p.gags)) await this.fil(p, x, true);
+      this.garde();
+    }
     await this.finale(p);
+  }
+  private coupe = (g: Gag) => this.sans.has(`g:${g}`);
+  /** What comes back, before a round. True: it took its time. */
+  private async fils(p: Partie): Promise<boolean> {
+    const t = p.gags;
+    if (!t) return false;
+    const l = prochains(t, p.n);
+    let long = false;
+    for (const x of l) (long ||= x[1] !== "missions"), await this.fil(p, x);
+    if (l.length < 2) await apart(this.j, t, memoire, p.n, this.coupe);
+    this.j.tableau(null);
+    this.garde();
+    return long;
+  }
+  private async fil(p: Partie, x: Trame["suite"][number], fin = false) {
+    this.j.joie = [0.4, 0.4];
+    await this.lots(p, await gag(this.j, p.gags!, x, fin));
   }
   private async derriere(p: Partie) {
     const { j } = this;
@@ -523,7 +559,7 @@ export class Soiree {
     while (ordre.length < duree - k) ordre = [...ordre, ...ordre.slice(0, duree - k - ordre.length)];
     ordre = lieu === "salle" ? [] : mele(ordre, shuffle(joutes.slice(0, k)));
     this.tordue = 0;
-    this.p = { mode: j.mode, epice: j.epice, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, vu: 0 };
+    this.p = { mode: j.mode, epice: j.epice, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, ...(lieu === "salle" ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
     this.garde();
     this.score();
     this.refus.clear();
@@ -573,8 +609,11 @@ export class Soiree {
       if (this.refus.has(SENS[p.ordre[p.n]]!)) p.ordre[p.n] = this.rechange(p, p.ordre[p.n]) ?? "telepathie";
       const r = p.ordre[p.n], m = MANCHES[r], ok = [false, false], [n0, fois] = p.mises[p.n], pose = fois > 1 ? 1.7 : 0, duel = estDuel(r), enjeu = (n: number) => `${duel ? "À envoyer" : "En jeu"} : ${n} ${unite(j.mode, n)}`;
       // Never the first ones, never two in a row.
-      const tordu = p.n > this.tordue + 1 && !this.sans.has("i:tordu") && random() < 0.5 ? tord(j, r) : null;
-      let other = false, parti = false;
+      const vn = this.sans.has("i:version") ? null : version(r, this.jouees()[r] ?? 0), vers = vn === null ? null : VERSIONS[vn];
+      const tordu = !vers && p.n > this.tordue + 1 && !this.sans.has("i:tordu") && random() < 0.5 ? tord(j, r) : null;
+      const regle = vers?.regle ?? m.regle, ruban = vers?.mot ?? (tordu === null ? undefined : TORDUS[tordu].mot);
+      let other = false, parti = false, crie = false;
+      const t = p.gags, guet = t?.crevette ? new Guet(j, t, random() < 0.45) : null, mot = interdit(t);
       j.rappel = null;
       this.fond(duel ? "duel" : "apero");
       j.joie = [0.4, 0.4];
@@ -583,28 +622,35 @@ export class Soiree {
       if (duel) j.marcel.habille("arbitre");
       j.sono.jouer("gong", { vol: 0.7 });
       j.tableau((g, u) => {
+        guet?.peint(g, false);
         write(g, `${p.n + 1} / ${p.ordre.length}`, CX, 96, { size: 40, color: j.tons.or });
-        carte(g, CX, 420, 820, 540, u, j.tons.carte, () => {
+        carte(g, CX, ruban ? 402 : 420, 820, 540, u, j.tons.carte, () => {
           embleme(g, r, 0, -115, 128 * back(u * 2 - 0.3), u);
           write(g, m.titre, 0, 82, { w: 740, size: 98, rows: 1, color: j.tons.texte, shade: "rgba(0,0,0,.35)" });
-          write(g, m.regle, 0, 186, { w: 700, size: 36, rows: 2, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
+          write(g, regle, 0, 186, { w: 700, size: 36, rows: 2, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
         }, -0.012);
         // Face to face, on either side of the card.
         if (duel) DEUX.forEach((i) => {
           const s = i ? 1 : -1, q = back(u * 2.2 - 0.5 - i * 0.15);
           if (q > 0) tete(g, j.nom(i), CX + s * (300 + 200 * (1 - q)), 226 + 5 * sin(u * 5 + i * 2), 78 * q, { t: j.scene.t, oeil: -s, joie: -0.2, rond: false });
         });
-        if (tordu !== null) bande(g, TORDUS[tordu].mot, CX, 692, u - pose - 0.9);
+        if (ruban) bande(g, ruban, CX, 688, u - pose - (vers ? 0.4 : 0.9));
         const k = back(u * 2 - 0.9), n = u < pose ? n0 : n0 * fois;
-        if (k > 0) g.save(), g.translate(CX, tordu === null ? 748 : 779), g.scale(k, k), pastille(g, enjeu(n), 0, 0, u < pose || fois < 2 ? j.tons.or : j.tons.vif, fois > 1 && u >= pose ? "#fff6e2" : j.tons.nuit, 44), g.restore();
+        if (k > 0) g.save(), g.translate(CX, ruban ? 770 : 748), g.scale(k, k), pastille(g, enjeu(n), 0, 0, u < pose || fois < 2 ? j.tons.or : j.tons.vif, fois > 1 && u >= pose ? "#fff6e2" : j.tons.nuit, 44), g.restore();
         if (pose && u > 0.35) molette(g, CX + 392, 186, 74, fois, u - 0.35, pose - 0.35, u);
+        guet?.peint(g, true);
       });
-      DEUX.forEach((i) => j.montre(i, { t: "pret", ronde: r, titre: m.titre, regle: m.regle, enjeu: enjeu(n0), ...(tordu === null ? {} : { tordu: TORDUS[tordu].mot }) }));
+      DEUX.forEach((i) => j.montre(i, { t: "pret", ronde: r, titre: m.titre, regle, enjeu: enjeu(n0), ...(ruban ? { tordu: ruban } : {}), ...(guet ? { crevette: 1 as const } : {}), ...(mot ? { interdit: mot } : {}) }));
       j.ecoute = (i, a) => {
         if (a.r === "ok" && !ok[i]) {
           ok[i] = j.fait[i] = true;
           j.sono.jouer("pop", { rate: i ? 1.12 : 1 });
           j.change(i, { fait: true });
+        } else if (a.r === "crevette" && guet && !parti) {
+          const vu = guet.tape(i);
+          if (!vu) return;
+          DEUX.forEach((q) => (q === i || vu === "oui") && j.change(q, { crevette: 0 }));
+          crie = true, void j.dire(j.une(vu === "oui" ? "crevette_oui" : "crevette_non"), vu === "oui" ? "choc" : "joie", vu === "oui" ? "applaudit" : "rit").then(() => (crie = false), () => 0);
         } else if (a.r === "passe") other = true;
       };
       let said = false;
@@ -612,21 +658,25 @@ export class Soiree {
         if (pose) {
           for (let k = 0; k < 11; k++) j.sono.jouer("tic", { apres: 0.4 + 0.012 * k * k, vol: 0.6, rate: 1.1 });
           await j.attendre(pose);
-          if (parti) return;
+          if (parti || crie) return;
           j.sono.jouer("double");
           j.scene.eclat(CX + 392, 186, "#ffe36b", 24, 520);
           DEUX.forEach((i) => j.change(i, { enjeu: enjeu(n0 * fois) }));
           await j.dire(p.n === p.ordre.length - 1 && p.n ? "derniere.0" : j.une(fois > 2 ? "triple" : "double"), "choc");
         }
-        if (duel && !parti && (!(p.duels[0] + p.duels[1]) || random() < 0.35) && p.camp !== "duel") await j.dire(j.une("duel"), "fier", "montre");
-        if (!parti) await j.dire(j.une((this.jouees()[r] ?? 0) > 2 && random() < 0.4 ? "deja_vu" : r), "fier", "montre");
-        if (tordu !== null && !parti) j.sono.jouer("adjuge", { vol: 0.6 }), await j.dire(`tordu.${tordu}`, "joie", "montre");
+        if (duel && !parti && !crie && (!(p.duels[0] + p.duels[1]) || random() < 0.35) && p.camp !== "duel") await j.dire(j.une("duel"), "fier", "montre");
+        if (vers && !parti && !crie) j.sono.jouer("revele", { vol: 0.5 }), await j.dire(`version.${vn}`, "fier", "montre");
+        else if (!parti && !crie) await j.dire(j.une((this.jouees()[r] ?? 0) > 2 && random() < 0.4 ? "deja_vu" : r), "fier", "montre");
+        if (tordu !== null && !parti && !crie) j.sono.jouer("adjuge", { vol: 0.6 }), await j.dire(`tordu.${tordu}`, "joie", "montre");
         said = true;
       })().catch(() => 0);
       // Marcel is cut short when both are ready: they know the game by now.
       await j.jusqua(() => other || (ok[0] && ok[1]));
+      // It shows itself now, or it was not there.
+      if (guet && !other) guet.presse(), await j.jusqua(() => !guet.attendue && !crie);
       parti = true;
       if (!said) j.sono.tais();
+      if (guet && !other && guet.de < Infinity && guet.vu < 0 && t!.pris[0] + t!.pris[1] === 0 && random() < 0.5) await j.dire(j.une("crevette_ratee"), "fier");
       j.ecoute = null;
       j.fait = [false, false];
       if (other) {
@@ -642,10 +692,12 @@ export class Soiree {
         await j.attendre(0.3);
         continue;
       }
-      if (tordu !== null) {
+      if (tordu !== null) this.tordue = p.n;
+      if (ruban) {
         const de = j.temps;
-        (this.tordue = p.n), (j.rappel = (g) => bande(g, TORDUS[tordu].mot, 236, 862, j.temps - de, 27));
+        j.rappel = (g) => bande(g, ruban, 236, 862, j.temps - de, 27);
       }
+      j.version = vers?.id ?? "";
       this.fond(r in FOND ? FOND[r]! : "apero");
       const res = await m.joue(j, (s) => {
         p.souvenirs.push(s);
@@ -656,11 +708,14 @@ export class Soiree {
       j.ecoute = null;
       j.ecran.ferme();
       j.rappel = null;
+      j.version = "";
+      if (vers && !res.annule) vue(vn!);
       if (res.annule) {
         this.refus.add(SENS[r]!);
         continue;
       }
       p.notes.push([r, res.note]);
+      t?.faits.push([r, res.duel === undefined ? res.ok : null, p.n]);
       const deja = this.jouees();
       keep("soiree.jouees", JSON.stringify({ ...deja, [r]: (deja[r] ?? 0) + 1 }));
       if (tordu !== null) {
@@ -669,6 +724,11 @@ export class Soiree {
         const du = await denonce(j, tordu);
         if (du[0] || du[1]) await this.sert(p, du);
         if (duel) j.marcel.habille("arbitre");
+      }
+      // And what a shrimp costs.
+      if (t && (t.du[0] || t.du[1])) {
+        const du = t.du;
+        (t.du = [0, 0]), await this.lots(p, DEUX.filter((i) => du[i]).map((i) => ({ k: "un" as const, i, n: p.mode === "nuage" ? 1 : du[i] })));
       }
       // What was promised to the jury is due.
       if (res.dette && (res.dette[0] || res.dette[1])) await this.sert(p, res.dette);
@@ -1445,7 +1505,9 @@ export class Soiree {
     await j.attendre(2.3);
     j.marcel.fait("phone");
     await j.attendre(0.5);
-    await j.dire(j.une("telephone"), "tendre");
+    if (random() < 0.7) await dialogue(j);
+    else await j.dire(j.une("telephone"), "tendre");
+    j.tableau(null);
     j.marcel.raccroche();
     j.sono.jouer("pop", { rate: 0.6 });
     this.fond("apero");
@@ -1708,7 +1770,7 @@ export class Soiree {
 /** What there is to cross out, shelf by shelf. */
 function rayons(mode: Mode): Jeux {
   const l = SOIREES[mode], tout = [...new Set([...l.debut, ...l.suite])], range = (r: Ronde[], q: 0 | 1) => r.map((x) => [x, MANCHES[x].titre, q] as Jeux[number]).sort((a, b) => a[1].localeCompare(b[1], "fr"));
-  return [...range(tout, 0), ...range(DUELS, 1), ...(Object.keys(IMPREVUS) as Imprevu[]).filter((k) => mode === "nuage" || k !== "colonel").map((k) => [`i:${k}`, IMPREVUS[k], 2] as Jeux[number]), ["i:tordu", "Les règles tordues", 2]];
+  return [...range(tout, 0), ...range(DUELS, 1), ...(Object.keys(IMPREVUS) as Imprevu[]).filter((k) => mode === "nuage" || k !== "colonel").map((k) => [`i:${k}`, IMPREVUS[k], 2] as Jeux[number]), ["i:version", "Les versions inédites", 2], ["i:tordu", "Les règles tordues", 2], ...(Object.keys(GAGS) as Gag[]).map((k) => [`g:${k}`, GAGS[k], 2] as Jeux[number])];
 }
 /** Slips the duels in, as far from each other as they can be, and never first. */
 function mele(ordre: Ronde[], duels: Ronde[]): Ronde[] {

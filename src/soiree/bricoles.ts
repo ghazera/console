@@ -8,6 +8,7 @@ import { autre, choisir, CX, maj, nomDe, points, reponses, revele, son, type Man
 import { abs, back, box, clamp, cos, disc, floor, hypot, lerp, max, min, PI, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { Poussin } from "./poussin";
 import { tete } from "./tetes";
+import { echange, est } from "./versions";
 
 // --- The tape, from the end ------------------------------------------------------------------------------------
 /** A reel that turns, either way. */
@@ -144,13 +145,14 @@ export function seme(l: [number, number][], w: number, h: number, pas = 14): [nu
   return out;
 }
 export const ardoise: Manche["joue"] = async (j) => {
-  const W = 330, H = 200, cy = 384, notes: number[] = [], but = [0, 0], a = [0, 0];
+  const troque = est(j, "mains"), W = 330, H = 200, cy = 384, notes: number[] = [], but = [0, 0], a = [0, 0];
   const suite = [j.tire("figure", FIGURES, (f) => FIGURES.indexOf(f) < 3), j.tire("figure", FIGURES, (f) => FIGURES.indexOf(f) > 2 && FIGURES.indexOf(f) < 7), j.tire("figure", FIGURES, (f) => FIGURES.indexOf(f) > 6)];
   for (let n = 0; n < 3; n++) {
     const f = FIGURES[suite[n]], pts = seme(f.l, W, H), vus = pts.map(() => false), trace: [number, number][] = [];
     let baisse = false, fini = 0, propre = 0, encre = 0, secoue = 0, part = 0;
-    const h = n % 2 as Qui;
-    j.tous((i) => ({ t: "molette", dit: i === h ? "◀  Les côtés  ▶" : "▲  La hauteur  ▼" }));
+    let h = n % 2 as Qui, seuil = troque ? 0.34 : 9, mue = -9;
+    const montre = () => j.tous((i) => ({ t: "molette", dit: i === h ? "◀  Les côtés  ▶" : "▲  La hauteur  ▼", ...(mue > 0 ? { de: but[i] } : {}) }));
+    montre();
     j.ecoute = (i, r) => r.r === "molette" && (but[i] = clamp(Number(r.v) || 0, -1, 1));
     j.temoin = () => ({ quoi: "ardoise", pts: pts.map(([x, y]) => [x / W, y / H]), baisse, part, h, vus: vus.lastIndexOf(true), libre: vus.indexOf(false) });
     j.tableau((g, u) => {
@@ -174,6 +176,12 @@ export const ardoise: Manche["joue"] = async (j) => {
           }
           trace.push([x, y]);
           part = vus.filter(Boolean).length / pts.length;
+          if (part > seuil) {
+            // Whoever was going sideways now goes up: the pencil stays where it is.
+            seuil = seuil > 0.5 ? 9 : 0.68, (h = autre(h)), (mue = j.temps), but.reverse(), a.reverse(), montre();
+            j.sono.jouer("cloche", { vol: 0.8 }), DEUX.forEach((i) => j.signe(i, "toc"));
+            if (!j.sono.parole) void j.dire(j.une("troc"), "choc").catch(() => 0);
+          }
         }
       }
       g.save(), g.translate(CX + b, cy + 20 + abs(b) * 0.2), g.rotate(b * 0.002);
@@ -202,6 +210,7 @@ export const ardoise: Manche["joue"] = async (j) => {
       if (fini) write(g, `${Math.round(notes[n] * 100)} %`, CX, 384, { size: 170 * back((j.temps - fini) * 2.6) * (1 - sable), color: notes[n] > 0.7 ? "#12806c" : "#d8264f", shade: "rgba(255,255,255,.5)" });
       else if (!baisse) write(g, "Au point rose, tous les deux", CX, 64, { size: 46, color: j.tons.texte, shade: "rgba(0,0,0,.5)" });
       else g.fillStyle = "rgba(0,0,0,.35)", box(g, CX - 260, 52, 520, 24, 12), g.fill(), (g.fillStyle = part > 0.7 ? j.tons.frais : j.tons.or), box(g, CX - 256, 56, 512 * part, 16, 8), g.fill();
+      echange(g, CX, 384, 110, j.temps - mue, "#ff5d8f");
       points(g, j, [0, 1, 2].map((k) => (notes[k] === undefined ? null : notes[k] > 0.7)), 806);
     });
     j.compte(44);

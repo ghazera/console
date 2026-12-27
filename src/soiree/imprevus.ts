@@ -417,9 +417,12 @@ export async function meteo(j: Jeu): Promise<Sort[]> {
     g.fillStyle = "#3f8f5a", box(g, -250, 40, 500, 150, 40), g.fill(), box(g, -290, 80, 90, 130, 30), g.fill(), box(g, 200, 80, 90, 130, 30), g.fill(), (g.fillStyle = "#57ad72"), box(g, -196, 116, 392, 84, 24), g.fill();
     DEUX.forEach((i) => tete(g, j.nom(i), i ? 90 : -90, 92, 52, { t: j.scene.t, joie: m.ciel === "bois" ? -0.8 : 0.7 }));
     for (let i = 0; i < 16; i++) {
-      const q = (u * 0.42 + ((i * 37) % 16) / 16) % 1, x = -380 + ((i * 131) % 760) + 20 * sin(u * 2 + i), y = -250 + q * 480;
+      const q = (u * 0.42 + ((i * 37) % 16) / 16) % 1, x = -380 + ((i * 317) % 760) + 20 * sin(u * 2 + i), y = -250 + q * 480;
       if (m.ciel === "crevette") miam(g, "crevette", x, y, 26, u * 2 + i);
       else if (m.ciel === "chips") (g.fillStyle = "#ffcf5a"), disc(g, x, y, 24, 16, u * 2 + i), g.fill(), (g.strokeStyle = "#e0a030"), (g.lineWidth = 3), g.stroke();
+      else if (m.ciel === "coussin") g.save(), g.translate(x, y), g.rotate(u * 1.6 + i), (g.fillStyle = ["#ff8fb0", "#ffd76a", "#8fe3c8"][i % 3]), box(g, -30, -24, 60, 48, 16), g.fill(), (g.fillStyle = "rgba(255,255,255,.5)"), disc(g, 0, 0, 6), g.fill(), g.restore();
+      else if (m.ciel === "assiette") (g.fillStyle = "#fff"), disc(g, x, y, 28, 11 + 15 * abs(sin(u * 3 + i)), 0.3), g.fill(), (g.fillStyle = "#c9d6ea"), disc(g, x, y, 17, 6 + 9 * abs(sin(u * 3 + i)), 0.3), g.fill();
+      else if (m.ciel === "miette") for (let a = 0; a < 3; a++) (g.fillStyle = a ? "#f2b85a" : "#d08a34"), disc(g, x + a * 23 - 20, y + ((a * 47) % 60), 5 + ((i + a) % 3) * 2), g.fill();
       else if (m.ciel === "coeur") symbole(g, "bisou", x, 250 - q * 480, 24, u);
       else if (m.ciel === "neige") (g.fillStyle = "#fff"), disc(g, x, y, 7 + (i % 3) * 3), g.fill();
       else if (m.ciel === "bois") write(g, "z", x, 200 - q * 420, { size: 40 + (i % 3) * 14, color: "#fff" });
@@ -446,7 +449,7 @@ export async function pub(j: Jeu): Promise<Sort[]> {
     for (let i = 0; i < 12; i++) g.save(), g.rotate((i / 12) * TAU + u * 0.25), g.beginPath(), g.moveTo(0, 0), g.lineTo(700, -90), g.lineTo(700, 90), g.fill(), g.restore();
     const z = 1 + 0.05 * sin(u * 6);
     g.save(), g.translate(-90, -10), g.scale(z, z), g.rotate(0.06 * sin(u * 3));
-    produit(g, p.objet, u), g.restore();
+    produit(g, p.objet, u, j), g.restore();
     write(g, p.nom, 0, 226, { size: 76, w: 760, rows: 1, color: "#fff6e2", shade: "rgba(90,0,40,.6)" });
     const q = back(u * 2 - 2.4);
     if (q > 0) {
@@ -461,13 +464,30 @@ export async function pub(j: Jeu): Promise<Sort[]> {
   await j.attendre(1.2);
   return [];
 }
-function produit(g: G, k: (typeof PUBS)[number]["objet"], t: number) {
+function produit(g: G, k: (typeof PUBS)[number]["objet"], t: number, j: Jeu) {
   const f = (c: string, x: number, y: number, rx: number, ry = rx, a = 0) => ((g.fillStyle = c), disc(g, x, y, rx, ry, a), g.fill()), b = (c: string, x: number, y: number, w: number, h: number, r = 12) => ((g.fillStyle = c), box(g, x, y, w, h, r), g.fill());
   if (k === "telecommande") return chose(g, "telecommande", 0, 0, 150, t);
   if (k === "spray") {
     b("#fff1d6", -52, -80, 104, 200, 22), b("#e0a836", -52, -6, 104, 70, 0), b("#c9d2e6", -26, -126, 52, 48, 8), f("#d99b3c", 0, 28, 34, 22), f("#7a3f12", 0, 14, 34, 9);
     for (let i = 0; i < 7; i++) g.globalAlpha = 0.7 - ((t * 1.4 + i / 7) % 1) * 0.7, f("#ffe9a8", 40 + ((t * 1.4 + i / 7) % 1) * 170, -108 + (i - 3) * 14 * ((t * 1.4 + i / 7) % 1), 9 + ((t * 1.4 + i / 7) % 1) * 18);
     g.globalAlpha = 1;
+  } else if (k === "crevette") {
+    miam(g, "crevette", -10, 30, 118, 0.2 * sin(t * 3));
+    // A wireless prawn still looks for its network.
+    g.strokeStyle = "#fff", g.lineCap = "round", g.lineWidth = 13;
+    for (let i = 0; i < 3; i++) (g.globalAlpha = (t * 1.6) % 4 > i ? 1 : 0.25), g.beginPath(), g.arc(-10, -96, 26 + i * 27, -PI * 0.78, -PI * 0.22), g.stroke();
+    g.globalAlpha = 1;
+  } else if (k === "flacon") {
+    b("#c9823f", -24, -142, 48, 44, 8), b("rgba(255,255,255,.45)", -22, -104, 44, 50, 6), b("rgba(255,255,255,.45)", -84, -62, 168, 192, 44), b("#a56bff", -72, -10 + 5 * sin(t * 3), 144, 128, 34), b("#fff6e2", -70, 8, 140, 70, 10), write(g, "PAS MOI", 0, 45, { size: 32, w: 124, rows: 1, color: "#5a2d8c" });
+    for (let i = 0; i < 4; i++) f("rgba(255,255,255,.6)", -40 + i * 26, 96 - ((t * 40 + i * 31) % 90), 5 + (i % 2) * 3);
+  } else if (k === "pull") {
+    b("#2ec4a6", -168, -46, 336, 172, 40), b("#28b092", -226, -30, 84, 140, 34), b("#28b092", 142, -30, 84, 140, 34), b("#fff6e2", -168, 30, 336, 26, 0), b("#ff5d8f", -168, 62, 336, 14, 0);
+    DEUX.forEach((i) => (b("#28b092", (i ? 72 : -72) - 40, -66, 80, 32, 14), tete(g, j.nom(i), i ? 72 : -72, -112 + 5 * sin(t * 4 + i * 2), 66, { t, joie: i ? -0.3 : 0.6, oeil: i ? -1 : 1, rond: false })));
+  } else if (k === "reveil") {
+    const q = 5 * sin(t * 30) * ((t % 2.4) < 0.4 ? 1 : 0);
+    f("#ffb02e", -66 + q, -92, 36, 28, -0.6), f("#ffb02e", 66 + q, -92, 36, 28, 0.6), b("#8a93a8", -74, 88, 30, 44, 10), b("#8a93a8", 44, 88, 30, 44, 10), f("#ff5d8f", q, 8, 116), f("#fff6e2", q, 8, 94);
+    f("#2b1230", -32 + q, -8, 10, 13), f("#2b1230", 32 + q, -8, 10, 13), f("rgba(255,93,143,.5)", -56 + q, 26, 17, 10), f("rgba(255,93,143,.5)", 56 + q, 26, 17, 10);
+    (g.strokeStyle = "#2b1230"), (g.lineWidth = 7), (g.lineCap = "round"), g.beginPath(), g.arc(q, 58, 20, PI * 1.15, PI * 1.85), g.stroke(), f("#6cc8ff", 88 + q, -36 + ((t * 30) % 40), 8, 12), write(g, "pardon", -186, -92, { size: 38, color: "#fff" });
   } else if (k === "canape") b("#3a5fb8", -170, -70, 340, 130, 40), b("#5279d6", -150, 0, 300, 80, 24), b("#3a5fb8", -200, -20, 70, 120, 30), b("#3a5fb8", 130, -20, 70, 120, 30), f("#fff", -40, -30, 17), f("#fff", 40, -30, 17), f("#2b1230", -36 + 6 * sin(t), -28, 8), f("#2b1230", 44 + 6 * sin(t), -28, 8), b("#2b1230", -50, 20, 100, 26, 13);
   else if (k === "tong") for (const s of [-1, 1]) {
     g.save(), g.translate(s * 74, 0), g.rotate(s * 0.16), f("#2ec4a6", 0, 0, 56, 118), f("#46dcbf", 0, 0, 44, 104), (g.strokeStyle = "#fff"), (g.lineWidth = 16), (g.lineCap = "round"), g.beginPath(), g.moveTo(-40, 4), g.quadraticCurveTo(-10, -20, 0, -58), g.quadraticCurveTo(10, -20, 40, 4), g.stroke();

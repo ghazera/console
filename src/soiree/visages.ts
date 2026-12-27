@@ -1,5 +1,5 @@
 // The rounds that look at you: your eyes, your mouth, your hands, your poker face.
-import { back, box, clamp, cos, disc, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
+import { abs, back, box, clamp, cos, disc, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { demande, REFUS, Visages } from "./demande";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { affiche, NUMEROS, numero, type Dire, type Numero } from "./numeros";
@@ -8,6 +8,7 @@ import { autre, CX, enonce, son, vies } from "./outils";
 import { miam, type Miam } from "./pictos";
 import { gant, NOMS_SIGNES, SIGNES, vaut, type Signe, type Vu } from "./signes";
 import { tete, TEINTES } from "./tetes";
+import { est, flammes, piment } from "./versions";
 
 /** What happens between two pictures. */
 const horloge = (j: Jeu) => {
@@ -185,14 +186,21 @@ function gueule(g: G, j: Jeu, i: Qui, x: number, y: number, r: number, open: num
 }
 export async function gobe(j: Jeu) {
   if (!(await demande(j, { t: "oeil", quoi: "visage", dit: "Votre tête, c’est la manette" }))) return REFUS;
-  const D = 52, BUT = 28, R = 104, Y = 690, v = new Visages(j), tic = horloge(j), { marcel, scene } = j, x = [780, 1240], mal = [0, 0], plein = [0, 0], mange = [-9, -9], trucs: { k: Miam; x: number; y: number; vx: number; vy: number; a: number; va: number; tape?: boolean }[] = [];
+  const D = 52, BUT = 28, R = 104, Y = 690, v = new Visages(j), tic = horloge(j), { marcel, scene } = j, x = [780, 1240], mal = [0, 0], plein = [0, 0], mange = [-9, -9], trucs: { k: Miam | "piment"; x: number; y: number; vx: number; vy: number; a: number; va: number; tape?: boolean }[] = [];
+  const pique = est(j, "piment"), feu = [-9, -9];
+  let quandP = 6;
   let n = 0, joue = false, prochain = 0, baguette: { x: number; y: number; de: number; part: number } | null = null, quandB = 11, dit = -9;
   const cri = (id: string) => {
     if (j.sono.parole || j.temps - dit < 5) return;
     dit = j.temps;
     void j.dire(j.une(id as "miam")).catch(() => 0);
-  }, avale = (i: Qui, k: Miam) => {
-    if (MAUVAIS.includes(k)) {
+  }, avale = (i: Qui, k: Miam | "piment") => {
+    if (k === "piment") {
+      n += 2, (feu[i] = j.temps + 6.5), (mange[i] = j.temps), (j.joie[i] = -1), j.signe(i, "non");
+      j.sono.jouer("flambe", son(i)), scene.eclat(x[i], Y, "#ff5a1f", 26, 460);
+      return void (j.sono.parole || void j.dire(j.une("piment"), "joie", "rit").catch(() => 0));
+    }
+    if (MAUVAIS.includes(k as Miam)) {
       n = max(0, n - 2);
       mal[i] = 1;
       j.joie[i] = -1;
@@ -215,8 +223,8 @@ export async function gobe(j: Jeu) {
     v.pas(dt);
     DEUX.forEach((i) => {
       // The width of an arm is the width of the wall.
-      const to = lerp(610, 1470, clamp((v.x[i] - 0.24) / 0.52));
-      x[i] = lerp(x[i], joue ? to : i ? 1240 : 780, 1 - Math.exp(-dt * 11));
+      const la = clamp((v.x[i] - 0.24) / 0.52), to = lerp(610, 1470, T < feu[i] ? 1 - la : la);
+      x[i] = lerp(x[i], joue ? to : i ? 1240 : 780, 1 - Math.exp(-dt * (abs(T - feu[i]) < 0.5 || (T < feu[i] && feu[i] - T > 6) ? 4 : 11)));
       mal[i] = max(0, mal[i] - dt * 0.9);
       plein[i] = max(0, plein[i] - dt * 2.2);
       j.joie[i] = lerp(j.joie[i], 0.3, dt * 1.4);
@@ -224,7 +232,9 @@ export async function gobe(j: Jeu) {
     const passe = joue ? D - j.reste : 0, open = DEUX.map((i) => v.ouvre(i) && mal[i] < 0.6);
     if (joue && j.reste > 1.6 && T > prochain && (!baguette || T - baguette.de < 0)) {
       prochain = T + lerp(1.05, 0.62, passe / D);
-      const k: Miam = random() < 0.09 ? "or" : random() < lerp(0.2, 0.34, passe / D) ? pick(MAUVAIS) : pick(BON), t = lerp(1.75, 1.35, passe / D), to = 650 + random() * 780, x0 = 452, y0 = 420, G0 = 1000;
+      const rouge = pique && passe > quandP;
+      if (rouge) quandP = passe + 8.5;
+      const k: Miam | "piment" = rouge ? "piment" : random() < 0.09 ? "or" : random() < lerp(0.2, 0.34, passe / D) ? pick(MAUVAIS) : pick(BON), t = lerp(1.75, 1.35, passe / D), to = 650 + random() * 780, x0 = 452, y0 = 420, G0 = 1000;
       trucs.push({ k, x: x0, y: y0, vx: (to - x0) / t, vy: (Y - 30 - y0 - 0.5 * G0 * t * t) / t, a: random() * 6, va: random() * 8 - 4 });
       if (!marcel.occupe && random() < 0.5) marcel.fait("montre");
       j.sono.jouer("pop", { vol: 0.3, rate: 0.8 + random() * 0.4, pan: -0.4 });
@@ -256,7 +266,7 @@ export async function gobe(j: Jeu) {
       } else if (T - b.part > 0.9) baguette = null;
     }
     const cote = DEUX.map((i) => i).sort((a, b) => x[a] - x[b]);
-    for (const i of cote) gueule(g, j, i, x[i], Y + 8 * -plein[i], R, mal[i] < 0.6 ? clamp(v.o[i] * 1.5 - 0.1) : 0, { mal: mal[i], joie: j.joie[i], plein: plein[i] }), v.vu(i) || perdu(g, j, x[i], Y - 150);
+    for (const i of cote) gueule(g, j, i, x[i], Y + 8 * -plein[i], R, mal[i] < 0.6 ? clamp(v.o[i] * 1.5 - 0.1) : 0, { mal: mal[i], joie: j.joie[i], plein: plein[i] }), T < feu[i] && (flammes(g, x[i], Y - 78, 84, T + i, min(1, (feu[i] - T) * 2, (T - feu[i] + 6.5) * 4)), write(g, "←  à l’envers  →", x[i], Y + 142, { size: 34, color: "#ff8a4c", shade: "rgba(0,0,0,.6)" })), v.vu(i) || perdu(g, j, x[i], Y - 150);
     if (baguette) {
       const b = baguette, k = b.part ? 1 - smooth((T - b.part) * 1.6) : 1;
       g.save();
@@ -281,7 +291,8 @@ export async function gobe(j: Jeu) {
         if (i !== undefined && open[i] && c.y > Y) (c.y = 2000), avale(i, c.k);
         else if (i !== undefined && !open[i] && c.y < Y + 10) (c.tape = true), (c.vy = -380), (c.vx = (c.x < x[i] ? -1 : 1) * 260), (c.va *= 3), j.sono.jouer("tape", { vol: 0.35, rate: 1.4 });
       }
-      miam(g, c.k, c.x, c.y, c.k === "or" ? 46 : 42, c.a);
+      if (c.k === "piment") piment(g, c.x, c.y, 46, c.a);
+      else miam(g, c.k, c.x, c.y, c.k === "or" ? 46 : 42, c.a);
     }
     for (let q = trucs.length - 1; q >= 0; q--) if (trucs[q].y > 1000) trucs.splice(q, 1);
     if (!joue) enonce(g, j, u > 1.5 ? "Ouvrez, fermez, penchez la tête" : "Un petit essai…", u, 400, 64);

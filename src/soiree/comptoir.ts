@@ -6,6 +6,7 @@ import { battement, CAMP, claque, cote, Joute, rayons, type Issue } from "./jout
 import { JUS } from "./jus";
 import { autre, CX, maj, nomDe, pastille, son } from "./outils";
 import { tete } from "./tetes";
+import { est, torchon } from "./versions";
 import { DIT } from "./textes";
 
 const INK = "#2b1230", MANCHE = ["#c2265e", "#1c6fa0"];
@@ -47,6 +48,7 @@ const carafe = (g: G, x: number, y: number, s: number, v: number, jus: string, r
 };
 export async function goutte(j: Jeu): Promise<Issue> {
   const J = new Joute(j, 2), dt = battement(j), [jus, fonce, mousse] = JUS[j.mode], HAUT = 360, BAS = 724, R = 176, flot: [number, number] = [0, 0], doux: [number, number] = [0, 0], out: { x: number; y: number; vx: number; vy: number; r: number }[] = [];
+  const cache = est(j, "cache");
   /** 1: up to the brim. A little more fits, but nobody knows how much. */
   let plein = 0.6, limite = 1.06, tour: Qui = random() < 0.5 ? 0 : 1, ouvert = false, verse = 0, vague = 0, perdu: Qui | -1 = -1, quand = -9, mot = "", la: { k: Ajout; de: number; y: number }[] = [], son_ = 0, arrive = -9;
   const peint = (g: G, u: number) => {
@@ -56,10 +58,10 @@ export async function goutte(j: Jeu): Promise<Issue> {
     if (ouvert && perdu < 0) {
       plein += debit * d, (verse += debit * d);
       vague = lerp(vague, 4 + 20 * f, 1 - exp(-d * 6));
-      if (debit && now - son_ > (f > 0.45 ? 0.32 : 0.55)) (son_ = now), j.sono.jouer(f > 0.45 ? "verse" : "goutte", { vol: 0.35 + 0.3 * f, rate: 0.85 + 0.5 * plein, ...{ pan: cote(tour) * 0.2 } });
+      if (debit && now - son_ > (f > 0.45 ? 0.32 : 0.55)) (son_ = now), j.sono.jouer(f > 0.45 ? "verse" : "goutte", { vol: 0.35 + 0.3 * f, rate: cache ? 0.42 + 1.15 * plein : 0.85 + 0.5 * plein, ...{ pan: cote(tour) * 0.2 } });
       if (plein > limite) (perdu = tour), (quand = now);
     } else vague = lerp(vague, 2.4, 1 - exp(-d * 2));
-    const bombe = clamp((plein - 0.98) / 0.12), tremble = bombe > 0.25 && perdu < 0 ? sin(t * 46) * bombe * 2.2 : 0, entre = back((now - arrive) * 2.2), dy = (1 - entre) * 500;
+    const bombe = clamp((plein - 0.98) / 0.12), tremble = bombe > 0.25 && perdu < 0 && !cache ? sin(t * 46) * bombe * 2.2 : 0, entre = back((now - arrive) * 2.2), dy = (1 - entre) * 500;
     // A counter, and what has already been spilt on it.
     g.fillStyle = "#4a2218", box(g, CX - 520, BAS + 6 + dy * 0.2, 1040, 200, 30), g.fill();
     g.fillStyle = "#6e3524", box(g, CX - 520, BAS + 6 + dy * 0.2, 1040, 44, 22), g.fill();
@@ -68,7 +70,7 @@ export async function goutte(j: Jeu): Promise<Issue> {
     const niveau = BAS - 26 - (BAS - 26 - HAUT) * min(plein, 1), surface = (x: number) => niveau - bombe * 26 * (1 - ((x - CX) / R) ** 2) + (vague * sin(x * 0.045 + t * 7) + vague * 0.6 * sin(x * 0.021 - t * 5)) * (1 - bombe * 0.7);
     const largeur = (y: number) => R - 26 * clamp((y - HAUT) / (BAS - HAUT));
     const forme = () => (g.beginPath(), g.moveTo(CX - R, HAUT - 80), g.lineTo(CX - R, HAUT), g.lineTo(CX - largeur(BAS), BAS - 22), g.quadraticCurveTo(CX - largeur(BAS) + 6, BAS, CX - largeur(BAS) + 30, BAS), g.lineTo(CX + largeur(BAS) - 30, BAS), g.quadraticCurveTo(CX + largeur(BAS) - 6, BAS, CX + largeur(BAS), BAS - 22), g.lineTo(CX + R, HAUT), g.lineTo(CX + R, HAUT - 80), g.closePath());
-    if (bombe > 0.3) rayons(g, CX, HAUT + 60, 420, t, bombe > 0.7 ? "#ff3f63" : "#ffc94d", 0.12 + bombe * 0.12);
+    if (bombe > 0.3 && !cache) rayons(g, CX, HAUT + 60, 420, t, bombe > 0.7 ? "#ff3f63" : "#ffc94d", 0.12 + bombe * 0.12);
     g.save(), forme(), g.clip();
     g.fillStyle = "rgba(200,225,255,.13)", g.fillRect(CX - R, HAUT, R * 2, BAS - HAUT);
     const fond = g.createLinearGradient(0, niveau, 0, BAS);
@@ -94,10 +96,11 @@ export async function goutte(j: Jeu): Promise<Issue> {
     g.strokeStyle = "rgba(255,255,255,.85)", (g.lineWidth = 9), (g.lineJoin = "round");
     g.beginPath(), g.moveTo(CX - R, HAUT), g.lineTo(CX - largeur(BAS), BAS - 22), g.quadraticCurveTo(CX - largeur(BAS) + 6, BAS, CX - largeur(BAS) + 30, BAS), g.lineTo(CX + largeur(BAS) - 30, BAS), g.quadraticCurveTo(CX + largeur(BAS) - 6, BAS, CX + largeur(BAS), BAS - 22), g.lineTo(CX + R, HAUT), g.stroke();
     g.fillStyle = "rgba(255,255,255,.35)", box(g, CX - R + 26, HAUT + 50, 16, 210, 8), g.fill();
+    if (cache) torchon(g, CX, HAUT, BAS, R, t, perdu >= 0 ? clamp((now - quand - 0.1) * 1.5) : 0);
     // The stream, from the spout to the surface.
     const s = cote(tour), bec = [CX + s * (62 - 30 * f), HAUT - 118 - 6 * f];
     if (debit) {
-      const w = 3 + 22 * f * f, fin = surface(CX + s * 20);
+      const w = 3 + 22 * f * f, fin = cache ? HAUT - 34 : surface(CX + s * 20);
       g.strokeStyle = jus, (g.lineWidth = w), (g.lineCap = "round");
       if (f < 0.3) for (let i = 0; i < 3; i++) {
         const q = (t * 2.1 + i / 3) % 1;
@@ -121,7 +124,7 @@ export async function goutte(j: Jeu): Promise<Issue> {
     g.restore();
     // Whoever holds the jug, and whoever watches.
     DEUX.forEach((i) => {
-      const q = cote(i), moi = tour === i && perdu < 0, x = CX + q * 392, joie = perdu === i ? -1 : perdu >= 0 ? 1 : moi ? 0.1 - bombe * 0.8 : 0.5 + bombe * 0.4;
+      const q = cote(i), moi = tour === i && perdu < 0, x = CX + q * 392, joie = perdu === i ? -1 : perdu >= 0 ? 1 : moi ? 0.1 - (cache ? 0.3 : bombe) * 0.8 : 0.5 + (cache ? 0.3 : bombe) * 0.4;
       if (moi) (g.fillStyle = CAMP[i]), (g.globalAlpha = 0.26 + 0.1 * sin(t * 4)), disc(g, x, 470, 118), g.fill(), (g.globalAlpha = 1);
       tete(g, j.nom(i), x, 470, 88 * back(u * 2.4 - i * 0.2), { t, joie, oeil: -q * 0.6 });
       const k = smooth((moi ? 1 : 0) + (tour === i && perdu >= 0 ? 1 : 0));
@@ -337,6 +340,9 @@ const vue = (x: number, z: number, h = 0): [number, number, number] => {
 export const vise = (x: number, y: number): [x: number, z: number] => [clamp(-x * 0.95, -1.1, 1.1), 0.2 + clamp(y) * 0.98];
 export async function pong(j: Jeu): Promise<Issue> {
   const J = new Joute(j, 3), [jus, fonce] = JUS[j.mode], la = RANGS.map(() => true), saute = RANGS.map(() => -9), tire: [number, number] = [0, 0], doux: [number, number] = [0, 0], dt = battement(j);
+  // The cups that go for a walk: all together, and they wait while one of them is being filled.
+  const bouge = est(j, "bouge"), R = RANGS.map(([x, z]) => [x, z] as [number, number]);
+  let marche = 0;
   let tour: Qui = random() < 0.5 ? 0 : 1, vent = 0, soupir = -9, tient = false, lache = false, mot = "", motDe = -9, vol: { de: number; s: number; a: [number, number]; b: [number, number]; h: number; vent: number } | null = null, repos: [number, number] | null = null, coule: { i: number; de: number } | null = null, couleur = "#ffe36b";
   const balle = (g: G, x: number, z: number, h: number) => {
     const [px, py, s] = vue(x, z), r = 25 * s;
@@ -346,7 +352,7 @@ export async function pong(j: Jeu): Promise<Issue> {
     g.strokeStyle = CAMP[tour], (g.lineWidth = 4 * s), disc(g, px, py - h * s - r * 0.8, r), g.stroke();
   };
   const gobelet = (g: G, i: number, now: number, t: number) => {
-    const [x, z] = RANGS[i], c = coule?.i === i ? now - coule.de : -1, [px, py, s] = vue(x, z), part = !la[i] ? smooth((now - saute[i]) * 1.6) : 0, h = 128 * s, w = 62 * s;
+    const [x, z] = R[i], c = coule?.i === i ? now - coule.de : -1, [px, py, s] = vue(x, z), part = !la[i] ? smooth((now - saute[i]) * 1.6) : 0, h = 128 * s, w = 62 * s;
     if (part >= 1) return;
     g.save(), g.translate(px, py - part * 460), g.rotate(part * 2.4 * (x >= 0 ? 1 : -1)), (g.globalAlpha = 1 - part * part);
     if (c >= 0) g.translate(5 * sin(c * 50) * max(0, 1 - c * 2), 0);
@@ -363,6 +369,7 @@ export async function pong(j: Jeu): Promise<Issue> {
   };
   j.tableau((g, u) => {
     const d = dt(), t = j.scene.t, now = j.temps, k = smooth(u * 1.6);
+    if (bouge && !coule) (marche += d), R.forEach((p, i) => ((p[0] = RANGS[i][0] + 0.4 * sin(marche * 0.95)), (p[1] = RANGS[i][1] + 0.05 * sin(marche * 1.9))));
     DEUX.forEach((q) => (doux[q] = lerp(doux[q], tire[q], 1 - exp(-d * 20))));
     g.save(), g.translate(0, (1 - k) * 500);
     // The table goes away from us.
@@ -384,7 +391,7 @@ export async function pong(j: Jeu): Promise<Issue> {
     const devant = (z: number) => !vole || bz <= z;
     [3, 4, 5, 1, 2, 0].forEach((i, n) => {
       // The ball goes behind what is nearer than it is.
-      if (vole && n && !devant(RANGS[i][1]) && devant(RANGS[[3, 4, 5, 1, 2, 0][n - 1]][1])) balle(g, bx, bz, bh);
+      if (vole && n && !devant(R[i][1]) && devant(R[[3, 4, 5, 1, 2, 0][n - 1]][1])) balle(g, bx, bz, bh);
       gobelet(g, i, now, t);
     });
     if (vole && devant(0.62)) balle(g, bx, bz, bh);
@@ -425,7 +432,7 @@ export async function pong(j: Jeu): Promise<Issue> {
     if (r.f && r.y > 0.08) (tient = false), (lache = true);
   };
   /** Which one is under it; `r`: how wide a mouth. */
-  const sous = (x: number, z: number, r: number) => RANGS.findIndex(([a, b], i) => la[i] && hypot((x - a) / 1, (z - b) * 1.45) < r);
+  const sous = (x: number, z: number, r: number) => R.findIndex(([a, b], i) => la[i] && hypot((x - a) / 1, (z - b) * 1.45) < r);
   for (let n = 0; n < 16 && !J.fini; n++) {
     if (la.every((x) => !x)) la.fill(true);
     // A new wind each time each of you has played.
@@ -465,7 +472,7 @@ export async function pong(j: Jeu): Promise<Issue> {
     if (i >= 0) {
       coule = { i, de: j.temps };
       j.sono.jouer("dedans");
-      const [px, py, s] = vue(...RANGS[i]);
+      const [px, py, s] = vue(...R[i]);
       j.scene.eclat(px, py - 128 * s, jus, 26, 420);
       crie(bords ? "Ricochet !" : "Plouf !");
       J.marque(tour);

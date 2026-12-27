@@ -7,7 +7,7 @@ import { guimauve, lifting } from "./atelier";
 import { buffet } from "./buffet";
 import { colonel } from "./colonel";
 import { bombe } from "./explosif";
-import { back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
+import { TEXTE, abs, back, box, clamp, cos, disc, exp, font, lerp, lines, max, min, PI, pick, random, shuffle, sin, smooth, write, type G } from "./pinceau";
 import { cartes as crevettes, nenuphars } from "./fete";
 import { palais } from "./palais";
 import { bruiteur, clown, coussin, detecteur, envers, louche, memory, prout, soleil, zapping } from "./farces";
@@ -29,31 +29,41 @@ import { episode } from "./episode";
 import { proces } from "./proces";
 import { rot } from "./rot";
 import { gobe, regard, signes, sourire } from "./visages";
+import { binette, echange, est, matou, type Matou } from "./versions";
+import { BLAGUES_MINO, FACONS, STYLES } from "./mots-versions";
+import { bande } from "./tordus";
 
 // --- Same question, same answer ---------------------------------------------------------------
 async function telepathie(j: Jeu) {
-  const score: (boolean | null)[] = [null, null, null];
+  const score: (boolean | null)[] = [null, null, null], trio = est(j, "trio");
   for (let n = 0; n < 3; n++) {
-    const q = j.tire("pensee", TELEPATHIE, (x) => (j.mode === "nuage" ? n === 0 || !!x.nuage : !x.nuage)), { dit, choix } = TELEPATHIE[q];
-    let got: [number, number] | null = null, shown = 0;
+    const q = j.tire("pensee", TELEPATHIE, (x) => (j.mode === "nuage" ? n === 0 || !!x.nuage : !x.nuage) && (!trio || x.choix.length > 3)), { dit, choix } = TELEPATHIE[q];
+    // He hesitates between two, and one can see it.
+    const deux = shuffle(choix.map((_, i) => i)).slice(0, 2), lui = pick(deux);
+    let got: [number, number] | null = null, shown = 0, montre = -1;
     j.joie = [0.3, 0.3];
     j.tableau((g, u) => {
       points(g, j, score);
       enonce(g, j, dit, u);
-      reponses(g, j, choix, u, got, shown, (i) => !!got && got[0] === i && got[1] === i);
+      reponses(g, j, choix, u, got, shown, (i) => !!got && (trio ? montre > 0 && got[0] !== got[1] && got.every((x) => x >= 0 && x !== lui) && (got.includes(i) || i === lui) : got[0] === i && got[1] === i));
       if (!got) shown = u;
+      if (!trio) return;
+      const ici = montre > 0 ? lui : deux[Math.floor(u / 1.1) % 2], x = CX + (ici % 2 ? 225 : -225), y = 420 + (ici > 1 ? 165 : 0), k = montre > 0 ? back((j.temps - montre) * 2.6) : 0;
+      if (montre > 0) binette(g, x, y - 92, 52 * k, j.scene.t);
+      else if (u > 0.8) g.globalAlpha = 0.55 * abs(sin((u / 1.1) * PI)), write(g, "?", x + 178, y - 4, { size: 84, color: "#ff8fb4", shade: "rgba(0,0,0,.5)" }), g.globalAlpha = 1;
     });
     const talk = j.dire(`pensee.${q}`, "doute", "montre"), wait = choisir(j, dit, choix, 16);
     await talk;
     const r = await wait;
     got = r;
-    const ok = r[0] >= 0 && r[0] === r[1];
+    const ok = trio ? r[0] >= 0 && r[1] >= 0 && r[0] !== r[1] && !r.includes(lui) : r[0] >= 0 && r[0] === r[1];
     j.sono.jouer("revele");
     await j.attendre(0.5);
+    if (trio) montre = j.temps, j.sono.jouer("pop", { rate: 0.7 }), await j.dire(j.une("trio_moi"), "fier", "montre");
     score[n] = ok;
     await revele(j, ok);
     if (ok) j.scene.fete(CX + (r[0] % 2 ? 225 : -225), 440, 34);
-    await j.dire(j.une(ok ? "pareil" : "different"));
+    await j.dire(j.une(trio ? (ok ? "trio_oui" : "trio_non") : ok ? "pareil" : "different"));
     await j.attendre(0.5);
     if (n === 1 && score[0] === score[1] && !score[0]) break;
   }
@@ -64,10 +74,10 @@ async function telepathie(j: Jeu) {
 // --- One pours, one reads ----------------------------------------------------------------------
 const LIQUIDES = ["#ff4d5e", "#ffd23f", "#4d9dff", "#3ddc84"];
 async function shaker(j: Jeu) {
-  const BUT = 4, S = 110;
-  let lit: Qui = pick(DEUX), n = 0, boum = -9, verse = -9, tries = 0, p = page(), over: boolean | null = null;
-  const show = () => {
-    p = page();
+  const TOURNE = est(j, "tourne"), BUT = 4, S = TOURNE ? 130 : 110, PAS = 12;
+  let lit: Qui = pick(DEUX), n = 0, boum = -9, verse = -9, tries = 0, p = page(), over: boolean | null = null, tour_ = j.temps + PAS + 4, mue = -9;
+  const show = (neuf = true) => {
+    if (neuf) p = page();
     const tour = `${n + 1}/${BUT}`;
     j.montre(lit, { t: "livre", regles: p.regles, tour, reste: j.reste });
     j.montre(autre(lit), { t: "bouteilles", rang: p.rang, tour, reste: j.reste });
@@ -180,6 +190,11 @@ async function shaker(j: Jeu) {
         g.fill();
       });
     } else points(g, j, Array.from({ length: BUT }, (_, i) => (i < n ? true : null)));
+    if (TOURNE && phase === "verse" && !over) {
+      const r = tour_ - j.temps;
+      if (r < 3 && r > 0) write(g, `On échange dans ${Math.ceil(r)}`, CX, 176, { size: 58 + 8 * abs(sin(u * 9)), color: j.tons.vif, shade: "rgba(0,0,0,.6)" });
+      echange(g, CX, 250, 74, j.temps - mue, j.tons.or);
+    }
   });
   j.compte(S);
   show();
@@ -197,7 +212,7 @@ async function shaker(j: Jeu) {
       verse = u;
       j.sono.jouer("verse");
       DEUX.forEach((k) => j.signe(k, "oui"));
-      lit = autre(lit);
+      lit = autre(lit), (tour_ = j.temps + PAS);
     } else {
       boum = u;
       j.sono.jouer("boum", { vol: 0.8 });
@@ -212,7 +227,15 @@ async function shaker(j: Jeu) {
   };
   const at = j.temps;
   while (n < BUT && j.reste > 0) {
-    await j.jusqua(() => n >= BUT || j.reste <= 0 || (!warned && j.reste < 12), 200);
+    await j.jusqua(() => n >= BUT || j.reste <= 0 || (!warned && j.reste < 12) || (TOURNE && j.temps > tour_), 200);
+    if (TOURNE && n < BUT && j.temps > tour_ && j.reste > 0) {
+      // The same page, the same bottles: only the hands change.
+      lit = autre(lit), (tour_ = j.temps + PAS), (mue = j.temps);
+      j.sono.jouer("cloche", { vol: 0.8 }), DEUX.forEach((k) => j.signe(k, "toc"));
+      if (random() < 0.6 && !j.sono.parole) void j.dire(j.une("troc"), "choc").catch(() => 0);
+      show(false);
+      continue;
+    }
     if (!warned && n < BUT && j.reste > 0) (warned = true), void j.dire(j.une("vite"), "choc");
   }
   if (n >= BUT) {
@@ -255,20 +278,49 @@ async function plateau(j: Jeu) {
   let broken = 0, spawn = 1.2, wall = 7, next = 0, done = false;
   const obstacles: { x: number; haut: boolean; y: number; hit: boolean }[] = [];
   let last = j.temps, dist = 0, bump = 0;
+  const chat: (Matou & { p: number; cible: Chose | null; pause: number; vise: number; dit: number }) | null = est(j, "chat") ? { x: 0, y: 0, a: 0, sens: 1, marche: false, patte: 0, p: -2, cible: null, pause: 0, vise: 0, dit: 0 } : null;
+  /** It gets on, picks one, looks at you, and pushes. */
+  const rode = (dt: number, t: number, slope: number) => {
+    if (!chat || t < 3) return;
+    if (chat.p < -1) (chat.p = -0.96), (chat.pause = 0.8), j.sono.jouer("bond", { rate: 0.8 }), void j.dire("chat.0", "choc").catch(() => 0);
+    const la = list.filter((c) => c.on && !c.gone);
+    chat.p = clamp(chat.p + slope * 0.35 * dt, -0.94, 0.94);
+    chat.marche = false;
+    if (chat.patte > 0) {
+      chat.patte += dt * 2.6;
+      if (chat.patte >= 1) {
+        chat.patte = 0, (chat.pause = 0.9);
+        if (chat.cible?.on) chat.cible.v += chat.sens * (0.85 + random() * 0.5), j.sono.jouer("tape", { rate: 1.3 });
+        chat.cible = null;
+        if (chat.dit++ === 1 && !j.sono.parole) void j.dire(j.une("chat"), "choc").catch(() => 0);
+      }
+    } else if (chat.pause > 0) chat.pause -= dt;
+    else if (!la.length) chat.sens = sin(t * 0.7) > 0 ? 1 : -1, (chat.marche = true), (chat.p = clamp(chat.p + chat.sens * 0.16 * dt, -0.7, 0.7));
+    else {
+      if (!chat.cible || !la.includes(chat.cible)) chat.cible = pick(la);
+      const d = chat.cible.p - chat.p;
+      chat.sens = d > 0 ? 1 : -1;
+      if (abs(d) > 0.27) (chat.marche = true), (chat.p += chat.sens * 0.42 * dt);
+      else if (chat.vise > 0.7) (chat.vise = 0), (chat.patte = 0.01);
+      else chat.vise += dt;
+    }
+    chat.x = CX + chat.p * DEMI, (chat.y = lerp(y[0], y[1], (chat.p + 1) / 2)), (chat.a = Math.atan2(y[1] - y[0], DEMI * 2));
+  };
   const step = (dt: number) => {
     const t = j.temps - at;
     dist += dt * 300;
     bump = max(0, bump - dt * 3);
     DEUX.forEach((i) => (y[i] = lerp(y[i], 520 - tilt[i] * 210, 1 - exp(-dt * 9))));
     const slope = clamp((y[1] - y[0]) / (DEMI * 2), -0.9, 0.9);
+    if (!done) rode(dt, t, slope);
     if (t > spawn && !done) {
-      spawn = t + 5.2;
+      spawn = t + (chat ? 6.6 : 5.2);
       list.push({ kind: next++ % 5, p: 0, v: 0, x: CX - 160 + random() * 320, y: 90, vx: 0, vy: 0, a: 0, on: false, gone: false });
       j.sono.jouer("glisse", { vol: 0.4, rate: 1.5 });
     }
     if (t > wall && !done && t < S - 3) {
       const haut = random() < 0.5;
-      wall = t + 4.6 - t * 0.035;
+      wall = t + (chat ? 6.4 : 4.6) - t * 0.035;
       obstacles.push({ x: 1700, haut, y: haut ? 430 + random() * 60 : 560 - random() * 60, hit: false });
     }
     for (const o of obstacles) {
@@ -420,6 +472,7 @@ async function plateau(j: Jeu) {
       }
     }
     for (const c of list) if (!c.gone) thing(g, c);
+    if (chat && chat.p > -1) matou(g, chat, j.scene.t);
     // The tray, and the two who hold it.
     g.lineCap = "round";
     g.strokeStyle = "rgba(0,0,0,.35)";
@@ -462,7 +515,7 @@ async function plateau(j: Jeu) {
 
 // --- Faces of marble ---------------------------------------------------------------------------
 async function rire(j: Jeu) {
-  const got: { i: Qui; at: number }[] = [], MAX = 3, v = new Ventres(j, (i) => {
+  const got: { i: Qui; at: number }[] = [], MAX = 3, lui = est(j, "asterion"), { la } = j.scene, v = new Ventres(j, (i) => {
     if (got.length >= MAX) return;
     got.push({ i, at: j.temps });
     j.joie[i] = 1;
@@ -472,6 +525,7 @@ async function rire(j: Jeu) {
   });
   j.tableau((g, u) => {
     v.pas(u);
+    if (lui) j.scene.dessineMino(g);
     enonce(g, j, v.ouvert ? "Interdit de rire" : "Téléphone sur le ventre", u, 150, 78);
     DEUX.forEach((i) => {
       const y = 350 + i * 215, caught = got.filter((x) => x.i === i), hot = caught.some((x) => j.temps - x.at < 1.4);
@@ -489,6 +543,7 @@ async function rire(j: Jeu) {
     }
     g.globalAlpha = 1;
   });
+  if (lui) (j.scene.place = { x: 158, y: 812, k: 0.7 }), Object.assign(la, { x: -200, to: 410, y: 818, k: 0.66 }), (j.scene.minoFait = "pose");
   j.tous({ t: "calme", mot: "Posez-moi sur votre ventre, et ne riez pas." });
   j.ecoute = (i, r) => r.r === "bouge" && v.sent(i, r.e);
   j.compte(6);
@@ -497,12 +552,18 @@ async function rire(j: Jeu) {
   v.ouvert = true;
   for (let n = 0; n < 5 && got.length < MAX; n++) {
     const before = got.length;
-    await blague(j);
+    if (lui) {
+      if (n && random() < 0.5) await j.dire(j.une("mino_raconte")), await j.attendre(0.3);
+      await j.dire(`mino_blague.${j.tire("mino_blague", BLAGUES_MINO)}`);
+      j.sono.jouer("roule", { vol: 0.5 });
+      await j.attendre(2.6);
+    } else await blague(j);
     if (got.length > before && got.length < MAX) await j.dire(j.une("ri"), "joie", "rit"), await j.attendre(1.4);
     else if (got.length < MAX && random() < 0.4) await j.dire(j.une("flop"), "doute"), await j.attendre(0.6);
   }
   v.ouvert = false;
   j.ecoute = null;
+  if (lui) (la.to = 1900), (la.x = 1900), (j.scene.place = { x: 300, y: 812, k: 0.98 });
   const ok = got.length < MAX;
   regardezLeMur(j, ok ? "Du marbre." : "Vous avez ri.");
   return { ok, note: 1 - got.length / MAX };
@@ -562,8 +623,10 @@ async function cartes(j: Jeu, words: string[], pile: string, S: number, but: num
   regardezLeMur(j, `${n} trouvé${n > 1 ? "s" : ""}`);
   return { ok: n >= but, note: clamp(n / (but * 1.6)) };
 }
-const mime = (j: Jeu) =>
-  cartes(j, MIMES, "mime", 45, 6, (i, mot) => j.montre(i, { t: "carte", mot, reste: j.reste }), (g, u, who, n) => {
+const mime = (j: Jeu) => {
+  const style = est(j, "style"), l = style ? shuffle(STYLES) : [], BUT = style ? 5 : 6;
+  let k = -1, neuf = -9;
+  return cartes(j, MIMES, "mime", 45, BUT, (i, mot) => (k++, (neuf = j.temps), j.montre(i, { t: "carte", mot, reste: j.reste, ...(style ? { ruban: l[k % l.length] } : {}) })), (g, u, who, n) => {
     // A spotlight, and the one who has to stand in it.
     g.fillStyle = "rgba(255,246,216,.13)";
     g.beginPath();
@@ -576,32 +639,42 @@ const mime = (j: Jeu) =>
     disc(g, CX, 690, 330, 46);
     g.fill();
     tete(g, j.nom(who), CX + sin(u * 3) * 26, 430 - Math.abs(sin(u * 6)) * 26, 150, { t: j.scene.t, joie: 0.9, rond: false });
-    write(g, `${nomDe(j, who)[0].toUpperCase()}${nomDe(j, who).slice(1)} mime`, CX, 170, { size: 76, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
-    compteur(g, j, n, 6, 762);
+    write(g, `${nomDe(j, who)[0].toUpperCase()}${nomDe(j, who).slice(1)} mime`, CX, style ? 132 : 170, { size: 76, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
+    if (style && k >= 0) bande(g, l[k % l.length], CX, 232, j.temps - neuf, 58);
+    compteur(g, j, n, BUT, 762);
   });
+};
 async function dessin(j: Jeu, garde: (s: Souvenir) => void) {
-  let ink: Trait[] = [], open = { on: false };
+  let ink: Trait[] = [], open = { on: false }, frais: { t: Trait; de: number }[] = [];
+  const efface = est(j, "efface");
   return cartes(j, DESSINS, "dessin", 50, 4, (i, mot) => j.montre(i, { t: "dessin", mot, part: "tout", reste: j.reste }), (g, u, who, n) => {
     const k = back(u * 2), w = 760 * k, h = 570 * k;
     feuille(g, CX - w / 2, 420 - h / 2, w, h);
-    traits(g, ink, CX - w / 2, 420 - h / 2, w, h);
+    if (!efface) traits(g, ink, CX - w / 2, 420 - h / 2, w, h);
+    else for (const q of (frais = frais.filter((x) => j.temps - x.de < 4.4))) (g.globalAlpha = smooth((4.4 - (j.temps - q.de)) / 1.3)), traits(g, [q.t], CX - w / 2, 420 - h / 2, w, h), (g.globalAlpha = 1);
     tete(g, j.nom(who), CX - 380, 150, 58, { t: j.scene.t, joie: 0.8 });
     compteur(g, j, n, 4, 762);
   }, {
     trait: (r) => {
       if (!open.on) j.sono.jouer("craie", { vol: 0.25, rate: 0.9 + random() * 0.3 });
+      if (efface) {
+        // Each bit goes in the order it came, and starts where the last one stopped.
+        const avant = open.on ? ink[ink.length - 1] : null, bout = avant ? avant.p.slice(-2) : [], seul: Trait[] = [];
+        recoitTrait(seul, { on: false }, { ...r, p: [...bout, ...(Array.isArray(r.p) ? r.p : [])] });
+        if (seul[0] && seul[0].p.length > bout.length) frais.push({ t: { ...seul[0], ...(avant ? { c: avant.c, w: avant.w } : {}) }, de: j.temps });
+      }
       recoitTrait(ink, open, r);
     },
-    efface: () => ((ink = []), (open = { on: false })),
+    efface: () => ((ink = []), (frais = []), (open = { on: false })),
     trouve: (mot) => ink.length && garde({ tout: ink, mot: mot[0].toUpperCase() + mot.slice(1) }),
   });
 }
 
 // --- Which one of us ---------------------------------------------------------------------------
 async function nous(j: Jeu) {
-  const score: (boolean | null)[] = [null, null, null, null], names = DEUX.map((i) => nomDe(j, i)).map((n) => n[0].toUpperCase() + n.slice(1));
-  for (let n = 0; n < 4; n++) {
-    const q = j.tire("qui", NOUS, (x) => (n > 1 && j.epice ? !!x.epice : !x.epice)), { dit } = NOUS[q];
+  const vite = est(j, "rafale"), N = vite ? 7 : 4, score: (boolean | null)[] = Array(N).fill(null), names = DEUX.map((i) => nomDe(j, i)).map((n) => n[0].toUpperCase() + n.slice(1));
+  for (let n = 0; n < N; n++) {
+    const q = j.tire("qui", NOUS, (x) => (n >= N / 2 && j.epice ? !!x.epice : !x.epice)), { dit } = NOUS[q];
     let got: [number, number] | null = null, shown = 0;
     j.joie = [0.3, 0.3];
     j.tableau((g, u) => {
@@ -626,7 +699,9 @@ async function nous(j: Jeu) {
         if (got) DEUX.filter((v) => got![v] === i).forEach((v, k2, l) => tete(g, j.nom(v), x + (k2 - (l.length - 1) / 2) * 92, 700 - rise, 38 * back((u - shown) * 3 - k2 * 0.3), { t: j.scene.t, joie: 0.6 }));
       });
     });
-    const talk = j.dire(`qui.${q}`, "doute", "montre"), wait = choisir(j, dit, names, 14, { tetes: DEUX.map(j.nom) });
+    const talk = j.dire(`qui.${q}`, "doute", "montre");
+    if (vite) DEUX.forEach((i) => j.montre(i, { t: "mur", mot: dit })), await j.attendre(1.8);
+    const wait = choisir(j, dit, names, vite ? 5 : 14, { tetes: DEUX.map(j.nom) });
     await talk;
     const r = await wait;
     got = r;
@@ -634,16 +709,69 @@ async function nous(j: Jeu) {
     j.sono.jouer("revele");
     await j.attendre(0.6);
     score[n] = ok;
+    if (vite) {
+      // No time for remarks.
+      j.sono.jouer(ok ? "bon" : "faux", { rate: 1 + n * 0.05 }), (j.joie = ok ? [1, 1] : [-0.7, -0.7]);
+      await j.attendre(1.1);
+      if (score.filter((x) => x === false).length > 2) break;
+      continue;
+    }
     await revele(j, ok);
     if (n < 3 || !ok) await j.dire(j.une(ok ? "pareil" : "different"));
     await j.attendre(0.9);
   }
   const n = score.filter(Boolean).length;
-  return { ok: n >= 3, note: n / 4 };
+  return { ok: n >= (vite ? 5 : 3), note: n / N };
 }
 
 // --- True, or tall -----------------------------------------------------------------------------
+/** Three at a time: two that are true, and one that is not. */
+async function flans(j: Jeu) {
+  const score: (boolean | null)[] = [null, null, null], NOMS = ["La première", "La deuxième", "La troisième"];
+  for (let n = 0; n < 3; n++) {
+    const l = shuffle([j.tire("fait", FLAN, (x) => !x.vrai), j.tire("fait", FLAN, (x) => x.vrai), j.tire("fait", FLAN, (x) => x.vrai)]), faux = l.findIndex((q) => !FLAN[q].vrai), pose = [-9, -9, -9];
+    let vote: [number, number] | null = null, montre = -9, lue = -1;
+    j.joie = [0.3, 0.3];
+    j.tableau((g) => {
+      points(g, j, score, 62);
+      l.forEach((q, i) => {
+        if (pose[i] < 0) return;
+        const y = 206 + i * 212, k = back((j.temps - pose[i]) * 2.4), v = montre > 0 ? clamp((j.temps - montre - i * 0.22) * 2.6) : 0, f = FLAN[q], face = v > 0.5, m = Math.abs(cos(v * PI));
+        g.save(), g.translate(CX + (1 - k) * 700, y), g.rotate((i - 1) * 0.008), g.scale(1, max(0.03, m));
+        g.fillStyle = "rgba(0,0,0,.35)", box(g, -430, -88, 880, 194, 24), g.fill();
+        g.fillStyle = face ? (f.vrai ? j.tons.frais : j.tons.vif) : lue === i ? "#ffe9b0" : "#fff6e2", box(g, -440, -98, 880, 194, 24), g.fill();
+        if (face) write(g, f.vrai ? "Vrai" : "Flan !", -288, 4, { size: f.vrai ? 84 : 74, w: 260, rows: 1, color: j.tons.nuit }), write(g, f.dit, 140, 0, { w: 540, size: 36, rows: 3, color: j.tons.nuit, family: TEXTE, weight: 700 });
+        else {
+          g.fillStyle = "#ff5d8f", disc(g, -374, 0, 42), g.fill(), write(g, String(i + 1), -374, 4, { size: 56, color: "#fff6e2" });
+          write(g, f.dit, 44, 0, { w: 700, size: 44, rows: 3, color: "#2b1230" });
+        }
+        g.restore();
+        if (vote) DEUX.filter((w) => vote![w] === i).forEach((w, a) => tete(g, j.nom(w), CX + 470 + a * 26, y - 28 + a * 60, 40, { t: j.scene.t, joie: montre > 0 ? (i === faux ? 1 : -0.7) : 0.4 }));
+      });
+    });
+    regardezLeMur(j, "Deux vraies, un flan");
+    for (let i = 0; i < 3; i++) (pose[i] = j.temps), (lue = i), j.sono.jouer("carte", { rate: 1 + i * 0.08 }), await j.dire(`fait.${l[i]}`, pick(["fier", "calme", "doute"] as const), "montre"), await j.attendre(0.25);
+    lue = -1;
+    let r = await choisir(j, "Où est le flan ?", NOMS, 25);
+    vote = r;
+    if (r[0] !== r[1] && r[0] >= 0 && r[1] >= 0) await j.dire("accord.0", "doute"), (r = await choisir(j, "Où est le flan ?", NOMS, 20)), (vote = r);
+    j.sono.jouer("roule");
+    await j.attendre(1.2);
+    montre = j.temps;
+    for (let i = 0; i < 3; i++) j.sono.jouer("revele", { apres: i * 0.22, vol: 0.6, rate: 1 + i * 0.1 });
+    await j.attendre(1.1);
+    const ok = r[0] === r[1] && r[0] === faux;
+    score[n] = ok;
+    await revele(j, ok);
+    await j.dire(`suite.${l[faux]}`);
+    await j.attendre(0.6);
+    if (n === 1 && score[0] === score[1]) break;
+  }
+  const n = score.filter(Boolean).length;
+  return { ok: n >= 2, note: n / 2 > 1 ? 1 : n / 2 };
+}
 async function flan(j: Jeu) {
+  if (est(j, "trois")) return flans(j);
   const score: (boolean | null)[] = [null, null, null];
   for (let n = 0; n < 3; n++) {
     const q = j.tire("fait", FLAN), f = FLAN[q];
@@ -808,8 +936,8 @@ async function souffle(j: Jeu) {
 // --- A great question --------------------------------------------------------------------------
 async function question(j: Jeu) {
   const q = j.tire("grande", QUESTIONS), { dit, camps } = QUESTIONS[q], camp: [number, number] = random() < 0.5 ? [0, 1] : [1, 0];
-  let parle: Qui | -1 = -1, got: [number, number] | null = null, shown = 0;
-  const S = 30;
+  let parle: Qui | -1 = -1, got: [number, number] | null = null, shown = 0, mue = -9;
+  const veste = est(j, "veste"), S = veste ? 20 : 30;
   j.tableau((g, u) => {
     enonce(g, j, dit, u, 190, 66);
     if (!got) shown = u;
@@ -823,13 +951,21 @@ async function question(j: Jeu) {
       }, (i ? 0.02 : -0.02) + (on ? 0.015 * sin(u * 5) : 0));
       if (got) DEUX.filter((v) => got![v] === camp[i]).forEach((v, k, l) => tete(g, j.nom(v), x + (k - (l.length - 1) / 2) * 96, 726, 42 * back((u - shown) * 3), { t: j.scene.t, joie: 0.8 }));
     });
+    echange(g, CX, 530, 88, j.temps - mue, j.tons.vif);
   });
   j.tous((i) => ({ t: "camp", camp: camps[camp[i]], parle: false, reste: 0 }));
   await j.dire(`grande.${q}`, "fier", "montre");
   let first: Qui = pick(DEUX);
-  for (let n = 0; n < 2; n++, first = autre(first)) {
+  for (let n = 0; n < (veste ? 4 : 2); n++, first = autre(first)) {
+    if (n === 2) {
+      // Everything one has just said was wrong, then.
+      parle = -1;
+      j.sono.jouer("cloche"), (mue = j.temps), camp.reverse();
+      j.tous((i) => ({ t: "camp", camp: camps[camp[i]], parle: false, reste: 0 }));
+      await j.dire(j.une("veste"), "choc", "montre");
+    }
     parle = first;
-    await j.dire(n ? "chute.1" : "chute.0", "calme");
+    if (n < 2) await j.dire(n ? "chute.1" : "chute.0", "calme");
     j.tous((i) => ({ t: "camp", camp: camps[camp[i]], parle: i === first, reste: S }));
     j.compte(S);
     let stop = false;
@@ -853,11 +989,12 @@ async function question(j: Jeu) {
 
 // --- A word for you ----------------------------------------------------------------------------
 async function mot(j: Jeu, garde: (s: Souvenir) => void) {
-  const q = j.tire("petit", MOTS, (x) => (j.epice ? random() < 0.6 === !!x.epice : !x.epice)), { dit } = MOTS[q], said = ["", ""];
+  const q = j.tire("petit", MOTS, (x) => (j.epice ? random() < 0.6 === !!x.epice : !x.epice)), { dit } = MOTS[q], said = ["", ""], facon = est(j, "facon") ? FACONS[j.tire("facon", FACONS)] : "";
   let show: Qui | -1 = -1, since = 0;
   j.tableau((g, u) => {
     if (show < 0) {
-      enonce(g, j, dit, u, 260, 78);
+      enonce(g, j, dit, u, facon ? 200 : 260, 78);
+      if (facon) bande(g, facon, CX, 372, u - 0.8, 60);
       DEUX.forEach((i) => {
         const x = CX + (i ? 190 : -190);
         embleme(g, "mot", x, 545 + (j.fait[i] ? 0 : 6 * sin(u * 5 + i)), 100, u);
@@ -884,9 +1021,10 @@ async function mot(j: Jeu, garde: (s: Souvenir) => void) {
       });
     }, i ? 0.02 : -0.02);
     tete(g, j.nom(i), CX - 400, 640, 70, { t: j.scene.t, joie: 0.9 });
+    if (facon) bande(g, facon, CX + 130, 706, v - 0.4, 44);
   });
   void j.dire(`petit.${q}`, "tendre");
-  j.tous({ t: "ecrit", dit });
+  j.tous({ t: "ecrit", dit, ...(facon ? { ruban: facon } : {}) });
   j.ecoute = (i, r) => {
     if (r.r !== "ecrit") return;
     said[i] = String(r.mot).replace(/\s+/g, " ").trim().slice(0, 140);

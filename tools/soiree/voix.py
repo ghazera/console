@@ -1,11 +1,11 @@
-"""Fait lire les répliques de Marcel, du colonel et d'Astérion, une fois pour toutes.
+"""Fait lire les répliques de Marcel, du colonel, d'Astérion et des visiteurs, une fois pour toutes.
 
   node tools/soiree/textes.mjs > repliques.json
   python tools/soiree/voix.py repliques.json DOSSIER_VOIX DOSSIER_ECOUTE [NOMBRE]
 
 Marcel et le colonel sont dits par ElevenLabs (eleven_v4), avec l'indication de jeu de intentions.py.
 La clé se donne dans ELEVENLABS_API_KEY ; elle n'est écrite nulle part. Environ 0,22 crédit par lettre.
-Astérion est lu hors ligne : DOSSIER_VOIX contient sherpa-onnx-supertonic-3-tts (Supertone, OpenRAIL-M).
+Astérion, le voisin, le livreur et la maman sont lus hors ligne : DOSSIER_VOIX contient sherpa-onnx-supertonic-3-tts (Supertone, OpenRAIL-M).
 DOSSIER_ECOUTE contient sherpa-onnx-whisper-small : chaque réplique finie est réécoutée par la
 machine, mot à mot, et redite jusqu'à être comprise. NOMBRE : lecteurs en parallèle (4).
 Écrit src/soiree/voix.bin (les mp3 bout à bout) et src/soiree/voix.json (où commence chacun).
@@ -18,7 +18,7 @@ from intentions import intention
 ICI = pathlib.Path(__file__).resolve().parents[2]
 TAUX, ESSAIS, VERSION = 24000, 6, "3"
 # Qui parle : la voix, la vitesse, et de combien le corps est plus gros que la voix.
-MINO = (9, 1.02, 0.9)
+HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1.12, 1.04), "maman": (1, 1.0, 1.06)}
 # « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel.
 ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr"}
 MODELE = "eleven_v4"
@@ -27,7 +27,7 @@ PLAFOND = 25000
 # Ce que la voix lit mal, écrit comme il faut l'entendre.
 SONS = {r"DJ\b": "didjé", r"selfie": "selfi", r"burgers": "beurgueurs", r"vu\(e\)": "vu", r"O\.N\.U\.": "ONU", r"\bMeuh\b": "Meuuuh", r"\bJonathan\b": "Jaune attend"}
 tts = asr = None
-qui = lambda nom: "mino" if nom.startswith("mino_") else "col" if nom.startswith("col_") else "marcel"
+qui = lambda nom: nom.split("_")[0] if nom.split("_")[0] in ("col", *HORS_LIGNE) else "marcel"
 
 
 def prepare(voix, ecoute):
@@ -158,10 +158,10 @@ def entend(mp3):
 
 def fait(tache):
     nom, texte, f = tache
-    mino, cout, mieux = qui(nom) == "mino", 0, (-1.0, b"", "")
-    for essai in range(ESSAIS if mino else 3):
-        if mino:
-            mp3 = finit(*lire(texte, *MINO[:2], essai), MINO[2])
+    ici, cout, mieux = HORS_LIGNE.get(qui(nom)), 0, (-1.0, b"", "")
+    for essai in range(ESSAIS if ici else 3):
+        if ici:
+            mp3 = finit(*lire(texte, *ici[:2], essai), ici[2])
         else:
             x, taux, prix = onze(nom, texte, essai)
             cout += prix
@@ -174,7 +174,7 @@ def fait(tache):
             n = min(n, 0.8)
         if n > mieux[0]:
             mieux = (n, mp3, entendu)
-        if n >= (0.94 if mino and essai < 3 else 0.9 if mino else 0.88):
+        if n >= (0.94 if ici and essai < 3 else 0.9 if ici else 0.88):
             break
     f.write_bytes(mieux[1])
     f.with_suffix(".json").write_text(json.dumps([round(mieux[0], 3), mieux[2]], ensure_ascii=False))
@@ -183,8 +183,8 @@ def fait(tache):
 
 def ou(garde, nom, texte):
     """Une réplique déjà dite de la même façon n'est pas redite."""
-    if qui(nom) == "mino":
-        cle = "mino" + texte + VERSION
+    if qui(nom) in HORS_LIGNE:
+        cle = qui(nom) + texte + VERSION
     else:
         cle = "|".join((MODELE, ONZE[qui(nom)], intention(nom), texte))
     return garde / f"{hashlib.sha1(cle.encode()).hexdigest()[:18]}.mp3"
@@ -208,7 +208,7 @@ if __name__ == "__main__":
                     p.terminate()
                     sys.exit(f"Arrêt : {total} crédits.")
             print(total, "crédits", flush=True)
-    table, tout, notes = {}, b"", []
+    table, tout, notes = {}, bytearray(), []
     for nom, f in fichiers.items():
         b = f.read_bytes()
         n, entendu = json.loads(f.with_suffix(".json").read_text())

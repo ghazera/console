@@ -16,6 +16,9 @@ import { DIT_VILLAGE } from "./mots-village.ts";
 import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_VANNES } from "./mots-vannes.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
+import { BLAGUES_MINO, CHAINES, DIT_VERSIONS, VERSIONS } from "./mots-versions.ts";
+import { DIT_GAGS, GARNITURES, INTERDITS, repliquesDialogues, SOUVENIRS } from "./mots-gags.ts";
+import * as encore from "./mots-encore.ts";
 import * as plus from "./mots-plus.ts";
 import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
 
@@ -30,6 +33,8 @@ export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "conn
 export const DIT = {
   ...DIT_DUELS,
   ...DIT_SALLE,
+  ...DIT_GAGS,
+  ...DIT_VERSIONS,
   ...DIT_COMPTOIR,
   ...DIT_TETES,
   ...DIT_LOOKS,
@@ -615,11 +620,19 @@ ajoute(TELEPATHIE, plus.TELEPATHIE_PLUS), ajoute(NOUS, plus.NOUS_PLUS), ajoute(F
 ajoute(GAGES, plus.GAGES_PLUS), ajoute(GRAND_GAGE, plus.GRAND_GAGE_PLUS), ajoute(POEMES, plus.POEMES_PLUS), ajoute(AVEUX, plus.AVEUX_PLUS), ajoute(THEMES, plus.THEMES_PLUS), ajoute(DECRETS, plus.DECRETS_PLUS), ajoute(CHANVRE, plus.CHANVRE_PLUS), ajoute(ORDRES, plus.ORDRES_PLUS);
 ajoute(CONNAIS, plus.CONNAIS_PLUS), ajoute(PATATES, plus.PATATES_PLUS), ajoute(GAGES_DUEL, plus.GAGES_DUEL_PLUS), ajoute(ENCHERES, plus.ENCHERES_PLUS), ajoute(SECONDES, plus.SECONDES_PLUS), ajoute(BIZARRE, plus.BIZARRE_PLUS), ajoute(CHIFFRES, plus.CHIFFRES_PLUS);
 ajoute(MIMES, plus.MIMES_PLUS), ajoute(DESSINS, plus.DESSINS_PLUS), ajoute(BRUITAGES, plus.BRUITAGES_PLUS), ajoute(GRIMACES, plus.GRIMACES_PLUS), ajoute(MISSIONS, plus.MISSIONS_PLUS), ajoute(MONSTRES, plus.MONSTRES_PLUS.map(([dit]) => dit)), ajoute(LEGENDES, plus.MONSTRES_PLUS.map(([, l]) => l));
+for (const [k, l] of Object.entries(encore.DIT_ENCORE)) (DIT as unknown as Record<string, string[]>)[k].push(...l);
+ajoute(BLAGUES, encore.BLAGUES_ENCORE as typeof BLAGUES);
+ajoute(TELEPATHIE, encore.TELEPATHIE_ENCORE), ajoute(NOUS, encore.NOUS_ENCORE), ajoute(FLAN, encore.FLAN_ENCORE), ajoute(QUESTIONS, encore.QUESTIONS_ENCORE), ajoute(MOTS, encore.MOTS_ENCORE), ajoute(GAGES, encore.GAGES_ENCORE);
+ajoute(POEMES, encore.POEMES_ENCORE), ajoute(AVEUX, encore.AVEUX_ENCORE), ajoute(THEMES, encore.THEMES_ENCORE), ajoute(DECRETS, encore.DECRETS_ENCORE), ajoute(CONNAIS, encore.CONNAIS_ENCORE), ajoute(PATATES, encore.PATATES_ENCORE);
+ajoute(GAGES_DUEL, encore.GAGES_DUEL_ENCORE), ajoute(ENCHERES, encore.ENCHERES_ENCORE), ajoute(BIZARRE, encore.BIZARRE_ENCORE), ajoute(CHIFFRES, encore.CHIFFRES_ENCORE);
+ajoute(MIMES, encore.MIMES_ENCORE), ajoute(DESSINS, encore.DESSINS_ENCORE), ajoute(BRUITAGES, encore.BRUITAGES_ENCORE), ajoute(GRIMACES, encore.GRIMACES_ENCORE), ajoute(MISSIONS, encore.MISSIONS_ENCORE);
 
 /** Who speaks: Astérion has a voice of his own. */
 export const estMino = (id: string) => id.startsWith("mino_");
 /** So has the colonel. */
 export const estColonel = (id: string) => id.startsWith("col_");
+/** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
+export const estInvite = (id: string) => /^(voisin|livreur|maman)_/.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));
@@ -659,5 +672,8 @@ export function repliques(): Record<string, string> {
   list("mino_course", Object.values(COURSES).map((c) => c[3]));
   list("decor", Object.values(DECORS).map((d) => d[1]));
   list("lubie", Object.values(LUBIES).map((d) => d[1]));
+  list("version", VERSIONS), list("mino_blague", BLAGUES_MINO), list("chaine", CHAINES.map((c) => `${c} !`));
+  list("garniture", GARNITURES), list("interdit_mot", INTERDITS), list("souvenir", SOUVENIRS);
+  for (const [id, dit] of repliquesDialogues()) out[id] = dit;
   return out;
 }

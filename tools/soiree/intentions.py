@@ -131,6 +131,7 @@ SEULES = {
     "decret.3": "[whispers]",
     "num_laurent.1": "[shocked]",
     "num_marcel.1": "[in pain]",
+    "look_2.0": "[impressed, snobbish]",
     "col_mission.10": "[calm, emotional drill sergeant]",
 }
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}

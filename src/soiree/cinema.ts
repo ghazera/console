@@ -92,12 +92,13 @@ export class Cine {
     if (k < 1) (g.strokeStyle = "rgba(255,241,214,.9)"), (g.lineWidth = 7 * (1 - k)), box(g, x, y, w, h, r), g.stroke();
   }
   private parle(g: G, b: Bulle, now: number) {
-    const u = now - b.de, voix = b.qui === "voix", s = voix ? null : this.plan?.qui.find((q) => q[0] === b.qui), size = 44, { lignes, large } = range(g, b.mots, voix ? 1180 : 660, size), h = lignes.length * size * 1.18 + 52, w = max(170, large + 76);
-    const taille = s ? (s[3] ?? 1.75) : 1.75, envers = Math.abs(s?.[2]?.a ?? 0) > 2, tetey = s ? (envers ? (s[4] ?? 800) + 230 * taille : (s[4] ?? 800) - 236 * taille) : 0, x = voix ? LARGE / 2 : clamp(s ? s[1] : LARGE / 2, w / 2 + 40, LARGE - w / 2 - 40), y = voix ? 46 + h / 2 : clamp(tetey - h / 2 - 26, h / 2 + 34, 600), k = back(clamp(u * 4));
+    const u = now - b.de, voix = b.qui === "voix", s = voix ? null : this.plan?.qui.find((q) => q[0] === b.qui), envers = Math.abs(s?.[2]?.a ?? 0) > 2, cote = envers && s![1] < 700 ? 1 : -1, size = 44, { lignes, large } = range(g, b.mots, voix ? 1180 : envers ? 400 : 660, size), h = lignes.length * size * 1.18 + 52, w = max(170, large + 76);
+    const taille = s ? (s[3] ?? 1.75) : 1.75, tetey = s ? (envers ? (s[4] ?? 800) + 230 * taille : (s[4] ?? 800) - 236 * taille) : 0, x = voix ? LARGE / 2 : clamp(s ? s[1] + (envers ? cote * (w / 2 + 160) : 0) : LARGE / 2, w / 2 + 40, LARGE - w / 2 - 40), y = voix ? 46 + h / 2 : envers ? tetey - 110 : clamp(tetey - h / 2 - 26, h / 2 + 34, 600), k = back(clamp(u * 4));
     g.save(), g.translate(x, y), g.scale(k, k), g.rotate(voix ? 0.004 : -0.012);
     const a = -w / 2, c = voix ? "#ffe9a8" : "#fff";
     // The tail goes to whoever speaks.
-    if (!voix && s) { const tx = clamp(s[1] - x, a + 60, -a - 60), haut = tetey > y; bout(g, c, tx - 26, (haut ? h : -h) / 2 - (haut ? 8 : -8), tx + 22, (haut ? h : -h) / 2 - (haut ? 8 : -8), tx + (s[2]?.tourne ? 16 : -16), (haut ? h / 2 + 42 : -h / 2 - 42)); }
+    if (envers) bout(g, c, cote * (a + 12), -24, cote * (a - 50), 6, cote * (a + 12), 22);
+    else if (!voix && s) { const tx = clamp(s[1] - x, a + 60, -a - 60), haut = tetey > y; bout(g, c, tx - 26, (haut ? h : -h) / 2 - (haut ? 8 : -8), tx + 22, (haut ? h : -h) / 2 - (haut ? 8 : -8), tx + (s[2]?.tourne ? 16 : -16), (haut ? h / 2 + 42 : -h / 2 - 42)); }
     bout(g, c, a, -h / 2 + 7, a + w * 0.3, -h / 2 - 5, -a - 8, -h / 2 + 3, -a + 5, 0, -a - 4, h / 2 - 4, a + w * 0.45, h / 2 + 5, a + 7, h / 2 - 5, a - 5, 4);
     font(g, size, TEXTE, 800), (g.textAlign = "left"), (g.textBaseline = "middle");
     let n = u * b.vite;

@@ -5,8 +5,9 @@ import { Ecran } from "./ecran";
 import type { Geste, Humeur } from "./marcel";
 import { H, Scene, W } from "./scene";
 import { Sono } from "./sono";
-import { tete } from "./tetes";
-import { DIT, estColonel, estMino, repliques, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
+import { habille, tete } from "./tetes";
+import type { Look } from "./garde-robe";
+import { DIT, estColonel, estMino, repliques, TETES, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
 
 export type Qui = 0 | 1;
@@ -21,6 +22,7 @@ export interface Tel {
   vue: Vue;
   n: number;
   capteurs: boolean;
+  look?: Look | null;
 }
 /** Thrown through the rounds when the evening stops. */
 export class Fini extends Error {}
@@ -118,7 +120,14 @@ export class Jeu {
     const t = this.tels[i];
     // A clock that is sent again must be right now, not as it was.
     if ("reste" in t.vue && this.chrono) t.vue = { ...t.vue, reste: this.reste } as Vue;
-    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger() } satisfies Ordre));
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger(), looks: this.habits(), face: this.tels[i ? 0 : 1].id ?? undefined } satisfies Ordre));
+  }
+  private portes = "";
+  /** Who wears what: put on here, and told to the telephones. */
+  private habits(): [Tete, Look][] {
+    const l = this.tels.flatMap((t): [Tete, Look][] => (t.id && t.look ? [[t.id, t.look]] : [])), s = JSON.stringify(l);
+    if (s !== this.portes) (this.portes = s), TETES.forEach(({ id }) => habille(id, l.find(([x]) => x === id)?.[1] ?? null));
+    return l;
   }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
     const t = this.tels[i];

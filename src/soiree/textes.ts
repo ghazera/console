@@ -5,6 +5,7 @@ import { CONNAIS, DIT_DUELS, GAGES_DUEL, PATATES } from "./mots-duels.ts";
 import { DIT_COMPTOIR, ENCHERES, SECONDES } from "./mots-comptoir.ts";
 import { DIT_SALLE } from "./mots-salle.ts";
 import { DIT_TETES, DUOS } from "./mots-tetes.ts";
+import { DIT_LOOKS } from "./mots-look.ts";
 import { CARTONS, DICTEE, DIT_IMPREVUS, METEOS, PAIRES, PUBS, REGLAGES } from "./mots-imprevus.ts";
 import { DIT_BRICOLES } from "./mots-bricoles.ts";
 import { DIT_CORPS } from "./mots-corps.ts";
@@ -28,6 +29,7 @@ export const DIT = {
   ...DIT_SALLE,
   ...DIT_COMPTOIR,
   ...DIT_TETES,
+  ...DIT_LOOKS,
   ...DIT_PALAIS,
   ...DIT_IMPREVUS,
   ...DIT_JURY,

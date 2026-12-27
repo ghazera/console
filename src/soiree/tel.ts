@@ -22,9 +22,11 @@ import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
-import { tete } from "./tetes";
+import { habille, tete } from "./tetes";
 import { TETES, type Tete } from "./mots-tetes";
 import type { Mode } from "./textes";
+import { monLook, vestiaire } from "./vestiaire";
+import type { Look } from "./garde-robe";
 import { ENCRES, PAROLE, type Jeux, type Ordre, type Reponse, type Vue } from "./vues";
 
 type Sans<T> = T extends unknown ? Omit<T, "n"> : never;
@@ -38,12 +40,12 @@ if (salle) try {
   // A private window: the address is enough.
 }
 const sens = new Capteurs();
-let n = -1, vue: Vue | null = null, moi: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [], suite: ((v: Vue) => void) | null = null;
+let n = -1, vue: Vue | null = null, moi: Tete | null = null, face: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [], suite: ((v: Vue) => void) | null = null;
 const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
   if (m === "!+" || m === "!-") {
     mur = m === "!+";
     if (mur) {
-      brut({ r: "moi", qui: jeton.slice(0, 12), v: PAROLE });
+      brut({ r: "moi", qui: jeton.slice(0, 12), v: PAROLE, look: monLook() });
       if (sens.ok !== null) brut({ r: "capteurs", ok: sens.ok });
       // Everything said while nobody could hear.
       attente.forEach(redis);
@@ -189,6 +191,11 @@ sens.change = (ok) => {
 
 // --- Orders ------------------------------------------------------------------------------------
 const images: string[] = [];
+/** Who wears what, as it was last said. */
+let portes = "[]";
+const macaron = () => toile((g, w) => tete(g, moi!, w / 2, w * 0.56, w * 0.44, { t: 3.3, joie: 0.6 }));
+let rhabille: (() => void) | null = null;
+const miroir = () => void (moi && !document.querySelector(".robe") && (rhabille = vestiaire(main, moi, face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
 let photo = "";
 function recois(o: Ordre) {
   if ("signe" in o) {
@@ -219,6 +226,9 @@ function recois(o: Ordre) {
   document.body.dataset.ton = o.ton;
   legere = !!o.leger;
   moi = o.qui ?? moi;
+  face = o.face ?? null;
+  const p = JSON.stringify(o.looks ?? []), neuf = p !== portes;
+  if (neuf) (portes = p), TETES.forEach(({ id }) => habille(id, o.looks?.find(([x]) => x === id)?.[1] ?? null)), document.querySelector("header.tete canvas")?.replaceWith(macaron());
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
   if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
@@ -277,7 +287,7 @@ const partage = () => toile((g, w, h) => {
 /** Whether the wall is drawn lightly. */
 let legere = false;
 function menu() {
-  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
+  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), moi && el("button", { class: "petit", onclick: () => (v.remove(), miroir()) }, "Changer de look"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
   document.body.append(v);
 }
 /** What is played, and what is not, while it is open. */
@@ -321,6 +331,8 @@ function nosClips(l: Clip[]) {
 function montre(v: Vue) {
   if (v.t === "reglages") liste?.(v.clips ?? []), rayons?.(v.sans ?? []);
   else if (liste || rayons) (liste = rayons = null), document.querySelector(".feuille")?.remove();
+  // The show goes on: no time left to look at oneself.
+  if (v.t !== "attente" && v.t !== "reglages") rhabille?.(), (rhabille = null);
   stop.forEach((f) => f());
   stop = [];
   suite = null;
@@ -340,7 +352,7 @@ function montre(v: Vue) {
   // A white screen is a lamp: faces are easier to see.
   document.body.classList.toggle("jour", v.t === "oeil");
   racine.replaceChildren(
-    el("header", { class: "tete" }, moi && toile((g, w) => tete(g, moi!, w / 2, w / 2, w / 2, { t: 3.3, joie: 0.6 })), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
+    el("header", { class: "tete" }, moi && (v.t === "reglages" ? el("button", { class: "look", onclick: miroir }, macaron(), "Mon look") : macaron()), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
     el("section", { class: `vue v-${v.t}` }, ...vues[v.t](v as never)),
   );
 }
@@ -389,7 +401,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   patate: (v) => patate(main, v),
   envoi: (v) => envoi(main, v),
   micro: (v) => ecoute(main, v),
-  attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot))],
+  attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w * 0.57, w * 0.42, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot)), moi && gros("Mon look", miroir, "rose")],
   plein: (v) => [
     milieu(el("h1", {}, "Vous êtes déjà deux"), el("p", {}, "Une autre page ouverte ? Reprenez votre place ici.")),
     ...v.tetes.map((id, i) => gros(id ? `Je suis ${TETES.find((t) => t.id === id)!.nom}` : `Place ${i + 1}`, () => dis({ r: "place", i }), i ? "" : "rose")),

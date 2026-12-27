@@ -417,3 +417,22 @@ button.coureur.mien:disabled { opacity: 1; }
 
 /* --- Une règle de trop --- */
 .tordu { align-self: center; margin: 2px auto; padding: 9px 20px; border-radius: 8px; background: #ffd23f; color: #1d0a22; font: 400 clamp(20px, 6.2vw, 27px)/1.1 Shrikhand, serif; opacity: 1; transform: rotate(-2deg); box-shadow: 0 4px 0 rgba(0, 0, 0, .3); }
+/* The mirror. */
+.voile.robe { gap: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 14px); padding-top: calc(env(safe-area-inset-top) + 12px); overflow: hidden; }
+.psyche { display: flex; align-items: center; gap: 12px; width: 100%; flex: none; }
+.psyche canvas { width: min(38vw, 22dvh); height: min(38vw, 22dvh); flex: none; }
+.psyche > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.robe input { min-height: 50px; padding: 0 14px; }
+.robe .petit { min-height: 44px; background: var(--carte); border-radius: 14px; }
+.onglets { display: flex; gap: 6px; width: 100%; overflow-x: auto; flex: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.onglets::-webkit-scrollbar { display: none; }
+.onglets button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 22px; background: rgba(0, 0, 0, .28); font-size: 16px; }
+.onglets button[aria-pressed="true"] { background: var(--texte); color: var(--nuit); }
+.cintres { flex: 1; min-height: 0; width: 100%; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 6px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.cintres button { background: none; border-radius: 18px; padding: 6px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: clamp(10.5px, 3.2vw, 12.5px); line-height: 1.1; min-width: 0; transition: background .15s; }
+.cintres button[aria-pressed="true"] { background: var(--or); color: var(--nuit); }
+.cintres button[disabled] { opacity: .22; }
+.cintres canvas { width: 100%; aspect-ratio: 1; height: auto; pointer-events: none; }
+.cintres span { overflow-wrap: anywhere; text-align: center; }
+header.tete .look { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: -4px auto -4px -6px; padding: 2px 16px 2px 4px; background: rgba(0, 0, 0, .28); border-radius: 26px; font: 400 18px/1 Shrikhand, serif; color: var(--or); }
+header.tete .look canvas { margin: 0; }

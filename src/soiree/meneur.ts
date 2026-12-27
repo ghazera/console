@@ -22,7 +22,8 @@ import { qr } from "./qr";
 import { ETAT, tete } from "./tetes";
 import { bande, denonce, tord } from "./tordus";
 import { TORDUS } from "./mots-tordus";
-import { CHANVRE, DECRETS, GAGES, GRAND_GAGE, ORDRES, PETS, PRIX, type Pet, type Mode, type Occasion, type Ronde, type Tete } from "./textes";
+import { CHANVRE, DECRETS, GAGES, GRAND_GAGE, ORDRES, PETS, PRIX, type Pet, type Mode, type Occasion, type Ronde, type Tete, TETES } from "./textes";
+import { propre, type Look } from "./garde-robe";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
 
 const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
@@ -82,6 +83,23 @@ interface Partie {
   salle?: Compte | null;
   vu: number;
 }
+/** Somebody at the mirror: seen in large, while they try things on. */
+function loge(g: G, j: Jeu, i: Qui, k: number) {
+  const x = CX + (i ? 260 : -260), y = 420 + (1 - smooth(k)) * 700, t = j.scene.t;
+  g.save();
+  g.translate(x, y);
+  g.rotate((1 - k) * (i ? 0.3 : -0.3));
+  g.fillStyle = "rgba(0,0,0,.45)", box(g, -218, -244, 436, 520, 60), g.fill();
+  g.fillStyle = j.tons.or, box(g, -222, -258, 444, 520, 60), g.fill();
+  g.fillStyle = "#3a1440", box(g, -196, -232, 392, 468, 40), g.fill();
+  for (let n = 0; n < 18; n++) {
+    const a = n < 5 ? [-209, -190 + n * 92] : n < 10 ? [209, -190 + (n - 5) * 92] : n < 14 ? [-138 + (n - 10) * 92, -245] : [-138 + (n - 14) * 92, 249];
+    g.fillStyle = (n + Math.floor(t * 3)) % 3 ? "#fff6d0" : "#ffb648", disc(g, a[0], a[1], 9), g.fill();
+  }
+  tete(g, j.nom(i), 0, 0, 142, { t, joie: 0.75 + 0.25 * sin(t * 1.6) });
+  write(g, maj(nomDe(j, i)), 0, 192, { size: 50, w: 350, rows: 1, color: j.tons.texte });
+  g.restore();
+}
 export class Soiree {
   private j: Jeu;
   private p: Partie | null = null;
@@ -118,7 +136,7 @@ export class Soiree {
   }
   // --- Phones come and go ----------------------------------------------------------------------
   private debout = new Map<string, number>();
-  private lus = new Map<string, { s: number; m: number; vu: number; bat: boolean; qui: string | null }>();
+  private lus = new Map<string, { s: number; m: number; vu: number; bat: boolean; qui: string | null; look: Look | null }>();
   /** The page of the wall is older than that of a telephone. */
   vieux = false;
   arrive(lettre: string) {
@@ -148,6 +166,7 @@ export class Soiree {
     if (avant && avant !== lettre) this.debout.set(avant, Date.now()), t.la && this.j.plein(avant);
     t.lettre = lettre;
     if (qui !== undefined) t.qui = qui;
+    if (this.lus.has(lettre)) t.look = this.lus.get(lettre)!.look;
     t.la = true;
     if (this.p) this.garde();
     this.j.renvoie(i as Qui);
@@ -188,13 +207,15 @@ export class Soiree {
     if (!r || typeof r !== "object") return;
     const { j } = this;
     let l = this.lus.get(lettre);
-    if (!l) this.lus.set(lettre, (l = { s: -1, m: -1, vu: 0, bat: false, qui: null }));
+    if (!l) this.lus.set(lettre, (l = { s: -1, m: -1, vu: 0, bat: false, qui: null, look: null }));
     l.vu = Date.now();
     if (r.r === "moi") {
       if (r.v < PAROLE) return j.recharge(lettre);
       if (r.v > PAROLE) this.vieux = true;
       const qui = typeof r.qui === "string" ? r.qui.slice(0, 16) : null;
       l.qui = qui;
+      l.look = propre(r.look);
+      j.tels.forEach((t) => t.lettre === lettre && (t.look = l!.look));
       return void (j.tels.some((t) => t.lettre === lettre && t.la && t.qui === qui) || this.place(lettre, qui));
     }
     // Said twice because the thread broke in between: heard once.
@@ -216,10 +237,34 @@ export class Soiree {
       return;
     }
     if (i < 0) return;
+    if (r.r === "look") return this.robe(i as Qui, l, r);
     if (r.r === "legere") return void (r.oui !== this.image.legere && this.image.change(!!r.oui));
     if (r.r === "dort") return void (j.tels[i].la = false);
     if (!j.tels[i].la) j.tels[i].la = true;
     j.recoit(i as Qui, r);
+  }
+  /** What was worn before going to the mirror: he only talks about what has changed. */
+  private avant: [string, string] = ["", ""];
+  /** Things to say to those who are still arriving. */
+  private hello: string[] = [];
+  private robe(i: Qui, l: { look: Look | null }, r: Extract<Reponse, { r: "look" }>) {
+    const { j } = this, t = j.tels[i], look = propre(r.look);
+    if (!look) return;
+    const porte = [...(t.look?.l ?? [0, 0, 0, 0, 0, 0])], libre = r.id && t.id && r.id !== t.id && TETES.some((x) => x.id === r.id) && !j.tels.some((x) => x.id === r.id);
+    this.avant[i] ||= porte.join();
+    if (JSON.stringify(look) !== JSON.stringify(t.look)) j.sono.jouer("pop", { vol: 0.5, rate: i ? 1.12 : 1 });
+    t.look = l.look = look;
+    if (libre) {
+      t.id = r.id!;
+      if (this.p) (this.p.tetes[i] = t.id), this.garde(), this.score();
+      this.hello.splice(0, 9, j.une(`tete_${t.id}`));
+    }
+    if (r.f) {
+      const vieux = this.avant[i].split(",").map(Number), neuf = ([2, 4, 3, 5, 0] as const).find((k) => look.l[k] && look.l[k] !== vieux[k]);
+      this.avant[i] = "";
+      if (neuf !== undefined) this.hello.splice(0, 9, `look_${neuf}.${look.l[neuf] - 1}`);
+    }
+    DEUX.forEach((k) => j.renvoie(k));
   }
   // --- The night -------------------------------------------------------------------------------
   async vit() {
@@ -355,7 +400,7 @@ export class Soiree {
     const asks = () => DEUX.forEach((i) => !j.tels[i].id && j.montre(i, { t: "tete", prises: j.tels.flatMap((t) => (t.id ? [t.id] : [])) }));
     asks();
     if (resume) DEUX.forEach((i) => j.montre(i, { t: "attente", mot: "On reprend dès que vous êtes deux." }));
-    const hello: string[] = [];
+    const hello = (this.hello = [] as string[]);
     j.ecoute = (i, r) => {
       if (r.r !== "tete" || j.tels.some((t) => t.id === r.id)) return;
       j.tels[i].id = r.id;
@@ -390,6 +435,7 @@ export class Soiree {
   }
   private async reglages() {
     const { j } = this, prets = [false, false];
+    const coulisse = [0, 0];
     let duree = DUREES.find((d) => d >= Number(kept("soiree.duree"))) ?? 10, over = false, since = 0;
     const vieux = kept("soiree.camp") as Camp | null;
     let camp: Camp = vieux && vieux in CAMPS ? vieux : "melange", lieu: Lieu = kept("soiree.lieu") === "salle" ? "salle" : "soiree";
@@ -414,6 +460,10 @@ export class Soiree {
       });
       write(g, lieu === "salle" ? "L’arrière-salle : trois chaises, un tromblon" : `${duree} épreuves  ·  ${CAMPS[camp]}${j.epice ? "  ·  un peu épicé" : ""}`, CX, 690, { size: 44, w: 1040, rows: 1, color: j.tons.texte });
       write(g, SAGE[j.mode], CX, 748, { size: 27, family: TEXTE, weight: 550, color: j.tons.texte });
+      DEUX.forEach((i) => {
+        coulisse[i] += ((this.avant[i] ? 1 : 0) - coulisse[i]) * 0.14;
+        if (coulisse[i] > 0.01) loge(g, j, i, coulisse[i]);
+      });
       if (!over) since = u;
     });
     j.montreTetes = true;
@@ -451,7 +501,11 @@ export class Soiree {
       j.fait = [prets[0], prets[1]];
       show();
     };
-    await j.jusqua(() => prets[0] && prets[1]);
+    this.hello = [];
+    while (!(prets[0] && prets[1])) {
+      await j.jusqua(() => (prets[0] && prets[1]) || !!this.hello.length);
+      if (this.hello.length) await j.dire(this.hello.shift()!, "joie", "montre");
+    }
     over = true;
     j.ecoute = null;
     j.fait = [false, false];

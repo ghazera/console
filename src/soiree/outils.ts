@@ -4,6 +4,7 @@ import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import type { Trait } from "./objets";
 import { tete } from "./tetes";
 import { BLAGUES, TETES, type Tete } from "./textes";
+import { LOOKS } from "./garde-robe";
 
 /** Middle of the place where things are played. */
 export const CX = 1000;
@@ -22,8 +23,8 @@ export interface Manche {
   joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1; dette?: [number, number] }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
-export const nomDe = (j: Jeu, i: Qui) => TETES.find((t) => t.id === j.nom(i))!.nom;
-export const deNom = (j: Jeu, i: Qui) => `de ${nomDe(j, i)}`.replace("de le ", "du ");
+export const nomDe = (j: Jeu, i: Qui) => LOOKS[j.nom(i)]?.nom ?? TETES.find((t) => t.id === j.nom(i))!.nom;
+export const deNom = (j: Jeu, i: Qui) => `de ${nomDe(j, i)}`.replace("de le ", "du ").replace(/^de (?=[aeiouyéèêàâîôûhAEIOUYÉÈÊÀÂÎÔÛH])/, "d’");
 export const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const son = (i: Qui) => ({ pan: i ? 0.35 : -0.35, rate: i ? 1.12 : 1 });
 /** A question at the top of the wall. */

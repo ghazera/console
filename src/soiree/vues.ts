@@ -3,6 +3,7 @@ import type { Coup, Outil, Place } from "./cartouches";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
 import type { Chose } from "./choses";
+import type { Look } from "./garde-robe";
 import type { Geste, Journal, Module } from "./engin";
 import type { Plan } from "./etages";
 import type { Habitant, Lubie } from "./mots-palais";
@@ -25,7 +26,7 @@ export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 3;
+export const PAROLE = 4;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
@@ -139,7 +140,7 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
   | { recharge: true } | { prepare: ("visage" | "mains" | "corps")[] };
@@ -231,7 +232,9 @@ export type Reponse =
   | { r: "capteurs"; n: number; ok: boolean }
   | { r: "quitte"; n: number }
   /** `qui`: the same from one visit to the next, whatever the relay calls it. `v`: what it speaks. */
-  | { r: "moi"; n: number; qui: string; v: number }
+  | { r: "moi"; n: number; qui: string; v: number; look?: Look | null }
+  /** Something else to wear, or another skin altogether; `f`: in front of the mirror no more. */
+  | { r: "look"; n: number; look: Look; id?: Tete; f?: true }
   | { r: "place"; n: number; i: number }
   /** Still here, looking at view `n`. */
   | { r: "bat"; n: number }

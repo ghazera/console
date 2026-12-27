@@ -2,12 +2,21 @@
 import { clamp, cos, disc, ECONOME, hypot, max, min, PI, round, sin, TAU, type G } from "./pinceau";
 import type { Tete } from "./mots-tetes";
 import { PLUS } from "./tetes-plus";
+import { coiffe, cou, FONDS, LOOKS, PELAGES, visage, type Look } from "./garde-robe";
 
 export const TEINTES: Record<Tete, [skin: string, dark: string, back: string]> = {
   loutre: ["#b07a4f", "#7d5233", "#ffd23f"], homard: ["#ff5a3c", "#c43a22", "#5cc9ff"], chevre: ["#f4ead8", "#b9a88c", "#7bd66b"], hibou: ["#8f7ae0", "#5f4bb3", "#ff9f1c"], meduse: ["#6fe0d2", "#33a79b", "#ff7d9f"], ours: ["#8a5a44", "#5f3b2b", "#a5e0ff"],
   renard: ["#f4802f", "#a8410f", "#3ec7b0"], grenouille: ["#7ecb4c", "#4a8f28", "#ff9fc4"], manchot: ["#2f3760", "#1d2242", "#a5e3ff"], cochon: ["#ffa3b5", "#d9708a", "#8fd16a"], panda: ["#f7f4ee", "#2b2733", "#7fcf9b"],
   licorne: ["#f8f2ff", "#b9a3e0", "#8ad7ff"], requin: ["#7d97b8", "#54708f", "#ffe08a"], paresseux: ["#b59a74", "#6f5537", "#9be08a"], raton: ["#9c9cab", "#3a3747", "#ffb35c"], lama: ["#f0dcc2", "#a98662", "#6fb8ff"],
 };
+const ORIGINE = { ...TEINTES };
+/** Somebody has been to the wardrobe. */
+export function habille(who: Tete, look: Look | null) {
+  if (look) LOOKS[who] = look;
+  else delete LOOKS[who];
+  const [c, f, b] = ORIGINE[who], p = PELAGES[look?.l[0] ?? 0], d = FONDS[look?.l[1] ?? 0];
+  TEINTES[who] = [p.c || c, p.f || f, d.c || b];
+}
 export interface Mine {
   /** Seconds, for breathing and blinking. */
   t: number;
@@ -15,6 +24,8 @@ export interface Mine {
   joie?: number;
   oeil?: number;
   rond?: boolean;
+  /** Tried on, not worn yet. */
+  essai?: Look;
 }
 /** What they have had, 0..1, by head: it is seen in the eyes. */
 export const ETAT: { fume: boolean; n: Partial<Record<Tete, number>> } = { fume: false, n: {} };
@@ -22,34 +33,36 @@ const portraits = new Map<string, HTMLCanvasElement>(), POSES = 16, SOUFFLE = TA
 /** A head of radius `r` around a point. On the wall, the small ones are painted once for each breath, then only laid down. */
 export function tete(g: G, who: Tete, x: number, y: number, r: number, m: Mine) {
   if (r <= 0) return;
-  if (!ECONOME.on || m.rond === false) return peinsTete(g, who, x, y, r, m);
+  if (!ECONOME.on || m.rond === false || m.essai) return peinsTete(g, who, x, y, r, m);
   const k = hypot(g.getTransform().a, g.getTransform().b), gros = r * k;
   if (gros > 76 || gros < 6) return peinsTete(g, who, x, y, r, m);
-  const { t, joie = 0.4, oeil = 0 } = m, px = Math.ceil(gros / 6) * 6, blink = (t * 0.37 + who.length) % 1 > 0.965, pose = Math.floor(((t / SOUFFLE) % 1) * POSES), humeur = joie > 0.85 ? 9 : round(joie * 4), pris = round((ETAT.n[who] ?? 0) * 8);
-  const key = `${who}|${px}|${humeur}|${round(oeil * 3)}|${pose}|${blink}|${pris}${ETAT.fume}`;
+  const { t, joie = 0.4, oeil = 0 } = m, px = Math.ceil(gros / 6) * 6, blink = (t * 0.37 + who.length) % 1 > 0.965, pose = Math.floor(((t / SOUFFLE) % 1) * POSES), humeur = joie > 0.85 ? 9 : round(joie * 4), pris = round((ETAT.n[who] ?? 0) * 8), look = LOOKS[who], marge = look?.l[2] ? Math.ceil(px * 0.75) : 0;
+  const key = `${who}|${px}|${humeur}|${round(oeil * 3)}|${pose}|${blink}|${pris}${ETAT.fume}|${look ? look.l.join() : ""}`;
   let c = portraits.get(key);
   if (c) portraits.delete(key);
   else {
     c = document.createElement("canvas");
-    c.width = c.height = px * 2 + 4;
-    peinsTete(c.getContext("2d")!, who, px + 2, px + 2, px, { t: (pose / POSES) * SOUFFLE, joie: humeur === 9 ? 1 : humeur / 4, oeil: round(oeil * 3) / 3 }, blink);
+    c.width = c.height = (px + marge) * 2 + 4;
+    peinsTete(c.getContext("2d")!, who, px + marge + 2, px + marge + 2, px, { t: (pose / POSES) * SOUFFLE, joie: humeur === 9 ? 1 : humeur / 4, oeil: round(oeil * 3) / 3 }, blink);
     if (portraits.size > 260) portraits.delete(portraits.keys().next().value!);
   }
   portraits.set(key, c);
-  const d = (r * (px + 2)) / px;
+  const d = (r * (px + marge + 2)) / px;
   g.drawImage(c, x - d, y - d, d * 2, d * 2);
 }
-function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie = 0.4, oeil = 0, rond = true }: Mine, cligne?: boolean) {
-  const [skin, dark, back] = TEINTES[who], u = r / 100, blink = cligne ?? (t * 0.37 + who.length) % 1 > 0.965, breathe = sin(t * 2.2 + who.length);
+function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie = 0.4, oeil = 0, rond = true, essai }: Mine, cligne?: boolean) {
+  const look = essai ?? LOOKS[who], poil = PELAGES[look?.l[0] ?? 0], fond = FONDS[look?.l[1] ?? 0], [s0, d0, b0] = ORIGINE[who], skin = (poil.motif?.(g) ?? (poil.c || s0)) as string, dark = poil.f || d0, back = fond.c || b0, u = r / 100, blink = cligne ?? (t * 0.37 + who.length) % 1 > 0.965, breathe = sin(t * 2.2 + who.length);
   g.save();
   g.translate(x, y);
   g.scale(u, u);
   g.lineCap = g.lineJoin = "round";
   if (rond) {
+    g.save();
     g.fillStyle = back;
     disc(g, 0, 0, 100);
     g.fill();
     g.clip();
+    fond.peins?.(g);
   }
   g.translate(0, 14 + breathe * 2);
   const paint = (c: string, ...a: Parameters<typeof disc> extends [G, ...infer R] ? R : never) => {
@@ -156,6 +169,7 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
     paint(INK, 0, 14, 14, 9);
     ey = -14;
   }
+  if (look) cou(g, who, look, t);
   const pris = ETAT.n[who] ?? 0;
   if (pris > 0.04 && who !== "meduse" && !ETAT.fume) for (const k of [-1, 1]) (g.globalAlpha = min(0.75, pris)), paint("#ff4a5e", k * (gap + 14), ey + 25, 15, 10);
   g.globalAlpha = 1;
@@ -203,5 +217,11 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
       g.beginPath(), g.moveTo(x - 4.5, y + 1), g.lineTo(x + 4.5, y + 1), g.lineTo(x, y + 9), g.fill();
     }
   } else line(INK, 5, -w, my + (joie < 0 ? 5 : 0), 0, my + clamp(joie, -1, 1) * 13, w, my + (joie < 0 ? 5 : 0));
+  if (look) {
+    visage(g, who, look, t, ey, gap, er, my);
+    // A hat is taller than any medal.
+    if (rond) g.restore(), g.translate(0, 14 + breathe * 2);
+    coiffe(g, who, look, t);
+  } else if (rond) g.restore();
   g.restore();
 }

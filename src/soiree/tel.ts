@@ -200,7 +200,17 @@ const images: string[] = [];
 let portes = "[]";
 const macaron = () => toile((g, w) => tete(g, moi!, w / 2, w * 0.56, w * 0.44, { t: 3.3, joie: 0.6 }));
 let rhabille: (() => void) | null = null;
-const miroir = () => void (moi && !document.querySelector(".robe") && (rhabille = vestiaire(main, moi, () => face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
+/** What was on the screen when the mirror was taken out; and whether one has just chosen who one is. */
+let devant = "", arrive = false;
+/** Nothing presses: there is time to look at oneself. */
+const calme = (v: Vue) => ["attente", "reglages", "pret", "mur", "fin", "choix"].includes(v.t) && !("reste" in v && v.reste > 0);
+/** A brush, on the corner of one's own face: it can be touched. */
+const pinceau = () => toile((g, w) => {
+  const r = w / 2;
+  g.fillStyle = "#ffd23f", g.beginPath(), g.arc(r, r, r * 0.96, 0, 7), g.fill();
+  g.translate(r, r), g.rotate(0.75), (g.fillStyle = "#1d0a22"), g.fillRect(-r * 0.15, -r * 0.62, r * 0.3, r * 0.68), (g.fillStyle = "#e2343f"), g.beginPath(), g.moveTo(-r * 0.24, r * 0.12), g.lineTo(r * 0.24, r * 0.12), g.quadraticCurveTo(r * 0.26, r * 0.4, 0, r * 0.68), g.quadraticCurveTo(-r * 0.26, r * 0.4, -r * 0.24, r * 0.12), g.fill();
+}, false, "pinceau");
+const miroir = () => void (moi && !document.querySelector(".robe") && ((devant = vue?.t ?? ""), keep("soiree.miroir", "1"), rhabille = vestiaire(main, moi, () => face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
 let photo = "";
 function recois(o: Ordre) {
   if ("signe" in o) {
@@ -234,6 +244,8 @@ function recois(o: Ordre) {
   face = o.face ?? null;
   const p = JSON.stringify(o.looks ?? []), neuf = p !== portes;
   if (neuf) (portes = p), TETES.forEach(({ id }) => habille(id, o.looks?.find(([x]) => x === id)?.[1] ?? null)), document.querySelector("header.tete canvas")?.replaceWith(macaron());
+  const mien = moi && !monLook() && o.looks?.find(([x]) => x === moi)?.[1];
+  if (mien) keep("soiree.look", JSON.stringify(mien));
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
   if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
@@ -337,7 +349,7 @@ function montre(v: Vue) {
   if (v.t === "reglages") liste?.(v.clips ?? []), rayons?.(v.sans ?? []);
   else if (liste || rayons) (liste = rayons = null), document.querySelector(".feuille")?.remove();
   // The show goes on: no time left to look at oneself.
-  if (v.t !== "attente" && v.t !== "reglages") rhabille?.(), (rhabille = null);
+  if (!calme(v) || ((v.t === "pret" || v.t === "choix") && devant !== v.t)) rhabille?.(), (rhabille = null);
   stop.forEach((f) => f());
   stop = [];
   suite = null;
@@ -357,9 +369,11 @@ function montre(v: Vue) {
   // A white screen is a lamp: faces are easier to see.
   document.body.classList.toggle("jour", v.t === "oeil");
   racine.replaceChildren(
-    el("header", { class: "tete" }, moi && (v.t === "reglages" ? el("button", { class: "look", onclick: miroir }, macaron(), "Mon look") : macaron()), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
+    el("header", { class: "tete" }, moi && (v.t === "attente" || !calme(v) ? macaron() : el("button", { class: `look ${v.t === "reglages" ? "grand" : ""}`, "aria-label": "Mon look", onclick: miroir }, macaron(), pinceau(), v.t === "reglages" && "Mon look")), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
     el("section", { class: `vue v-${v.t}` }, ...vues[v.t](v as never)),
   );
+  // The first time, nobody guesses that one can dress up: the mirror comes by itself, right after the choice.
+  if (arrive && moi && (v.t === "attente" || v.t === "reglages")) (arrive = false), kept("soiree.miroir") || monLook() || miroir();
 }
 const milieu = (...kids: Enfant[]) => el("div", { class: "milieu" }, ...kids);
 const gros = (text: string, act: () => void, cls = "") => el("button", { class: `gros ${cls}`, onclick: act }, text);
@@ -422,7 +436,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   ],
   tete: (v) => [
     el("h1", {}, "Qui êtes-vous ?"),
-    el("div", { class: "tetes" }, ...TETES.map((t) => el("button", { disabled: v.prises.includes(t.id), onclick: () => dis({ r: "tete", id: t.id }) }, toile((g, w, _, u) => tete(g, t.id, w / 2, w / 2, w / 2, { t: u, joie: 0.6 }), true), el("span", {}, maj(t.nom))))),
+    el("div", { class: "tetes" }, ...TETES.map((t) => el("button", { disabled: v.prises.includes(t.id), onclick: () => ((arrive = true), dis({ r: "tete", id: t.id })) }, toile((g, w, _, u) => tete(g, t.id, w / 2, w / 2, w / 2, { t: u, joie: 0.6 }), true), el("span", {}, maj(t.nom))))),
     el("small", {}, "Le téléphone va demander s’il peut sentir vos mouvements : dites oui, le jeu s’en sert."),
     !posee && petit("Installer l’appli", pose),
   ],

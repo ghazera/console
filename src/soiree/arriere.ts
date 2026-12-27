@@ -1,4 +1,5 @@
 // Behind the cabaret: which game, who pays for it, and one more.
+import type { Musique } from "./sono";
 import { NIVEAUX, type Place } from "./cartouches";
 import { cornet, de, des } from "./des";
 import { DEUX, type Jeu, type Qui } from "./jeu";
@@ -43,7 +44,7 @@ export interface Hote {
   sobre: () => boolean;
   taffe: () => void;
   garde: () => void;
-  fond: (nom: string | null) => void;
+  fond: (nom: Musique | null) => void;
 }
 interface Table {
   /** Said the first time, then afterwards, then when one of you wins, then when Marcel does. */
@@ -90,6 +91,8 @@ export async function arriere(j: Jeu, h: Hote) {
   for (let tour = 0; ; tour++) {
     // --- What are we playing? ---------------------------------------------------------------------
     // Nobody leaves before having played; a wall that comes back remembers that one has.
+    // Some tables bring their own music, or want none: the room's comes back.
+    h.fond("salle");
     const joue = tour > 0 || Object.keys(c.parties).length > 0, libres = JEUX.slice(0, joue ? undefined : -1);
     let nom: string = libres[0];
     if (libres.length > 1) {

@@ -71,8 +71,8 @@ export async function des(j: Jeu, salle: Salle, premier: Place, maison: Maison):
         const neuf = jete[i], w = neuf ? clamp((v - i * 0.05) / 0.95) : 1, x1 = MILIEU[0] + la[i][0], y1 = MILIEU[1] + la[i][1];
         if (secoue.p === tour && neuf) return;
         // Three bounces, each one lower.
-        const saut = w < 1 ? abs(sin(w * PI * 3)) * (1 - w) * 210 : 0, face = w < 1 ? 1 + (floor(now * 17 + i * 2.3) % 6) : n;
-        de(g, face, lerp(lerp(ox, MILIEU[0], 0.42), x1, smooth(min(1, w * 1.25))), lerp(oy, y1, smooth(min(1, w * 1.25))) - saut, S * (n ? 1 : 0.86), w < 1 ? w * 9 + i : angle[i], garde[i] && w >= 1);
+        const saut = w < 1 ? abs(sin(w * PI * 3)) * (1 - w) * 210 : 0, face = w < 0.8 ? 1 + (floor(now * 15 + i * 2.3) % 6) : n;
+        de(g, face, lerp(lerp(ox, MILIEU[0], 0.42), x1, smooth(min(1, w * 1.25))), lerp(oy, y1, smooth(min(1, w * 1.25))) - saut, S * (n ? 1 : 0.86), angle[i] + (i % 2 ? -1 : 1) * (1 - w) ** 1.6 * 11, garde[i] && w >= 1);
       });
       if (reste < 3 && now - lance > 1.05 && secoue.p !== tour) {
         const q = vaut(d);
@@ -140,7 +140,8 @@ export async function des(j: Jeu, salle: Salle, premier: Place, maison: Maison):
           if (a?.a === "stop" || (!a && reste < 3)) break;
           garde = a && !a.g.every(Boolean) ? a.g : [false, false, false];
           await jette();
-          garde = [false, false, false];
+          // What was kept stays kept, unless one lets it go.
+          if (!reste) garde = [false, false, false];
           envoie();
         }
       }

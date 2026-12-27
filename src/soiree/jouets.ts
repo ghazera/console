@@ -4,6 +4,7 @@ import { symbole, SYMBOLES } from "./choses";
 import type { Main } from "./mallette";
 import { surZone } from "./manettes";
 import { abs, atan2, box, clamp, cos, disc, floor, hypot, lerp, max, min, PI, random, sin, TAU, write, type G } from "./pinceau";
+import { PLUIE } from "./pluie";
 import type { Vue } from "./vues";
 
 type Dit<T extends Vue["t"]> = Extract<Vue, { t: T }>;
@@ -189,12 +190,22 @@ export function mouche(k: Main, v: Dit<"mouche">): Enfants {
   });
   return [titre(k, "Elle est là ! Écrasez-la !"), z];
 }
+/** What is wanted on it, so that nobody asks. */
+function assiette(g: G, q: 0 | 1, x: number, y: number, r: number, t: number) {
+  const [a, b, c] = q ? [12, 7, 10] : [0, 4, 1], s = r / 62, met = (k: number, dx: number, dy: number, e: number) => (g.save(), g.translate(dx, dy + 2 * sin(t * 3 + k)), g.rotate(0.06 * sin(t * 2 + k)), g.scale(e, e), PLUIE[k][1](g, t), g.restore());
+  g.save(), g.translate(x, y), g.scale(s, s);
+  g.fillStyle = "rgba(0,0,0,.35)", disc(g, 3, 42, 88, 20), g.fill(), (g.fillStyle = "#fffaf0"), disc(g, 0, 32, 86, 19), g.fill(), (g.fillStyle = q ? "#ffb52e" : "#ff8fb8"), disc(g, 0, 28, 62, 12), g.fill();
+  met(b, -34, 0, 0.72), met(c, 36, -6, 0.72), met(a, 0, -8, 0.95);
+  g.restore();
+}
 // --- A stick ---------------------------------------------------------------------------------------------
 export function curseur(k: Main, v: Dit<"curseur">, sens: Capteurs): Enfants {
-  let x = 0, y = 0, tenu = false, der = 0, sent = "", x0: number | null = null;
-  const leve = v.penche && sens.ok !== false, z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
-    const R = min(w, h) * 0.34, cx = w / 2, cy = h / 2, lx = v.axe === "y" ? 0 : w / 2 - 54, ly = v.axe === "x" ? 0 : h / 2 - 54;
-    if (leve && !tenu) {
+  let x = v.x ?? 0, y = 0, tenu = false, main = false, der = 0, sent = "", x0: number | null = null;
+  const M = v.assiette === undefined ? 54 : 92;
+  const z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
+    const R = min(w, h) * 0.34, cx = w / 2, cy = h / 2, lx = v.axe === "y" ? 0 : w / 2 - M, ly = v.axe === "x" ? 0 : h / 2 - 54;
+    // It leans with the hand, until a finger takes it: from then on it stays where it was left.
+    if (v.penche && sens.ok && !main) {
       const [a] = sens.ciel();
       x0 ??= a;
       x = lerp(x, clamp((x0 - a) / 0.5, -1, 1), 0.3);
@@ -209,15 +220,16 @@ export function curseur(k: Main, v: Dit<"curseur">, sens: Capteurs): Enfants {
     if (lx) f(0, cx + lx, cy), f(PI, cx - lx, cy);
     if (ly) f(PI / 2, cx, cy + ly), f(-PI / 2, cx, cy - ly);
     const px = cx + x * lx, py = cy + y * ly, r = min(R, 62) * (tenu ? 0.92 : 1);
+    if (v.assiette !== undefined) return assiette(g, v.assiette, px, py, r, t);
     g.fillStyle = "rgba(0,0,0,.35)", disc(g, px + 3, py + 8, r), g.fill(), (g.fillStyle = "#ff5d8f"), disc(g, px, py, r), g.fill(), (g.fillStyle = "rgba(255,255,255,.35)"), disc(g, px - r * 0.3, py - r * 0.34, r * 0.34, r * 0.24, -0.6), g.fill();
   }, true)), va = (e: PointerEvent) => {
     const [px, py, w, h] = ou(z, e);
-    if (v.axe !== "y") x = clamp((px - w / 2) / max(1, w / 2 - 54), -1, 1);
+    if (v.axe !== "y") x = clamp((px - w / 2) / max(1, w / 2 - M), -1, 1);
     if (v.axe !== "x") y = clamp((py - h / 2) / max(1, h / 2 - 54), -1, 1);
   };
-  surZone(k, z, { bas: (e) => ((tenu = true), va(e)), bouge: (e) => tenu && va(e), haut: () => ((tenu = false), (der = 0)) });
+  surZone(k, z, { bas: (e) => ((tenu = main = true), va(e)), bouge: (e) => tenu && va(e), haut: () => ((tenu = false), (der = 0)) });
   const dit = titre(k, v.dit);
   // What one is after may change; not where the finger is.
-  k.suivre((x) => x.t === "curseur" && (dit.textContent = x.dit));
-  return [dit, z, v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
+  k.suivre((x) => x.t === "curseur" && ((v = x), (dit.textContent = x.dit)));
+  return [dit, z, v.assiette !== undefined && k.el("p", { class: "souffle" }, "Glissez l’assiette"), v.bouton && k.el("button", { class: "gros rose", onclick: () => (k.vibre(40), k.dis({ r: "ok" })) }, v.bouton)];
 }

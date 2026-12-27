@@ -142,36 +142,69 @@ export function croco(k: Main, v: Dit<"croco">): Enfants {
 }
 
 // --- The other tables ----------------------------------------------------------------------------------------
-/** Three dice in a hand: a touch keeps one. */
+/** Three dice in a hand: a touch keeps one. They tumble from the throw until the wall says what they show. */
 export function des(k: Main, v: Dit<"des">): Enfants {
-  const boite = k.el("div", { class: "table" });
-  let pris = [...v.garde], envoye = false, saute = -9, t0 = 0;
+  const boite = k.el("div", { class: "table" }), T = () => performance.now() / 1000;
+  /** `de`: since when it rolls; `pose`: when it lands. */
+  const roule = v.des.map(() => ({ de: -9, pose: -9 }));
+  let pris = [...v.garde], envoye = false, lance = false;
+  const jette = (garde: boolean[], t: number) => roule.forEach((r, i) => !garde[i] && ((r.de = t), (r.pose = t + 9)));
   const dis = (a: "lance" | "stop") => () => {
     if (envoye || !v.tour) return;
     (envoye = true), k.vibre(a === "lance" ? [20, 40, 20, 40, 60] : 30), a === "lance" ? k.bip(180, 0.25, "square", 420) : k.bip(520, 0.12);
     k.dis({ r: "des", a, g: pris });
+    // The hand has let go: no waiting for the wall to see them roll.
+    if (a === "lance") (lance = true), jette(pris, T());
+    marque();
+  };
+  // The three of them stay the same from one throw to the next: only what they show changes.
+  const les = v.des.map((_, i) => k.el("button", { class: "le-de", onclick: () => ((pris[i] = !pris[i]), k.vibre(12), k.bip(440 + 120 * i, 0.05), marque()) }, k.toile((g, w, h) => {
+    const r = roule[i], t = T(), q = t < r.pose ? 1 : Math.max(0, 1 - (t - r.pose) * 3.2), u = t - r.de, s = min(w * 0.68, h * 0.42), sens = i % 2 ? -1 : 1;
+    // In the air it turns; it lands on its face, and rocks once.
+    const saute = q === 1 ? 0.16 + 0.84 * Math.abs(sin(u * 7.5 + i * 1.1)) : q * q * Math.abs(sin(q * 5)), face = q === 1 ? 1 + ((Math.floor(u * 13) * 5 + i * 2) % 6) : v.des[i];
+    de(g, face, w / 2, h * 0.58 - h * 0.17 * saute, s, sens * (q === 1 ? 0.5 * sin(u * 9 + i) : 0.45 * q * q * sin(q * 9)), !!pris[i] && q < 1);
+  }, true)));
+  const trois = k.el("div", { class: "trois" }), cuir = k.toile((g, w, h, t) => cornet(g, w / 2, h / 2, min(h * 0.7, w * 0.5), 0.12 * sin(t * 2)), true);
+  const relance = k.el("button", { class: "gros rose", onclick: dis("lance") }), garde = k.el("button", { class: "gros vert", onclick: dis("stop") }, "Je garde");
+  const marque = () => {
+    const jeu = v.des.some((x) => x > 0);
+    les.forEach((b, i) => {
+      b.setAttribute("aria-pressed", String(!!pris[i]));
+      b.setAttribute("aria-label", v.des[i] ? `Dé ${v.des[i]}` : "Dé");
+      b.disabled = envoye || !v.tour || !v.des[i] || !v.reste;
+    });
+    relance.disabled = envoye || pris.every(Boolean), (garde.disabled = envoye);
+    relance.textContent = jeu ? `Relancer (${v.reste})` : "Lancer !";
   };
   const dessine = () => {
-    const jeu = v.des.some((x) => x > 0), tous = pris.every(Boolean);
+    const jeu = v.des.some((x) => x > 0), la = v.tour || jeu;
+    if (trois.firstChild !== (la ? les[0] : cuir)) trois.replaceChildren(...(la ? les : [cuir]));
+    marque();
     boite.replaceChildren(...[
       k.el("div", { class: "rang-t" }, k.el("h2", {}, v.vies ? (v.tour ? "À vous !" : `Tour : ${v.qui}`) : "Fantôme"), coeurs(k, v.vies, 2)),
       k.el("p", { class: "souffle" }, v.bat ? `À battre : ${v.bat}` : v.tour ? "Visez 4, 2, 1." : "Croisez les doigts."),
-      k.el("div", { class: "trois" }, ...(v.tour || jeu ? v.des.map((n, i) => k.el("button", { class: "le-de", "aria-pressed": String(!!pris[i]), "aria-label": n ? `Dé ${n}` : "Dé", disabled: !v.tour || !n || !v.reste, onclick: () => ((pris[i] = !pris[i]), k.vibre(12), k.bip(440 + 120 * i, 0.05), dessine()) }, k.toile((g, w, h, t) => {
-        t0 = t;
-        const q = Math.max(0, 1 - (t - saute) * 2.4);
-        de(g, q > 0.1 && !v.garde[i] ? 1 + (Math.floor(t * 19 + i * 2) % 6) : n, w / 2, h * 0.56 - h * 0.2 * q * Math.abs(sin(t * 14 + i)), min(w * 0.74, h * 0.46), q * 6, !!pris[i]);
-      }, true))) : [k.toile((g, w, h, t) => cornet(g, w / 2, h / 2, min(h * 0.7, w * 0.5), 0.12 * sin(t * 2)), true)])),
+      trois,
       v.tour && jeu && v.reste ? k.el("p", { class: "souffle" }, "Touchez ceux que vous gardez") : null,
-      v.tour && v.reste ? k.el("button", { class: "gros rose", disabled: envoye || tous, onclick: dis("lance") }, jeu ? `Relancer (${v.reste})` : "Lancer !") : null,
-      v.tour && jeu ? k.el("button", { class: "gros vert", disabled: envoye, onclick: dis("stop") }, "Je garde") : null,
+      v.tour && v.reste ? relance : null,
+      v.tour && jeu ? garde : null,
     ].filter((x) => !!x) as HTMLElement[]);
   };
   dessine();
   k.suivre((x) => {
     if (x.t !== "des") return;
-    if (x.roule !== v.roule && x.tour) (saute = t0), k.vibre([15, 60, 15, 60, 15]);
+    const t = T();
+    if (x.roule !== v.roule && x.tour) {
+      // Those that were not kept land one after the other. Thrown by the wall itself: they roll a moment first.
+      let n = 0;
+      roule.forEach((r, i) => {
+        if (lance ? r.pose <= t : pris[i] && v.des[i] === x.des[i]) return;
+        if (!lance) r.de = t;
+        r.pose = t + (lance ? 0.05 : 0.6) + 0.13 * n++;
+      });
+      k.vibre([15, 90, 15, 90, 15]), (lance = false);
+    } else if (!x.tour) (lance = false), roule.forEach((r) => (r.pose = min(r.pose, t)));
     if (x.tour && !v.tour) k.vibre([40, 60, 40]), k.bip(660, 0.14, "triangle", 990);
-    (pris = [...x.garde]), (envoye = false), (v = x), dessine();
+    (pris = [...x.garde]), (envoye = lance), (v = x), dessine();
   });
   return [boite];
 }

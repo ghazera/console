@@ -11,7 +11,16 @@ import type { Effet, Mode } from "./textes";
 type Table = Record<string, number[]>;
 const VOIX = table as Table, SONS = sons as Table;
 const fin = (t: Table) => Object.keys(t).reduce((n, k) => Math.max(n, t[k][0] + t[k][1]), 0);
-export type Son = keyof typeof sons;
+export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village";
+/** A noise. Never a whole piece of music: played as one, nothing could stop it. */
+export type Son = Exclude<keyof typeof sons, Musique>;
+/** A piece being played; `sort`: what will stop it, once it fades. */
+interface Piste {
+  name: Musique;
+  gain: GainNode;
+  source: AudioBufferSourceNode;
+  sort: number;
+}
 /** Bytes a second of the voice. */
 const DEBIT = 6000;
 /** The same thing, from the end. */
@@ -42,8 +51,11 @@ export class Sono {
   private regle: { source: AudioBufferSourceNode; filtre: BiquadFilterNode } | null = null;
   private packs: Morceaux;
   private buffers = new Map<string, AudioBuffer>();
-  private track: { name: string; gain: GainNode; source: AudioBufferSourceNode } | null = null;
-  private wanted: string | null = null;
+  private track: Piste | null = null;
+  /** Those that are fading. */
+  private partent: Piste[] = [];
+  private wanted: Musique | null = null;
+  private eteint = false;
   /** `at`, `dure`: on the clock of the sound, which a tired projector lets run late. */
   private now: { source: AudioBufferSourceNode | null; gain: GainNode | null; done: () => void; until: number; from: number; at: number; dure: number; id: string; effet?: Effet; attend: boolean } | null = null;
   constructor(packs = new Morceaux({ [voixUrl]: fin(VOIX), [sonsUrl]: fin(SONS) })) {
@@ -51,6 +63,7 @@ export class Sono {
   }
   /** Must be called from a key or a click: browsers insist. */
   start() {
+    if (this.eteint) return;
     if (this.a) return void this.a.resume();
     try {
       const a = (this.a = new AudioContext({ latencyHint: "playback", sampleRate: 32000 })), node = (v: number, to: AudioNode) => {
@@ -333,19 +346,36 @@ export class Sono {
   presse(rate: number) {
     if (this.track && this.a) this.track.source.playbackRate.setTargetAtTime(rate, this.a.currentTime, 0.6);
   }
-  /** `net`: it stops at once, for those who must freeze. */
-  musique(name: string | null, net = false) {
-    this.wanted = name;
-    if (this.track?.name === name) return;
-    const { a } = this, old = this.track;
-    if (old && a) {
-      old.gain.gain.setTargetAtTime(0, a.currentTime, net ? 0.02 : 0.35);
-      old.source.stop(a.currentTime + (net ? 0.2 : 2));
-    }
+  /** Fades what is playing, then stops it: meanwhile it may be called back. */
+  private sors(net: boolean) {
+    const { a, track: t } = this;
     this.track = null;
-    if (!name || !a) return;
+    if (!a || !t) return;
+    t.gain.gain.cancelScheduledValues(a.currentTime);
+    t.gain.gain.setTargetAtTime(0, a.currentTime, net ? 0.02 : 0.35);
+    this.partent.push(t);
+    t.sort = window.setTimeout(() => (t.source.stop(), t.gain.disconnect(), (this.partent = this.partent.filter((x) => x !== t))), net ? 200 : 2000);
+  }
+  /** One piece at a time, always. `net`: it stops at once, for those who must freeze. */
+  musique(name: Musique | null, net = false) {
+    this.wanted = name;
+    const { a, track } = this;
+    if (!a) return;
+    if (track && track.name === name) return void track.source.playbackRate.setTargetAtTime(1, a.currentTime, 0.3);
+    if (!name || net) this.sors(net);
+    if (!name) return;
+    const part = this.partent.find((x) => x.name === name);
+    if (part) {
+      // On its way out: it turns round, where another one would have played over it.
+      this.sors(false), clearTimeout(part.sort), (this.partent = this.partent.filter((x) => x !== part)), (this.track = part);
+      part.gain.gain.cancelScheduledValues(a.currentTime), part.gain.gain.setTargetAtTime(1, a.currentTime, 0.25);
+      return void part.source.playbackRate.setTargetAtTime(1, a.currentTime, 0.3);
+    }
     void this.buffer("sons", name).then((b) => {
-      if (!b || this.wanted !== name || this.track) return;
+      if (this.wanted !== name || this.track?.name === name) return;
+      // The one before has played until now: a projector takes its time to open a piece, and that was a hole.
+      this.sors(false);
+      if (!b) return;
       const source = a.createBufferSource(), gain = a.createGain(), [, , from, to] = SONS[name];
       source.buffer = b;
       // The loop is cut inside the piece, never at its ends: no gap.
@@ -355,7 +385,12 @@ export class Sono {
       source.connect(gain);
       gain.connect(this.music);
       source.start();
-      this.track = { name, gain, source };
+      this.track = { name, gain, source, sort: 0 };
     });
+  }
+  /** Nobody looks at this wall, or another one has taken its place: it keeps quiet. */
+  dort(oui: boolean) {
+    this.eteint = oui;
+    if (this.a) void (oui ? this.a.suspend() : this.a.resume());
   }
 }

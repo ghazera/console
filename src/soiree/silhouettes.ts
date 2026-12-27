@@ -127,7 +127,7 @@ export const statues: Manche["joue"] = async (j) => {
       if (!ok) for (let a = 0; a < 26; a++) eclats.push([CX - 300 + random() * 600, 200 + random() * 420, (random() - 0.5) * 22, -6 - random() * 14, 40 + random() * 60]);
       j.sono.jouer(ok ? "bon" : "splatch", son(i));
       if (ok) j.sono.jouer("applaudit", { vol: 0.4 });
-      else j.sono.jouer("bombe", { vol: 0.35, rate: 1.4 });
+      else j.sono.jouer("boum", { vol: 0.35, rate: 1.4 });
       j.joie[i] = ok ? 1 : -1;
       j.signe(i, ok ? "oui" : "non");
       await j.dire(j.une(ok ? "mur_oui" : "mur_non"), "joie", ok ? "applaudit" : "rit");

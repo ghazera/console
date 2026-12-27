@@ -32,7 +32,7 @@ export function bande(g: G, mot: string, x: number, y: number, u: number, size =
 export async function denonce(j: Jeu, k: number): Promise<[number, number]> {
   const { mot } = TORDUS[k];
   let vendu: [boolean, boolean] = [false, false], fini = 0;
-  j.sono.jouer("suspense", { vol: 0.5 });
+  j.sono.jouer("roule", { vol: 0.5 });
   j.tableau((g, u) => {
     write(g, "Il y a eu triche ?", CX, 150, { size: 96, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
     bande(g, mot, CX, 270, u - 0.2, 50);

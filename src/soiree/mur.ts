@@ -29,6 +29,8 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
     // While the thread is cut, nobody is there: the show waits.
     jeu.tels.forEach((t) => (t.la = false));
     if (code === 4403) keep("soiree.salle", null);
+    // The evening goes on in another window: two of them would sing at the same time.
+    if (code === 4409) jeu.sono.dort(true);
   }
 });
 // The relay answers when it is spoken to: if it does not, the thread is dead and nobody has been told.
@@ -43,7 +45,7 @@ for (const kind of ["keydown", "pointerdown", "click"]) addEventListener(kind, (
 jeu.sono.start();
 jeu.sono.charge();
 const wake = () => !document.hidden && void (navigator as { wakeLock?: { request(k: "screen"): Promise<unknown> } }).wakeLock?.request("screen").catch(() => 0);
-document.addEventListener("visibilitychange", wake);
+document.addEventListener("visibilitychange", () => (wake(), refused !== 4409 && jeu.sono.dort(document.hidden)));
 wake();
 jeu.enPlus = (g) => {
   const son = jeu.sono.arrive;

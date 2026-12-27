@@ -137,7 +137,7 @@ export type Vue =
   /** The fly is here, or it is not. */
   | { t: "mouche"; la: boolean; vite: number }
   /** A finger, or the whole telephone leaning: where it is, -1..1. `non`: another button, that lets go. */
-  | { t: "curseur"; dit: string; axe: "x" | "y" | "xy"; penche?: true; bouton?: string }
+  | { t: "curseur"; dit: string; axe: "x" | "y" | "xy"; penche?: true; bouton?: string; /** A plate instead of a ball: for sweets, or not; and where it is. */ assiette?: 0 | 1; x?: number }
   | { t: "levier"; tire?: boolean }
   | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }

@@ -151,7 +151,7 @@ export async function photo(j: Jeu, garde: (s: Souvenir) => void) {
   const roi: Qui | -1 = !vraies || total[0] === total[1] ? -1 : total[0] > total[1] ? 0 : 1;
   const img = roi >= 0 ? chefs[roi] : null;
   if (roi >= 0 && img) {
-    j.sono.jouer("suspense");
+    j.sono.jouer("roule");
     regardezLeMur(j, "Et la plus belle…");
     j.tableau((g, u) => {
       const v = u - 1.6, z = back(v * 1.7);

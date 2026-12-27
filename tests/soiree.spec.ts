@@ -33,7 +33,9 @@ import { Morceaux } from "../src/soiree/morceaux";
 import type { Bouteille } from "../src/soiree/vues";
 import { attendu, chanson } from "../src/soiree/gammes";
 import { change, dessous, NIVEAUX as FOULES, place, tenue, type Motif } from "../src/soiree/foule";
-import { compte as cintres, propre } from "../src/soiree/garde-robe";
+import { ALLURES, JOUES, YEUX } from "../src/soiree/fard";
+import { BOUCHES, CHAPEAUX, compte as cintres, COUS, LUNETTES, PELAGES, propre } from "../src/soiree/garde-robe";
+import { DIT_LOOKS } from "../src/soiree/mots-look";
 import { contient, prefere } from "../src/soiree/gouts";
 import { CASES, EPISODES, remplit } from "../src/soiree/mots-episodes";
 import { ACCUSATIONS, OBJECTIONS, SECRETS } from "../src/soiree/mots-proces";
@@ -655,6 +657,12 @@ test("la garde-robe : ce qui arrive d’un téléphone est propre, ou refusé", 
     if (p) p.l.forEach((v, i) => expect(Number.isInteger(v) && v >= 0 && v < cintres[i]).toBe(true));
   }
   expect(propre({ l: cintres.map((n) => n - 1) })?.l).toEqual(cintres.map((n) => n - 1));
+  // Eyes, cheeks, bearing, and the dye: what does not exist is not worn, and what was kept before they came still is.
+  expect(propre({ l: [1, 0, 2, 0, 0, 0] })).toEqual({ l: [1, 0, 2, 0, 0, 0] });
+  expect(propre({ l: [0, 0, 2, 0, 0, 0], p: [3, 999, -1], c: [4, "x", 0, 1e9] })).toEqual({ l: [0, 0, 2, 0, 0, 0], p: [3, 0, 0], c: [4, 0, 0, 0] });
+  // And he has something to say about each thing there is.
+  const L = DIT_LOOKS as unknown as Record<string, string[]>;
+  [PELAGES, null, CHAPEAUX, LUNETTES, BOUCHES, COUS, YEUX, JOUES, ALLURES].forEach((l, k) => l && expect(L[`look_${k}`].length, `look_${k}`).toBe(l.length - 1));
 });
 test("les sons arrivent en morceaux : perdus, tronqués ou dans le désordre, il ne manque pas un octet", async () => {
   const pack = new Uint8Array(MORCEAU * 3 + 1234).map((_, i) => (i * 31 + (i >> 9)) & 255);
@@ -712,7 +720,7 @@ test.describe("la soirée", () => {
       dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: w.beta, gamma: w.gamma ?? 0 }));
     }, 16);
   };
-  async function ouvre(browser: Browser, { sensible = true, taille = { width: 393, height: 700 }, hasard = 0, prepare = async (_mur: Page) => {} } = {}) {
+  async function ouvre(browser: Browser, { sensible = true, taille = { width: 393, height: 700 }, hasard = 0, miroir = false, prepare = async (_mur: Page) => {} } = {}) {
     const wall = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage();
     watch(wall);
     // The game takes its dice when it loads: they are weighted before.
@@ -730,12 +738,24 @@ test.describe("la soirée", () => {
       const p = await (await browser.newContext({ viewport: taille, hasTouch: true, isMobile: true })).newPage();
       watch(p);
       if (sensible) await p.addInitScript(gestes);
+      // The mirror comes by itself the first time: here, everybody has already seen it.
+      if (!miroir) await p.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("soiree.miroir", "1")));
       await p.goto(`http://${base}/soiree/t#${salle}`);
       await expect(p.locator(".tetes")).toBeVisible();
       tels.push(p);
     }
     return { wall, tels, salle };
   }
+  /** Every long piece that has been started, and not stopped. */
+  const pistes = (w: Page) => w.addInitScript(() => {
+    const l = ((window as any).pistes = new Set<AudioBufferSourceNode>()), C = BaseAudioContext.prototype, cree = C.createBufferSource;
+    C.createBufferSource = function () {
+      const s = cree.call(this), start = s.start, stop = s.stop;
+      s.start = (...x: number[]) => ((s.buffer?.duration ?? 0) > 6 && l.add(s), start.apply(s, x as [number]));
+      s.stop = (...x: number[]) => (l.delete(s), stop.apply(s, x as [number]));
+      return s;
+    };
+  });
   const rapide = (wall: Page) => wall.evaluate(() => void ((window as any).soiree.jeu.sono.duree = () => 0.12));
   const etat = <T>(wall: Page, read: string) => wall.evaluate((r) => new Function("j", "s", `return ${r}`)((window as any).soiree.jeu, (window as any).soiree.soiree), read) as Promise<T>;
   async function commence(wall: Page, tels: Page[], mode: string, ordre: string[]) {
@@ -1781,17 +1801,27 @@ test.describe("la soirée", () => {
   const tient = (t: Page, beta: number, gamma = 0) => t.evaluate(([b, g]) => (((window as any).beta = b), void ((window as any).gamma = g)), [beta, gamma]);
   test("Mon look : on s’habille, on se baptise, et le mur comme l’autre téléphone le voient", async ({ browser }) => {
     test.setTimeout(60000);
-    const { wall, tels } = await ouvre(browser), [a, b] = tels;
+    const { wall, tels } = await ouvre(browser, { miroir: true }), [a, b] = tels;
     await a.getByRole("button", { name: "La Loutre" }).tap();
-    await b.getByRole("button", { name: "L'Ours" }).tap();
-    await a.getByRole("button", { name: "Mon look" }).tap();
+    // The first time, it opens by itself: nobody has to guess that it is there.
     await expect(a.locator(".robe")).toBeVisible();
+    await b.getByRole("button", { name: "L'Ours" }).tap();
+    await expect(b.locator(".robe")).toBeVisible();
+    await b.locator(".cintres button").filter({ hasText: "Viking" }).tap();
+    await b.locator(".robe .gros").tap();
+    await expect(b.locator(".robe")).toHaveCount(0);
+    await expect.poll(() => etat<string>(wall, "j.tels[1].look?.p?.join() ?? ''")).toBe("11,8,2");
     await a.getByLabel("Votre petit nom").fill("Biquette<b>");
     for (const [rayon, k] of [["Chapeau", 3], ["Lunettes", 2], ["Cou", 1]] as const) {
       await a.locator(".onglets button").filter({ hasText: rayon }).tap();
       await a.locator(".cintres button").nth(k).tap();
       await expect(a.locator(".cintres button").nth(k)).toHaveAttribute("aria-pressed", "true");
     }
+    // What is round the neck goes into the blue pot; and one gives oneself another look.
+    await a.getByRole("button", { name: "Couleur : Bleu" }).tap();
+    await expect(a.getByRole("button", { name: "Couleur : Bleu" })).toHaveAttribute("aria-pressed", "true");
+    for (const [rayon, k] of [["Joues", 9], ["Allure", 6]] as const) await a.locator(".onglets button").filter({ hasText: rayon }).tap(), await a.locator(".cintres button").nth(k).tap();
+    await expect(a.locator(".bains")).toBeHidden();
     // The other one's animal is taken: it cannot be put on.
     await a.locator(".onglets button").filter({ hasText: "Bête" }).tap();
     await expect(a.locator(".cintres button:disabled")).toHaveCount(1);
@@ -1801,11 +1831,65 @@ test.describe("la soirée", () => {
     await expect.poll(async () => JSON.stringify(await look())).toContain("Biquetteb");
     const l = (await look())[0]?.l;
     if (l) expect([l[2], l[3], l[5]]).toEqual([3, 2, 1]);
+    expect(await etat<any>(wall, "[j.tels[0].look.p, j.tels[0].look.c]")).toEqual([[0, 9, 6], [0, 0, 0, 6]]);
     // It is still there after the telephone went to sleep.
     await a.reload();
     await expect(a.getByRole("button", { name: "Mon look" })).toBeVisible({ timeout: 15000 });
     await a.getByRole("button", { name: "Mon look" }).tap();
     await expect(a.getByLabel("Votre petit nom")).toHaveValue("Biquetteb");
+  });
+  test("la musique : jamais deux morceaux à la fois, jamais de trou, et un seul mur qui chante", async ({ browser }) => {
+    test.setTimeout(60000);
+    const { wall } = await ouvre(browser, { prepare: pistes });
+    const joue = (l: (string | null)[]) => wall.evaluate((l) => {
+      const { sono } = (window as any).soiree.jeu;
+      sono.start(), l.forEach((n) => sono.musique(n));
+      return sono.track?.name ?? null;
+    }, l), en = () => wall.evaluate(() => [(window as any).pistes.size, (window as any).soiree.jeu.sono.track?.name ?? null] as const);
+    await joue(["salle"]);
+    await expect.poll(en, { timeout: 15000 }).toEqual([1, "salle"]);
+    // Sent away and called back at once: the same one turns round, no other is started over it.
+    await joue([null, "salle"]);
+    expect(await en()).toEqual([1, "salle"]);
+    // Until the next one is open, the one before goes on: no hole.
+    expect(await joue(["duel"])).toBe("salle");
+    await expect.poll(en, { timeout: 15000 }).toEqual([1, "duel"]);
+    // Asked for twice while it is still being opened.
+    await joue(["velours", null, "velours", "salle", "velours"]);
+    await expect.poll(en, { timeout: 15000 }).toEqual([1, "velours"]);
+    await joue([null]);
+    await expect.poll(en, { timeout: 8000 }).toEqual([0, null]);
+    // The evening is opened in another window: the first one keeps quiet.
+    const autre = await wall.context().newPage();
+    await autre.goto(`http://${base}/soiree/`);
+    await autre.waitForFunction(() => (window as any).soiree);
+    await expect.poll(() => etat(wall, "j.sono.eteint"), { timeout: 15000 }).toBe(true);
+    expect(await autre.evaluate(() => (window as any).soiree.jeu.sono.eteint)).toBe(false);
+  });
+  test("la fringale : l’assiette va où l’on tape, elle y reste, et ce qui tombe dessus est pris", async ({ browser }) => {
+    test.setTimeout(80000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Joint", ["fringale"]);
+    await prets(tels);
+    const z = (await tels[0].locator(".v-curseur .pave").boundingBox({ timeout: 20000 }))!, lit = () => etat<any>(wall, "j.temoin?.()"), tape = (i: number, v: number) => tels[i].touchscreen.tap(z.x + z.width / 2 + v * (z.width / 2 - 92), z.y + z.height / 2);
+    await expect.poll(async () => (await lit())?.quoi, { timeout: 20000 }).toBe("fringale");
+    await tape(0, 1), await tape(1, -1);
+    await expect.poll(async () => (await lit()).pos.map((x: number) => Math.round(x * 10) / 10), { timeout: 5000 }).toEqual([1, -1]);
+    // The finger is gone, the telephone leans: the plate does not move.
+    for (const t of tels) await t.evaluate(() => void ((window as any).gamma = 40));
+    await wall.waitForTimeout(700);
+    expect((await lit()).pos.map((x: number) => Math.round(x * 10) / 10)).toEqual([1, -1]);
+    let m: any;
+    for (const fin = Date.now() + 24000; Date.now() < fin; await wall.waitForTimeout(60)) {
+      m = (await lit()) ?? m;
+      if (!m || m.bons > 9) break;
+      for (const i of [0, 1]) {
+        const c = m.chutes.filter((c: any) => c.g === (i === m.sucre ? 0 : 1) && c.y < 600).sort((a: any, b: any) => b.y - a.y)[0];
+        if (c && Math.abs(c.x - m.pos[i]) > 0.08) await tape(i, Math.max(-1, Math.min(1, c.x)));
+      }
+    }
+    expect(m.bons).toBeGreaterThan(9);
+    expect(m.perdus).toBeLessThan(4);
   });
   test("l’intrus : on touche le mauvais, rien ; le bon, un point, et le plus rapide l’emporte", async ({ browser }) => {
     test.setTimeout(110000);
@@ -2113,8 +2197,9 @@ test.describe("la soirée", () => {
   });
   /** Through the door, by the button; `choisit`: both want the same thing; `boit`: whoever drinks, drinks. */
   async function arriere(browser: Browser) {
-    const { wall, tels } = await ouvre(browser);
+    const { wall, tels } = await ouvre(browser, { prepare: pistes });
     await juge(wall, [], 5);
+    await etat(wall, "j.sono.start()");
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
     await tels[0].getByRole("button", { name: "Alcool" }).tap();
@@ -2182,10 +2267,17 @@ test.describe("la soirée", () => {
   async function table(browser: Browser, nom: string, vue: string, coup: (t: Page, v: any, i: number) => Promise<unknown>) {
     const { wall, tels, choisit, boit, lit } = await arriere(browser);
     await choisit(nom);
-    let coups = 0;
+    let coups = 0, coupe = false;
+    // One piece of music, two while they change over; never one more that nobody can stop.
+    await wall.evaluate(() => {
+      const w = window as any;
+      w.trop = 0, setInterval(() => (w.trop = w.pistes.size > 1 ? w.trop + 1 : 0, w.pire = Math.max(w.pire ?? 0, w.trop)), 100);
+    });
     for (const fin = Date.now() + 100000; Date.now() < fin; await wall.waitForTimeout(70)) {
       const [, vues, p] = await lit();
       if (p[nom]) break;
+      // A table that sends the band home: the room must call it back.
+      if (coups && !coupe) (coupe = true), await etat(wall, "void j.sono.musique(null)");
       for (const [i, v] of vues.entries()) if (v.t === vue) coups += (await coup(tels[i], v, i).then((x) => x !== false, () => false)) ? 1 : 0;
       await boit(vues);
     }
@@ -2195,14 +2287,35 @@ test.describe("la soirée", () => {
     // Whoever wins treats; and the night goes back to the tables.
     if (roi < 2) await tels[roi].locator(".choix:not(.fini) button").filter({ hasText: "Tout pour Marcel" }).tap({ timeout: 30000 });
     await expect(tels[0].getByText("On joue à quoi ?")).toBeVisible({ timeout: 40000 });
+    expect(await etat(wall, "j.sono.wanted")).toBe("salle");
+    await expect.poll(() => wall.evaluate(() => [(window as any).pistes.size, (window as any).soiree.jeu.sono.track?.name]), { timeout: 10000 }).toEqual([1, "salle"]);
+    expect(await wall.evaluate(() => (window as any).pire)).toBeLessThan(60);
     return { wall, coups };
   }
   test("l’arrière-salle : le 421, on garde, on relance, et le dernier debout l’emporte", async ({ browser }) => {
     test.setTimeout(150000);
+    const roulent: [number, number, string][][] = [];
     const { coups } = await table(browser, "Le 421", "des", async (t, v) => {
       if (!v.tour || !v.vies) return false;
       const jeu = v.des.some((x: number) => x > 0);
-      if (!jeu) return t.getByRole("button", { name: "Lancer !" }).tap({ timeout: 700 });
+      if (!jeu) {
+        await t.getByRole("button", { name: "Lancer !" }).tap({ timeout: 700 });
+        // What the telephone shows from the throw to the result: three dice, whole, in the middle of their canvas.
+        if (!roulent.length) roulent.push(...(await t.evaluate(async () => {
+          const vu: [number, number, string][][] = [];
+          for (let k = 0; k < 24; k++) {
+            await new Promise((yes) => setTimeout(yes, 80));
+            vu.push([...document.querySelectorAll<HTMLCanvasElement>(".le-de canvas")].map((c) => {
+              const { width: w, height: h } = c, d = c.getContext("2d")!.getImageData(0, 0, w, h).data;
+              let n = 0, bord = 0, s = 0;
+              for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 200) n++, (s = (s * 31 + x * 7 + y) % 1000003), (x < 2 || y < 2 || x > w - 3 || y > h - 3) && bord++;
+              return [n / (w * h), bord, `${s}`];
+            }));
+          }
+          return vu;
+        })));
+        return true;
+      }
       if (!v.reste || v.des.join() === "4,2,1") return t.getByRole("button", { name: "Je garde" }).tap({ timeout: 700 });
       // The ones are kept, and only the others are thrown again.
       for (const [k, x] of v.des.entries()) if (x === 1 && (await t.locator(".le-de").nth(k).getAttribute("aria-pressed", { timeout: 500 })) === "false") await t.locator(".le-de").nth(k).tap({ timeout: 500 });
@@ -2210,6 +2323,11 @@ test.describe("la soirée", () => {
       return (await encore.isEnabled()) ? encore.tap({ timeout: 700 }) : t.getByRole("button", { name: "Je garde" }).tap({ timeout: 700 });
     });
     expect(coups).toBeGreaterThan(3);
+    expect(roulent.length).toBe(24);
+    for (const l of roulent) expect(l.length).toBe(3), l.forEach(([n, bord]) => (expect(n).toBeGreaterThan(0.05), expect(bord).toBe(0)));
+    // They do roll, then lie still.
+    expect(new Set(roulent.map((l) => l[0][2])).size).toBeGreaterThan(6);
+    expect(roulent[23][0][2]).toBe(roulent[22][0][2]);
   });
   test("l’arrière-salle : le 21 pourri, une carte cachée que personne d’autre ne voit, et une carte à refiler", async ({ browser }) => {
     test.setTimeout(150000);
@@ -2328,6 +2446,11 @@ test.describe("la soirée", () => {
     await t.reload();
     await t.getByRole("button", { name: "La Loutre" }).tap();
     await expect.poll(() => etat(wall, "j.tels.filter((x) => x.id === 'loutre').length")).toBe(1);
+    await t.getByRole("button", { name: "Mon look" }).tap();
+    await t.locator(".onglets button").filter({ hasText: "Chapeau" }).tap();
+    await t.locator(".cintres button").nth(3).tap();
+    await t.locator(".robe .gros").tap();
+    await expect.poll(() => etat(wall, "j.tels.some((x) => x.look?.l[2] === 3)")).toBe(true);
     await t.context().setOffline(true);
     await t.reload();
     await expect(t.getByText("Pas de réseau, pour l’instant.")).toBeVisible();
@@ -2344,6 +2467,9 @@ test.describe("la soirée", () => {
     await expect(appli.locator(".voile")).toHaveCount(0);
     await expect(appli.locator(".tete canvas")).toBeVisible();
     expect(await etat(wall, "j.tels.filter((x) => x.id === 'loutre').length")).toBe(1);
+    // Dressed on the page, dressed in the application.
+    await expect.poll(() => appli.evaluate(() => JSON.parse(localStorage.getItem("soiree.look") ?? "null")?.l)).toEqual([0, 0, 3, 0, 0, 0]);
+    expect(await etat(wall, "j.tels.find((x) => x.id === 'loutre').look.l")).toEqual([0, 0, 3, 0, 0, 0]);
     // And with nothing at all, it asks to be aimed at the wall.
     const vide = await (await browser.newContext({ viewport: { width: 320, height: 540 } })).newPage();
     await vide.goto(`${url}t`);

@@ -2,7 +2,8 @@
 import { clamp, cos, disc, ECONOME, hypot, max, min, PI, round, sin, TAU, type G } from "./pinceau";
 import type { Tete } from "./mots-tetes";
 import { PLUS } from "./tetes-plus";
-import { coiffe, cou, FONDS, LOOKS, PELAGES, visage, type Look } from "./garde-robe";
+import { ALLURES, JOUES, YEUX } from "./fard";
+import { cleLook, coiffe, cou, FONDS, LOOKS, PELAGES, visage, type Look } from "./garde-robe";
 
 export const TEINTES: Record<Tete, [skin: string, dark: string, back: string]> = {
   loutre: ["#b07a4f", "#7d5233", "#ffd23f"], homard: ["#ff5a3c", "#c43a22", "#5cc9ff"], chevre: ["#f4ead8", "#b9a88c", "#7bd66b"], hibou: ["#8f7ae0", "#5f4bb3", "#ff9f1c"], meduse: ["#6fe0d2", "#33a79b", "#ff7d9f"], ours: ["#8a5a44", "#5f3b2b", "#a5e0ff"],
@@ -37,7 +38,7 @@ export function tete(g: G, who: Tete, x: number, y: number, r: number, m: Mine) 
   const k = hypot(g.getTransform().a, g.getTransform().b), gros = r * k;
   if (gros > 76 || gros < 6) return peinsTete(g, who, x, y, r, m);
   const { t, joie = 0.4, oeil = 0 } = m, px = Math.ceil(gros / 6) * 6, blink = (t * 0.37 + who.length) % 1 > 0.965, pose = Math.floor(((t / SOUFFLE) % 1) * POSES), humeur = joie > 0.85 ? 9 : round(joie * 4), pris = round((ETAT.n[who] ?? 0) * 8), look = LOOKS[who], marge = look?.l[2] ? Math.ceil(px * 0.75) : 0;
-  const key = `${who}|${px}|${humeur}|${round(oeil * 3)}|${pose}|${blink}|${pris}${ETAT.fume}|${look ? look.l.join() : ""}`;
+  const key = `${who}|${px}|${humeur}|${round(oeil * 3)}|${pose}|${blink}|${pris}${ETAT.fume}|${cleLook(look)}`;
   let c = portraits.get(key);
   if (c) portraits.delete(key);
   else {
@@ -64,7 +65,9 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
     g.clip();
     fond.peins?.(g);
   }
-  g.translate(0, 14 + breathe * 2);
+  // The way one stands: the head and the hat, but never what is behind.
+  const [ax, ay, aa = 0, saut = 0] = ALLURES[look?.p?.[2] ?? 0].bouge(t), pose = () => (g.translate(0, 14 + breathe * 2 + saut), (ax !== 1 || ay !== 1 || aa) && (g.translate(0, 40), g.rotate(aa), g.scale(ax, ay), g.translate(0, -40)));
+  pose();
   const paint = (c: string, ...a: Parameters<typeof disc> extends [G, ...infer R] ? R : never) => {
     g.fillStyle = c;
     disc(g, ...a);
@@ -174,6 +177,8 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
   if (pris > 0.04 && who !== "meduse" && !ETAT.fume) for (const k of [-1, 1]) (g.globalAlpha = min(0.75, pris)), paint("#ff4a5e", k * (gap + 14), ey + 25, 15, 10);
   g.globalAlpha = 1;
   // --- Eyes and mouth: the same for all -----------------------------------------------------
+  const yeux = YEUX[look?.p?.[0] ?? 0], fard = look?.p?.[1] ?? 0;
+  if (fard) g.save(), g.translate(0, ey + (who === "hibou" ? 42 : 27)), JOUES[fard].peins(g, gap + (who === "homard" ? 6 : 15), t), g.restore();
   for (const k of [-1, 1]) {
     // It goes to the eyes: pink, then red, then half shut.
     if (pris > 0.04 && ETAT.fume && !blink) {
@@ -184,6 +189,7 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
       for (let i = 0; i < 3; i++) line("rgba(214,20,50,.75)", 2, k * gap + k * er * 1.7, ey - 6 + i * 6, k * gap + k * er * 1.05, ey - 3 + i * 4);
     }
     if (blink || joie > 0.85) line(INK, 6, k * gap - 11, ey + (joie > 0.85 ? 4 : 0), k * gap, ey - (joie > 0.85 ? 9 : -3), k * gap + 11, ey + (joie > 0.85 ? 4 : 0));
+    else if (yeux.peins) yeux.peins(g, k, k * gap, ey, er, oeil, t);
     else {
       paint(INK, k * gap + oeil * 5, ey, er, er * (1.1 + max(0, -joie) * 0.2));
       paint("#fff", k * gap + oeil * 5 + 3, ey - er * 0.4, er * 0.32);
@@ -195,6 +201,7 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
     g.arc(k * gap, ey, er * 1.95, PI + 0.35 - pris * 0.42, -0.35 + pris * 0.42);
     g.fill();
   }
+  if (yeux.sur) for (const k of [-1, 1]) yeux.sur(g, k, k * gap, ey, er, t, skin);
   const my = plus ? plus.my : who === "homard" ? 8 : who === "hibou" ? 1e4 : who === "chevre" ? 54 : who === "meduse" ? 20 : 34, w = plus?.mw ?? 13;
   if (joie > 0.85) {
     g.fillStyle = INK;
@@ -220,7 +227,7 @@ function peinsTete(g: G, who: Tete, x: number, y: number, r: number, { t, joie =
   if (look) {
     visage(g, who, look, t, ey, gap, er, my);
     // A hat is taller than any medal.
-    if (rond) g.restore(), g.translate(0, 14 + breathe * 2);
+    if (rond) g.restore(), pose();
     coiffe(g, who, look, t);
   } else if (rond) g.restore();
   g.restore();

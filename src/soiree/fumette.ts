@@ -3,6 +3,7 @@ import { escargot } from "./bidules";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { battement, CAMP } from "./joute";
 import { PENSEES } from "./mots-fumette";
+import { PLUIE } from "./pluie";
 import { choisir, CX, maj, nomDe, points, revele, son, type Manche } from "./outils";
 import { abs, back, box, clamp, cos, disc, exp, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { tete } from "./tetes";
@@ -270,104 +271,86 @@ export const escargots: Manche["joue"] = async (j) => {
 const write0 = (j: Jeu, i: Qui) => (j.scene.fete(CX, 300 + i * 200, 50), (j.tampon = { mot: `${maj(nomDe(j, i))} !`, color: CAMP[i], de: j.temps }));
 
 // --- Food from the sky ----------------------------------------------------------------------------------------------------
-/** Twenty things that fall. 0: sweet, 1: salty, 2: not food. */
-export const PLUIE: [number, (g: G, t: number) => void][] = (() => {
-  const f = (g: G, c: string, x: number, y: number, rx: number, ry = rx, a = 0) => ((g.fillStyle = c), disc(g, x, y, rx, ry, a), g.fill()), b = (g: G, c: string, x: number, y: number, w: number, h: number, r = 6) => ((g.fillStyle = c), box(g, x, y, w, h, r), g.fill()), p = (g: G, c: string, ...l: number[]) => {
-    g.fillStyle = c, g.beginPath();
-    for (let i = 0; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]);
-    g.closePath(), g.fill();
-  };
-  return [
-    [0, (g) => (f(g, "#e8a35c", 0, 4, 40, 34), f(g, "#ff7fb0", 0, -2, 37, 28), f(g, "#3a1440", 0, 0, 13, 9), [[-22, -10, "#fff"], [18, -14, "#5cc9ff"], [24, 6, "#ffe36b"], [-14, 14, "#8dffbf"], [6, 18, "#fff"]].forEach(([x, y, c]) => b(g, c as string, (x as number) - 5, y as number, 10, 4, 2)))],
-    [0, (g) => (p(g, "#d9954e", -20, 0, 20, 0, 0, 46), f(g, "#fff0c9", 0, -8, 25), f(g, "#ff9ac2", 0, -28, 19), f(g, "#e2343f", 6, -46, 8))],
-    [0, (g) => (f(g, "#c98a4b", 0, 0, 36), [[-14, -10], [12, -14], [18, 10], [-8, 14], [2, -1]].forEach(([x, y]) => f(g, "#4a2412", x, y, 6)))],
-    [0, (g) => (b(g, "#5a2a16", -36, -26, 72, 52, 7), [0, 1, 2].forEach((i) => [0, 1].forEach((k) => b(g, "#7a3d22", -32 + i * 23, -22 + k * 24, 19, 20, 4))), p(g, "#d8264f", -38, 0, 38, 0, 38, 30, -38, 30))],
-    [0, (g) => (p(g, "#ffd9a0", -36, 22, 36, 22, 28, -8, -28, -8), f(g, "#fff6e2", 0, -14, 30, 15), f(g, "#e2343f", 0, -30, 9), p(g, "#ff7fb0", -34, 8, 34, 8, 33, 14, -33, 14))],
-    [0, (g) => (f(g, "#ff4d5e", 0, 4, 28, 32), f(g, "#ff4d5e", -14, -8, 18), f(g, "#ff4d5e", 14, -8, 18), p(g, "#4caf50", -16, -24, 16, -24, 0, -12), [[-10, 2], [10, 2], [0, 14], [-4, -8]].forEach(([x, y]) => f(g, "#ffe9a8", x, y, 2.6, 4)))],
-    [0, (g, t) => ([0, 1, 2].forEach((i) => f(g, ["#ff5d8f", "#ffc531", "#5cd6a0"][i], -20 + i * 20, 6 + 2 * sin(t * 5 + i), 14, 22)), [0, 1, 2].forEach((i) => f(g, ["#ff5d8f", "#ffc531", "#5cd6a0"][i], -20 + i * 20, -18, 11)))],
-    [1, (g) => (p(g, "#ffc94d", -38, -24, 38, -24, 0, 42), p(g, "#d9954e", -42, -32, 42, -32, 38, -20, -38, -20), f(g, "#d8264f", -10, -8, 8), f(g, "#d8264f", 12, -6, 7), f(g, "#d8264f", 0, 14, 7))],
-    [1, (g) => (p(g, "#ffd257", -38, 18, 38, 18, 38, -4, -20, -24), p(g, "#ffe487", -38, -2, 38, -4, -20, -24), [[-18, 8, 6], [10, 6, 8], [28, 12, 4]].forEach(([x, y, r]) => f(g, "#e0a52e", x, y, r)))],
-    [1, (g) => (b(g, "#a8362f", -40, -14, 80, 28, 14), [[-20, 0], [2, 5], [22, -3], [-6, -6]].forEach(([x, y]) => f(g, "#f3d9cf", x, y, 4)), f(g, "#e9e4d8", -38, 0, 6, 12))],
-    [1, (g) => (p(g, "#e2343f", -26, -4, 26, -4, 20, 40, -20, 40), [-18, -9, 0, 9, 18].forEach((x, i) => b(g, "#ffd257", x - 4, -34 + (i % 2) * 8, 8, 36, 2)))],
-    [1, (g) => (b(g, "#5f9e3a", -13, -38, 26, 76, 13), [[-4, -20], [5, -6], [-3, 10], [4, 24]].forEach(([x, y]) => f(g, "#87c25a", x, y, 3.4)))],
-    [1, (g) => (f(g, "#d9954e", 0, -14, 38, 22), b(g, "#6fae4e", -38, -6, 76, 8, 4), b(g, "#7a3a1f", -36, 1, 72, 13, 6), b(g, "#ffd257", -38, 12, 76, 6, 3), b(g, "#d9954e", -36, 18, 72, 15, 8))],
-    [1, (g) => (f(g, "#fffaf0", 0, 0, 40, 32, 0.2), f(g, "#fffaf0", -16, 14, 20), f(g, "#ffb52e", 3, -3, 15), f(g, "rgba(255,255,255,.7)", -2, -8, 4))],
-    [2, (g) => (p(g, "#8a9ad8", -16, -40, 14, -40, 14, 6, 40, 18, 36, 36, -16, 32), b(g, "#fff", -18, -42, 34, 12, 4), b(g, "#ff5d8f", -16, -22, 30, 6, 2), f(g, "#e9c79a", 26, 26, 6))],
-    [2, (g) => (b(g, "#8de0d0", -36, -20, 72, 44, 18), write(g, "savon", 0, 2, { size: 20, color: "#1d6b5e" }), [[-24, -28], [6, -34], [26, -28]].forEach(([x, y], i) => f(g, "rgba(255,255,255,.75)", x, y, 8 + i * 2)))],
-    [2, (g) => (b(g, "#2b2b36", -15, -42, 30, 84, 9), f(g, "#e2343f", 0, -30, 6), [0, 1, 2].forEach((i) => [0, 1].forEach((k) => f(g, "#8a8a9c", -6 + k * 12, -12 + i * 14, 4))))],
-    [2, (g) => (f(g, "#c9ced9", 0, 0, 32), f(g, "#8f97a8", 0, 0, 24), f(g, "#c9ced9", 0, 0, 9), [0, 1, 2, 3, 4, 5].forEach((i) => f(g, "#c9ced9", 34 * cos((i / 6) * TAU), 34 * sin((i / 6) * TAU), 7)))],
-  ];
-})();
 export const fringale: Manche["joue"] = async (j) => {
-  type Chute = { k: number; x: number; y: number; v: number; a: number; r: number };
-  const pos = [-0.4, 0.4], but = [-0.4, 0.4], pile: number[][] = [[], []], chutes: Chute[] = [], quand = [-9, -9], rate = [-9, -9], dt = battement(j), DUREE = 45, inclin = [0, 0], X = (v: number) => CX + v * 430;
-  let bons = 0, sales = 0, perdus = 0, debut = 0, prochain = 0, fini = false;
+  /** `v`, `vx`: its speed; `b`: the one it falls back to after a bounce; `n`: how many times it has bounced. */
+  type Chute = { k: number; x: number; y: number; v: number; vx: number; b: number; a: number; r: number; n: number };
+  const pos = [-0.4, 0.4], but = [-0.4, 0.4], pile: number[][] = [[], []], chutes: Chute[] = [], quand = [-9, -9], rate = [-9, -9], dt = battement(j), DUREE = 45, inclin = [0, 0], X = (v: number) => CX + v * 410, SOL = 704;
+  let bons = 0, sales = 0, perdus = 0, debut = 0, prochain = 0, fini = false, sac: number[] = [], ou = 0;
   const bonnet = shuffle([0, 1]);
   const troque = est(j, "echange") ? [13 + random() * 3, 25 + random() * 3, 35 + random() * 2] : [];
   let [sucre] = bonnet, mue = -9;
-  const veut = (i: Qui) => (i === sucre ? 0 : 1);
+  const veut = (i: Qui) => (i === sucre ? 0 : 1), genre = (c: Chute) => PLUIE[c.k][0];
   j.sono.musique("danse");
-  const hautDe = (i: Qui) => 640 - min(9, pile[i].length) * 26;
+  const hautDe = (i: Qui) => 618 - min(9, pile[i].length) * 26;
+  /** It is over this plate, or already in the pile: close enough is enough. */
+  const dessus = (c: Chute, i: Qui) => c.v > 0 && c.y >= hautDe(i) && c.y <= SOL && abs(c.x - X(pos[i])) < 106;
   j.tableau((g, u) => {
     const d = dt(), v = debut ? j.temps - debut : 0;
     if (debut && !fini && troque.length && v > troque[0]) {
-      troque.shift(), (sucre = 1 - sucre), (mue = j.temps), DEUX.forEach((i) => ((pile[i].length = 0), j.signe(i, "toc"), j.change(i, { dit: veut(i) ? "Le salé pour vous" : "Le sucré pour vous" })));
+      // Each keeps the plate, and gets what the other one had on it.
+      troque.shift(), (sucre = 1 - sucre), (mue = j.temps), pile.reverse(), DEUX.forEach((i) => (j.signe(i, "toc"), j.change(i, { dit: veut(i) ? "Le salé pour vous" : "Le sucré pour vous", assiette: veut(i) })));
       j.sono.jouer("sifflet", { vol: 0.8 }), j.sono.parole || void j.dire(j.une("troc"), "choc").catch(() => 0);
     }
     if (debut && !fini && v > prochain && v < DUREE - 1.6) {
-      prochain = v + max(0.5, 1.25 - v * 0.017);
-      const r = random(), kind = r < 0.2 ? 2 : r < 0.6 ? 0 : 1, l = PLUIE.map((_, k) => k).filter((k) => PLUIE[k][0] === kind);
-      chutes.push({ k: pick(l), x: CX + (random() - 0.5) * 860, y: -60, v: 215 + v * 3.6 + random() * 50, a: random() * 6, r: (random() - 0.5) * 3 });
+      prochain = v + max(0.6, 1.2 - v * 0.015);
+      // To each their turn: never five cakes in a row.
+      if (!sac.length) sac = shuffle([0, 1, 0, 1, 2]);
+      const kind = sac.pop()!, l = PLUIE.map((_, k) => k).filter((k) => PLUIE[k][0] === kind), vite = 205 + v * 3.2 + random() * 40;
+      let x = ou;
+      while (abs(x - ou) < 170) x = (random() - 0.5) * 800;
+      (ou = x), chutes.push({ k: pick(l), x: CX + x, y: -60, v: vite, vx: 0, b: vite, a: random() * 6, r: (random() - 0.5) * 3, n: 0 });
     }
     // An open fridge, up there.
     g.fillStyle = "rgba(255,240,190,.1)", g.beginPath(), g.moveTo(CX - 180, 40), g.lineTo(CX + 180, 40), g.lineTo(CX + 520, 860), g.lineTo(CX - 520, 860), g.fill();
     DEUX.forEach((i) => {
       const x0 = pos[i];
-      pos[i] = lerp(pos[i], but[i], 1 - exp(-d * 11));
+      pos[i] = lerp(pos[i], but[i], 1 - exp(-d * 16));
       inclin[i] = lerp(inclin[i], clamp((pos[i] - x0) * 9, -0.35, 0.35), 0.16);
     });
     for (let n = chutes.length - 1; n >= 0; n--) {
-      const c = chutes[n], y0 = c.y;
-      c.y += c.v * d, (c.a += c.r * d);
-      const genre = PLUIE[c.k][0];
-      for (const i of [0, 1] as Qui[]) {
-        const h = hautDe(i) - 22;
-        if (y0 < h && c.y >= h && abs(c.x - X(pos[i])) < 88) {
-          chutes.splice(n, 1);
-          const ok = genre === veut(i);
-          pile[i].push(c.k);
-          if (pile[i].length > 9) pile[i].shift();
-          if (ok) bons++, (quand[i] = j.temps), j.sono.jouer("croque", { vol: 0.6, ...son(i), rate: 0.9 + min(0.5, bons * 0.02) }), j.scene.eclat(c.x, h, CAMP[i], 7, 180);
-          else if (j.temps - mue < 1.4) j.sono.jouer("pop", { vol: 0.4 });
-          else sales++, (rate[i] = j.temps), j.sono.jouer("faux", { vol: 0.5, ...son(i) }), j.signe(i, "non");
-          j.joie[i] = ok ? 1 : -1;
-          break;
-        }
+      const c = chutes[n];
+      (c.v = min(c.b, c.v + 1150 * d)), (c.y += c.v * d), (c.x = clamp(c.x + c.vx * d, CX - 430, CX + 430)), (c.a += c.r * d);
+      const la = DEUX.filter((i) => dessus(c, i)), q = la.find((i) => genre(c) === veut(i)) ?? la[0];
+      if (q === undefined) {
+        if (c.y > 900) chutes.splice(n, 1), genre(c) < 2 && perdus++;
+        continue;
       }
-      if (c.y > 900) chutes.splice(n, 1), genre < 2 && perdus++;
+      const ok = genre(c) === veut(q);
+      if (!ok && genre(c) < 2) {
+        // Not for this one: off it goes, towards the other plate.
+        if (c.n++ > 2) continue;
+        (c.v = -470), (c.vx = clamp((X(pos[1 - q]) - c.x) * 1.05, -330, 330)), (c.r *= -2), (quand[q] = j.temps), j.sono.jouer("ressort", { vol: 0.45, ...son(q), rate: 1.2 + 0.15 * c.n });
+        continue;
+      }
+      chutes.splice(n, 1), pile[q].push(c.k);
+      if (pile[q].length > 9) pile[q].shift();
+      if (ok) bons++, (quand[q] = j.temps), j.sono.jouer("croque", { vol: 0.6, ...son(q), rate: 0.9 + min(0.5, bons * 0.02) }), j.scene.eclat(c.x, c.y, CAMP[q], 9, 220);
+      else sales++, (rate[q] = j.temps), j.sono.jouer("faux", { vol: 0.5, ...son(q) }), j.signe(q, "non");
+      j.joie[q] = ok ? 1 : -1;
     }
-    for (const c of chutes) g.save(), g.translate(c.x, c.y), g.rotate(sin(c.a) * 0.5), g.scale(1.15, 1.15), PLUIE[c.k][1](g, u), g.restore();
+    for (const c of chutes) g.save(), g.translate(c.x, c.y), g.rotate(sin(c.a) * 0.5), g.scale(1.25, 1.25), PLUIE[c.k][1](g, u), g.restore();
     DEUX.forEach((i) => {
-      const x = X(pos[i]), y = 690, a = inclin[i];
+      const x = X(pos[i]), y = 690, a = inclin[i], saut = max(0, 1 - (j.temps - quand[i]) * 5);
       g.save(), g.translate(x, y + 60);
       // The higher it is, the more it leans.
-      tete(g, j.nom(i), 0, 14, 60 + (j.temps - quand[i] < 0.2 ? 6 : 0), { t: u, joie: j.temps - rate[i] < 0.8 ? -1 : j.joie[i] });
-      g.translate(0, -66), g.rotate(a * 0.4), (g.fillStyle = "rgba(0,0,0,.3)"), disc(g, 3, 8, 92, 15), g.fill(), (g.fillStyle = "#fffaf0"), disc(g, 0, 0, 92, 15), g.fill(), (g.fillStyle = CAMP[i]), disc(g, 0, -3, 66, 9), g.fill();
+      tete(g, j.nom(i), 0, 14, 60 + 6 * saut, { t: u, joie: j.temps - rate[i] < 0.8 ? -1 : j.joie[i] });
+      g.translate(0, -66 + 9 * saut), g.rotate(a * 0.4), (g.fillStyle = "rgba(0,0,0,.3)"), disc(g, 3, 8, 104, 16), g.fill(), (g.fillStyle = "#fffaf0"), disc(g, 0, 0, 104, 16), g.fill(), (g.fillStyle = CAMP[i]), disc(g, 0, -3, 74, 10), g.fill();
       pile[i].forEach((k, n) => {
         const h = -24 - n * 26;
         g.save(), g.translate(-a * n * n * 2.6 + 3 * sin(u * 2 + n), h), g.rotate(-a * n * 0.05 + ((k * 7) % 5) * 0.05 - 0.1), g.scale(0.92, 0.72), PLUIE[k][1](g, 0), g.restore();
       });
       g.restore();
       const w = CX + (i ? 296 : -330);
-      g.fillStyle = CAMP[i], box(g, w - 130, 40, 260, 78, 39), g.fill(), tete(g, j.nom(i), w - 88, 79, 32, { t: u, joie: 0.6 }), write(g, veut(i) ? "Le salé" : "Le sucré", w + 26, 82, { size: 42, color: j.tons.nuit });
+      g.fillStyle = CAMP[i], box(g, w - 130, 40, 260, 78, 39), g.fill(), tete(g, j.nom(i), w - 88, 79, 32, { t: u, joie: 0.6 }), write(g, veut(i) ? "Le salé" : "Le sucré", w + 34, 82, { size: 40, color: j.tons.nuit });
     });
     write(g, String(bons), CX, 86, { size: 100, color: j.tons.or, shade: "rgba(0,0,0,.5)" });
     echange(g, CX, 330, 96, j.temps - mue, j.tons.or);
     if (sales) write(g, `− ${sales}`, CX, 156, { size: 44, color: j.tons.vif, shade: "rgba(0,0,0,.5)" });
   });
-  j.temoin = () => ({ quoi: "fringale", sucre, pos, chutes: chutes.map((c) => ({ g: PLUIE[c.k][0], x: (c.x - CX) / 430, y: c.y })) });
+  j.seuls = true;
+  j.temoin = () => ({ quoi: "fringale", sucre, pos, bons, sales, perdus, chutes: chutes.map((c) => ({ g: genre(c), x: (c.x - CX) / 410, y: c.y })) });
   j.ecoute = (i, r) => r.r === "curseur" && (but[i] = clamp(Number(r.x) || 0, -1, 1));
-  j.tous((i) => ({ t: "curseur", dit: veut(i) ? "Le salé pour vous" : "Le sucré pour vous", axe: "x", penche: true }));
+  j.tous((i) => ({ t: "curseur", dit: veut(i) ? "Le salé pour vous" : "Le sucré pour vous", axe: "x", assiette: veut(i), x: but[i] }));
   await j.attendre(1.8);
   j.sono.jouer("cloche");
   debut = j.temps;

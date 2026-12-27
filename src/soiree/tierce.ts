@@ -119,7 +119,7 @@ export async function tierce(j: Jeu, salle: Salle, _premier: Place, maison: Mais
     vols = vols.filter((f) => {
       if (now - f.de < 0.42) return true;
       if (coup(l, f.k, f.i)) {
-        j.sono.jouer(f.k === "banane" ? "glisse" : f.k === "cafe" ? "velours" : "coeur", { vol: 0.9 });
+        j.sono.jouer(f.k === "banane" ? "glisse" : f.k === "cafe" ? "slurp" : "coeur", { vol: 0.9 });
         if (f.k === "banane") j.sono.jouer("splatch", { apres: 0.15, vol: 0.6 });
         j.scene.eclat(px(l[f.i]) + 30, Y(f.i) - 70, f.k === "banane" ? "#ffd23f" : f.k === "cafe" ? "#fff6e2" : "#ff5d8f", 14, 320);
       }

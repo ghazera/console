@@ -10,7 +10,18 @@ import { sort } from "./envoi";
 import { tete } from "./tetes";
 import { unite } from "./mises";
 import type { Occasion } from "./textes";
+import { bluff, eclate } from "./bluff";
+import { chanteur } from "./chorale-dessin";
+import { chorale } from "./chorale";
+import { huitre } from "./huitres-dessin";
+import { huitres } from "./huitres";
 import { menteur } from "./menteur";
+import { OBJETS, palette } from "./objets-pile";
+import { pile } from "./pile";
+import { plinko, vignette } from "./plinko";
+import { tartine } from "./tartines-dessin";
+import { tartines } from "./tartines";
+import { rond } from "./traits";
 import { crocodile } from "./crocodile";
 import { coureur, tierce } from "./tierce";
 import { tromblon, type Maison } from "./tromblon";
@@ -40,6 +51,12 @@ interface Table {
   joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison) => Promise<Place>;
 }
 const TABLES: Record<string, Table> = {
+  "Le plinko": { dit: ["plinko.0", "plinko_vite", "table_gagne", "table_marcel"], c: "#a02a5e", joue: (j, s, _, p, m) => plinko(j, s, p, m) },
+  "Les tartines": { dit: ["tartines.0", "tartines_vite", "table_gagne", "table_marcel"], c: "#c2761c", joue: (j, s, _, p, m) => tartines(j, s, p, m) },
+  "La dernière huître": { dit: ["huitres.0", "huitres_vite", "table_gagne", "table_marcel"], c: "#1f5f7a", joue: (j, s, _, p, m) => huitres(j, s, p, m) },
+  "La chorale": { dit: ["chorale.0", "chorale_vite", "table_gagne", "table_marcel"], c: "#5a1f6a", joue: (j, s, _, p, m) => chorale(j, s, p, m) },
+  "La pile": { dit: ["pile.0", "pile_vite", "table_gagne", "table_marcel"], c: "#4a3a8a", joue: (j, s, _, p, m) => pile(j, s, p, m) },
+  "Dés menteurs": { dit: ["bluff.0", "bluff_vite", "table_gagne", "table_marcel"], c: "#1a5a3c", joue: (j, s, _, p, m) => bluff(j, s, p, m) },
   "Le Tromblon": { dit: ["tromblon.0", "tromblon_vite", "tromblon_gagne", "tromblon_marcel"], c: "#7a1c3a", joue: (j, s, d, p, m) => tromblon(j, s, min(d, NIVEAUX.length - 1), p, m) },
   "Menteur !": { dit: ["menteur.0", "menteur_vite", "menteur_gagne", "table_marcel"], c: "#1f5a50", joue: (j, s, _, p, m) => menteur(j, s, p, m) },
   "Le 421": { dit: ["des421.0", "des421_vite", "table_gagne", "table_marcel"], c: "#7a4a1c", joue: (j, s, _, p, m) => des(j, s, p, m) },
@@ -79,7 +96,7 @@ export async function arriere(j: Jeu, h: Hote) {
       j.tableau((g, u) => {
         vide(g, u);
         libres.forEach((n, i) => {
-          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, k = 0.8 * back(u * 2.4 - i * 0.12), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * 336, y = 330 + r * 306;
+          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, k = 0.66 * back(u * 2.8 - i * 0.07), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * 258, y = 318 + r * 258;
           if (k <= 0) return;
           g.save(), g.translate(x, y), g.scale(k, k), g.rotate(0.02 * sin(u * 2 + i));
           g.fillStyle = "rgba(0,0,0,.45)", g.fillRect(-176, -146, 368, 316);
@@ -88,7 +105,7 @@ export async function arriere(j: Jeu, h: Hote) {
           affiche(g, n, u);
           write(g, n, 0, 106, { size: 46, w: 320, rows: 1, color: "#ffe9a8" });
           g.restore();
-          DEUX.forEach((q) => voix[q] === i && tete(g, j.nom(q), x + (q ? 112 : -112), y - 116, 46, { t: j.scene.t, joie: 0.7 }));
+          DEUX.forEach((q) => voix[q] === i && tete(g, j.nom(q), x + (q ? 92 : -92), y - 96, 42, { t: j.scene.t, joie: 0.7 }));
         });
       });
       j.seuls = true;
@@ -137,6 +154,12 @@ const affiche = (g: G, nom: string, u: number) => {
   else if (nom === "Le 421") cornet(g, -56, -50, 118, -0.5 + 0.12 * sin(u * 5)), [4, 2, 1].forEach((n, i) => de(g, n, 6 + i * 62, 4 - (i % 2) * 14 - 8 * Math.abs(sin(u * 3 + i)), 58, 0.2 * (i - 1)));
   else if (nom === "21 pourri") [10, 3, 8].forEach((n, i) => carte21(g, n, -72 + i * 72, -36 + Math.abs(i - 1) * 10, 138, 0.18 * (i - 1) + 0.03 * sin(u * 2 + i), 1));
   else if (nom === "Le tiercé") coureur(g, 3, -8, 48, 0.98, u, { v: 1 });
+  else if (nom === "Le plinko") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignette(g, (h, x, y, r, a) => (h.save(), h.translate(x, y), h.rotate(a), tete(h, "chevre", 0, 0, r, { t: u, joie: -0.6 }), h.restore()), u), g.restore();
+  else if (nom === "Les tartines") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), rond(g, "#ffc53a", 0, 76, 190, 60), tartine(g, 0, 2 + 4 * sin(u * 2), 0.92, 0.2, 0.5 + 0.5 * sin(u * 1.3), true, u), g.restore();
+  else if (nom === "La dernière huître") [[-84, -10], [84, -10], [0, -52], [0, 32]].forEach(([x, y], i) => huitre(g, x, y, 54, i, { t: u, louche: i === 3 ? 1 : 0, ouvre: i === 2 ? 1 : 0, dedans: i === 2 ? "perle" : "" }));
+  else if (nom === "La chorale") [0, 1, 2, 3].forEach((i) => chanteur(g, i, -120 + i * 80, 4, 40, u, Math.floor(u * 2.5) % 4 === i ? 1 - ((u * 2.5) % 1) : 0));
+  else if (nom === "La pile") g.save(), g.translate(0, 50), g.scale(0.62, 0.62), palette(g), [4, 2, 11].reduce((y, k, i) => (g.save(), g.translate(8 * sin(u * 2) * (i + 1) * 0.4, -y), OBJETS[k].peins(g, u), g.restore(), y + OBJETS[k].h * (i === 2 ? 0 : 1)), 0), g.restore();
+  else if (nom === "Dés menteurs") cornet(g, -76, -30, 128, Math.PI + 0.1 * sin(u * 6)), [5, 1].forEach((n, i) => de(g, n, 26 + i * 70, 16 - i * 8, 62, 0.2 * (i ? 1 : -1), n === 1)), g.save(), g.translate(56, -82), g.rotate(-0.06), eclate(g, 88, 36, "#ff3f63"), write(g, "Menteur !", 0, 2, { size: 32, color: "#fff" }), g.restore();
   else {
     g.fillStyle = "#2a1410", g.fillRect(-52, -120, 104, 176);
     g.fillStyle = "#ffe9a8", g.globalAlpha = 0.6 + 0.3 * sin(u * 3), g.beginPath(), g.moveTo(-40, -110), g.lineTo(34, -96), g.lineTo(34, 40), g.lineTo(-40, 56), g.fill(), (g.globalAlpha = 1);

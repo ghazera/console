@@ -231,3 +231,5 @@ export function coiffe(g: G, who: Tete, k: Look, u: number) {
   const [y, w, x = 0] = FRONT[who], s = w / 56;
   g.save(), g.translate(x, y), g.scale(s, s), CHAPEAUX[k.l[2]].peins(g, u), g.restore();
 }
+/** "du Homard", "de la Loutre", "d’Oscar". */
+export const avecDe = (nom: string) => `de ${nom}`.replace("de le ", "du ").replace(/^de (?=[aeiouyéèêàâîôûhAEIOUYÉÈÊÀÂÎÔÛH])/, "d’");

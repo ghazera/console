@@ -10,7 +10,7 @@ type Dit<T extends Vue["t"]> = Extract<Vue, { t: T }>;
 type Enfants = (Node | string | null | false | undefined)[];
 const now = () => performance.now() / 1000, mil = (x: number) => Math.round(x * 1000) / 1000, INK = "#2b1230";
 const titre = (k: Main, mot: string) => k.el("h2", { style: "text-align:center" }, mot);
-const ou = (z: HTMLElement, e: PointerEvent) => {
+export const ou = (z: HTMLElement, e: PointerEvent) => {
   const b = z.getBoundingClientRect();
   return [e.clientX - b.left, e.clientY - b.top, b.width, b.height] as const;
 };

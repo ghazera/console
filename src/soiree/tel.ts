@@ -18,6 +18,7 @@ import { gobelet, joint, unite } from "./mises";
 import * as bar from "./plateaux";
 import * as bidules from "./bidules";
 import * as jouets from "./jouets";
+import * as dessous from "./tablettes";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -239,7 +240,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["tartines", "huitres", "chorale", "plinko", "bluff", "grue", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -370,6 +371,12 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),
   tierce: (v) => tierce(main, v),
+  tartines: (v) => dessous.tartines(main, v),
+  huitres: (v) => dessous.huitres(main, v),
+  chorale: (v) => dessous.chorale(main, v),
+  plinko: (v) => dessous.plinko(main, v, ({ dit }) => jouets.curseur(main, { t: "curseur", dit, axe: "x", bouton: "Lâcher !" }, sens)),
+  bluff: (v) => dessous.bluff(main, v),
+  grue: (v) => dessous.grue(main, v),
   molette: (v) => jouets.molette(main, v),
   gratte: (v) => jouets.gratte(main, v),
   voix: (v) => bidules.voix(main, v),
@@ -430,7 +437,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   ],
   choix: (v) => {
     const done = v.pris !== undefined;
-    return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
+    return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
   },
   penche: (v) => {
     let y = 0, held = false, zero = sens.penche, sent = 0;

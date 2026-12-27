@@ -31,6 +31,8 @@ button { font: inherit; color: inherit; border: 0; border-radius: 20px; padding:
 .choix canvas { width: min(34vw, 17dvh); height: min(34vw, 17dvh); display: block; margin: 0 auto 8px; }
 .choix button.vert { background: var(--frais); color: var(--nuit); }
 .choix button.rose { background: var(--vif); color: var(--nuit); }
+.choix.deux { grid-template-columns: 1fr 1fr; gap: 9px; }
+.choix.deux button { font-size: clamp(17px, 5vw, 23px); padding: 4px 8px; }
 .choix.fini button { opacity: .3; }
 .choix.fini button.pris { opacity: 1; background: var(--or); color: var(--nuit); }
 .tetes { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 6px; min-height: 0; }
@@ -436,3 +438,42 @@ button.coureur.mien:disabled { opacity: 1; }
 .cintres span { overflow-wrap: anywhere; text-align: center; }
 header.tete .look { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: -4px auto -4px -6px; padding: 2px 16px 2px 4px; background: rgba(0, 0, 0, .28); border-radius: 26px; font: 400 18px/1 Shrikhand, serif; color: var(--or); }
 header.tete .look canvas { margin: 0; }
+
+/* Under the tables. */
+.pain, .choeur { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
+.pain { grid-template-columns: repeat(3, 1fr); }
+.pain button { min-height: 0; padding: 0; background: rgba(255, 197, 58, .16); border-radius: 22px; overflow: hidden; transition: background .15s, opacity .2s; }
+.pain button:disabled { opacity: .35; }
+.pain button.pris { background: var(--or); }
+.pain button.loin { opacity: .4; }
+.pain canvas, .choeur canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+.choeur button { min-height: 0; padding: 0; border-radius: 30px; overflow: hidden; touch-action: none; transition: opacity .2s; }
+.choeur.dort button { opacity: .42; }
+.perles { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; min-height: 18px; }
+.perles i { width: 15px; height: 15px; border-radius: 50%; background: rgba(255, 241, 214, .2); transition: background .1s, transform .12s; }
+.perles i.la { background: var(--frais); transform: scale(1.2); }
+.perles i.faux { background: var(--vif); transform: scale(1.3); }
+.agrume { display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--carte); border-radius: 20px; text-align: left; font-size: 17px; line-height: 1.15; }
+.agrume canvas { width: 44px; height: 44px; flex: none; }
+.agrume[aria-pressed="true"] { background: #ffdf3a; color: var(--nuit); }
+.hanches { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.hanche { flex: 1; min-width: 0; padding: 0; background: var(--vif); border-radius: 34px; box-shadow: 0 7px 0 rgba(0, 0, 0, .3); transition: transform .07s, opacity .2s; }
+.hanche:active { transform: translateY(6px); }
+.hanche:disabled { opacity: .28; }
+.hanche canvas { width: 100%; height: 100%; display: block; }
+.gobelet { display: flex; justify-content: center; gap: 12px; padding: 12px; background: #17573c; border-radius: 26px; }
+.gobelet canvas { width: min(23vw, 92px); height: min(23vw, 92px); }
+.pari { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; min-height: 44px; font-size: 18px; text-align: center; }
+.pari canvas { width: 42px; height: 42px; flex: none; }
+.faces { display: flex; gap: 8px; }
+.faces button { flex: 1; min-width: 0; padding: 5px; background: var(--carte); border-radius: 18px; aspect-ratio: 1; transition: background .12s, opacity .15s; }
+.faces button[aria-pressed="true"] { background: var(--or); }
+.faces button:disabled { opacity: .3; }
+.faces canvas { width: 100%; height: 100%; display: block; }
+.mise { flex: 1; min-height: 56px; max-height: 110px; }
+.paire { display: flex; gap: 10px; }
+.paire .gros { flex: 1; min-width: 0; padding: 8px 6px; font-size: clamp(20px, 6vw, 27px); }
+.lache { flex: 1; min-height: 0; padding: 0; background: var(--or); border-radius: 40px; box-shadow: 0 9px 0 rgba(0, 0, 0, .3); touch-action: none; transition: transform .07s, background .15s; }
+.lache:active { transform: translateY(8px); }
+.lache:disabled { background: var(--carte); box-shadow: none; }
+.lache canvas { width: 100%; height: 100%; display: block; }

@@ -12,6 +12,7 @@ import { DIT_CORPS } from "./mots-corps.ts";
 import { DIT_FUMETTE, PENSEES } from "./mots-fumette.ts";
 import { DIT_JURY } from "./mots-jury.ts";
 import { DIT_TABLE } from "./mots-table.ts";
+import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
 import * as plus from "./mots-plus.ts";
 import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
@@ -34,6 +35,7 @@ export const DIT = {
   ...DIT_IMPREVUS,
   ...DIT_JURY,
   ...DIT_TABLE,
+  ...DIT_CAVE,
   ...DIT_TORDUS,
   ...DIT_CORPS,
   ...DIT_BRICOLES,

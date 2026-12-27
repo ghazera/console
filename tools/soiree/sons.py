@@ -1184,6 +1184,183 @@ def salle():
     return b.mixe(1.9, 4200)
 
 
+# --- Les tables de la cave, et le village en papier ------------------------------------------------------
+def voix_(f, d, formants, souffle=0.12, saw=0.75):
+    """Une gorge : une dent de scie, et trois bouches qui s'ouvrent."""
+    t = temps(d)
+    f = np.interp(np.linspace(0, 1, len(t)), np.linspace(0, 1, len(f)), f)
+    ph = np.cumsum(f) / SR
+    x = saw * (2 * (ph % 1) - 1) + souffle * bruit(len(t))
+    return sum(a * filtre(x, c - l, c + l) for c, l, a in formants)
+def s_atterrit(b):
+    b.pose(balaye(1900, 500, 0.16, 0.5) * np.linspace(0.2, 1, int(0.16 * SR)), 0, 0, 0.3, 0.1)
+    b.pose(frappe(210, 74, 45, 0.18, 0.5), 0.15, 0, 0.9, 0.12)
+    b.pose(filtre(bruit(1500), 1200, 5200) * np.exp(-np.arange(1500) / 190), 0.15, 0, 0.4, 0.1)
+def s_grince(b):
+    t = temps(0.9)
+    f = 210 + 90 * np.sin(TAU * 0.9 * t) + 40 * np.sin(TAU * 3.1 * t)
+    x = np.sign(np.sin(TAU * np.cumsum(f) / SR)) * (0.4 + 0.6 * (np.sin(TAU * 27 * t) > 0.1))
+    b.pose(filtre(x, 500, 2600) * env(len(t), 0.05, 0.3), 0, 0, 0.6, 0.3)
+def s_tremble(b):
+    n = int(1.9 * SR)
+    t = temps(1.9)
+    monte = np.linspace(0.25, 1, len(t))
+    b.pose(filtre(bruit(n), 35, 170) * (0.6 + 0.4 * np.sin(TAU * 14 * t)) * monte * 3, 0, 0, 1.0, 0.1)
+    for k in range(34):
+        u = k / 34
+        b.pose(filtre(bruit(420), 1500, 6000) * np.exp(-np.arange(420) / 70), 1.8 * u + 0.02 * rng.random(), rng.random() - 0.5, 0.12 + 0.35 * u, 0.12)
+def s_craque(b):
+    for k in range(9):
+        at = 0.045 * k * rng.random() + 0.012 * k
+        b.pose(filtre(bruit(1100), 900 + 700 * rng.random(), 7500) * np.exp(-np.arange(1100) / (60 + 120 * rng.random())), at, rng.random() - 0.5, 0.95 - 0.06 * k, 0.18)
+    b.pose(frappe(420, 130, 60, 0.12, 0.5), 0, 0, 0.6, 0.15)
+def s_floc(b):
+    y = glissando(520, 95, 0.2, 0.75)
+    b.pose(y * env(len(y), 0.004, 0.1), 0, 0, 0.9, 0.2)
+    b.pose(filtre(bruit(5200), 150, 1300) * np.exp(-np.arange(5200) / 1100), 0.03, 0, 0.9, 0.15)
+    for k in range(6):
+        f = 210 + 260 * rng.random()
+        y = glissando(f, f * 1.9, 0.1, 0.8)
+        b.pose(y * env(len(y), 0.01, 0.05), 0.2 + 0.09 * k, rng.random() - 0.5, 0.3 - 0.03 * k, 0.2)
+def s_grille_pain(b):
+    for k in range(2):
+        b.pose(filtre(bruit(700), 2000, 8000) * np.exp(-np.arange(700) / 80), 0.05 * k, 0, 0.7, 0.1)
+    y = glissando(300, 900, 0.16, 0.7)
+    b.pose(y * env(len(y), 0.003, 0.09), 0.05, 0, 0.5, 0.15)
+    b.pose(cloche_(88, 0.9), 0.1, 0.1, 0.5, 0.35)
+def s_coquille(b):
+    b.pose(filtre(bruit(900), 1800, 8500) * np.exp(-np.arange(900) / 70), 0, 0, 1.0, 0.15)
+    b.pose(frappe(900, 420, 60, 0.07, 0.8), 0.012, 0, 0.8, 0.2)
+    b.pose(filtre(bruit(700), 2500, 9000) * np.exp(-np.arange(700) / 60), 0.09, 0.1, 0.5, 0.15)
+def s_slurp(b):
+    d = 0.62
+    t = temps(d)
+    x = filtre(bruit(len(t)), 500, 5200) * (0.35 + 0.65 * np.abs(np.sin(TAU * (9 + 22 * t) * t))) * np.linspace(0.3, 1, len(t))
+    b.pose(x * env(len(t), 0.03, 0.05), 0, 0, 0.8, 0.12)
+    y = glissando(260, 1250, 0.5, 0.6)
+    b.pose(y * np.linspace(0, 1, len(y)) ** 2 * env(len(y), 0.05, 0.05), 0.1, 0, 0.35, 0.1)
+    b.pose(frappe(520, 190, 70, 0.13, 0.2), 0.66, 0, 0.8, 0.2)
+def rot_(b, d, f0, force=1.0, salle=0.25):
+    n = 14
+    f = f0 * (1 + 0.16 * np.sin(np.linspace(0, 9, n)) + 0.1 * rng.standard_normal(n)) * np.linspace(1.15, 0.8, n)
+    t = temps(d)
+    a = voix_(f, d, ((420, 160, 1.0), (980, 220, 0.75), (2300, 400, 0.18)), 0.35)
+    o = voix_(f, d, ((330, 130, 1.1), (720, 170, 0.8), (2200, 300, 0.1)), 0.35)
+    m = 0.5 + 0.5 * np.sin(np.linspace(-1.5, 4.4, len(t)))
+    x = (a * m + o * (1 - m)) * (0.55 + 0.45 * np.sin(TAU * np.cumsum(24 + 12 * np.sin(TAU * 1.3 * t)) / SR))
+    b.pose(np.tanh(x / (np.abs(x).max() + 1e-9) * 2.4) * env(len(t), 0.03, d * 0.35), 0, 0, force, salle)
+def s_rot(b):
+    rot_(b, 1.1, 92)
+def s_rot_petit(b):
+    rot_(b, 0.42, 150)
+def s_rot_geant(b):
+    rot_(b, 3.4, 66, 1.1, 0.55)
+    n = int(3.2 * SR)
+    b.pose(filtre(bruit(n), 30, 130) * env(n, 0.3, 1.5) * 2.2, 0, 0, 0.8, 0.2)
+def s_chante(b):
+    d = 0.42
+    t = temps(d)
+    f = 523.25 * (1 + 0.012 * np.sin(TAU * 6 * t) * np.linspace(0, 1, len(t))) * (1 - 0.06 * np.exp(-t * 40))
+    x = voix_(f, d, ((780, 160, 1.0), (1500, 260, 0.6), (3100, 400, 0.3)), 0.04)
+    b.pose(x / np.abs(x).max() * env(len(t), 0.012, 0.13), 0, 0, 0.8, 0.3)
+    b.pose(np.sin(TAU * 523.25 * t) * env(len(t), 0.008, 0.2), 0, 0, 0.35, 0.3)
+def s_couac(b):
+    d = 0.85
+    for f0, p in ((523, -0.4), (554, 0.3), (740, 0.5), (415, -0.2)):
+        f = np.linspace(f0, f0 * 0.62, 12) * (1 + 0.03 * rng.standard_normal(12))
+        x = voix_(f, d, ((700, 170, 1.0), (1300, 260, 0.6), (2800, 400, 0.3)), 0.1)
+        b.pose(x / np.abs(x).max() * env(len(x), 0.01, 0.35), 0.02 * rng.random(), p, 0.4, 0.25)
+def s_clou(b):
+    t = temps(0.16)
+    b.pose((np.sin(TAU * 1318.5 * t) + 0.45 * np.sin(TAU * 1318.5 * 3.93 * t) * np.exp(-t * 60)) * np.exp(-t * 34), 0, 0, 0.7, 0.18)
+    b.pose(filtre(bruit(300), 3000, 9000) * np.exp(-np.arange(300) / 40), 0, 0, 0.3, 0.05)
+def s_bing(b):
+    b.pose(cloche_(84, 0.8), 0, 0, 0.7, 0.25)
+    b.pose(cloche_(91, 0.6), 0.03, 0, 0.45, 0.25)
+    b.pose(frappe(330, 110, 50, 0.13, 0.7), 0, 0, 0.8, 0.1)
+def s_hanche(b):
+    b.pose(frappe(150, 48, 30, 0.35, 0.6), 0, 0, 1.0, 0.2)
+    for k in range(12):
+        b.pose(filtre(bruit(500), 1800, 8000) * np.exp(-np.arange(500) / 60), 0.03 + 0.035 * k + 0.01 * rng.random(), rng.random() - 0.5, 0.35 - 0.022 * k, 0.15)
+def s_gobelet(b):
+    for k in range(13):
+        b.pose(frappe(900 + 700 * rng.random(), 420, 80, 0.05, 1.0), 0.055 * k + 0.02 * rng.random(), rng.random() - 0.5, 0.3 + 0.25 * rng.random(), 0.12)
+    b.pose(frappe(230, 80, 40, 0.25, 0.9), 0.86, 0, 1.0, 0.25)
+    b.pose(filtre(bruit(1800), 400, 3600) * np.exp(-np.arange(1800) / 260), 0.86, 0, 0.6, 0.15)
+def s_grue(b):
+    t = temps(0.7)
+    x = np.sign(np.sin(TAU * np.cumsum(70 + 26 * np.minimum(1, t * 5)) / SR)) * 0.5 + 0.4 * bruit(len(t))
+    b.pose(filtre(x, 120, 1400) * env(len(t), 0.05, 0.12), 0, 0, 0.5, 0.15)
+    b.pose(frappe(1100, 500, 70, 0.07, 1.0), 0.68, 0, 0.6, 0.2)
+def s_lourd(b):
+    b.pose(frappe(140, 42, 24, 0.5, 0.5), 0, 0, 1.1, 0.25)
+    b.pose(filtre(bruit(5000), 200, 1900) * np.exp(-np.arange(5000) / 700), 0, 0, 0.6, 0.2)
+    for k in range(5):
+        b.pose(filtre(bruit(500), 1500, 7000) * np.exp(-np.arange(500) / 60), 0.08 + 0.05 * k, rng.random() - 0.5, 0.2, 0.15)
+def s_ecroule(b):
+    for k in range(26):
+        at = 1.9 * (k / 26) ** 1.25 + 0.03 * rng.random()
+        v = 1 - 0.55 * k / 26
+        if k % 3 == 0:
+            b.pose(frappe(150 + 90 * rng.random(), 45, 26, 0.4, 0.7), at, rng.random() - 0.5, v, 0.3)
+        elif k % 3 == 1:
+            b.pose(verre_(700 + 1500 * rng.random(), 0.35, 1), at, rng.random() * 1.4 - 0.7, 0.4 * v, 0.3)
+        b.pose(filtre(bruit(2600), 500 + 900 * rng.random(), 6500) * np.exp(-np.arange(2600) / 330), at, rng.random() - 0.5, 0.6 * v, 0.25)
+    b.pose(cloche_(79, 1.2), 2.35, 0.3, 0.35, 0.4)
+def s_machine(b):
+    for k in range(9):
+        b.pose(filtre(bruit(600), 1600, 7500) * np.exp(-np.arange(600) / 55), 0.075 * k + 0.02 * rng.random(), -0.4 + 0.09 * k, 0.75, 0.12)
+        b.pose(frappe(700, 300, 80, 0.04, 0.6), 0.075 * k, 0, 0.35, 0.1)
+    b.pose(cloche_(91, 0.8), 0.74, 0.4, 0.55, 0.35)
+def s_rires(b):
+    """Une salle qui rit : beaucoup de petites gorges, pas ensemble."""
+    for p in range(17):
+        f0, at, v = 130 + 210 * rng.random(), 0.35 * rng.random(), 0.4 + 0.6 * rng.random()
+        pas, ou = 0.13 + 0.07 * rng.random(), rng.random() * 1.6 - 0.8
+        for k in range(int(5 + 8 * rng.random())):
+            d = pas * 0.62
+            x = voix_(np.linspace(f0 * 1.12, f0 * 0.92, 4) * (1 - 0.02 * k), d, ((720 + 200 * rng.random(), 170, 1.0), (1250, 240, 0.6), (2700, 400, 0.25)), 0.5)
+            b.pose(x / (np.abs(x).max() + 1e-9) * env(len(x), 0.012, d * 0.5), at + k * pas, ou, 0.2 * v * (1 - k * 0.055), 0.35)
+def s_ciseaux(b):
+    for k in range(2):
+        n = int(0.13 * SR)
+        b.pose(filtre(bruit(n), 2600, 10000) * np.linspace(0.2, 1, n) ** 1.5, 0.2 * k, 0, 0.6, 0.1)
+        b.pose(filtre(bruit(300), 4000, 11000) * np.exp(-np.arange(300) / 40), 0.2 * k + 0.13, 0, 0.9, 0.12)
+def s_poc(b):
+    """Un personnage en papier qui fait un pas."""
+    b.pose(filtre(bruit(1300), 500, 3800) * np.exp(-np.arange(1300) / 150), 0, 0, 0.8, 0.08)
+    b.pose(frappe(320, 160, 70, 0.07, 0.3), 0, 0, 0.6, 0.08)
+
+
+def village():
+    """Saint-Glinglin, 112 : une guimbarde, une basse qui boite, une guitare trop contente, et quelqu'un qui siffle."""
+    q = 60 / 112
+    b = Bande(16 * 4 * q)
+    acc = [(43, (55, 59, 62)), (43, (55, 59, 62)), (36, (55, 60, 64)), (43, (55, 59, 62)), (43, (55, 59, 62)), (45, (57, 61, 64)), (38, (54, 57, 62)), (38, (54, 60, 62))]
+    air = {8: [(0, 79, .5), (.5, 81, .5), (1, 83, 1), (2, 83, .5), (2.5, 81, .5), (3, 79, 1)], 9: [(0, 76, .5), (.5, 74, 1.5), (2.5, 74, .5), (3, 76, .5), (3.5, 78, .5)], 10: [(0, 79, 1), (1, 79, .5), (1.5, 81, .5), (2, 84, 2)], 11: [(0, 83, 1), (1, 79, 3)],
+           12: [(0, 79, .5), (.5, 81, .5), (1, 83, 1), (2, 83, .5), (2.5, 81, .5), (3, 79, 1)], 13: [(0, 81, .5), (.5, 85, 1.5), (2.5, 81, 1)], 14: [(0, 78, .5), (.5, 81, .5), (1, 86, 1), (2, 84, .5), (2.5, 81, .5), (3, 78, 1)], 15: [(0, 79, 1), (1.5, 74, .5), (2, 79, 1.6)]}
+    for mes in range(16):
+        t0, (r, v) = mes * 4 * q, acc[mes % 8]
+        if mes == 15:
+            r, v = 43, (55, 59, 62)
+        for k, m in ((0, r), (1, r), (2, r + (7 if r < 42 else -5)), (3, r + 2 if mes % 2 else r)):
+            note(b, contrebasse, t0 + k * q + (0.02 if k == 1 else 0), m, q * 0.7, 0.85 if k % 2 == 0 else 0.55, 0, 0.6, 0.05)
+        for k in range(8):
+            for i, m in enumerate(v if k % 2 else (v[k // 2 % 3],)):
+                b.pose(corde(m + 12, 0.28, 0.7, 0.985, 0.16), t0 + k * q / 2 + i * 0.008, -0.35, 0.3, 0.12)
+            b.pose(balai(0.6 if k % 4 == 2 else 0.3, 0.1), t0 + k * q / 2, 0.3, 0.32, 0.1)
+        for k in (1, 3):
+            b.pose(doigts(0.7), t0 + k * q, 0.2, 0.42, 0.2)
+        if mes % 2 == 0:
+            for k in (0, 1.5, 2):
+                b.pose(guimbarde(43 if r != 36 else 48, 0.35, 0.7), t0 + k * q, 0.4, 0.22, 0.2)
+        for pos, m, d in air.get(mes, []):
+            note(b, siffle, t0 + pos * q, m, d * q * 0.95, 0.7, 0.15, 0.24, 0.45)
+        if mes in (3, 11):
+            b.pose(frappe(420, 160, 30, 0.3, 0.2), t0 + 3.5 * q, 0.5, 0.35, 0.3)
+    return b.mixe(1.2, 7000)
+
+
 BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinque=2.0, glou=2.6, applaudit=3.2, hoquet=0.5, casse=1.4, boum=2.2, roule=1.8, revele=1.8, gagne=2.8, perdu=2.8, taffe=4.2, secoue=0.4, papier=1.2, inspire=5.2, expire=6.2, verse=1.4, gong=2.0, craie=0.3,
               pet_trompette=1.3, pet_tuba=1.9, pet_rafale=1.7, pet_timide=0.8, pet_mouille=1.6, pet_ballon=2.0, pet_question=1.1, pet_moteur=2.4, pet_fantome=2.6, pet_cathedrale=3.4, pet_canard=1.4, pet_bouquet=3.8, pet_court=0.5,
               tonnerre=4.0, train=4.0, marteau=3.5, avion=4.0, meuh=2.2, sabots=0.9, photo=1.0, sonnerie=2.0, gonfle=0.5, trappe=1.6,
@@ -1191,8 +1368,10 @@ BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinq
               sifflet=0.9, toux=1.9, ronfle=2.4, oeuf=1.5, piou=0.4,
               bond=0.35, plouf=1.0, coule=1.3, tire=0.5, gresille=0.65, flambe=1.2, levier=0.9, cran=0.12, rouleau=0.6, jackpot=3.4, clairon=1.7, gronde=1.2,
               sifflote=3.0, cloche=2.4, claque=0.45, fouet=0.35, ressort=0.9, meche=2.3, retour=0.9, etoiles=1.8,
-              cartouche=0.4, culasse=0.7, chien=0.35, coeur=0.5, tromblon=1.6, splatch=0.95, dent=0.3, machoire=0.7, grogne=1.4, goutte=0.25, deborde=1.1, balle=0.15, dedans=0.4, adjuge=0.6, clochette=1.2)
-MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel, salle=salle)
+              cartouche=0.4, culasse=0.7, chien=0.35, coeur=0.5, tromblon=1.6, splatch=0.95, dent=0.3, machoire=0.7, grogne=1.4, goutte=0.25, deborde=1.1, balle=0.15, dedans=0.4, adjuge=0.6, clochette=1.2,
+              atterrit=0.5, grince=1.0, tremble=2.1, craque=0.8, floc=0.95, grille_pain=1.1, coquille=0.35, slurp=0.95, rot=1.3, rot_petit=0.6, rot_geant=4.0, chante=0.6, couac=1.0, clou=0.25, bing=0.9, hanche=0.7, gobelet=1.3,
+              grue=0.85, lourd=0.8, ecroule=3.4, machine=1.5, rires=2.8, ciseaux=0.5, poc=0.18)
+MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel, salle=salle, village=village)
 
 
 def fin(x, rms=None, crete=0.89):

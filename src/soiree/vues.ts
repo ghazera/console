@@ -112,6 +112,17 @@ export type Vue =
   /** Three dice, those one keeps, and how many throws are left. */
   | { t: "des"; tour: boolean; qui: string; des: number[]; garde: boolean[]; reste: number; roule: number; vies: number; bat: string }
   | { t: "vingt"; tour: boolean; qui: string; main: number[]; refile: string; vies: number; stop: boolean }
+  /** Toast over the cheese: what is left of it, and where one goes. `fantome`: already in the pot, one may only nibble. */
+  | { t: "tartines"; cases: (-1 | 0 | 1)[]; tome: number; pris: number; fantome: boolean; reste: number }
+  /** A tray in rows. `deux`: a lemon obliges one to take two; `citron`: one still has one's own. */
+  | { t: "huitres"; rangs: number[]; la: boolean[]; tour: boolean; qui: string; deux: boolean; citron: boolean; reste: number }
+  /** Four singers. `ordre`: where each stands; `faits`: how many notes have been given back. */
+  | { t: "chorale"; ordre: number[]; joue: boolean; dit: string; n: number; faits: number; faux: boolean; reste: number }
+  /** Where one's own head is let go; then one kick in the table. */
+  | { t: "plinko"; phase: "vise" | "tombe"; hanche: boolean; pris: boolean; reste: number }
+  /** Dice under a cup, and the last lie told. */
+  | { t: "bluff"; tour: boolean; qui: string; des: number[]; pari: { n: number; v: number; qui: string } | null; total: number; reste: number }
+  | { t: "grue"; tour: boolean; qui: string }
   /** Four racers, and three dirty tricks, once each. */
   | { t: "tierce"; noms: string[]; mien: number; coups: boolean[] }
   /** A paper to roll, to stick, to twist. */
@@ -194,6 +205,11 @@ export type Reponse =
   | { r: "des"; n: number; a: "lance" | "stop"; g: boolean[] }
   | { r: "vingt"; n: number; a: "carte" | "reste" | "refile" }
   | { r: "tierce"; n: number; o: number; c: number }
+  | { r: "case"; n: number; i: number }
+  | { r: "huitre"; n: number; l: number[]; c: boolean }
+  | { r: "note"; n: number; i: number }
+  | { r: "hanche"; n: number; d: -1 | 1 }
+  | { r: "pari"; n: number; a: "monte" | "menteur"; c: number; v: number }
   /** How much has been done, 1 for what is usually enough. */
   | { r: "rouleau"; n: number; p: number }
   /** How much of it is scratched, 0..1; `f`: all that matters is. */

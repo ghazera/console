@@ -199,7 +199,7 @@ const images: string[] = [];
 let portes = "[]";
 const macaron = () => toile((g, w) => tete(g, moi!, w / 2, w * 0.56, w * 0.44, { t: 3.3, joie: 0.6 }));
 let rhabille: (() => void) | null = null;
-const miroir = () => void (moi && !document.querySelector(".robe") && (rhabille = vestiaire(main, moi, face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
+const miroir = () => void (moi && !document.querySelector(".robe") && (rhabille = vestiaire(main, moi, () => face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
 let photo = "";
 function recois(o: Ordre) {
   if ("signe" in o) {

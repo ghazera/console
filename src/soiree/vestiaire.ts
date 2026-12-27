@@ -17,7 +17,7 @@ export const monLook = (): Look | null => {
     return null;
   }
 };
-export function vestiaire(k: Main, qui: Tete, face: Tete | null, dit: (look: Look, id?: Tete, f?: true) => void) {
+export function vestiaire(k: Main, qui: Tete, face: () => Tete | null, dit: (look: Look, id?: Tete, f?: true) => void) {
   const { el } = k;
   let look: Look = monLook() ?? { ...NU, l: [...NU.l] }, id = qui, onglet = 2, attend = 0;
   const stop: (() => void)[] = [], moi: Main = { ...k, fin: (f) => stop.push(f) };
@@ -53,7 +53,7 @@ export function vestiaire(k: Main, qui: Tete, face: Tete | null, dit: (look: Loo
   });
   const range = () => {
     onglets.forEach((b, i) => b.setAttribute("aria-pressed", String(ONGLETS[i] === onglet)));
-    boutons = (onglet < 0 ? TETES : ETAGERES[onglet]).map((x, i) => el("button", { disabled: onglet < 0 && (x as { id?: Tete }).id === face, onclick: () => {
+    boutons = (onglet < 0 ? TETES : ETAGERES[onglet]).map((x, i) => el("button", { disabled: onglet < 0 && (x as { id?: Tete }).id === face(), onclick: () => {
       if (onglet >= 0) return essaie(i);
       id = TETES[i].id;
       k.vibre(18), k.bip(520, 0.07), garde(id), marque();

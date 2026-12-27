@@ -20,24 +20,24 @@ export interface Episode {
   plans: readonly Plan[];
 }
 export const CASES = {
-  animal: { q: "Un animal, avec «\u00a0un\u00a0» ou «\u00a0une\u00a0»", ex: ["une loutre", "un ornithorynque", "une chèvre enceinte"] },
-  objet: { q: "Un objet, avec «\u00a0un\u00a0» ou «\u00a0une\u00a0»", ex: ["un tire-bouchon", "une ventouse", "un moule à gaufres"] },
-  plat: { q: "Un plat, avec «\u00a0un\u00a0» ou «\u00a0une\u00a0»", ex: ["une raclette", "un gratin de lundi", "une choucroute froide"] },
-  metier: { q: "Un métier, sans «\u00a0un\u00a0»", ex: ["plombier", "dresseur de moules", "contrôleur de train"] },
-  lieu: { q: "Un endroit, avec « à » ou « chez »", ex: ["chez le coiffeur", "à la préfecture", "chez ma belle-mère"] },
-  corps: { q: "Un morceau du corps, avec « le » ou « la »", ex: ["le genou", "la moustache", "le gros orteil"] },
+  animal: { q: "Un animal, avec un ou une", ex: ["une loutre", "un ornithorynque", "une chèvre enceinte"] },
+  objet: { q: "Un objet, avec un ou une", ex: ["un tire-bouchon", "une ventouse", "un moule à gaufres"] },
+  plat: { q: "Un plat, avec un ou une", ex: ["une raclette", "un gratin de lundi", "une choucroute froide"] },
+  metier: { q: "Un métier, sans article", ex: ["plombier", "dresseur de moules", "contrôleur de train"] },
+  lieu: { q: "Un endroit, avec à ou chez", ex: ["chez le coiffeur", "à la préfecture", "chez ma belle-mère"] },
+  corps: { q: "Un morceau du corps, avec le ou la", ex: ["le genou", "la moustache", "le gros orteil"] },
   cri: { q: "Un cri de guerre", ex: ["Banzaï !", "À table !", "Rendez-moi mon dentier !"] },
   nombre: { q: "Un nombre idiot", ex: ["quarante-douze", "huit et demi", "un milliard"] },
   verbe: { q: "Un verbe", ex: ["ronfler", "éplucher des oignons", "danser la polka"] },
   prenom: { q: "Un prénom que plus personne ne donne", ex: ["Gontran", "Adalbert", "Cunégonde"] },
   excuse: { q: "Une excuse bidon", ex: ["j'avais piscine", "le chien l'a mangé", "c'était la pleine lune"] },
-  liquide: { q: "Quelque chose qui se boit, avec « du » ou « de la »", ex: ["du pastis", "de la soupe froide", "de l'eau de moules"] },
+  liquide: { q: "Quelque chose qui se boit, avec du ou de la", ex: ["du pastis", "de la soupe froide", "de l'eau de moules"] },
   adjectif: { q: "Un adjectif", ex: ["mou", "légèrement moisi", "majestueux"] },
   chanson: { q: "Un titre de chanson qui n'existe pas", ex: ["« Mon slip est parti »", "« Ne me coiffe pas »", "« Allô Gérard »"] },
   insulte: { q: "Une insulte de grand-mère", ex: ["Espèce de courgette !", "Vieux paillasson !", "Tête de flan !"] },
-  odeur: { q: "Une odeur, avec « le » ou « la »", ex: ["la chaussette tiède", "le chien mouillé", "le vestiaire du mardi"] },
+  odeur: { q: "Une odeur, avec le ou la", ex: ["la chaussette tiède", "le chien mouillé", "le vestiaire du mardi"] },
   nuit: { q: "Ce que quelqu'un fait la nuit, avec « vous »", ex: ["vous parlez à l'aspirateur", "vous comptez vos fourchettes", "vous dansez avec le manteau"] },
-  mot: { q: "Un mot qui n'existe pas, avec « le » ou « la »", ex: ["la flouquine", "le schmurtz", "la glaviole"] },
+  mot: { q: "Un mot qui n'existe pas, avec le ou la", ex: ["la flouquine", "le schmurtz", "la glaviole"] },
 } satisfies Record<string, Case>;
 const P = (ou: Lieu, qui: Tableau["qui"], dit: readonly Replique[], trucs?: Tableau["trucs"]): Plan => ({ ou, qui, dit, trucs }), T = { tourne: true };
 /** Never move one: what has been seen goes by its place. */

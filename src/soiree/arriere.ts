@@ -53,7 +53,7 @@ interface Table {
 }
 const TABLES: Record<string, Table> = {
   "Les vannes": { dit: ["vannes_salle.0", "vannes_vite", "table_gagne", "table_marcel"], c: "#8a2a7a", joue: (j, s, _, p, m) => vannesTable(j, s, p, m) },
-  "Le plinko": { dit: ["plinko.0", "plinko_vite", "table_gagne", "table_marcel"], c: "#a02a5e", joue: (j, s, _, p, m) => plinko(j, s, p, m) },
+  "Le plinko": { dit: ["table_plinko.0", "plinko_vite", "table_gagne", "table_marcel"], c: "#a02a5e", joue: (j, s, _, p, m) => plinko(j, s, p, m) },
   "Les tartines": { dit: ["tartines.0", "tartines_vite", "table_gagne", "table_marcel"], c: "#c2761c", joue: (j, s, _, p, m) => tartines(j, s, p, m) },
   "La dernière huître": { dit: ["huitres.0", "huitres_vite", "table_gagne", "table_marcel"], c: "#1f5f7a", joue: (j, s, _, p, m) => huitres(j, s, p, m) },
   "La chorale": { dit: ["chorale.0", "chorale_vite", "table_gagne", "table_marcel"], c: "#5a1f6a", joue: (j, s, _, p, m) => chorale(j, s, p, m) },

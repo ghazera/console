@@ -29,7 +29,7 @@ export const DIT_CAVE = {
   chorale_moi: ["C'est eux qui chantent faux, pas moi.", "J'ai une tête d'oiseau. Au sens strict."],
   chorale_tous: ["Tout le monde s'est trompé ! Ensemble ! C'est ça, une chorale.", "Personne ! On appelle ça du jazz."],
 
-  plinko: ["Le plinko ! Votre tête, des clous, et la gravité. Visez, lâchez, et priez. Un coup de hanche par chute, pas plus. Cinq planches."],
+  table_plinko: ["Le plinko ! Votre tête, des clous, et la gravité. Visez, lâchez, et priez. Un coup de hanche par chute, pas plus. Cinq planches."],
   plinko_vite: ["Le plinko ! Rentrez les oreilles.", "Vos têtes sont prêtes ? Les clous, oui."],
   plinko_hanche: ["Oh, le coup de hanche !", "Hé ! La table a des sentiments !", "Tricher avec le bassin. J'adore."],
   plinko_gros: ["Le gros lot ! Avec le front !", "En plein dedans ! C'est du talent ! C'est du hasard !"],

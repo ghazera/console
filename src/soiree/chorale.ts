@@ -3,6 +3,7 @@ import type { Place } from "./cartouches";
 import { chanteur, croche, TONS_CHANT } from "./chorale-dessin";
 import { Estrade, forme, pave, rond, toileDe } from "./estrade";
 import { ORDRE_TABLE } from "./hasards";
+import { attendu, chanson, type Sens } from "./gammes";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { unite } from "./mises";
 import { son } from "./outils";
@@ -11,20 +12,6 @@ import type { Salle } from "./salle";
 import type { Maison } from "./tromblon";
 
 export const HAUTS = [1, 1.26, 1.498, 2], NOMS_CHANT = ["rouge", "jaune", "vert", "bleu"], VIES = 2;
-export type Sens = { k: "endroit" } | { k: "envers" } | { k: "sans"; c: number };
-/** What must be given back. */
-export const attendu = (l: number[], s: Sens) => (s.k === "envers" ? [...l].reverse() : s.k === "sans" ? l.filter((x) => x !== s.c) : [...l]);
-/** Never three times the same in a row, and never a song on one note. */
-export function chanson(n: number, h: () => number = Math.random): number[] {
-  const l: number[] = [];
-  while (l.length < n) {
-    const x = floor(h() * 4);
-    if (l.length > 1 && l[l.length - 1] === x && l[l.length - 2] === x) continue;
-    l.push(x);
-  }
-  if (n > 2 && l.every((x) => x === l[0])) l[n - 1] = (l[0] + 1) % 4;
-  return l;
-}
 const opera = () => toileDe(1600, 900, (g) => {
   const m = g.createLinearGradient(0, 0, 0, 900);
   m.addColorStop(0, "#2a0d33"), m.addColorStop(0.7, "#5a1840"), m.addColorStop(1, "#2a0d22");

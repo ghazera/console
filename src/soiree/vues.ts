@@ -3,6 +3,7 @@ import type { Coup, Outil, Place } from "./cartouches";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
 import type { Chose } from "./choses";
+import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
 import type { Geste, Journal, Module } from "./engin";
 import type { Plan } from "./etages";
@@ -123,6 +124,8 @@ export type Vue =
   /** Dice under a cup, and the last lie told. */
   | { t: "bluff"; tour: boolean; qui: string; des: number[]; pari: { n: number; v: number; qui: string } | null; total: number; reste: number }
   | { t: "grue"; tour: boolean; qui: string }
+  /** The same crowd on both telephones. `porte`: which outfit each one wears; `ou`: the one that does not belong. */
+  | { t: "foule"; dit: string; qui: Tete; motif: Motif; seed: number; looks: number[][]; porte: number[]; ou: number; modele: boolean; aide: boolean }
   /** Four racers, and three dirty tricks, once each. */
   | { t: "tierce"; noms: string[]; mien: number; coups: boolean[] }
   /** A paper to roll, to stick, to twist. */
@@ -206,6 +209,7 @@ export type Reponse =
   | { r: "vingt"; n: number; a: "carte" | "reste" | "refile" }
   | { r: "tierce"; n: number; o: number; c: number }
   | { r: "case"; n: number; i: number }
+  | { r: "attrape"; n: number; i: number; ms: number }
   | { r: "huitre"; n: number; l: number[]; c: boolean }
   | { r: "note"; n: number; i: number }
   | { r: "hanche"; n: number; d: -1 | 1 }

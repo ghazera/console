@@ -1332,6 +1332,43 @@ def s_poc(b):
     b.pose(frappe(320, 160, 70, 0.07, 0.3), 0, 0, 0.6, 0.08)
 
 
+def s_badum(b):
+    """Le tambour qui dit qu'il fallait rire."""
+    for k, (at, f) in enumerate(((0, 190), (0.17, 150))):
+        b.pose(frappe(f, f * 0.62, 26, 0.2, 0.5), at, -0.2 + 0.2 * k, 0.9, 0.15)
+        b.pose(filtre(bruit(1500), 900, 6000) * np.exp(-np.arange(1500) / 200), at, 0, 0.35, 0.12)
+    n = int(1.1 * SR)
+    b.pose(filtre(bruit(n), 4200, 15000) * np.exp(-np.arange(n) / (0.26 * SR)), 0.42, 0.25, 0.75, 0.25)
+    b.pose(frappe(95, 45, 22, 0.25, 0.4), 0.42, 0, 0.9, 0.12)
+def bla_(b, formants, f0, d=0.15):
+    x = voix_(np.array([f0 * 0.94, f0 * 1.08, f0 * 0.9]), d, formants, 0.1)
+    b.pose(filtre(bruit(260), 1500, 5000) * np.exp(-np.arange(260) / 60), 0, 0, 0.25, 0.05)
+    b.pose(x / (np.abs(x).max() + 1e-9) * env(len(x), 0.012, 0.06), 0.006, 0, 0.8, 0.1)
+def s_bla_a(b):
+    bla_(b, ((760, 150, 1.0), (1300, 200, 0.7), (2600, 400, 0.25)), 150)
+def s_bla_o(b):
+    bla_(b, ((420, 120, 1.0), (820, 160, 0.7), (2400, 400, 0.15)), 142)
+def s_bla_i(b):
+    bla_(b, ((310, 90, 1.0), (2200, 260, 0.7), (3000, 400, 0.4)), 165)
+def s_bla_e(b):
+    bla_(b, ((520, 130, 1.0), (1700, 230, 0.7), (2550, 400, 0.3)), 155)
+def s_oh(b):
+    """Une salle qui n'en revient pas."""
+    for p in range(15):
+        f0, d = 120 + 190 * rng.random(), 1.0 + 0.5 * rng.random()
+        x = voix_(f0 * np.array([0.9, 1.12, 1.05, 0.8]), d, ((430, 120, 1.0), (850, 170, 0.6), (2400, 400, 0.12)), 0.3)
+        b.pose(x / (np.abs(x).max() + 1e-9) * env(len(x), 0.12, 0.5), 0.16 * rng.random(), rng.random() * 1.6 - 0.8, 0.2, 0.4)
+def s_hou(b):
+    for p in range(15):
+        f0, d = 105 + 120 * rng.random(), 1.3 + 0.5 * rng.random()
+        x = voix_(f0 * np.array([1, 1.02, 0.94, 0.78]), d, ((330, 100, 1.0), (700, 150, 0.5), (2300, 400, 0.08)), 0.35)
+        b.pose(x / (np.abs(x).max() + 1e-9) * env(len(x), 0.1, 0.5), 0.2 * rng.random(), rng.random() * 1.6 - 0.8, 0.22, 0.4)
+def s_vitre(b):
+    b.pose(filtre(bruit(1800), 2500, 12000) * np.exp(-np.arange(1800) / 160), 0, 0, 1.0, 0.2)
+    for k in range(11):
+        b.pose(verre_(1800 + 3600 * rng.random(), 0.22, 1), 0.02 + 0.55 * rng.random(), rng.random() * 1.6 - 0.8, 0.28, 0.3)
+
+
 def village():
     """Saint-Glinglin, 112 : une guimbarde, une basse qui boite, une guitare trop contente, et quelqu'un qui siffle."""
     q = 60 / 112
@@ -1370,7 +1407,8 @@ BRUITS = dict(tic=0.3, pop=0.25, glisse=0.6, carte=0.5, bon=1.6, faux=1.0, trinq
               sifflote=3.0, cloche=2.4, claque=0.45, fouet=0.35, ressort=0.9, meche=2.3, retour=0.9, etoiles=1.8,
               cartouche=0.4, culasse=0.7, chien=0.35, coeur=0.5, tromblon=1.6, splatch=0.95, dent=0.3, machoire=0.7, grogne=1.4, goutte=0.25, deborde=1.1, balle=0.15, dedans=0.4, adjuge=0.6, clochette=1.2,
               atterrit=0.5, grince=1.0, tremble=2.1, craque=0.8, floc=0.95, grille_pain=1.1, coquille=0.35, slurp=0.95, rot=1.3, rot_petit=0.6, rot_geant=4.0, chante=0.6, couac=1.0, clou=0.25, bing=0.9, hanche=0.7, gobelet=1.3,
-              grue=0.85, lourd=0.8, ecroule=3.4, machine=1.5, rires=2.8, ciseaux=0.5, poc=0.18)
+              grue=0.85, lourd=0.8, ecroule=3.4, machine=1.5, rires=2.8, ciseaux=0.5, poc=0.18,
+              badum=1.6, bla_a=0.18, bla_o=0.18, bla_i=0.18, bla_e=0.18, oh=1.9, hou=2.1, vitre=0.9)
 MUSIQUES = dict(apero=apero, suspense=suspense, nuage=nuage, velours=velours, lagune=lagune, danse=danse, bombe=bombe, buffet=buffet, fete=fete, marche=marche, duel=duel, salle=salle, village=village)
 
 

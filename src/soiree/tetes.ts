@@ -9,7 +9,7 @@ export const TEINTES: Record<Tete, [skin: string, dark: string, back: string]> =
   renard: ["#f4802f", "#a8410f", "#3ec7b0"], grenouille: ["#7ecb4c", "#4a8f28", "#ff9fc4"], manchot: ["#2f3760", "#1d2242", "#a5e3ff"], cochon: ["#ffa3b5", "#d9708a", "#8fd16a"], panda: ["#f7f4ee", "#2b2733", "#7fcf9b"],
   licorne: ["#f8f2ff", "#b9a3e0", "#8ad7ff"], requin: ["#7d97b8", "#54708f", "#ffe08a"], paresseux: ["#b59a74", "#6f5537", "#9be08a"], raton: ["#9c9cab", "#3a3747", "#ffb35c"], lama: ["#f0dcc2", "#a98662", "#6fb8ff"],
 };
-const ORIGINE = { ...TEINTES };
+export const ORIGINE = { ...TEINTES };
 /** Somebody has been to the wardrobe. */
 export function habille(who: Tete, look: Look | null) {
   if (look) LOOKS[who] = look;

@@ -22,6 +22,7 @@ import { autre, blague, choisir, compteur, CX, enonce, feuille, nomDe, points, r
 import { page } from "./recette";
 import { tete } from "./tetes";
 import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Duel, type Ronde } from "./textes";
+import { intrus } from "./intrus";
 import { gobe, regard, signes, sourire } from "./visages";
 
 // --- Same question, same answer ---------------------------------------------------------------
@@ -954,6 +955,7 @@ export const MANCHES: Record<Ronde, Manche> = {
   roule: { titre: "Quatre pouces", regle: "Roulez vers le haut, chacun son bout. Arrêtez-vous dans le vert.", joue: roule },
   fringale: { titre: "La fringale", regle: "L’un le sucré, l’autre le salé. Pas les chaussettes.", joue: fringale },
   // One against the other.
+  intrus: { titre: "L’intrus", regle: "Un seul n’a rien à faire là. Premier doigt dessus.", joue: intrus },
   limbo: { titre: "Limbo", regle: "L’un filme, l’autre passe dessous. Sans toucher par terre.", joue: limbo },
   jacques: { titre: "Debout, Marcel a dit", regle: "Obéissez. Sauf s’il n’a pas dit « Marcel a dit ».", joue: jacques },
   smack: { titre: "Décibisous", regle: "Le plus fort, le plus long, le plus vite. Le téléphone écoute.", joue: smack },
@@ -976,7 +978,7 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots"];
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {

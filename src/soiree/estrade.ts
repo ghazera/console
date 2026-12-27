@@ -10,13 +10,6 @@ import { coeur, INK, pave, rond, trait } from "./traits";
 
 export * from "./traits";
 
-/** A picture made once, at the size of the stage. */
-export function toileDe(w: number, h: number, peins: (g: G) => void) {
-  const c = document.createElement("canvas");
-  (c.width = w), (c.height = h);
-  peins(c.getContext("2d")!);
-  return c;
-}
 export interface Plaque {
   /** What is written on it; or hearts. */
   mot?: string;

@@ -568,6 +568,14 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
     rect("#2b2b36", -46, -84, 92, 168, 18), rect("#fff1b8", -37, -70, 74, 136, 8);
     fill("#ffd23f", 0, 12 + beat * 3, 30), fill("#ffd23f", 0, -18 + beat * 3, 22), poly("#ff8a1f", -7, -16 + beat * 3, 7, -16 + beat * 3, 0, -6 + beat * 3);
     for (const k of [-1, 1]) fill(INK, k * 9, -24 + beat * 3, 3.5), arc("#ffd23f", 7, k * 50, -10, 20 + 6 * (1 + beat), k > 0 ? -0.8 : PI - 0.8, k > 0 ? 0.8 : PI + 0.8);
+  } else if (r === "intrus") {
+    for (let i = 0; i < 9; i++) {
+      const x = ((i % 3) - 1) * 56, y = (((i / 3) | 0) - 1) * 56, o = i === 5;
+      fill(o ? "#ff5d8f" : "#5cc9ff", x, y + (o ? -3 * Math.abs(beat) : 0), 25);
+      for (const k of [-1, 1]) fill("#fff", x + k * 8, y - 5, 7), fill(INK, x + k * 8 + (o ? 3 : 0), y - 5, 3.4);
+      arc(INK, 4, x, y + (o ? 16 : 6), 8, o ? PI + 0.3 : 0.3, o ? TAU - 0.3 : PI - 0.3);
+    }
+    arc("#ffe36b", 8, 56, 0, 35 + 2 * beat, 0, TAU);
   } else if (r === "escargots") {
     escargot(g, -4, 14, 74, "#ff5d8f", t, { va: 0.6 });
   } else if (r === "verlan") {

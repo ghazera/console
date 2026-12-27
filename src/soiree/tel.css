@@ -477,3 +477,7 @@ header.tete .look canvas { margin: 0; }
 .lache:active { transform: translateY(8px); }
 .lache:disabled { background: var(--carte); box-shadow: none; }
 .lache canvas { width: 100%; height: 100%; display: block; }
+.foule { padding: 0; overflow: hidden; background: linear-gradient(#ffe9b8, #ffbf7a); touch-action: none; }
+.modele { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; }
+.modele canvas { width: 92px; height: 92px; flex: none; }
+.modele h2 { margin: 0; }

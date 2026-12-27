@@ -5,7 +5,7 @@ import { Estrade, INK, pave, rond, toileDe } from "./estrade";
 import { ORDRE_TABLE, suivant } from "./hasards";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { maj, son } from "./outils";
-import { back, clamp, cos, disc, floor, lerp, max, PI, random, sin, smooth, write, type G } from "./pinceau";
+import { back, clamp, cos, disc, floor, lerp, max, PI, random, sin, smooth, TEXTE, write, type G } from "./pinceau";
 import { combien, marcelParie, mini, monte, type Pari } from "./planches";
 import type { Salle } from "./salle";
 import type { Maison } from "./tromblon";
@@ -58,7 +58,7 @@ export async function bluff(j: Jeu, salle: Salle, premier: Place, maison: Maison
       if (pari.p === 2) g.moveTo(-60, -76), g.lineTo(-20, -76), g.lineTo(-90, -124);
       else g.moveTo(pari.p ? 200 : -200, -20), g.lineTo(pari.p ? 200 : -200, 30), g.lineTo(pari.p ? 262 : -262, 16);
       g.fill();
-      write(g, "Au moins", -76, -38, { size: 32, color: INK, family: "'Archivo Variable', sans-serif", weight: 700 }), write(g, `${pari.n}`, -76, 32, { size: 104, color: "#c2183a" }), write(g, "×", 18, 26, { size: 56, color: INK }), de(g, pari.v, 124, 8, 108, 0.06);
+      write(g, "Au moins", -76, -38, { size: 32, color: INK, family: TEXTE, weight: 700 }), write(g, `${pari.n}`, -76, 32, { size: 104, color: "#c2183a" }), write(g, "×", 18, 26, { size: 56, color: INK }), de(g, pari.v, 124, 8, 108, 0.06);
       g.restore();
     } else if (now - secoue > 1.2 && leve < 0) write(g, "Qui commence à mentir ?", 800, 560, { size: 46, color: "rgba(255,241,214,.75)" });
     pave(g, "rgba(4,20,14,.72)", 246, 26, 284, 74, 37), de(g, 1, 290, 60, 42, 0.1), write(g, "vaut tout", 426, 64, { size: 34, color: "#ffe36b" });

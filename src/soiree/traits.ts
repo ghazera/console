@@ -17,3 +17,10 @@ export const pave = (g: G, c: string, x: number, y: number, w: number, h: number
 export const coeur = (g: G, x: number, y: number, r: number, c: string) => {
   g.fillStyle = c, g.beginPath(), g.moveTo(x, y + r), g.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 0.8, y - r * 1.3, x, y - r * 0.45), g.bezierCurveTo(x + r * 0.8, y - r * 1.3, x + r * 1.7, y - r * 0.2, x, y + r), g.fill();
 };
+/** A picture made once, at the size of the stage. */
+export function toileDe(w: number, h: number, peins: (g: G) => void) {
+  const c = document.createElement("canvas");
+  (c.width = w), (c.height = h);
+  peins(c.getContext("2d")!);
+  return c;
+}

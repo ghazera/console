@@ -1,13 +1,14 @@
 // Marcel: a flamingo on springs. He is told what to feel; how it looks is decided here.
 import { chapeau } from "./accessoires";
 import { abs, atan2, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, random, Ressort, sin, smooth, TAU, type G } from "./pinceau";
+import { pot, pousse, Rejet, tige } from "./plante";
 import type { Mode } from "./textes";
 
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
-export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse";
+export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse" | "rote" | "vomit";
 /** Dressed for a number. */
 export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre";
-const DURE: Record<Geste, number> = { salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
+const DURE: Record<Geste, number> = { rote: 1.5, vomit: 4.2, salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
   x: number;
@@ -44,6 +45,12 @@ export class Marcel {
   /** The last sip, the last puff: 1, then it wears off. */
   coup = 0;
   tenue: Tenue | null = null;
+  /** 0: a bird. 1: a houseplant, in its pot. `sec`: it should be watered. */
+  vert = 0;
+  /** Forced for a while, whatever he has smoked; below zero, he decides. */
+  verdit = -1;
+  sec = 0;
+  private rejet = new Rejet();
   private mis = 0;
   private bleu = 0;
   /** One eyelid is later than the other. */
@@ -132,6 +139,19 @@ export class Marcel {
       [hipY, lean, headX, headY, headR, lid, brow, smile, wide, bx, by] = [hipY + hit * 26, 0.2 + hit * 0.16, 30 + hit * 70, 40 + hit * 60, 0.24 + hit * 0.4, u < 1.56 ? 0.05 : 0.5, 14, u < 1.56 ? -0.9 : 0.8, 1.2, 90, -90];
       if (hit > 0.5 && u < 1.6) for (let i = 0; i < 2; i++) this.smoke.push({ x: this.mouth.x, y: this.mouth.y, vx: 160 + random() * 190, vy: -40 + random() * 90, r: 8 + random() * 8, age: 0, life: 0.9 + random() * 0.7 });
     }
+    // All of it comes up; one bends, one waits, one feels better.
+    if (ge === "rote") {
+      const o = u > 0.42 && u < 1.15;
+      [headY, headR, lid, brow, smile, puff, wide, bx, by] = [u < 0.42 ? 50 : -34, u < 0.42 ? 0.3 : -0.42 + sin(u * 70) * 0.05, u < 0.42 ? 0.7 : 0.05, 16, u > 1.15 ? 0.8 : -0.5, u < 0.42 ? 1.3 : 0, o ? 1 : 0.2, -60, 70];
+      if (o && (this.fume -= dt) < 0) (this.fume = 0.16), this.smoke.push({ x: this.mouth.x + 10, y: this.mouth.y, vx: 210, vy: -30, r: 14, age: 0, life: 1.1, ring: true });
+    }
+    if (ge === "vomit") {
+      const v = u > 1.25 && u < 2.7;
+      if (u < 1.25) [headY, headR, lid, brow, smile, puff, wide, bx, by, hipY] = [30 + sin(u * 30) * 6 * u, 0.1 + sin(u * 19) * 0.08 * u, 0.02, 20, -1, 0.4 + u, 1, this.mouth.x - 6, this.mouth.y + 292 - s.hipY.x + 20, hipY + sin(u * 34) * 5 * u];
+      else if (v) [lean, headX, headY, headR, lid, brow, smile, wide, bx, by, ax, ay] = [0.36, 60 + sin(u * 26) * 8, 120 + sin(u * 31) * 7, 0.62, 1, 20, -1, 0, -70, 90, -20, 60];
+      else [lean, headY, headR, lid, brow, smile, bx, by] = [0.06, 30, -0.1, 0.55, 8, u > 3.3 ? 0.9 : 0, u < 3.4 ? this.mouth.x - 10 + sin(u * 14) * 24 : -120, u < 3.4 ? this.mouth.y + 330 - s.hipY.x : 20];
+      if (v && u > 1.4) this.rejet.jette(this.mouth.x + 6, this.mouth.y + 8, 150 + 90 * sin(u * 9));
+    }
     if (ge === "danse") [hipY, lean, headX, headR, bx, by, ax, ay, smile, wide] = [-abs(sin(u * 7)) * 26, sin(u * 3.5) * 0.24, sin(u * 7) * 34, sin(u * 3.5) * 0.2, -150 + sin(u * 7) * 40, -120 - cos(u * 7) * 50, 130 + sin(u * 7) * 26, -130 + cos(u * 7) * 40, 1, 1];
     if (ge === "boit" || ge === "eau") {
       const up = u > 0.35 && u < 2.3;
@@ -161,6 +181,14 @@ export class Marcel {
     if ((ge === "boit" || ge === "eau" || ge === "tire") && u < 2.4) [ax, ay] = [96, 6];
     s.fall.to = ge === "tombe" ? 1 : 0;
     if (ge === "tombe") [lid, smile, headY, headR, brow, ax, ay, bx, by, leg] = [1, 0.5, 60, 0.35, 0, 130, 60, -130, 60, 0];
+    // Smoke makes him greener, little by little; then there is no more flamingo.
+    this.vert = lerp(this.vert, this.verdit >= 0 ? this.verdit : this.mode === "nuage" ? clamp((n - 0.16) * 0.95, 0, 0.66) : 0, 1 - exp(-dt * (this.verdit >= 0 ? 1.1 : 0.5)));
+    if (this.vert > 0.72 && ge !== "tombe") {
+      const k = smooth((this.vert - 0.72) / 0.2);
+      [lean, headX, headR, hipY, bx, by, ax, ay, leg] = [lerp(lean, 0.05 * sin(t * 0.8), k), lerp(headX, 10 * sin(t * 0.8), k), lerp(headR, 0.08 * sin(t * 0.8 + 1), k), lerp(hipY, 10, k), lerp(bx, -150, k), lerp(by, -70 + 8 * sin(t), k), lerp(ax, 150, k), lerp(ay, -90 + 8 * sin(t + 1), k), 0];
+      if (!this.voix) (lid = lerp(lid, 0.62, k)), (smile = lerp(smile, 1, k));
+    }
+    this.rejet.step(dt);
     // --- Eyelids, now and then -----------------------------------------------------------------
     if ((this.clin -= dt) < 0) this.clin = 1.6 + random() * 3.4;
     if (this.clin < (this.mode === "nuage" ? 0.12 + n * 0.5 : 0.12)) lid = 1;
@@ -168,7 +196,7 @@ export class Marcel {
     const h = this.head, dx = this.regard.x - h.x, dy = this.regard.y - h.y, far = max(80, hypot(dx, dy));
     Object.assign(s.px, { to: clamp(dx / far, -1, 1) * 7 + sin(t * 1.7) * 3 * n }), (s.py.to = clamp(dy / far, -1, 1) * 6 + cos(t * 1.3) * 3 * n);
     for (const [k, v] of Object.entries({ hipY, lean, headX, headY, headR, lid, brow, leg, smile, ax, ay, bx, by, puff, wide })) s[k as keyof typeof s].to = v;
-    s.beak.to = this.voix * 1.15 + (ge === "rit" ? 0.5 + sin(u * 26) * 0.3 : 0) + (this.humeur === "choc" ? 0.5 : 0) + (ge === "tire" && u > 2.8 && u < 4.1 ? 0.35 : 0);
+    s.beak.to = this.voix * 1.15 + (ge === "rit" ? 0.5 + sin(u * 26) * 0.3 : 0) + (this.humeur === "choc" ? 0.5 : 0) + (ge === "tire" && u > 2.8 && u < 4.1 ? 0.35 : 0) + (ge === "rote" && u > 0.42 && u < 1.15 ? 1 : 0) + (ge === "vomit" && u > 1.25 && u < 2.7 ? 1.1 : 0);
     for (const r of Object.values(s)) r.step(dt);
     for (const f of this.smoke) {
       f.age += dt;
@@ -216,8 +244,8 @@ export class Marcel {
     g.lineCap = g.lineJoin = "round";
     // --- Legs ----------------------------------------------------------------------------------
     const up = s.leg.x, hip = -196 + hy;
-    this.leg(g, -16, hip, lerp(-24, 34, up), lerp(0, -150, up), c(OMBRE), up);
-    this.leg(g, 14, hip, 12, 0, c("#f2638a"), 0);
+    const empote = clamp((this.vert - 0.74) / 0.16);
+    if (empote < 1) this.leg(g, -16, hip, lerp(-24, 34, up), lerp(0, -150, up), c(OMBRE), up), this.leg(g, 14, hip, 12, 0, c("#f2638a"), 0);
     g.save();
     g.translate(0, -250 + hy);
     g.rotate(s.lean.x * 0.6);
@@ -273,6 +301,7 @@ export class Marcel {
     g.fillStyle = "#ffd23f";
     for (let i = 0; i < 3; i++) disc(g, 36 + i * 3, 2 + i * 26, 5), g.fill();
     g.restore();
+    pot(g, empote, t, this.sec);
     // --- Neck: thick below, thin above, with whatever is going down it ---------------------------
     const h = this.head, bx = 56, by = -304 + hy, gulp = this.geste === "boit" || this.geste === "eau" ? this.depuis : -1, N = 26, left: [number, number][] = [], right: [number, number][] = [], P = [[bx, by + 20], [bx + 118 - s.puff.x * 10, by - 70], [h.x - 156 * clamp((by - h.y) / 250, 0.5, 1.1), lerp(by, h.y, 0.56)], [h.x - 10, h.y + 14]];
     for (let i = 0; i <= N; i++) {
@@ -301,6 +330,7 @@ export class Marcel {
       i > 5 ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
+    tige(g, left, right, this.vert, t);
     const laine = this.tenue === "roule" ? clamp((t - this.mis) / 5) : 0;
     if (laine) this.pull(g, left, right, laine);
     // --- Bow tie: straight at first ------------------------------------------------------------
@@ -339,6 +369,7 @@ export class Marcel {
       }
     }
     g.restore();
+    if (!this.rejet.vide) this.rejet.draw(g, 330);
     // --- Smoke stays where it is ---------------------------------------------------------------
     for (const f of this.smoke) {
       const a = 1 - f.age / f.life;
@@ -369,8 +400,13 @@ export class Marcel {
   /** His colours, and those of a flamingo well done. */
   private teinte = (color: string) => {
     const u = clamp(this.suie * 2.4) * 0.84;
-    if (u < 0.02 && !this.bleu) return color;
+    const nausee = this.geste === "vomit" ? clamp(this.depuis * 1.2) * clamp(3.6 - this.depuis) * 0.8 : 0, vert = max(smooth((this.vert - 0.67) / 0.12) * 0.84, nausee);
+    if (u < 0.02 && !this.bleu && vert < 0.02) return color;
     let n = parseInt(color.slice(1), 16);
+    if (vert) {
+      const l = ((n >> 16) + ((n >> 8) & 255) * 2 + (n & 255)) / 1020, to = (a: number, b: number) => floor(lerp(a, clamp(b, 0, 255), vert));
+      n = (to(n >> 16, 40 + l * 90) << 16) | (to((n >> 8) & 255, 90 + l * 160) << 8) | to(n & 255, 60 + l * 80);
+    }
     if (this.bleu) {
       // As at a certain opening ceremony.
       const l = ((n >> 16) + ((n >> 8) & 255) * 2 + (n & 255)) / 1020, to = (a: number, b: number) => floor(lerp(a, clamp(b, 0, 255), this.bleu));
@@ -706,6 +742,7 @@ export class Marcel {
     disc(g, -30, -8, 7, 12, 0.4);
     g.fill();
     g.globalAlpha = 1;
+    pousse(g, -4, -44, this.vert, t);
     this.chapeau(g);
     g.restore();
     this.tour(g, x, y);

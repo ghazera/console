@@ -29,12 +29,12 @@ FAMILLES = {
     "[uneasy]": "torches_oui torches_non clin_oui clin_non couloir_non hante_fin couloir_encore couloir_oui",
     "[horrified, deadpan]": "dort_non hurle_non sous_perdu",
     "[relieved, whispering]": "torches_trouve couloir_vu couloir_calme sous_tient",
-    "[deadpan, mocking]": "couloir_rate couloir_peur hante_eu hante_ok esprit_fin sous_souffle sous_photo sous_oui",
+    "[deadpan, mocking]": "couloir_rate couloir_peur hante_eu hante_ok esprit_fin esprit_lui sous_souffle sous_photo sous_oui",
     "[booming, conspiratorial]": "hurle",
     "[amused, pitying]": "hurle_oui",
     "[whispers, very polite]": "nain_approche nain_cligne nain_conseil nain_lift nain_fin",
     "[whispers, tender]": "nain_la",
-    "[grumpy, tired]": "fantome_salut fantome_tire fantome_fin",
+    "[whispering, slow, cold]": "fantome_salut fantome_tire fantome_fin",
     "[cheerful salesman]": "sous_boutique",
     "[theatrical, warm showman]": "ouverture_verre ouverture_eau telepathie shaker plateau mime nous monstre dessin memory soleil zapping bruiteur clown photo louche detecteur coussin gobe signes chante cartes nenuphars lifting guimauve machine roue labyrinthe louvre",
     "[mischievously]": "attente rire flan prout envers regard sourire melange quitte quoi lot_vous vent censure_appel cherche repere clip accelere flop gage_annonce",
@@ -191,6 +191,14 @@ SEULES = {
     "look_2.0": "[impressed, snobbish]",
     "col_mission.10": "[calm, emotional drill sergeant]",
 }
+# Ceux qui frappent. Personne ne joue la comédie : ils ont froid, ou ils font semblant.
+VISITEURS = {"nadia": "exhausted, cold", "moussa": "worried, hushed", "armand": "courteous, too cheerful", "solene": "scared, trembling", "linh": "calm, soft, slow", "yvon": "gruff, tired", "odette": "frail, lost", "ferrand": "firm, tense", "ingrid": "dry, tired", "bruno": "heavy, uneasy"}
+MOMENTS = {"salut": "", "yeux": "", "dents": "", "mains": "", "souffle": "", "coeur": "quiet", "recit": "", "erreur": "vague, absent", "esquive": "evasive", "presse": "urgent, hushed", "merci": "relieved, quiet", "refus": "resigned, quiet", "siffle": "whispering, cold, inhuman calm", "table": "low, uneasy", "perdu": "heartbroken, quiet", "appel": "on the phone, puzzled", "excuse": "sincere"}
+for q, ton in VISITEURS.items():
+    for m, jeu in MOMENTS.items():
+        FAMILLES[f"[{jeu if m in ('siffle', 'erreur') else ', '.join(x for x in (ton, jeu) if x)}]"] = " ".join(filter(None, (FAMILLES.get(f"[{jeu if m in ('siffle', 'erreur') else ', '.join(x for x in (ton, jeu) if x)}]"), f"{q}_{m}")))
+FAMILLES["[calm, grave radio announcer]"] = "radio_brume radio_crue radio_neige radio_antenne radio_regle radio_nuit radio_derniere radio_coupure radio_conseil radio_matin radio_propre radio_perte radio_dedans radio_vide radio_vous radio_signe radio_faux"
+FAMILLES["[low, serious, deadpan]"] = "maison_marcel maison_retour judas judas_oui judas_non"
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}
 
 

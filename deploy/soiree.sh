@@ -6,8 +6,8 @@
 # Monolith. Les autres sites ne sont pas touchés, et tout est remis comme avant si l'un d'eux change.
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
-MORCEAUX="${MORCEAUX:-2}"
-SOMME="${SOMME:-a7adda4c6dea162b0455bc2bf17a1bd66c6662d20ad901cc9a6b47e51d8569b4}"
+MORCEAUX="${MORCEAUX:-3}"
+SOMME="${SOMME:-444518dedc22ee9fee9bcfd8ad9b211e3ea18ad3a498463fb06dd822953b45b0}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d

@@ -54,6 +54,8 @@ export class Jeu {
   montreTetes = false;
   /** Both are already somewhere in the picture: the little ones step down, unless somebody is missing. */
   seuls = false;
+  /** No jokes on the wall: what is said is written plainly. */
+  sobre = false;
   private bas = 0;
   tampon: { mot: string; color: string; de: number } | null = null;
   /** What must not be forgotten while playing: stuck in a corner. */
@@ -171,7 +173,8 @@ export class Jeu {
     this.montreTetes = false;
     this.niveau = 0;
     this.scene.bu = this.scene.but = 0;
-    this.marcel.suie = this.marcel.coup = 0;
+    this.marcel.suie = this.marcel.coup = this.marcel.sec = 0;
+    this.marcel.verdit = -1;
     this.marcel.fige = false;
     this.marcel.arrete();
     this.marcel.habille(null);
@@ -228,7 +231,7 @@ export class Jeu {
   }
   /** Hangs a picture in front of the decor; null takes it down. */
   tableau(draw: ((g: G, u: number) => void) | null) {
-    this.seuls = false;
+    this.seuls = this.sobre = false;
     this.horloge = 118;
     this.peint = draw;
     this.pendu = this.temps;
@@ -296,7 +299,11 @@ export class Jeu {
       tete(g, id, x, y, 47, { t, joie: this.joie[i] });
       g.globalAlpha = 1;
     }
-    if (this.chrono && !this.chrono.cache) {
+    if (this.chrono && !this.chrono.cache && this.sobre) {
+      // Down there the time is only a number.
+      const hot = this.reste < 6;
+      g.save(), (g.font = `400 ${hot ? 58 + 6 * sin(t * 12) : 46}px Georgia, serif`), (g.textAlign = "center"), (g.textBaseline = "middle"), (g.shadowColor = "#000"), (g.shadowBlur = 12), (g.fillStyle = hot ? "#d8574c" : "#cfc6b2"), g.fillText(String(Math.ceil(this.reste)), 1530, 58), g.restore();
+    } else if (this.chrono && !this.chrono.cache) {
       const u = clamp(this.reste / this.chrono.total), x = 1500, y = this.horloge, hot = this.reste < 6;
       g.lineWidth = 13;
       g.strokeStyle = "rgba(0,0,0,.4)";
@@ -345,6 +352,13 @@ export class Jeu {
     let at = 0;
     const s = bits.find((b) => (at += b.length + 6) / all >= clamp(p.u)) ?? bits[bits.length - 1], line = s.replace(/^\.+\s*/, "").trim();
     if (!/\w/.test(line)) return;
+    if (this.sobre) {
+      // In that house nobody writes in bubbles.
+      g.save(), (g.font = "italic 400 34px Georgia, 'Times New Roman', serif"), (g.shadowColor = "#000"), (g.shadowBlur = 12), (g.fillStyle = "#f0eadc"), (g.textAlign = "center"), (g.textBaseline = "middle");
+      const q = lines(g, line, 1180);
+      q.forEach((x, i) => g.fillText(x, W / 2, 846 + (i - q.length + 1) * 43)), g.restore();
+      return;
+    }
     font(g, 30, TEXTE, 600);
     const l = lines(g, line, 720), h = l.length * 38 + 20, w = min(780, max(...l.map((x) => g.measureText(x).width)) + 52);
     g.fillStyle = "rgba(0,0,0,.62)";

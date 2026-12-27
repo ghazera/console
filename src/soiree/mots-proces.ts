@@ -67,7 +67,7 @@ export const OBJECTIONS = [
   "C'était avant, ou après le dessert ?",
   "Vous avez une facture ?",
   "Dites-le en chantant, pour voir.",
-  "Et le nain de jardin, il est où, maintenant ?",
+  "Et ce monsieur très grand, il est où, maintenant ?",
   "Quel était le prénom du canard ?",
   "Pouvez-vous mimer la scène, sans les mains ?",
   "Vous pleurez, ou c'est l'oignon ?",

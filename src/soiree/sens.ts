@@ -1,7 +1,7 @@
 // Two screens of the telephone: the one that looks at you, and the one that listens.
 import type { Main } from "./mallette";
 import { Ouie } from "./ouie";
-import { spectre } from "./nain";
+import { rodeur } from "./ombre";
 import { clamp, cos, disc, lerp, max, min, PI, sin, type G } from "./pinceau";
 import type { Vu } from "./signes";
 import { Oeil, type Regard } from "./vision";
@@ -36,7 +36,7 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
     if (qui) {
       const u = (n - qui.de) / qui.s, p = qui.part ? (n - qui.part) * 3.4 : 0, R = max(46, visage[2] * 0.62 || w * 0.2), a = clamp(u * 1.15);
       if (p > 1) qui = null;
-      else g.globalAlpha = 1 - p, spectre(g, qui.q, w / 2 + qui.cote * (w * (0.62 - 0.33 * a) + p * w * 0.5), h * 0.5 - p * 40 + 5 * sin(t * 3), R * (0.7 + 0.4 * a), t, a > 0.7 ? (a - 0.7) * 3 : 0), (g.globalAlpha = 1);
+      else g.globalAlpha = 1 - p, rodeur(g, w / 2 + qui.cote * (w * (0.62 - 0.33 * a) + p * w * 0.5), h * 0.5 - p * 40 + 5 * sin(t * 3), R * (0.7 + 0.4 * a), t), (g.globalAlpha = 1);
     }
     // The old camera of a caretaker: lines, and a date nobody has set.
     g.fillStyle = "rgba(0,20,8,.16)";

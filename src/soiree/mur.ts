@@ -4,6 +4,8 @@ import "@fontsource-variable/archivo";
 import { Fil, kept, keep, secret } from "./fil";
 import { Jeu } from "./jeu";
 import { MANCHES } from "./manches";
+import { decide } from "./maison";
+import { quitte } from "./quitte";
 import { Soiree } from "./meneur";
 import { Cadence, FINESSES, Pas, televiseur } from "./cadence";
 import { box, ECONOME, font, TEXTE, write } from "./pinceau";
@@ -106,4 +108,4 @@ void Promise.all([document.fonts.load("60px Shrikhand"), document.fonts.load(`60
   void soiree.vit();
 });
 // For the tests, and for a curious person with a keyboard.
-Object.assign(window, { soiree: { jeu, soiree, salle, manches: MANCHES, cadence: () => cadence } });
+Object.assign(window, { soiree: { jeu, soiree, salle, manches: MANCHES, quitte, decide, cadence: () => cadence } });

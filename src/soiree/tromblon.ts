@@ -14,6 +14,10 @@ export interface Maison {
   /** One of you has been hit: so many sips, or not. Resolves once it is done. */
   sert: (i: Qui, n: number, sorti: boolean) => Promise<void>;
   marcel: (n: number) => Promise<void>;
+  /** Whether something may be offered now: a puff needs time. */
+  libre: () => boolean;
+  /** So many sips, or puffs, whatever the hour. */
+  donne: (i: Qui, n: number) => Promise<void>;
 }
 export async function tromblon(j: Jeu, salle: Salle, niveau: number, premier: Place, maison: Maison): Promise<Place> {
   const niv = NIVEAUX[min(niveau, 2)], t = dresse(niv.vies, premier), dt = battement(j);

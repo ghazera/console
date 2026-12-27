@@ -1,0 +1,22 @@
+// What drink does to a flamingo; what smoke does; and what he says of it.
+export const DIT_ETATS = {
+  rote: ["Pardon. C'était la crevette de midi.", "Ne cherchez pas l'écho, il est parti.", "C'est sorti tout seul. Comme mon frère, en quatre-vingt-douze.", "Ça, c'est de la politesse, en Belgique. Enfin, on me l'a dit. À Vesoul.", "J'ai réveillé le voisin. Je n'ai pas de voisin.", "Veuillez m'excuser. Ou pas. Je ne vous retiens pas."],
+  vomi_avant: ["Attendez. Attendez. Il y a du monde qui remonte.", "Une seconde. Mon ventre a demandé la parole.", "Reculez un peu. Encore. Encore un peu."],
+  vomi: ["Voilà. J'ai fait de la place.", "Tiens, une crevette. Elle est encore en forme.", "On n'a rien vu. On n'a rien senti. On va se servir de la serpillière et du silence.", "Ça va beaucoup mieux. Quelqu'un reprend quelque chose ?", "C'est tombé pile sur la seule chaussure propre de la maison. Je n'ai pas de chaussures.", "Je précise que c'était prévu dans le spectacle."],
+  bu_loin: ["Vous êtes quatre, maintenant ? Il fallait prévenir, je n'ai que deux chaises.", "Je ne suis pas saoul. C'est le sol qui a changé d'avis.", "J'ai rappelé mon ex. C'était le digicode.", "Est-ce que je parle fort ? Je me demande si je parle fort.", "Je vous aime. Tous les six.", "Je pose mon verre. Non. Je pose la table."],
+  plante_un: ["J'ai un truc sur la tête ? Une feuille ? Non. Si. Bon.", "Il y a quelque chose qui pousse. Je préfère ne pas savoir quoi.", "J'ai soif, mais par les pieds. C'est normal, ça ?"],
+  plante_deux: ["Bon bah là, j'crois que je suis bien !!", "Je ne sens plus mes jambes. Je sens de la terre. C'est très correct, la terre.", "Je me tourne vers la lampe tout seul. Personne ne m'a rien demandé."],
+  larve: ["Me voilà transformé en jeune plante verte. Dans le langage des jeunes, on appelle ça le mode larve. Actuellement, on pourrait dire que je suis... larved.", "Je fais de la photosynthèse. Je rends l'air. Vous me remercierez demain. Enfin, demain. Un jour.", "Ne me déplacez pas. Lumière indirecte, un verre d'eau le jeudi, et on me parle doucement."],
+  larve_apres: ["J'ai été une plante. C'était calme. Personne ne m'a demandé d'argent.", "Je redeviens un oiseau. À contrecœur.", "Pendant cinq minutes, j'ai compris les fougères."],
+  fume_loin: ["Qu'est-ce que je disais ? Je ne disais rien ? C'était bien, alors.", "J'ai regardé ma plume pendant une heure. Il s'est passé trois minutes.", "On a commandé, ou j'ai juste imaginé la livraison ?", "J'entends le frigo qui pense.", "Si je cligne d'un œil, vous êtes un seul. C'est moins cher.", "Je ne suis pas lent. J'arrive par la nationale."],
+  quitte_jauge: ["Deux aiguilles. Deux pouces. Une dignité, à partager."],
+  quitte_bonneteau: ["Trois gobelets, une crevette. J'ai appris ça dans une gare. J'y ai perdu mes bottes.", "Ne quittez pas la crevette des yeux. Elle, elle ne vous regarde pas."],
+  quitte_echelle: ["Mon échelle. Chaque marche en enlève une. Elle vient de mon grand-père. Il est tombé de l'échelle.", "On monte, ou on descend. Moi, je tiens. Enfin, je suis à côté."],
+  quitte_cartes: ["Plus haut, plus bas. Trois fois de suite. C'est exactement ma carrière, dans le désordre.", "Trois cartes. Il suffit de deviner l'avenir. C'est la partie facile."],
+  quitte_meche: ["De la dynamite. Vous tenez. Vous lâchez au dernier moment. Pas après. Surtout pas après.", "Celui qui lâche trop tôt est un lâche. Celui qui lâche trop tard est un souvenir."],
+  quitte_coffre: ["Un coffre. L'un tourne, l'autre écoute. Comme un couple, mais avec un résultat.", "C'est le coffre de ma tante. Elle ne sait pas. Dépêchez-vous."],
+  quitte_tartine: ["Une tartine tombe. La science dit : côté beurre. Prouvez-moi que la science est aigrie.", "La tartine. Tapez pour la retourner. Il y a de la confiture dessus. Il y a de l'espoir dessous."],
+  quitte_moins: ["Un petit rabais. Je note. Je n'oublie rien.", "C'est mieux que rien. C'est d'ailleurs ce que dit ma mère de moi."],
+  quitte_nul: ["Match nul. On a perdu du temps, et on n'a rien gagné. J'adore la vie de couple.", "Rien ne change. Quelle aventure."],
+  eau_loin: ["J'ai tellement bu d'eau que je fais du bruit quand je tourne la tête.", "Si on me pique, j'arrose trois communes.", "Je suis à soixante-dix pour cent eau. Il reste trente pour cent de regrets."],
+} as const;

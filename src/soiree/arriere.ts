@@ -1,5 +1,7 @@
 // Behind the cabaret: which game, who pays for it, and one more.
 import type { Musique } from "./sono";
+import { baston } from "./combat";
+import { troupe } from "./troupes";
 import { NIVEAUX, type Place } from "./cartouches";
 import { cornet, de, des } from "./des";
 import { DEUX, type Jeu, type Qui } from "./jeu";
@@ -18,6 +20,7 @@ import { huitre } from "./huitres-dessin";
 import { huitres } from "./huitres";
 import { menteur } from "./menteur";
 import { OBJETS, palette } from "./objets-pile";
+import { piece, vignettePiece } from "./piece";
 import { pile } from "./pile";
 import { plinko, vignette } from "./plinko";
 import { tartine } from "./tartines-dessin";
@@ -53,6 +56,9 @@ interface Table {
   joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison) => Promise<Place>;
 }
 const TABLES: Record<string, Table> = {
+  "La pièce": { dit: ["piece.0", "piece_vite", "table_gagne", "table_marcel"], c: "#b04a1c", joue: (j, s, _, p, m) => piece(j, s, p, m) },
+  "La baston": { dit: ["bataille.0", "bataille_choix", "table_gagne", "table_marcel"], c: "#8a3a1c", joue: (j, _s, _d, _p, m) => baston(j, m, false) },
+  "Contre Marcel": { dit: ["alliance.0", "alliance_choix", "table_gagne", "table_marcel"], c: "#b0406a", joue: (j, _s, _d, _p, m) => baston(j, m, true) },
   "Les vannes": { dit: ["vannes_salle.0", "vannes_vite", "table_gagne", "table_marcel"], c: "#8a2a7a", joue: (j, s, _, p, m) => vannesTable(j, s, p, m) },
   "Le plinko": { dit: ["table_plinko.0", "plinko_vite", "table_gagne", "table_marcel"], c: "#a02a5e", joue: (j, s, _, p, m) => plinko(j, s, p, m) },
   "Les tartines": { dit: ["tartines.0", "tartines_vite", "table_gagne", "table_marcel"], c: "#c2761c", joue: (j, s, _, p, m) => tartines(j, s, p, m) },
@@ -101,7 +107,7 @@ export async function arriere(j: Jeu, h: Hote) {
       j.tableau((g, u) => {
         vide(g, u);
         libres.forEach((n, i) => {
-          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, k = 0.66 * back(u * 2.8 - i * 0.07), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * 258, y = 318 + r * 258;
+          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, pas = min(258, 1548 / haut), k = 0.66 * (pas / 258) * back(u * 2.8 - i * 0.07), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * pas, y = 318 + r * 258;
           if (k <= 0) return;
           g.save(), g.translate(x, y), g.scale(k, k), g.rotate(0.02 * sin(u * 2 + i));
           g.fillStyle = "rgba(0,0,0,.45)", g.fillRect(-176, -146, 368, 316);
@@ -138,6 +144,11 @@ export async function arriere(j: Jeu, h: Hote) {
         await salle.boit([i], fume ? 1 : n, h.bu);
       },
       marcel: h.marcel,
+      libre: () => !fume || !h.sobre(),
+      donne: async (i: Qui, n: number) => {
+        if (fume) h.taffe();
+        await salle.boit([i], n, h.bu);
+      },
     };
     const roi = await table.joue(j, salle, deja, premier, maison);
     // --- Who pays --------------------------------------------------------------------------------
@@ -154,7 +165,10 @@ export async function arriere(j: Jeu, h: Hote) {
   salle.sort();
 }
 const affiche = (g: G, nom: string, u: number) => {
-  if (nom === "Le Tromblon") embleme(g, -20, -26, 0.95, -0.22 + 0.05 * sin(u * 3), { gros: 0 });
+  if (nom === "La pièce") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignettePiece(g, u), g.restore();
+  else if (nom === "La baston") troupe(g, "verre", "brute", -72, 66, 1.35, 1, { t: u, marche: u, coup: (u * 1.3) % 1.4 }), troupe(g, "eau", "tank", 76, 66, 1.05, -1, { t: u, marche: u, coup: (u * 1.3 + 0.7) % 1.4 });
+  else if (nom === "Contre Marcel") troupe(g, "marcel", "tank", 30, 72, 0.98, -1, { t: u, marche: u, coup: (u * 1.1) % 1.6 }), troupe(g, "nuage", "essaim", -96, 72, 1.2, 1, { t: u, marche: u, coup: 9 }), troupe(g, "nuage", "essaim", -132, 58, 1.1, 1, { t: u, marche: u + 1, coup: 9 });
+  else if (nom === "Le Tromblon") embleme(g, -20, -26, 0.95, -0.22 + 0.05 * sin(u * 3), { gros: 0 });
   else if (nom === "Menteur !") crocodile(g, 0, -38, 0.42, { dents: [false, true, false, false], ouvre: 0.6 + 0.4 * sin(u * 2), dort: 1, t: u });
   else if (nom === "Le 421") cornet(g, -56, -50, 118, -0.5 + 0.12 * sin(u * 5)), [4, 2, 1].forEach((n, i) => de(g, n, 6 + i * 62, 4 - (i % 2) * 14 - 8 * Math.abs(sin(u * 3 + i)), 58, 0.2 * (i - 1)));
   else if (nom === "21 pourri") [10, 3, 8].forEach((n, i) => carte21(g, n, -72 + i * 72, -36 + Math.abs(i - 1) * 10, 138, 0.18 * (i - 1) + 0.03 * sin(u * 2 + i), 1));

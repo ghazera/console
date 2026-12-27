@@ -29,6 +29,13 @@ MUSIQUES = {
     "couloir": (45, 0.085, "Empty hotel corridor muzak that is slightly wrong: slow easy listening strings and vibraphone from an old worn tape, wow and flutter, warped pitch, reverb, lonely and uncanny but polite. 66 bpm."),
     "esprit": (45, 0.09, "Spiritualist seance in a parlour, comedic: wheezing old harmonium, musical saw, tiny bells, slow tango bass, candlelight, mysterious and a bit pompous. 76 bpm, D minor."),
     "monstre": (36, 0.13, "Horror comedy boss fight: pounding low piano, stabbing brass, church organ, timpani, xylophone skeletons, panicked and grotesque. 138 bpm, C minor."),
+    "braise": (45, 0.1, "Tense poker game in a smoky back room: ticking hi-hat, slow double bass ostinato, muted trumpet far away, brushed snare, low tremolo strings, a held breath that never lets go. 84 bpm, D minor."),
+    "cuisine": (45, 0.125, "Kitchen rush hour in a French bistro: frantic gypsy jazz, manouche guitars, violin, clarinet, accordion, pots and pans percussion. 176 bpm, G minor to G major."),
+    "bataille": (45, 0.13, "Small medieval battle that takes itself very seriously: marching drums, hurdy-gurdy, brass fanfare, bagpipe riff, war choir pads without words. 140 bpm, D minor."),
+    "maison": (75, 0.06, "Realistic horror film ambience, an isolated house at night: very low drone, wind against the windows, distant wood creaking, cello harmonics barely audible, dread, almost silence. No melody, no rhythm, no percussion."),
+    "visite": (60, 0.085, "Realistic horror film tension, somebody stands behind the door: sustained dissonant string clusters, sub bass pulse like a slow heartbeat, breathy textures, metal resonances. No melody."),
+    "matin": (60, 0.07, "Cold grey morning after a terrible night: sparse detuned felt piano, tape hiss, one bowed low string, grief and suspicion, very slow, very quiet."),
+    "sortie": (60, 0.06, "Realistic empty underground passage at night: fluorescent hum, ventilation, a very distant train, faint resonant tones, uneasy, minimal ambient. No melody, no percussion."),
     "boutique": (30, 0.12, "Cheap amusement park gift shop jingle after a scary ride: glockenspiel, toy piano, bright synth, handclaps, absurdly cheerful. 126 bpm, C major."),
 }
 # (secondes, ce qu'on veut entendre)
@@ -134,7 +141,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n == "soussol" else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

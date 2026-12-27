@@ -1,40 +1,306 @@
 {
-  "caddie": [2, "Rattling old supermarket trolley rolling fast on tiles, squeaky wheel, close up, cartoon"],
-  "fracas": [1.5, "Slapstick crash into a pyramid of tin cans, cans tumbling and rolling, cartoon comedy"],
-  "patin": [1, "Ice skate spin and sharp carve on ice, single quick whoosh"],
-  "caisse": [1.2, "Vintage cash register: cha-ching, drawer opens, bell"],
-  "mariee": [1.5, "Champagne tower of glasses toppling and smashing, wedding crowd gasps ooh"],
-  "klaxon": [0.8, "Old French Citroen 2CV car horn, short nasal comedic double honk"],
-  "freins": [1.2, "Small old car tyres screech, comedic short skid"],
-  "moutons": [1.5, "Startled sheep bleating, comedic, close"],
-  "plongeon": [1.6, "Small car drives into the sea, big splash then muffled underwater bubbles"],
-  "sirene": [2.5, "French fire engine two-tone pin-pon siren passing, distant, clean"],
-  "rebond": [0.8, "Big trampoline canvas bounce, deep boing, cartoon"],
-  "piano": [2, "Grand piano falls from a building and smashes on the pavement, strings ringing, cartoon"],
-  "poule": [1.2, "Panicked hen clucking and flapping while falling, comedic"],
-  "chat": [1, "Very annoyed cat meow, single, deadpan"],
-  "giclee": [0.5, "Single squirt of milk hitting the bottom of a metal bucket"],
-  "seau": [1.2, "Metal bucket kicked hard across a wooden barn floor, clang and roll"],
-  "plume": [0.5, "Single quick comedic wing flap, soft cloth whoosh"],
-  "lampe": [0.5, "Heavy metal torch switch click, single"],
-  "couine": [2, "Slow creaking floorboard in the dark, one footstep of something small and heavy, unsettling"],
-  "ricane": [1.6, "Tiny polite evil giggle of a garden gnome, whispery, very close, creepy and funny"],
-  "fusible": [1, "Electric fuse clicks in with a short spark zap and a hum"],
-  "courant": [2, "Big breaker lever thrown, fluorescent tubes flicker and switch on one by one with a hum"],
-  "surgit": [2, "Horror movie jump scare hit: sudden violent orchestral screech of strings and brass stab, very short attack"],
-  "coeur_peur": [2, "Slow heavy heartbeat, two beats, deep and close, tense"],
-  "dort": [4, "Enormous creature sleeping, slow deep rumbling snore in and whistling out, cartoon, cosy and menacing"],
-  "reveil": [2.5, "Enormous creature wakes up angry, snort, deep growl rising to a roar, cartoon"],
-  "chuchote": [2.5, "Several ghostly voices whispering nonsense in the dark, no words, close and moving, eerie"],
-  "hululement": [2, "Comedic cartoon ghost, wobbly wooooo, a bit tired"],
-  "raclement": [1.2, "Wooden planchette sliding slowly on a wooden board, dry scrape"],
-  "rugit": [2.5, "Giant monster roars straight into your face, wet and enormous, cartoon horror"],
-  "gemit": [2, "Giant monster whimpers and cries like a scared puppy, comedic"],
-  "ascenseur": [4, "Old rusty cage lift going down, chains, electric motor hum, rattling"],
-  "arrive": [1.2, "Old hotel lift arrival bell, single slightly cracked ding"],
-  "bougie": [1, "Single candle blown out, short breath and sizzle"],
-  "porte": [2, "Heavy iron cellar door slams shut, long echo"],
-  "eteint": [1.2, "Electricity cuts: lights and machines power down with a falling hum, sudden silence"],
-  "neon": [2, "Broken neon tube flickering and buzzing, creepy"],
-  "trombe": [2, "Distant pipe banging three times in a basement, echo, unsettling"]
+  "caddie": [
+    2,
+    "Rattling old supermarket trolley rolling fast on tiles, squeaky wheel, close up, cartoon"
+  ],
+  "fracas": [
+    1.5,
+    "Slapstick crash into a pyramid of tin cans, cans tumbling and rolling, cartoon comedy"
+  ],
+  "patin": [
+    1,
+    "Ice skate spin and sharp carve on ice, single quick whoosh"
+  ],
+  "caisse": [
+    1.2,
+    "Vintage cash register: cha-ching, drawer opens, bell"
+  ],
+  "mariee": [
+    1.5,
+    "Champagne tower of glasses toppling and smashing, wedding crowd gasps ooh"
+  ],
+  "klaxon": [
+    0.8,
+    "Old French Citroen 2CV car horn, short nasal comedic double honk"
+  ],
+  "freins": [
+    1.2,
+    "Small old car tyres screech, comedic short skid"
+  ],
+  "moutons": [
+    1.5,
+    "Startled sheep bleating, comedic, close"
+  ],
+  "plongeon": [
+    1.6,
+    "Small car drives into the sea, big splash then muffled underwater bubbles"
+  ],
+  "sirene": [
+    2.5,
+    "French fire engine two-tone pin-pon siren passing, distant, clean"
+  ],
+  "rebond": [
+    0.8,
+    "Big trampoline canvas bounce, deep boing, cartoon"
+  ],
+  "piano": [
+    2,
+    "Grand piano falls from a building and smashes on the pavement, strings ringing, cartoon"
+  ],
+  "poule": [
+    1.2,
+    "Panicked hen clucking and flapping while falling, comedic"
+  ],
+  "chat": [
+    1,
+    "Very annoyed cat meow, single, deadpan"
+  ],
+  "giclee": [
+    0.5,
+    "Single squirt of milk hitting the bottom of a metal bucket"
+  ],
+  "seau": [
+    1.2,
+    "Metal bucket kicked hard across a wooden barn floor, clang and roll"
+  ],
+  "plume": [
+    0.5,
+    "Single quick comedic wing flap, soft cloth whoosh"
+  ],
+  "lampe": [
+    0.5,
+    "Heavy metal torch switch click, single"
+  ],
+  "couine": [
+    2,
+    "Slow creaking floorboard in the dark, one footstep of something small and heavy, unsettling"
+  ],
+  "ricane": [
+    1.6,
+    "Tiny polite evil giggle of a garden gnome, whispery, very close, creepy and funny"
+  ],
+  "fusible": [
+    1,
+    "Electric fuse clicks in with a short spark zap and a hum"
+  ],
+  "courant": [
+    2,
+    "Big breaker lever thrown, fluorescent tubes flicker and switch on one by one with a hum"
+  ],
+  "surgit": [
+    2,
+    "Horror movie jump scare hit: sudden violent orchestral screech of strings and brass stab, very short attack"
+  ],
+  "coeur_peur": [
+    2,
+    "Slow heavy heartbeat, two beats, deep and close, tense"
+  ],
+  "dort": [
+    4,
+    "Enormous creature sleeping, slow deep rumbling snore in and whistling out, cartoon, cosy and menacing"
+  ],
+  "reveil": [
+    2.5,
+    "Enormous creature wakes up angry, snort, deep growl rising to a roar, cartoon"
+  ],
+  "chuchote": [
+    2.5,
+    "Several ghostly voices whispering nonsense in the dark, no words, close and moving, eerie"
+  ],
+  "hululement": [
+    2,
+    "Comedic cartoon ghost, wobbly wooooo, a bit tired"
+  ],
+  "raclement": [
+    1.2,
+    "Wooden planchette sliding slowly on a wooden board, dry scrape"
+  ],
+  "rugit": [
+    2.5,
+    "Giant monster roars straight into your face, wet and enormous, cartoon horror"
+  ],
+  "gemit": [
+    2,
+    "Giant monster whimpers and cries like a scared puppy, comedic"
+  ],
+  "ascenseur": [
+    4,
+    "Old rusty cage lift going down, chains, electric motor hum, rattling"
+  ],
+  "arrive": [
+    1.2,
+    "Old hotel lift arrival bell, single slightly cracked ding"
+  ],
+  "bougie": [
+    1,
+    "Single candle blown out, short breath and sizzle"
+  ],
+  "porte": [
+    2,
+    "Heavy iron cellar door slams shut, long echo"
+  ],
+  "eteint": [
+    1.2,
+    "Electricity cuts: lights and machines power down with a falling hum, sudden silence"
+  ],
+  "neon": [
+    2,
+    "Broken neon tube flickering and buzzing, creepy"
+  ],
+  "trombe": [
+    2,
+    "Distant pipe banging three times in a basement, echo, unsettling"
+  ],
+  "dechire": [
+    0.9,
+    "Dry paper tissue ripping apart, single tear, close microphone"
+  ],
+  "allumette": [
+    1.3,
+    "Single wooden match struck on a matchbox, flares up, close microphone, realistic"
+  ],
+  "brule": [
+    1.6,
+    "Ember burning a small hole through thin paper, soft crackle and faint sizzle, extremely close, realistic"
+  ],
+  "piece_verre": [
+    1.6,
+    "A coin drops into a glass half full of liquid: clink against the glass, plop, a few bubbles, realistic"
+  ],
+  "vomit": [
+    1.8,
+    "Comedic cartoon vomiting, gurgle then splash on the floor, short and disgusting but funny"
+  ],
+  "pousse": [
+    1.5,
+    "A plant growing incredibly fast: stem creaks and stretches, leaves rustle and pop open"
+  ],
+  "poele": [
+    1.2,
+    "Food thrown into a very hot pan, sudden loud sizzle"
+  ],
+  "hache": [
+    0.9,
+    "Fast kitchen knife chopping on a wooden board, five quick cuts"
+  ],
+  "service": [
+    0.8,
+    "Kitchen service bell, single bright ding"
+  ],
+  "incendie": [
+    1.3,
+    "Kitchen fire suddenly flares up, big whoosh of flames"
+  ],
+  "extincteur": [
+    1.3,
+    "Fire extinguisher burst, short powerful spray"
+  ],
+  "assiettes": [
+    1.4,
+    "Tall stack of plates crashing on a kitchen floor"
+  ],
+  "invoque": [
+    0.9,
+    "Fantasy card game summoning: quick whoosh, sparkle, heavy landing thud"
+  ],
+  "epee": [
+    0.5,
+    "Small sword hits a wooden shield, single quick impact, game sound"
+  ],
+  "effondre": [
+    1.9,
+    "Small stone tower collapses into rubble, dust, game sound"
+  ],
+  "cor": [
+    1.7,
+    "Medieval war horn, one short heroic call"
+  ],
+  "toque": [
+    2.4,
+    "Three slow heavy knocks on an old wooden front door at night, heard from inside a silent house, realistic horror film"
+  ],
+  "toque_vite": [
+    2.2,
+    "Frantic pounding on a wooden front door, heard from inside the house, desperate, realistic"
+  ],
+  "ongles": [
+    2.4,
+    "Long fingernails scratching slowly down a wooden door, heard from inside, realistic horror"
+  ],
+  "verrou": [
+    2.8,
+    "Old chain and heavy lock being undone, then a wooden front door opens with a long low creak, night wind enters"
+  ],
+  "claque_porte": [
+    1.5,
+    "Heavy wooden front door slams shut, bolt slides, realistic"
+  ],
+  "gravier": [
+    2.8,
+    "Slow footsteps on gravel come closer at night and stop, realistic, heard from inside through a door"
+  ],
+  "etage": [
+    3,
+    "Slow barefoot footsteps upstairs on a creaking wooden floor, heard from the room below, silent house, realistic horror"
+  ],
+  "parasites": [
+    2.2,
+    "Old valve radio being tuned: static, whistle, a voice buried in the noise, realistic"
+  ],
+  "cri_loin": [
+    2.8,
+    "Distant scream in the woods at night that does not sound human, echo, realistic horror film"
+  ],
+  "os": [
+    1.6,
+    "Bones cracking and joints popping one after another, close, realistic horror film foley"
+  ],
+  "rale": [
+    2.4,
+    "Long raspy breath right against the microphone, inhuman, realistic horror"
+  ],
+  "respire": [
+    2.8,
+    "Slow heavy breathing on the other side of a wooden door, muffled, realistic horror"
+  ],
+  "lutte": [
+    2.8,
+    "A short violent struggle in the next room heard through a wall: chair falls, a body hits the floor, then silence, realistic"
+  ],
+  "montee": [
+    2.8,
+    "Horror film riser: strings and metal screech growing, cut off abruptly"
+  ],
+  "sursaut": [
+    2.2,
+    "Horror film jump scare sting: huge orchestral stab, low boom, metallic scream, then decay"
+  ],
+  "tocsin": [
+    3,
+    "A distant church bell tolls once at night in the fog, realistic"
+  ],
+  "combine": [
+    2.6,
+    "Old rotary telephone ringing twice in a silent house at night, realistic"
+  ],
+  "clapote": [
+    2.8,
+    "Black water lapping against a wooden door at night, dripping, realistic"
+  ],
+  "pas_a": [
+    0.5,
+    "One single leather shoe footstep on tiles in a long empty underground corridor, natural reverb"
+  ],
+  "pas_b": [
+    0.5,
+    "One single heel footstep on hard tiles in an empty subway passage, natural reverb"
+  ],
+  "carillon": [
+    2.5,
+    "Public address chime in an empty underground station, four notes, slightly out of tune, long echo"
+  ],
+  "galop": [
+    2.8,
+    "Something huge and barefoot runs toward you in a tiled tunnel, faster and faster, wet breath, realistic horror"
+  ]
 }

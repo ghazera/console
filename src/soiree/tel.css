@@ -481,3 +481,24 @@ header.tete .look canvas { margin: 0; }
 .modele { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; }
 .modele canvas { width: 92px; height: 92px; flex: none; }
 .modele h2 { margin: 0; }
+.v-vanne { gap: 10px; }
+.v-vanne h2 { margin: 0; font-size: 27px; }
+.v-vanne h2.long { font-size: 22px; }
+.v-vanne .de { opacity: .8; font-size: 17px; }
+.v-vanne .impose { align-self: center; padding: 5px 16px; border-radius: 12px; background: #ffcf3f; color: #3a1a2e; font-size: 19px; transform: rotate(-2deg); transition: background .2s, transform .2s; }
+.v-vanne .impose.oui { background: #7be0a6; transform: rotate(2deg) scale(1.08); }
+.plume { position: relative; display: flex; flex: 0 1 170px; width: 100%; }
+.plume textarea { min-height: 104px; flex: 1; font-size: 26px; padding-right: 48px; }
+.plume .compte { position: absolute; right: 14px; bottom: 10px; color: #b3243f; opacity: .6; }
+@media (max-height: 640px) { .v-vanne h2 { font-size: 21px; } .v-vanne h2.long { font-size: 18px; } .plume textarea { min-height: 84px; font-size: 22px; } }
+.a-glisser { display: flex; flex-direction: column; gap: 12px; flex: 1; justify-content: center; }
+.secret-mot { min-height: 74px; border-radius: 18px; background: #fff6e2; color: #2a1c26; font: 400 31px/1.1 Shrikhand, serif; transition: background .2s, transform .2s; }
+.secret-mot.oui { background: #7be0a6; text-decoration: line-through; transform: scale(.96); }
+.v-proces .gros.cache { visibility: hidden; }
+.objection { flex: 1; max-height: 380px; border-radius: 40px; background: #e2343f; color: #fff6e2; font: 400 46px/1 Shrikhand, serif; box-shadow: 0 14px 0 #8f1a28; }
+.objection:active { transform: translateY(10px); box-shadow: 0 4px 0 #8f1a28; }
+.objection:disabled { background: #6b4a5a; box-shadow: 0 6px 0 #46303c; opacity: .7; }
+.v-proces small { text-align: center; }
+.choix.six button { min-height: 72px; }
+@media (max-height: 640px) { .secret-mot { min-height: 58px; font-size: 26px; } .choix.six button { min-height: 56px; } .objection { font-size: 38px; } }
+.ton { align-self: center; padding: 6px 18px; border-radius: 12px; background: #ffcf3f; color: #2a1c26; font-size: 21px; transform: rotate(-1.5deg); }

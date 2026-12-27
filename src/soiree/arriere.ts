@@ -21,7 +21,8 @@ import { pile } from "./pile";
 import { plinko, vignette } from "./plinko";
 import { tartine } from "./tartines-dessin";
 import { tartines } from "./tartines";
-import { rond } from "./traits";
+import { vannesTable } from "./vannes";
+import { pave, rond } from "./traits";
 import { crocodile } from "./crocodile";
 import { coureur, tierce } from "./tierce";
 import { tromblon, type Maison } from "./tromblon";
@@ -51,6 +52,7 @@ interface Table {
   joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison) => Promise<Place>;
 }
 const TABLES: Record<string, Table> = {
+  "Les vannes": { dit: ["vannes_salle.0", "vannes_vite", "table_gagne", "table_marcel"], c: "#8a2a7a", joue: (j, s, _, p, m) => vannesTable(j, s, p, m) },
   "Le plinko": { dit: ["plinko.0", "plinko_vite", "table_gagne", "table_marcel"], c: "#a02a5e", joue: (j, s, _, p, m) => plinko(j, s, p, m) },
   "Les tartines": { dit: ["tartines.0", "tartines_vite", "table_gagne", "table_marcel"], c: "#c2761c", joue: (j, s, _, p, m) => tartines(j, s, p, m) },
   "La dernière huître": { dit: ["huitres.0", "huitres_vite", "table_gagne", "table_marcel"], c: "#1f5f7a", joue: (j, s, _, p, m) => huitres(j, s, p, m) },
@@ -154,6 +156,7 @@ const affiche = (g: G, nom: string, u: number) => {
   else if (nom === "Le 421") cornet(g, -56, -50, 118, -0.5 + 0.12 * sin(u * 5)), [4, 2, 1].forEach((n, i) => de(g, n, 6 + i * 62, 4 - (i % 2) * 14 - 8 * Math.abs(sin(u * 3 + i)), 58, 0.2 * (i - 1)));
   else if (nom === "21 pourri") [10, 3, 8].forEach((n, i) => carte21(g, n, -72 + i * 72, -36 + Math.abs(i - 1) * 10, 138, 0.18 * (i - 1) + 0.03 * sin(u * 2 + i), 1));
   else if (nom === "Le tiercé") coureur(g, 3, -8, 48, 0.98, u, { v: 1 });
+  else if (nom === "Les vannes") [[-60, -78, "#5cc9ff"], [58, -44, "#ffcf3f"], [-44, 4, "#ff5d8f"]].forEach(([x, y, c], i) => (g.save(), g.translate(x as number, (y as number) + 4 * sin(u * 3 + i * 2)), g.rotate(0.08 * (i - 1)), pave(g, c as string, -86, -30, 172, 60, 22), write(g, ["Ha !", "Hi hi", "Mouais"][i], 0, 2, { size: 40, color: "#2a1c26" }), g.restore()));
   else if (nom === "Le plinko") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignette(g, (h, x, y, r, a) => (h.save(), h.translate(x, y), h.rotate(a), tete(h, "chevre", 0, 0, r, { t: u, joie: -0.6 }), h.restore()), u), g.restore();
   else if (nom === "Les tartines") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), rond(g, "#ffc53a", 0, 76, 190, 60), tartine(g, 0, 2 + 4 * sin(u * 2), 0.92, 0.2, 0.5 + 0.5 * sin(u * 1.3), true, u), g.restore();
   else if (nom === "La dernière huître") [[-84, -10], [84, -10], [0, -52], [0, 32]].forEach(([x, y], i) => huitre(g, x, y, 54, i, { t: u, louche: i === 3 ? 1 : 0, ouvre: i === 2 ? 1 : 0, dedans: i === 2 ? "perle" : "" }));

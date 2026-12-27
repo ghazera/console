@@ -74,7 +74,7 @@ export const DIT_TORDUS = {
 } as const;
 
 /** Where a finger is enough, and where one has to speak. Nowhere else: a camera or a microphone has rules of its own. */
-const DOIGT: Ronde[] = ["telepathie", "nous", "flan", "philo", "louche", "dessin", "monstre", "souffle", "cartes", "nenuphars", "memory", "ardoise", "fringale", "roule", "colonel", "buffet", "western", "sumo", "saucisson", "escargots", "intrus", "pong", "goutte", "connais", "secondes"];
+const DOIGT: Ronde[] = ["telepathie", "nous", "flan", "philo", "louche", "dessin", "monstre", "souffle", "cartes", "nenuphars", "memory", "ardoise", "fringale", "roule", "colonel", "buffet", "western", "sumo", "saucisson", "escargots", "intrus", "vannes", "episode", "pong", "goutte", "connais", "secondes"];
 const VOIX: Ronde[] = ["shaker", "bombe", "labyrinthe", "detecteur", "question", "coussin", "patate", "enchere", "front", "flan", "philo", "louche", "envers"];
 /** Both eyes are on the paper, or both hands are busy: a nose would not do. */
 const NEZ: Ronde[] = ["telepathie", "nous", "flan", "philo", "connais", "cartes"];

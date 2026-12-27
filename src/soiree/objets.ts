@@ -576,6 +576,28 @@ export function embleme(g: G, r: Ronde, x: number, y: number, size: number, t = 
       arc(INK, 4, x, y + (o ? 16 : 6), 8, o ? PI + 0.3 : 0.3, o ? TAU - 0.3 : PI - 0.3);
     }
     arc("#ffe36b", 8, 56, 0, 35 + 2 * beat, 0, TAU);
+  } else if (r === "episode") {
+    rect("#7a4a2a", -88, -62, 176, 132, 20), rect("#bfe9ff", -72, -48, 118, 100, 14), rect("#8fd07a", -72, 18, 118, 34, 8);
+    g.strokeStyle = "#7a4a2a", (g.lineWidth = 8), (g.lineCap = "round"), g.beginPath(), g.moveTo(-34, -98), g.lineTo(0, -62), g.lineTo(38, -102), g.stroke();
+    poly("#f6b89a", -46, -26 + beat * 3, 18, -30 + beat * 3, 24, 28 + beat * 3, -50, 26 + beat * 3), fill("#fff", -26, -8 + beat * 3, 12), fill("#fff", 4, -9 + beat * 3, 11), fill(INK, -23, -7 + beat * 3, 5), fill(INK, 1, -7 + beat * 3, 5), poly(INK, -28, 12 + beat * 3, 8, 11 + beat * 3, 0, 20 + 5 * Math.abs(beat), -22, 20 + 5 * Math.abs(beat));
+    fill("#ffcf3f", 66, -22, 10), fill("#ffcf3f", 66, 10, 10);
+  } else if (r === "doublage") {
+    poly("#2a2433", -84, -20, 84, -22, 86, 72, -82, 74);
+    g.save(), g.translate(-84, -24), g.rotate(-0.28 - 0.12 * Math.abs(beat)), poly("#fff6e2", 0, -30, 170, -32, 170, -2, 0, 0);
+    for (let i = 0; i < 4; i++) poly("#2a2433", 14 + i * 40, -30, 34 + i * 40, -31, 24 + i * 40, -1, 4 + i * 40, 0);
+    g.restore(), poly("#ff3f6e", -40, 24, -18, 6, 0, 14, 18, 6, 40, 24, 0, 52 + beat * 4), poly("#5e1024", -28, 25, 28, 25, 0, 36 + beat * 4);
+  } else if (r === "proces") {
+    g.save(), g.translate(-8, -6), g.rotate(-0.5 + 0.18 * beat), rect("#8a5a2a", -8, -10, 16, 100, 7), rect("#c98f5a", -46, -52, 92, 48, 10), rect("#7a4a22", -54, -56, 16, 56, 6), rect("#7a4a22", 38, -56, 16, 56, 6), g.restore();
+    rect("#7a4a22", -84, 66, 104, 20, 8);
+  } else if (r === "rot") {
+    fill("#ff9f6a", -34, 8, 52), fill("#fff", -50, -14, 13), fill("#fff", -20, -16, 13), fill(INK, -48, -12, 6), fill(INK, -18, -14, 6), fill("#4a0f22", -14, 28, 17 + 3 * beat, 20 + 4 * beat);
+    for (let i = 0; i < 3; i++) arc(["#a8e06a", "#8ccf4a", "#6fb03a"][i], 13 - i * 2, 6, 24, 40 + i * 26 + 4 * beat, -0.6, 0.5);
+  } else if (r === "vannes") {
+    for (const [x, y, c, a] of [[-34, -30, "#5cc9ff", -0.12], [34, -4, "#ffcf3f", 0.1], [-20, 38, "#ff5d8f", -0.05]] as const) {
+      g.save(), g.translate(x, y + 2 * beat * (x > 0 ? 1 : -1)), g.rotate(a), rect(c, -58, -27, 116, 54, 18), poly(c, -30, 20, -4, 20, -38, 44);
+      for (let i = 0; i < 3; i++) write(g, "ha", -34 + i * 34, 2 + (i % 2) * 5, { size: 30, color: INK });
+      g.restore();
+    }
   } else if (r === "escargots") {
     escargot(g, -4, 14, 74, "#ff5d8f", t, { va: 0.6 });
   } else if (r === "verlan") {

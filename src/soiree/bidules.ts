@@ -53,8 +53,9 @@ export function voix(k: Main, v: Dit<"voix">): Enfants {
     stop = ouie.capte((x, r) => ((rate = r), bouts.push(x)));
   }, haut: lache });
   k.fin(() => (stop?.(), ouie.ferme()));
-  k.suivre((x) => x.t === "voix" && x !== v && (parti = false, (aide.textContent = "On recommence ?")));
-  return [titre(k, v.dit), z, aide, k.el("small", { class: "secret" }, "L’imitation passe au mur, puis elle s’efface.")];
+  const ton = v.ton ? k.el("b", { class: "ton" }, v.ton) : null;
+  k.suivre((x) => x.t === "voix" && x !== v && (parti = false, (aide.textContent = "On recommence ?"), x.ton && ton && (ton.textContent = x.ton)));
+  return [titre(k, v.dit), ton, z, aide, k.el("small", { class: "secret" }, "Votre voix passe au mur, puis elle s’efface.")].filter(Boolean) as Enfants;
 }
 
 // --- It hides, and it sings --------------------------------------------------------------------------------------

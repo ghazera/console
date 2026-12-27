@@ -74,7 +74,7 @@ export const HABITANTS = {
     corps: (g, t) => (pieds(g, "#e2343f", 13), rec(g, "#3f6fd0", -20, -24, 17, 20), rec(g, "#3f6fd0", 3, -24, 17, 20), bras(g, "#ffd23f", "#ffd2b0", 25, -50, t), bout(g, "#ffd23f", -23, -56, 23, -56, 26, -20, -26, -20), rec(g, "#3ddc84", -25, -46, 50, 8), rec(g, "#3ddc84", -26, -31, 52, 8)),
     tete: (g) => (patate(g, "#ffd2b0", 0, 0, 46, 44, 12, 0.6), patate(g, "#ffd2b0", -46, 4, 9, 11, 7), patate(g, "#ffd2b0", 46, 4, 9, 11, 7)),
     coiffe: (g, t) => (bout(g, "#e2343f", -42, -22, -34, -50, 0, -60, 34, -50, 42, -22), bout(g, "#3f6fd0", 0, -60, 34, -50, 42, -22, 12, -24), g.save(), g.translate(0, -66), g.scale(cos(t * 9), 1), bout(g, "#ffd23f", -26, -5, 0, 0, 26, -5, 26, 5, 0, 1, -26, 5), g.restore(), patate(g, "#f0a880", 0, 9, 7, 6, 7), bout(g, "#a8e06a", 3, 14, 10, 14, 9, 28 + 5 * sin(t * 2), 5, 28 + 5 * sin(t * 2))) },
-  ado: { nom: "Kévina", ton: 1.05, cou: -88, yeux: [[14, -6, 15]], bouche: [2, 25, 18],
+  stagiaire: { nom: "Kévina, de la mairie", ton: 1.05, cou: -88, yeux: [[14, -6, 15]], bouche: [2, 25, 18],
     corps: (g, t) => (pieds(g, "#fffaf0"), rec(g, "#33394a", -24, -34, 20, 30), rec(g, "#33394a", 4, -34, 20, 30), bras(g, "#6a4fc0", "#d9a27e", 36, -76, t), bout(g, "#6a4fc0", -34, -86, 34, -86, 40, -26, -40, -26), bout(g, "#523a9c", -20, -52, 20, -52, 26, -30, -26, -30), trait(g, "#fff", 3, -8, -84, -8, -64), trait(g, "#fff", 3, 8, -84, 8, -60), g.save(), g.translate(48, -30), g.rotate(-0.3), rec(g, N, -10, -16, 20, 32), rec(g, "#5cd6ff", -7, -12, 14, 23), g.restore()),
     tete: (g) => (patate(g, "#523a9c", 0, 2, 54, 54, 12), patate(g, "#d9a27e", 2, 2, 40, 43, 13, 0.5)),
     coiffe: (g) => (bout(g, "#ff5da8", -42, -8, -30, -46, 14, -50, 38, -26, 8, -28, -2, 22, -22, 34), bout(g, "#ff8fc4", -30, -40, 4, -46, -14, 14, -24, 22), patate(g, "#c28a64", 8, 9, 6, 5, 7)) },
@@ -161,7 +161,7 @@ function bouche(g: G, [x, y, w]: Habitant["bouche"], pas: number, joie: number) 
 }
 
 // --- Where it happens ----------------------------------------------------------------------------------------
-export type Lieu = "place" | "tribunal" | "salle" | "rondpoint" | "cuisine" | "lune" | "champ" | "hopital";
+export type Lieu = "terrain" | "place" | "tribunal" | "salle" | "rondpoint" | "cuisine" | "lune" | "champ" | "hopital";
 const ciel = (g: G, a: string, b: string) => {
   const m = g.createLinearGradient(0, 0, 0, 640);
   m.addColorStop(0, a), m.addColorStop(1, b), (g.fillStyle = m), g.fillRect(0, 0, 1600, 900);
@@ -179,17 +179,20 @@ export function maison(g: G, x: number, y: number, w: number, h: number, c: stri
   for (const k of [0.1, 0.68]) for (const v of h > 190 ? [0.42, 0.78] : [0.66]) rec(g, o.vitres === false ? "#1d1a2a" : "#bfe9ff", x + w * k, y - h * v - 20, w * 0.22, 42), trait(g, "#fff8ea", 4, x + w * (k + 0.11), y - h * v - 20, x + w * (k + 0.11), y - h * v + 22), trait(g, "#fff8ea", 4, x + w * k, y - h * v, x + w * (k + 0.22), y - h * v);
   if (o.mot) rec(g, "#fff8ea", x + w * 0.14, y - h * 0.5 - 14, w * 0.72, 32), write(g, o.mot, x + w / 2, y - h * 0.5 + 3, { size: 23, w: w * 0.68, rows: 1, color: N });
 }
-const arbre = (g: G, x: number, y: number, s: number) => (rec(g, "#8a5a2a", x - 9 * s, y - 70 * s, 18 * s, 70 * s), patate(g, "#4fae5a", x, y - 104 * s, 46 * s, 50 * s, 10), patate(g, "#6fc96a", x - 10 * s, y - 116 * s, 28 * s, 26 * s, 8));
+export const arbre = (g: G, x: number, y: number, s: number) => (rec(g, "#8a5a2a", x - 9 * s, y - 70 * s, 18 * s, 70 * s), patate(g, "#4fae5a", x, y - 104 * s, 46 * s, 50 * s, 10), patate(g, "#6fc96a", x - 10 * s, y - 116 * s, 28 * s, 26 * s, 8));
 const PEINT: Record<Lieu, (g: G) => void> = {
-  place: (g) => {
+  terrain: (g) => {
     ciel(g, "#7fd0ff", "#dff4ff"), patate(g, "#ffe06a", 1360, 130, 66, 66, 16), nuage(g, 260, 140, 1.1), nuage(g, 900, 90, 0.8), nuage(g, 1180, 210, 0.7);
     colline(g, "#8fd07a", 560, 130, 1), colline(g, "#6fbb62", 610, 90, 3);
+    bout(g, "#e8d2a4", -10, 660, 1620, 656, 1620, 910, -10, 910);
+    for (let i = 0; i < 26; i++) patate(g, "#d9bd86", (i * 263) % 1600, 700 + ((i * 97) % 180), 22, 7, 7, i);
+  },
+  place: (g) => {
+    PEINT.terrain(g);
     // The church, the town hall, the bakery, a house that leans.
     maison(g, 90, 660, 170, 190, "#f0d6a8", "#c25a3a", { mot: "PAIN" }), rec(g, "#e8dcc8", 330, 330, 110, 330), bout(g, "#6b7a9c", 316, 336, 385, 190, 454, 338), trait(g, "#ffd23f", 7, 385, 192, 385, 148), trait(g, "#ffd23f", 7, 370, 164, 400, 164), patate(g, "#fff8ea", 385, 392, 30, 30, 13), trait(g, N, 5, 385, 392, 385, 372), trait(g, N, 5, 385, 392, 398, 398), rec(g, "#7a4a2a", 362, 580, 46, 80);
     maison(g, 1020, 660, 250, 250, "#ffe9b8", "#5c6a8a", { mot: "MAIRIE" }), trait(g, "#8f97ab", 6, 1145, 306, 1145, 230), rec(g, "#2f5fd0", 1147, 232, 22, 40), rec(g, "#fff", 1169, 232, 22, 40), rec(g, "#e2343f", 1191, 232, 22, 40);
     maison(g, 1370, 662, 150, 160, "#d9b3e0", "#8a4a6a"), arbre(g, 560, 664, 1), arbre(g, 920, 660, 0.8);
-    bout(g, "#e8d2a4", -10, 660, 1620, 656, 1620, 910, -10, 910);
-    for (let i = 0; i < 26; i++) patate(g, "#d9bd86", (i * 263) % 1600, 700 + ((i * 97) % 180), 22, 7, 7, i);
   },
   rondpoint: (g) => {
     ciel(g, "#9fdcff", "#f4fbff"), nuage(g, 420, 130, 1), nuage(g, 1220, 170, 1.2), colline(g, "#8fd07a", 540, 110, 2);

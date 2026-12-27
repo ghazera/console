@@ -23,6 +23,11 @@ import { page } from "./recette";
 import { tete } from "./tetes";
 import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Duel, type Ronde } from "./textes";
 import { intrus } from "./intrus";
+import { vannes } from "./vannes";
+import { doublage } from "./doublage";
+import { episode } from "./episode";
+import { proces } from "./proces";
+import { rot } from "./rot";
 import { gobe, regard, signes, sourire } from "./visages";
 
 // --- Same question, same answer ---------------------------------------------------------------
@@ -956,6 +961,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   fringale: { titre: "La fringale", regle: "L’un le sucré, l’autre le salé. Pas les chaussettes.", joue: fringale },
   // One against the other.
   intrus: { titre: "L’intrus", regle: "Un seul n’a rien à faire là. Premier doigt dessus.", joue: intrus },
+  vannes: { titre: "Vannes ouvertes", regle: "Trois réponses, une seule est drôle. Voter pour Marcel, ça se paye.", joue: vannes },
+  episode: { titre: "Saint-Glinglin", regle: "Des mots au hasard, et ça passe à la télé.", joue: episode },
+  doublage: { titre: "Le doublage", regle: "Dites la phrase. L’image, c’est après.", joue: doublage },
+  proces: { titre: "Objection !", regle: "Trois mots à cacher dans un gros mensonge.", joue: proces },
+  rot: { titre: "Le rot du siècle", regle: "Un micro, un village, plus de village.", joue: rot },
   limbo: { titre: "Limbo", regle: "L’un filme, l’autre passe dessous. Sans toucher par terre.", joue: limbo },
   jacques: { titre: "Debout, Marcel a dit", regle: "Obéissez. Sauf s’il n’a pas dit « Marcel a dit ».", joue: jacques },
   smack: { titre: "Décibisous", regle: "Le plus fort, le plus long, le plus vite. Le téléphone écoute.", joue: smack },
@@ -978,11 +988,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus"];
+export const DUELS: Duel[] = ["western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale"] },
 };

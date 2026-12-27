@@ -351,3 +351,38 @@ export const VANNES: Vanne[] = [...LUES, ...range(SIGLES, "sigle")];
 const DE: Record<string, string> = { Maman: "Votre mère vous écrit", Papa: "Votre père vous écrit", Mamie: "Votre grand-mère vous écrit", "Un ex": "Un ex vous écrit", Marcel: "Je vous écris", "Numéro inconnu": "Un numéro inconnu", "Votre crush": "Votre crush vous écrit" };
 /** What Marcel reads out. */
 export const LECTURE = LUES.map((v) => (v.k === "sms" ? `${DE[v.de!] ?? `${v.de} vous écrit`}. ${/[?!.…]$/.test(v.q) ? v.q : `${v.q}.`}` : v.k === "avis" ? `Une étoile pour ${v.q}. Pourquoi ?` : `${v.q}.`));
+/** One point more for whoever puts it in. */
+export const IMPOSES = ["jambon", "slip", "belle-mère", "moustache", "tracteur", "bidet", "raclette", "poney", "cousin", "chaussette", "camping", "notaire", "pigeon", "mayonnaise", "tupperware", "dentier", "trottinette", "saucisse", "caravane", "cornichon", "kayak", "perruque", "préfecture", "canapé", "ornithorynque", "trampoline", "sandale", "camembert", "aspirateur", "tuba", "plombier", "crevette", "paillasson", "moule", "rond-point", "brouette", "épilation", "gendarme", "biscotte", "doudou", "extincteur", "poireau", "micro-ondes", "parking", "bretelles", "mamie", "clarinette", "tartare"] as const;
+export const DIT_VANNES = {
+  vanne: LECTURE,
+  vannes: ["Vannes ouvertes ! Je pose la question, vous répondez n'importe quoi. Mais du n'importe quoi de qualité.", "Trois réponses au mur : les vôtres, et la mienne. Votez pour la plus drôle. Si c'est la mienne, vous payez. Normal.", "Écrivez une bêtise. Une belle. Une que vous regretterez demain."],
+  vannes_salle: ["Ici, on joue sa dignité. Trois réponses, un vote, et je joue aussi. Voter pour moi, ça se paye."],
+  vannes_vite: ["Vous connaissez : une question, trois bêtises, aucune excuse.", "On ressort les vannes ! Moi, j'en ai deux fraîches."],
+  vannes_scene: ["Et ça ? Il se passe quoi, là ? Une légende, s'il vous plaît.", "Une image. Il lui manque une phrase. Et de la décence.", "Regardez bien. Maintenant, expliquez-moi ça.", "Ça vient de Saint-Glinglin. Dites-moi ce que je regarde."],
+  vannes_sigle: ["Ça veut dire quoi, ces lettres ? Je veux une vraie fausse réponse.", "Des initiales. Tout le monde ment sur les initiales. Allez-y.", "Une lettre, un mot. Le reste ne me regarde pas."],
+  vannes_mot: ["Et je veux voir ce mot-là dedans. Un point de plus.", "Avec un mot imposé. Débrouillez-vous, moi j'ai déjà bu.", "Placez-moi ce mot. Discrètement. Ou pas."],
+  vannes_attente: ["J'ai fini. C'est très mauvais. J'adore.", "Voilà la mienne. Ma mère sera déçue.", "C'est écrit. Je m'excuse d'avance."],
+  vannes_presse: ["L'autre a fini, lui. Je dis ça, je dis rien.", "Allez, allez ! On n'écrit pas ses mémoires !"],
+  vannes_lis: ["À voix haute ! Avec du talent, si vous en avez.", "On lit fort, et on ne rit pas à sa propre vanne.", "Lecture ! Et on articule, bande de sauvages."],
+  vannes_vote: ["On vote ! En silence. Sans regarder l'autre dans les yeux.", "Laquelle vous a fait honte ? C'est la bonne.", "La plus drôle ! Et méfiez-vous, il y en a une à moi."],
+  vannes_marcel: ["Ha ! C'était la mienne ! Merci. À la vôtre !", "Vous avez voté pour un oiseau. Ça se règle au comptoir.", "Je suis drôle, et ça va vous coûter.", "Un vote pour Marcel ! Le bon goût a un prix."],
+  vannes_deux: ["Deux voix pour moi ! Je fais des tournées, à partir de demain.", "L'unanimité ! Vous n'êtes pas drôles, mais vous êtes honnêtes."],
+  vannes_croise: ["Vous vous faites rire l'un l'autre. C'est écœurant. Et moi, alors ?", "Personne pour moi ? Très bien. Je note les noms."],
+  vannes_idee: ["Ça, c'est moi qui l'ai soufflée. Demi-tarif.", "Tiens, je reconnais cette vanne. C'est ma cousine."],
+  vannes_place: ["Le mot y est ! Un point pour la discipline.", "Placé ! Au chausse-pied, mais placé."],
+  vannes_finale: ["Dernière question ! Tout compte double. Même la honte.", "La finale ! Points doubles. Sortez ce que vous aviez gardé sous la nappe."],
+  gout_fromage: ["Celle-ci a du fromage. Je vote fromage. Toujours.", "Il y a du fromage dedans. Débat terminé."],
+  gout_animal: ["Il y a une bête dedans. Moi, je soutiens les bêtes.", "Un animal ! Solidarité. Je vote pour la famille."],
+  gout_bas: ["C'est sous la ceinture. C'est exactement là que j'habite.", "Que c'est bas. Que c'est beau. Mon coup de cœur."],
+  gout_famille: ["Tu as mis la famille là-dedans. Ça m'a touché. Au foie.", "La famille ! Le plus vieux sujet de rigolade du monde."],
+  gout_boisson: ["Ça parle de boire. Enfin de la littérature.", "J'ai senti l'alcool entre les lignes. Je vote pour."],
+  gout_marcel: ["Celle-ci parle de moi. Évidemment qu'elle gagne.", "On m'y cite. Quelle plume. Quel sujet."],
+  gout_crie: ["Elle crie, celle-là. Moi, j'aime quand ça crie.", "Un point d'exclamation ! Voilà quelqu'un qui y croit."],
+  gout_demande: ["Une question ! Moi aussi, j'en ai plein, des questions.", "Celle-ci me demande mon avis. C'est si rare."],
+  gout_chiffre: ["Il y a un nombre. Ça fait sérieux. Je respecte la science.", "Des chiffres ! On dirait presque quelqu'un de compétent."],
+  gout_amour: ["Il y a de l'amour, là-dedans. J'ai une poussière dans l'œil.", "Du romantisme ! Dans cette pièce ! Je vote pour."],
+  gout_poli: ["Celle-ci est polie. Ça m'a surpris. Je récompense.", "Un petit mot aimable. On n'est pas des bêtes. Enfin, moi si."],
+  gout_court: ["Courte. Sèche. Comme mon premier mariage.", "La plus courte. J'ai une vie, moi."],
+  gout_long: ["C'était long. J'ai eu le temps de me resservir. Merci.", "La plus longue ! Quand on paye, on en veut pour son argent."],
+  gout_piece: ["J'ai jugé en mon âme et conscience. À pile ou face.", "Franchement, les deux se valent. J'ai suivi mon genou."],
+} as const;

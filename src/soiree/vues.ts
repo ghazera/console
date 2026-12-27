@@ -105,7 +105,7 @@ export type Vue =
   /** A knob to turn. */
   | { t: "molette"; dit: string }
   /** Held down, it takes three seconds of a voice, and sends them. */
-  | { t: "voix"; dit: string }
+  | { t: "voix"; dit: string; ton?: string }
   /** A telephone that hides, and sings: it is found when somebody picks it up. */
   | { t: "cachette"; phase: "cache" | "chante"; mot: string }
   /** A finger that must go as slowly as it can. */
@@ -142,6 +142,8 @@ export type Vue =
   | { t: "lance" }
   | { t: "dessin"; mot: string; part: "haut" | "bas" | "tout"; reste: number }
   | { t: "ecrit"; dit: string }
+  /** A stupid answer. `bouee`: one ready to use, worth less; `impose`: a word worth a point. */
+  | { t: "vanne"; dit: string; de?: string; bouee: string; impose: string; max: number; exemple?: string; idee?: string }
   | { t: "pouce" }
   | { t: "bouteilles"; rang: Bouteille[]; tour: string; reste: number }
   | { t: "secoue"; reste: number }
@@ -151,6 +153,8 @@ export type Vue =
   | { t: "gorgees"; mode: Mode; n: number; bu: number; non: string }
   | { t: "stop" }
   | { t: "trinque"; non: string }
+  /** The court: the one who lies, the one who listens, then the one who guesses. */
+  | { t: "proces"; role: "accuse" | "procureur" | "soupcon"; dit: string; mots: string[]; places: boolean[]; n: number }
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
@@ -173,6 +177,8 @@ export type Reponse =
   | { r: "trait"; n: number; c: number; w: number; p: number[]; f: boolean }
   | { r: "efface"; n: number }
   | { r: "ecrit"; n: number; mot: string }
+  | { r: "objecte"; n: number }
+  | { r: "soupcon"; n: number; l: number[] }
   | { r: "pouce"; n: number; bas: boolean }
   | { r: "verse"; n: number; i: number }
   | { r: "secoue"; n: number }

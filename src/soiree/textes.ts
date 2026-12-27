@@ -14,6 +14,7 @@ import { DIT_JURY } from "./mots-jury.ts";
 import { DIT_TABLE } from "./mots-table.ts";
 import { DIT_VILLAGE } from "./mots-village.ts";
 import { DIT_CAVE } from "./mots-cave.ts";
+import { DIT_VANNES } from "./mots-vannes.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
 import * as plus from "./mots-plus.ts";
 import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
@@ -21,9 +22,9 @@ import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
 export { TETES, type Tete } from "./mots-tetes.ts";
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | Duel;
+export type Ronde = "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | "episode" | Duel;
 /** One against the other. */
-export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus";
+export type Duel = "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus" | "vannes" | "doublage" | "proces" | "rot";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -38,6 +39,7 @@ export const DIT = {
   ...DIT_TABLE,
   ...DIT_CAVE,
   ...DIT_VILLAGE,
+  ...DIT_VANNES,
   ...DIT_TORDUS,
   ...DIT_CORPS,
   ...DIT_BRICOLES,

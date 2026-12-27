@@ -20,6 +20,8 @@ import * as bidules from "./bidules";
 import * as jouets from "./jouets";
 import * as dessous from "./tablettes";
 import { foule } from "./jumelles";
+import { plaidoirie } from "./plaidoirie";
+import { vanne } from "./plume";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -241,7 +243,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["foule", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -373,6 +375,8 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   vingt: (v) => vingt(main, v),
   tierce: (v) => tierce(main, v),
   foule: (v) => foule(main, v),
+  vanne: (v) => vanne(main, v),
+  proces: (v) => plaidoirie(main, v),
   tartines: (v) => dessous.tartines(main, v),
   huitres: (v) => dessous.huitres(main, v),
   chorale: (v) => dessous.chorale(main, v),

@@ -167,12 +167,12 @@ export class Sono {
     return b ? { x: b.getChannelData(0), rate: b.sampleRate } : null;
   }
   /** Somebody else's voice, once, from the end if need be. Seconds it lasts. */
-  passe(x: Float32Array, rate: number, tourne = false): number {
-    const { a } = this, d = x.length / rate;
+  passe(x: Float32Array, rate: number, tourne = false, vite = 1): number {
+    const { a } = this, d = x.length / rate / vite;
     if (!a || a.state !== "running" || !x.length) return d;
     const b = a.createBuffer(1, x.length, rate), s = a.createBufferSource(), g = a.createGain();
     b.copyToChannel((tourne ? x.slice().reverse() : x) as Float32Array<ArrayBuffer>, 0);
-    s.buffer = b, (g.gain.value = 1.15), s.connect(g), g.connect(this.master);
+    s.buffer = b, (s.playbackRate.value = vite), (g.gain.value = 1.15), s.connect(g), g.connect(this.master);
     this.music.gain.setTargetAtTime(0.08, a.currentTime, 0.05), this.music.gain.setTargetAtTime(0.42, a.currentTime + d, 0.3);
     s.start();
     return d;

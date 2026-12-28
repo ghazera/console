@@ -338,5 +338,13 @@
   "claquement": [
     0.5,
     "A single soft tongue click in a silent empty room, tiny, close, slight reverb"
+  ],
+  "volet": [
+    0.5,
+    "A small wooden hinged flap falling shut once onto a wooden board, short dry satisfying clack, like a board game tile flipping down, very close microphone, no reverb"
+  ],
+  "tampon": [
+    0.6,
+    "A heavy rubber stamp slammed once on a paper form on a wooden desk, deep satisfying thud with a metallic mechanism click, close, dry"
   ]
 }

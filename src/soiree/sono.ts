@@ -17,7 +17,7 @@ type Table = Record<string, number[]>;
 const VOIX2 = suite as Table, SONS2 = monde as Table, VOIX = { ...(table as Table), ...VOIX2 }, SONS = { ...(sons as Table), ...SONS2 };
 const ouVoix = (id: string) => (id in VOIX2 ? suiteUrl : voixUrl), ouSon = (id: string) => (id in SONS2 ? mondeUrl : sonsUrl);
 const fin = (t: Table) => Object.keys(t).reduce((n, k) => Math.max(n, t[k][0] + t[k][1]), 0);
-export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "guet" | "sourd";
+export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "suspects" | "guet" | "sourd";
 /** A noise. Never a whole piece of music: played as one, nothing could stop it. */
 export type Son = Exclude<keyof typeof sons | keyof typeof monde, Musique>;
 /** A piece being played; `sort`: what will stop it, once it fades. */

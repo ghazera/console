@@ -112,6 +112,8 @@ export type Vue =
   | { t: "tromblon"; tour: boolean; qui: string; vies: number; max: number; outils: { k: Outil; bon: boolean; sur?: Place[] }[]; cibles: { p: Place; tete: Tete | null }[]; vise: Place | -1; file: (Coup | null)[]; double: boolean }
   /** Cards that nobody else sees. `doit`: no choice but to cry out; `vu`: what only the dead can see. */
   | { t: "menteur"; tour: boolean; qui: string; table: Couleur; main: Carte[]; vies: number; max: number; doit: boolean; dernier: { qui: string; n: number; moi: boolean } | null; vu?: Carte[] }
+  /** « C'est qui ? »: one's own face, and the walls of the others. The same twenty-four, from `graine`. `demande`: what must be answered; `crie`: whose word may be doubted, now. */
+  | { t: "cestqui"; mode: Mode; graine: number; theme: number; etape: "choix" | "attend" | "joue" | "repond" | "apres"; moi: number; offre: number[]; reste: number; vu: boolean; vise: Place; cibles: { p: Place; nom: string; reste: number[] }[]; demande: { q: number; vrai: boolean; qui: string } | null; ment: boolean; crie: string; qui: string }
   /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
   | { t: "der"; fume: boolean; tour: boolean; qui: string; main: CarteD[]; libres: number[]; couleur: Robe; dessus: CarteD; dette: number; boit: string; der: boolean; garde: boolean; autres: { p: Place; nom: string; n: number }[]; tape: "" | "attend" | "feu" | "fait" }
   /** The manor. `ph`: looking, choosing, walking, searching, hearing, done, accusing. Places are written p0..p5, people s0..s5. */
@@ -245,6 +247,8 @@ export type Reponse =
   | { r: "menteur"; n: number; a: "pose" | "accuse"; c?: number[] }
   /** `c`: which card, `f`: the colour asked for, `q`: with whom one swaps, `v`: how long the slap took. */
   | { r: "der"; n: number; a: "joue" | "pioche" | "boit" | "garde" | "der" | "pris" | "tape"; c?: number; f?: Robe; q?: Place; v?: number }
+  /** `p`: about whom; `q`: which question; `id`: which face; `v`: yes, or no. */
+  | { r: "cestqui"; n: number; a: "choix" | "vise" | "demande" | "accuse" | "repond" | "passe" | "crie"; p?: Place; q?: number; id?: number; v?: boolean }
   | { r: "enquete"; n: number; a: "va" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
   /** How fast it pours, 0..1. */

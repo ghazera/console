@@ -30,6 +30,7 @@ import * as dessous from "./tablettes";
 import { foule } from "./jumelles";
 import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
+import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
 import { buste } from "./suspects";
 import { enquete } from "./enquete-tel";
@@ -266,7 +267,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -396,6 +397,7 @@ const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () =>
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
+  cestqui: (v) => cestqui(main, v),
   der: (v) => der(main, v),
   enquete: (v) => enquete(main, v),
   croco: (v) => croco(main, v),

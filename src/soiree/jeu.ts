@@ -57,6 +57,8 @@ export class Jeu {
   /** No jokes on the wall: what is said is written plainly. */
   sobre = false;
   private bas = 0;
+  /** How long a line under the picture may be, before it takes two. */
+  ligne = 720;
   tampon: { mot: string; color: string; de: number } | null = null;
   /** What must not be forgotten while playing: stuck in a corner. */
   rappel: ((g: G) => void) | null = null;
@@ -231,7 +233,7 @@ export class Jeu {
   }
   /** Hangs a picture in front of the decor; null takes it down. */
   tableau(draw: ((g: G, u: number) => void) | null) {
-    this.seuls = this.sobre = false;
+    this.seuls = this.sobre = false, (this.ligne = 720);
     this.horloge = 118;
     this.peint = draw;
     this.pendu = this.temps;
@@ -360,11 +362,11 @@ export class Jeu {
       return;
     }
     font(g, 30, TEXTE, 600);
-    const l = lines(g, line, 720), h = l.length * 38 + 20, w = min(780, max(...l.map((x) => g.measureText(x).width)) + 52);
+    const L = this.ligne, l = lines(g, line, L), h = l.length * 38 + 20, w = min(L + 60, max(...l.map((x) => g.measureText(x).width)) + 52);
     g.fillStyle = "rgba(0,0,0,.62)";
     box(g, 880 - w / 2, 882 - h, w, h, 16);
     g.fill();
-    write(g, line, 880, 882 - h / 2 + 1, { w: 720, size: 30, rows: 3, family: TEXTE, weight: 600, color: "#fff", lead: 1.26 });
+    write(g, line, 880, 882 - h / 2 + 1, { w: L, size: 30, rows: 3, family: TEXTE, weight: 600, color: "#fff", lead: 1.26 });
   }
 }
 /** A card that lands, a little crooked, then lies flat. */

@@ -625,6 +625,38 @@ body.sobre .tete canvas { filter: grayscale(1) brightness(.6); }
 .v-der .familles button { border-radius: 24px; color: #1d0a22; font: 400 clamp(26px, 8vw, 36px) Shrikhand, serif; }
 @keyframes der { to { transform: scale(1.05); box-shadow: 0 0 22px rgba(255, 207, 63, .7); } }
 @media (max-height: 560px) { .v-der .premiers > *, .v-der .seconds > * { min-height: 42px; } .v-der .etat > canvas { height: 52px; } }
+/* « C'est qui ? »: photographs, sixteen questions, and a finger. */
+.v-cestqui .table { gap: 10px; }
+.v-cestqui h2 { flex: none; font-size: clamp(22px, 6.8vw, 31px); }
+.v-cestqui p { flex: none; }
+.tetes-q { flex: 1; min-height: 0; display: grid; place-content: center; }
+.tetes-q button { min-width: 0; min-height: 0; padding: 3px; background: none; border-radius: 9px; transition: opacity .15s, transform .15s; }
+.tetes-q canvas { width: 100%; height: 100%; display: block; }
+.tetes-q .la { background: var(--or); transform: scale(1.04); }
+.tetes-q .non { opacity: .5; }
+.onglets-q { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.onglets-q.seul { grid-template-columns: 1fr; }
+.onglets-q button { min-height: 50px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px 5px 14px; background: rgba(255, 255, 255, .1); border-radius: 16px; opacity: .75; }
+.onglets-q .la { background: var(--carte); opacity: 1; box-shadow: inset 0 0 0 3px var(--or); }
+.onglets-q b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 clamp(17px, 5.2vw, 23px) Shrikhand, serif; }
+.onglets-q i { flex: none; min-width: 34px; padding: 5px 8px; border-radius: 12px; background: #fff6e2; color: #1d0a22; font: 400 20px/1 Shrikhand, serif; text-align: center; }
+.traits-q { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 6px; }
+.traits-q button { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 3px 2px 4px; border-radius: 13px; background: #fbf1e0; color: #2b1230; box-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+.traits-q button:active { transform: translateY(3px); box-shadow: none; }
+.traits-q canvas { flex: 1; min-height: 0; width: 100%; }
+.traits-q span { flex: none; font-size: clamp(10px, 2.9vw, 13px); font-weight: 700; line-height: 1.05; text-align: center; }
+.traits-q .non { opacity: .22; box-shadow: none; }
+.moi-q { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; }
+.moi-q > canvas:first-child { width: 100%; height: 100%; }
+.moi-q.vu { opacity: .5; }
+.moi-q .quoi { position: absolute; left: 0; top: 0; width: 92px; height: 92px; border-radius: 50%; background: #fbf1e0; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.deux-q { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.v-cestqui .gros { flex: none; min-height: 62px; padding: 6px 8px; font-size: clamp(22px, 6.6vw, 29px); }
+.v-cestqui .gros small { display: block; font: 600 12px/1.1 "Archivo Variable", sans-serif; opacity: .75; }
+.v-cestqui .ment { background: #3a1440; color: #ffd9e6; }
+.v-cestqui .cri { background: #ff3f63; color: #fff6e2; }
+.v-cestqui .petit { flex: none; min-height: 40px; }
+@media (max-height: 640px) { .v-cestqui .table { gap: 7px; } .v-cestqui .gros { min-height: 48px; font-size: 21px; } .onglets-q button { min-height: 42px; } .traits-q { gap: 4px; } .v-cestqui .petit { min-height: 32px; } .moi-q .quoi { width: 70px; height: 70px; } }
 /* The manor. */
 .v-enquete { gap: 8px; }
 .v-enquete h2 { text-align: center; }

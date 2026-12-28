@@ -16,6 +16,9 @@ import type { Occasion } from "./textes";
 import { bluff, eclate } from "./bluff";
 import { chanteur } from "./chorale-dessin";
 import { carteDer } from "./der-dessin";
+import { cestqui } from "./cestqui-table";
+import { planche } from "./cestqui";
+import { tirage } from "./cestqui-dessin";
 import { der } from "./der-table";
 import { chorale } from "./chorale";
 import { huitre } from "./huitres-dessin";
@@ -61,6 +64,7 @@ interface Table {
 }
 const TABLES: Record<string, Table> = {
   "La Der": { dit: ["der.0", "der_vite", "table_gagne", "table_marcel"], c: "#8d1546", regle: true, joue: (j, s, _, p, m) => der(j, s, p, m) },
+  "C’est qui ?": { dit: ["cest.0", "cest_vite", "table_gagne", "table_marcel"], c: "#6a2350", regle: true, joue: (j, s, _, p, m) => cestqui(j, s, p, m) },
   "La pièce": { dit: ["piece.0", "piece_vite", "table_gagne", "table_marcel"], c: "#b04a1c", joue: (j, s, _, p, m) => piece(j, s, p, m) },
   "La baston": { dit: ["bataille.0", "bataille_choix", "table_gagne", "table_marcel"], c: "#8a3a1c", joue: (j, _s, _d, _p, m) => baston(j, m, false) },
   "Contre Marcel": { dit: ["alliance.0", "alliance_choix", "table_gagne", "table_marcel"], c: "#b0406a", joue: (j, _s, _d, _p, m) => baston(j, m, true) },
@@ -138,7 +142,7 @@ export async function arriere(j: Jeu, h: Hote) {
     j.seuls = true;
     // --- The game --------------------------------------------------------------------------------
     j.tous({ t: "mur", mot: nom, non: "Passer" });
-    await j.dire(deja ? j.une(table.dit[1] as Occasion) : table.dit[0] === "der.0" && fume ? "der_nuage.0" : table.dit[0], "fier", "montre");
+    await j.dire(deja ? j.une(table.dit[1] as Occasion) : fume && (table.dit[0] === "der.0" || table.dit[0] === "cest.0") ? table.dit[0].replace(".", "_nuage.") : table.dit[0], "fier", "montre");
     if (deja === 1 && nom === "Le Tromblon") await j.dire("tromblon_objets.0", "joie", "montre");
     const premier = (random() < 0.5 ? 0 : 1) as Place;
     const maison = {
@@ -170,8 +174,18 @@ export async function arriere(j: Jeu, h: Hote) {
   await passe(j, true, vide);
   salle.sort();
 }
+/** Six of them, who take turns looking away. */
+const trombines = (g: G, u: number) => {
+  const l = planche(13, 0);
+  [1, 4, 7, 9, 13, 20].forEach((id, i) => {
+    const x = -112 + (i % 3) * 112, y = i < 3 ? -72 : 34, v = (u * 0.5 + i * 0.29) % 2.4, k = v < 0.3 ? 1 - v / 0.3 : v < 0.7 ? 0 : v < 1 ? back((v - 0.7) / 0.3) : 1;
+    pave(g, "rgba(20,4,10,.8)", x - 42, y - 54, 84, 108, 6);
+    if (k > 0.02) g.drawImage(tirage(l[id], 13, 0, "verre", 0.8), x - 39, y + 51 - 102 * k, 78, 102 * k);
+  });
+};
 const affiche = (g: G, nom: string, u: number) => {
   if (nom === "La Der") ([[3, "n", 5], [0, "plus", 0], [1, "n", 7], [2, "tournee", 0]] as const).forEach(([c, k, n], i) => carteDer(g, { id: i, c, k, n }, -96 + i * 64, -30 + abs(i - 1.5) * 12 + 4 * sin(u * 3 + i), 142, (i - 1.5) * 0.19, 1, u));
+  else if (nom === "C’est qui ?") trombines(g, u);
   else if (nom === "La pièce") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignettePiece(g, u), g.restore();
   else if (nom === "La baston") troupe(g, "verre", "brute", -72, 66, 1.35, 1, { t: u, marche: u, coup: (u * 1.3) % 1.4 }), troupe(g, "eau", "tank", 76, 66, 1.05, -1, { t: u, marche: u, coup: (u * 1.3 + 0.7) % 1.4 });
   else if (nom === "Contre Marcel") troupe(g, "marcel", "tank", 30, 72, 0.98, -1, { t: u, marche: u, coup: (u * 1.1) % 1.6 }), troupe(g, "nuage", "essaim", -96, 72, 1.2, 1, { t: u, marche: u, coup: 9 }), troupe(g, "nuage", "essaim", -132, 58, 1.1, 1, { t: u, marche: u + 1, coup: 9 });

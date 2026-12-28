@@ -100,8 +100,9 @@ const loop = (now: number) => {
   if (cadence.moitie && (impaire = !impaire)) return;
   const ms = now - last;
   last = now;
-  jeu.tic(pas.lisse(ms));
+  // Before the picture, never after: a canvas that changes size is black until it is painted again.
   if (cadence.vu(ms)) keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: cadence.moitie, s: cadence.plafond, le: Date.now() })), regle();
+  jeu.tic(pas.lisse(ms));
 };
 void Promise.all([document.fonts.load("60px Shrikhand"), document.fonts.load(`600 30px ${TEXTE}`)]).catch(() => 0).then(() => {
   requestAnimationFrame(loop);

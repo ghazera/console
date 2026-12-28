@@ -2,6 +2,17 @@
 voix suit sans la lire. Elle n'est jamais affichée. Une réplique précise l'emporte sur sa famille."""
 
 FAMILLES = {
+    # « C'est qui ? » : vingt-quatre têtes, et des questions posées sans rire.
+    "[theatrical, warm game show host]": "cest cest_nuage cest_vite cest_fin cest_choix",
+    "[deadpan, noir narrator]": "cest_theme cest_vide cest_avoue",
+    "[deadpan, curious, police interview]": "cest_chapeau cest_bigoudis cest_chauve cest_lunettes cest_moustache cest_barbe cest_boucles cest_cocard cest_pansement cest_bec cest_bete cest_noeud cest_dent cest_rouge cest_mono cest_dort",
+    "[flat, embarrassed]": "cest_oui cest_non cest_vide_moi",
+    "[grave, theatrical whisper]": "cest_accuse cest_reste",
+    "[sure of himself, dramatic]": "cest_accuse_moi",
+    "[deadpan, dry]": "cest_chute cest_rien cest_rate cest_vrai cest_trouve cest_trouve_nuage",
+    "[protesting, caught red-handed]": "cest_trouve_moi cest_menti_moi cest_rate_moi",
+    "[outraged, delighted]": "cest_menti cest_crie cest_flair",
+    "[ecstatic, boasting]": "cest_fin_moi",
     # La Der, l'enquête, et l'homme au téléphone.
     "[theatrical, warm host]": "der der_nuage der_vite der_fin",
     "[yawning, sleepy]": "der_sieste der_sieste_moi",

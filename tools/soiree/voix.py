@@ -22,6 +22,8 @@ TAUX, ESSAIS, VERSION = 24000, 6, "3"
 HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1.12, 1.04), "maman": (1, 1.0, 1.06)}
 # « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel. Les cinq autres sont inventées.
 ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie": "CPWiUqGoikryBNk6tdXJ", "gps": "qWlC17LTDoOJA9alrR2H", "vache": "3660ZJapsiEesh3uPKn9", "nain": "c4gXAy2od1VDiKekhOBI", "fantome": "PAsaTvnbqpYPI4rPwIE5",
+        # Le cinéma Rigolo : l'annonceur de 1932, et celui qui chuchote.
+        "speaker": "7Gu278zktYNzrFnqF99x", "sourire": "JhezBuWqeJ7YAifxL2VT",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.
         "radio": "KDYDdzksiMtPBiMd8T0r", "nadia": "qslaD3vXnzHOVf5kGRKC", "moussa": "bqfOaWEOySWu1773zNTg", "armand": "M2K2zkvzV3sWPjjDS7BO", "solene": "QhLnYnbZWKCT0S50qGsN", "linh": "1MvyXcoc749d8Ox0Obwe", "yvon": "F9vrTFofk0RxMX7T6t6Z", "odette": "5joNNJStdJX4OPKDo7KM", "ferrand": "HQUr9jkvOdWJIBtgdrZ4", "ingrid": "e8H7CUrcAV0K5JFXRb5G", "bruno": "pZhYA75gxBE4DxAZrwG3"}
 MODELE = "eleven_v4"

@@ -17,7 +17,7 @@ type Table = Record<string, number[]>;
 const VOIX2 = suite as Table, SONS2 = monde as Table, VOIX = { ...(table as Table), ...VOIX2 }, SONS = { ...(sons as Table), ...SONS2 };
 const ouVoix = (id: string) => (id in VOIX2 ? suiteUrl : voixUrl), ouSon = (id: string) => (id in SONS2 ? mondeUrl : sonsUrl);
 const fin = (t: Table) => Object.keys(t).reduce((n, k) => Math.max(n, t[k][0] + t[k][1]), 0);
-export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "manoir" | "large" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "suspects" | "guet" | "sourd" | "minute" | "abri" | "desert";
+export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "manoir" | "large" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "suspects" | "guet" | "sourd" | "minute" | "abri" | "desert" | "bobine" | "garde" | "foire" | "berceaux" | "projo" | "aube";
 /** A noise. Never a whole piece of music: played as one, nothing could stop it. */
 export type Son = Exclude<keyof typeof sons | keyof typeof monde, Musique>;
 /** A piece being played; `sort`: what will stop it, once it fades. */
@@ -319,6 +319,32 @@ export class Sono {
       side.connect(this.master);
       source.start(a.currentTime + apres);
     });
+  }
+  /** Noises that follow one another until told to stop. `regle`: how loud, how fast. */
+  boucle(l: Son[], vol = 0, rate = 1, pan = 0) {
+    let source: AudioBufferSourceNode | null = null, gain: GainNode | null = null, fini = false, v = vol, r = rate, k = 0;
+    const suit = () => void this.buffer("sons", l[k++ % l.length]).then((b) => {
+      const { a } = this;
+      if (fini || !b || !a) return;
+      if (!gain) {
+        const side = a.createStereoPanner();
+        (gain = a.createGain()), (gain.gain.value = v), (side.pan.value = pan), gain.connect(side), side.connect(this.master);
+      }
+      (source = a.createBufferSource()), (source.buffer = b), (source.playbackRate.value = r), source.connect(gain), (source.onended = suit), source.start();
+    });
+    suit();
+    return {
+      regle: (vol2: number, rate2 = r) => {
+        (v = vol2), (r = rate2);
+        const { a } = this;
+        if (a && gain) gain.gain.setTargetAtTime(v, a.currentTime, 0.12), source && source.playbackRate.setTargetAtTime(r, a.currentTime, 0.2);
+      },
+      coupe: () => {
+        fini = true;
+        const { a } = this;
+        if (a && gain) gain.gain.setTargetAtTime(0, a.currentTime, 0.04), source?.stop(a.currentTime + 0.25);
+      },
+    };
   }
   /** Hums a line: [seconds, semitones], from a note of the piano. Nobody asked him to. */
   chante(points: [number, number][], base = 57, vol = 0.5) {

@@ -1,5 +1,6 @@
 // The doors of the evening: what each place is called, and its poster. The same on the wall and in the hand.
 import { crevette } from "./abri-cave";
+import { teteSourire } from "./bobine-gens";
 import { quelquun } from "./ombre";
 import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
 import type { Lieu } from "./vues";
@@ -7,8 +8,7 @@ import type { Lieu } from "./vues";
 export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
-  { id: "cave", nom: "Le sous-sol", dit: "Cinq étages, trois bougies. Caméra et sursauts." },
-  { id: "maison", nom: "N’ouvre pas", dit: "Une maison, trois nuits, des gens qui frappent." },
+  { id: "horreurs", nom: "La salle des horreurs", dit: "Treize portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
@@ -48,7 +48,24 @@ function flamant(g: G, x: number, y: number, k: number, t: number) {
   trait(g, "#ff6f96", 6, 8, 8, 40, 2 + 3 * sin(t * 4)), trait(g, "#ffe9a8", 2.5, 46, 14, 46, 2), poly(g, "#ffe9a8", 36, -14, 56, -14, 46, 3), poly(g, "#ffc531", 39, -9, 53, -9, 46, 2);
   g.restore();
 }
-const SCENES: Record<Lieu, Dessin> = {
+/** Three of the doors of the house of horrors have a poster of their own. */
+export type Affiche = Lieu | "bobine" | "cave" | "maison";
+const SCENES: Record<Affiche, Dessin> = {
+  horreurs: (g, t, L) => {
+    pave(g, haut(g, [[0, "#1a0508"], [0.5, "#6a0f1c"], [1, "#16060a"]]), -L, -100, 2 * L, 200);
+    for (let i = -6; i < 7; i++) poly(g, "rgba(255,90,60,.07)", i * 20 - 6, -100, i * 64 - 26, 100, i * 64 + 26, 100, i * 20 + 6, -100);
+    // Doors on both sides, and at the end the one that opens by itself.
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = [L + 6, 92, 56][i], b = [98, 60, 36][i], h = [86, 58, 38][i], k = [58, 40, 27][i]; poly(g, ["#3d0d15", "#2c0a10", "#1f070b"][i], s * a, -h - 6, s * b, -k - 4, s * b, k + 12, s * a, h + 24), poly(g, "#120406", s * (a - 7), -h + 8, s * (b + 5), -k + 5, s * (b + 5), k + 9, s * (a - 7), h + 14); const x = s * (a + b) * 0.5, o = Math.abs(sin(t * 0.7 + i * 2 + s)); if (o > 0.12) rond(g, "#ffe9c9", x, -8, 9 - i * 2, (6 - i * 1.4) * o), rond(g, "#d3202e", x + 2.4 * sin(t + i), -8, 3 - i * 0.5); }
+    const u = 0.5 + 0.5 * sin(t * 0.6), w = 7 + 15 * u; pave(g, "#0a0203", -26, -34, 52, 82), rond(g, lueur(g, 0, 8, 70, `rgba(255,60,40,${0.3 + 0.4 * u})`, "rgba(255,40,30,0)"), 0, 8, 70), pave(g, "#ff5a3c", -24, -32, w * 2, 78), pave(g, "#2a080d", -24 + w * 2, -32, 48 - w * 2, 78);
+    quelquun(g, -24 + w, 46, 62 * (0.6 + 0.4 * u), "#070102", "rgba(255,230,200,.95)");
+    for (let i = 0; i < 11; i++) { const x = -L + (i + 0.5) * ((2 * L) / 11), h = 10 + 26 * Math.abs(sin(i * 3.1)) + 3 * sin(t + i); pave(g, "#a50f22", x - 13, -108, 27, 20, 6), pave(g, "#a50f22", x - 5, -98, 10, h, 5); }
+  },
+  bobine: (g, t, L) => {
+    pave(g, haut(g, [[0, "#1a1717"], [0.55, "#8a8276"], [1, "#2a2725"]]), -L, -100, 2 * L, 200), rond(g, lueur(g, 0, 0, 120, "rgba(255,250,235,.75)", "rgba(255,250,235,0)"), 0, 0, 120);
+    g.save(), g.translate(0, 26), g.scale(1.02, 1.02), teteSourire(g, 0, 0, 1, floor(t * 12) / 12, { mal: 0.5 + 0.4 * sin(t * 0.7) }), g.restore();
+    // Film, above and below, that never stops.
+    for (const s of [-1, 1]) { pave(g, "#0c0a0b", -L, s < 0 ? -100 : 78, 2 * L, 22); for (let i = -9; i < 10; i++) pave(g, "#f3eee1", i * 22 - 7 + ((t * 30 * s) % 22), s < 0 ? -95 : 83, 13, 12, 3); }
+  },
   soiree: (g, t, L) => {
     pave(g, haut(g, [[0, "#7a1f6a"], [0.7, "#c22d72"], [1, "#ff7a5c"]]), -L, -100, 2 * L, 200);
     for (let i = -3; i < 4; i++) (g.globalAlpha = 0.13 + 0.05 * sin(t * 2 + i)), poly(g, "#fff1b8", i * 26, -112, i * 62 - 26 + 8 * sin(t + i), 100, i * 62 + 26 + 8 * sin(t + i), 100);
@@ -147,7 +164,7 @@ const SCENES: Record<Lieu, Dessin> = {
   },
 };
 /** A poster, whatever the frame: its middle is always there. */
-export function affiche(g: G, l: Lieu, w: number, h: number, t: number) {
+export function affiche(g: G, l: Affiche, w: number, h: number, t: number) {
   const k = max(w / 260, h / 200);
   g.save(), g.beginPath(), g.rect(0, 0, w, h), g.clip(), g.translate(w / 2, h / 2), g.scale(k, k);
   SCENES[l](g, t, max(130, w / k / 2 + 2));

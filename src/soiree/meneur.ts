@@ -43,6 +43,8 @@ import { compte, maison, NUITS, PAR_NUIT, type Maison } from "./maison";
 import { GENS, THEMES, type Gens, type Theme } from "./mots-maison";
 import { onFrappe } from "./on-frappe";
 import { minute } from "./abri-jeu";
+import { bobine } from "./bobine-jeu";
+import { palier } from "./horreurs";
 import { enquete } from "./enquete";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
 
@@ -117,7 +119,7 @@ interface Partie {
   /** The manor: how many cases have been closed tonight. */
   manoir?: { n: number; justes: number; fini?: true } | null;
   /** Somewhere else altogether: which place, how many times, and how it went. */
-  ailleurs?: { l: "abri"; n: number; fini?: true } | null;
+  ailleurs?: { l: "abri" | "horreurs"; n: number; fini?: true } | null;
   /** What comes back all evening long. */
   gags?: Trame;
   vu: number;
@@ -331,7 +333,7 @@ export class Soiree {
       const p: Partie = JSON.parse(kept("soiree.partie") ?? "null");
       if (!p || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.manoir || p.manoir.fini) && (!p.ailleurs || p.ailleurs.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
       // Faces are never written down: after a reload they are gone.
-      return { ...p, camp: p.camp ?? "marcel", duels: p.duels ?? [0, 0], fils: p.fils ?? "", force: !!p.force, farces: p.farces ?? [], souvenirs: p.souvenirs.filter((s) => s.haut || s.tout || !("photo" in s)) };
+      return { ...p, ailleurs: p.ailleurs ?? (p.cave || p.maison ? { l: "horreurs", n: 1 } : null), camp: p.camp ?? "marcel", duels: p.duels ?? [0, 0], fils: p.fils ?? "", force: !!p.force, farces: p.farces ?? [], souvenirs: p.souvenirs.filter((s) => s.haut || s.tout || !("photo" in s)) };
     } catch {
       return null;
     }
@@ -366,8 +368,7 @@ export class Soiree {
     j.montreTetes = true;
     const p = this.p!;
     if (p.salle) await this.derriere(p);
-    if (p.cave && !p.cave.fini) await this.dessous(p, p.cave);
-    if (p.maison) return this.isolee(p, p.maison);
+    if (p.ailleurs?.l === "horreurs") return this.horreurs(p, p.ailleurs);
     if (p.manoir) return this.affaires(p, p.manoir);
     if (p.ailleurs) return this.dernieres(p, p.ailleurs);
     while (p.n < p.ordre.length) {
@@ -451,7 +452,7 @@ export class Soiree {
     return maison({ theme: l[j.tire("maison.theme", l)], gens: shuffle(gens) });
   }
   /** The house at the end of the road. Marcel does not come. */
-  private async isolee(p: Partie, m: NonNullable<Partie["maison"]>) {
+  private async isolee(p: Partie, m: NonNullable<Partie["maison"]>, dedans = false) {
     const { j } = this;
     if (!m.n) j.tous({ t: "noir", mot: "Regardez le mur." }), await j.dire(j.une("maison_marcel"), "doute", "secoue");
     const { feuille } = await onFrappe(j, m, { bu: (i) => void p.nous[i]++, garde: () => this.garde() }), { erreurs, sauves } = compte(m), n = min(erreurs, PLAFOND[p.mode] - 1);
@@ -459,7 +460,39 @@ export class Soiree {
     j.tous({ t: "mur", mot: "C’est fini. Rallumez." }), await j.dire(j.une("maison_retour"), "doute");
     if (n) await this.lots(p, DEUX.map((i) => ({ k: "un" as const, i, n })));
     else await this.lots(p, [{ k: "marcel", n: max(1, min(sauves, PLAFOND[p.mode])) }]);
-    await this.rideau(feuille);
+    await this.rideau(feuille, dedans);
+  }
+  /** Thirteen doors, as many times as they dare. A wall that comes back finds the one that was open. */
+  private async horreurs(p: Partie, m: NonNullable<Partie["ailleurs"]>) {
+    const { j } = this, petites = FROUSSES.filter((r) => !this.sans.has(r)).map((r) => ({ id: r, nom: MANCHES[r].titre }));
+    for (;;) {
+      if (p.cave && !p.cave.fini) await this.dessous(p, p.cave), await this.cliches();
+      else if (p.maison && !p.maison.fini) await this.isolee(p, p.maison, true);
+      else {
+        this.fond("sourd");
+        const x = await palier(j, petites, !m.n);
+        if (!x) break;
+        m.n++;
+        if (x === "bobine") {
+          const v = await bobine(j, { bu: (i, n) => ((p.nous[i] += n), this.score()), fond: (q) => j.sono.musique(q) });
+          this.retour(), v.marcel && (await this.lots(p, [{ k: "marcel", n: min(v.marcel, PLAFOND[p.mode]) }]));
+        } else if (x === "maison") (p.maison = this.batit()), this.garde(), await this.isolee(p, p.maison, true);
+        else if (x === "cave") { const deja = this.jouees(); (p.cave = { bougies: BOUGIES }), (p.ordre = plan((r) => deja[r] ?? 0, (r) => this.sans.has(r))), (p.mises = tireMises(j.mode, p.ordre.length)), (p.n = 0), this.garde(), await this.dessous(p, p.cave), await this.cliches(); }
+        else { (p.ordre = [x]), (p.mises = tireMises(j.mode, 1)), (p.n = 0), (j.montreTetes = true), this.retour(), await this.manche(p), p.n++; }
+      }
+      (p.cave = p.maison = null), (p.ordre = []), (p.mises = []), (p.n = 0), (p.taffe = 0), this.retour(), this.garde();
+    }
+    m.fini = true, this.retour(), this.garde(), await j.dire(j.une("hor_salue"), "tendre", "salue"), await this.finale(p);
+  }
+  /** From down there one brings back pictures. */
+  private async cliches() {
+    const s = souvenirs();
+    if (s) await this.rideau(s, true);
+  }
+  /** Back in the light, and Marcel where he always stands. */
+  private retour() {
+    const { j } = this;
+    j.tableau(null), (j.scene.piece = null), (j.scene.noir = null), (j.seuls = false), (j.montreTetes = true), j.scene.pose(300), (j.scene.place = { x: 800, y: 822, k: 1.12 }), this.fond("velours");
   }
   /** One case after another, for as long as you like. */
   private async affaires(p: Partie, m: NonNullable<Partie["manoir"]>) {
@@ -650,8 +683,8 @@ export class Soiree {
         if (k > 0) {
           g.save(), g.translate(1310, 236), g.scale(k, k), g.rotate(0.014), carte(g, 0, 0, 380, 212, 9, j.tons.or, () => { dessineMode(g, j.mode, -108, 0, 72, u), write(g, NOMS[j.mode][0], 62, -18, { size: 62, w: 210, rows: 1, color: j.tons.nuit }), write(g, NOMS[j.mode][1], 62, 44, { size: 24, w: 210, rows: 2, family: TEXTE, weight: 650, color: j.tons.nuit }); }), g.restore();
           const l = lieu === "soiree" ? [`${duree} épreuves`, maj(CAMPS[camp])] : lieu === "manoir" ? [camp === "duel" ? "Chacun la sienne" : "Vous deux ensemble"] : lieu === "abri" ? [`${JOURS_DE[duree]} jours`] : [];
-          if (j.epice && !["manoir", "maison", "cave", "abri"].includes(lieu)) l.push("Un peu épicé");
-          if (j.sansGage && !["manoir", "maison", "abri"].includes(lieu)) l.push("Sans gages");
+          if (j.epice && !["manoir", "horreurs", "abri"].includes(lieu)) l.push("Un peu épicé");
+          if (j.sansGage && !["manoir", "abri"].includes(lieu)) l.push("Sans gages");
           l.forEach((mot, i) => { const b = back(v * 2.2 - 0.5 - i * 0.12); if (b > 0) g.save(), g.translate(1310, 400 + i * 74), g.scale(b, b), pastille(g, mot, 0, 0, j.tons.carte, j.tons.texte, 38), g.restore(); });
           // What has been ordered, in order.
           if (lieu === "carte") {
@@ -744,9 +777,9 @@ export class Soiree {
     let ordre: Ronde[] = camp === "duel" ? shuffle(joutes.slice(0, duree)) : espace([first, ...shuffle(rest.slice(0, duree - 1 - k))]);
     // A round only comes back once all the others have been played.
     while (ordre.length < duree - k) ordre = [...ordre, ...ordre.slice(0, duree - k - ordre.length)];
-    ordre = lieu === "carte" ? [...menu] : ["salle", "maison", "manoir", "abri"].includes(lieu) ? [] : lieu === "cave" ? plan((r) => deja[r] ?? 0, (r) => this.sans.has(r)) : mele(ordre, shuffle(joutes.slice(0, k)));
+    ordre = lieu === "carte" ? [...menu] : ["salle", "horreurs", "manoir", "abri"].includes(lieu) ? [] : mele(ordre, shuffle(joutes.slice(0, k)));
     this.tordue = 0;
-    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["cave", "maison", "abri", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: lieu === "cave" ? { bougies: BOUGIES } : null, maison: lieu === "maison" ? this.batit() : null, manoir: lieu === "manoir" ? { n: 0, justes: 0 } : null, ailleurs: lieu === "abri" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
+    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["horreurs", "abri", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: null, maison: null, manoir: lieu === "manoir" ? { n: 0, justes: 0 } : null, ailleurs: lieu === "abri" || lieu === "horreurs" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
     this.garde();
     this.score();
     this.refus.clear();
@@ -780,7 +813,7 @@ export class Soiree {
   // --- One round -------------------------------------------------------------------------------
   /** Another round than this one, and one they can play. */
   private rechange(p: Partie, r: Ronde): Ronde | null {
-    const ici: Ronde[] = p.cave ? FROUSSES : estDuel(r) ? DUELS : SOIREES[p.mode].suite, deja = this.jouees(), peut = (l: Ronde[]) => l.filter((x) => x !== r && !this.refus.has(SENS[x]!) && !this.sans.has(x) && !p.ordre.includes(x));
+    const ici: Ronde[] = p.cave || p.ailleurs ? FROUSSES : estDuel(r) ? DUELS : SOIREES[p.mode].suite, deja = this.jouees(), peut = (l: Ronde[]) => l.filter((x) => x !== r && !this.refus.has(SENS[x]!) && !this.sans.has(x) && !p.ordre.includes(x));
     // Neither played tonight, nor to come, nor turned down; then the other kind; then those only turned down.
     const neuf = (l: Ronde[]) => peut(l).filter((x) => !p.ecartes?.includes(x)), l = [neuf(ici), p.camp === "melange" ? neuf(SOIREES[p.mode].suite) : [], peut(ici)].find((x) => x.length);
     if (l) {
@@ -797,7 +830,7 @@ export class Soiree {
       const r = p.ordre[p.n], m = MANCHES[r], ok = [false, false], [n0, fois] = p.mises[p.n], pose = fois > 1 ? 1.7 : 0, duel = estDuel(r), enjeu = (n: number) => `${duel ? "À envoyer" : "En jeu"} : ${n} ${unite(j.mode, n)}`;
       // Never the first ones, never two in a row.
       const vn = this.sans.has("i:version") ? null : version(r, this.jouees()[r] ?? 0), vers = vn === null ? null : VERSIONS[vn];
-      const tordu = !vers && !p.cave && p.n > this.tordue + 1 && !this.sans.has("i:tordu") && random() < 0.5 ? tord(j, r) : null;
+      const tordu = !vers && !p.cave && !p.ailleurs && p.n > this.tordue + 1 && !this.sans.has("i:tordu") && random() < 0.5 ? tord(j, r) : null;
       const regle = vers?.regle ?? m.regle, ruban = vers?.mot ?? (tordu === null ? undefined : TORDUS[tordu].mot);
       let other = false, parti = false, crie = false;
       const t = p.gags, guet = t?.crevette ? new Guet(j, t, random() < 0.45) : null, mot = interdit(t);
@@ -1948,16 +1981,14 @@ export class Soiree {
       await j.attendre(0.4);
     }
     await j.dire(j.une("adieu"), "tendre");
-
-    // From down there one brings back pictures.
-    await this.rideau((p.cave && souvenirs()) || c.toDataURL("image/jpeg", 0.82));
+    await this.rideau(c.toDataURL("image/jpeg", 0.82));
   }
-  private async rideau(image: string) {
+  private async rideau(image: string, suite = false) {
     const { j } = this;
     this.affiche = image;
     this.oublie();
     let again = false;
-    j.tous({ t: "fin", image: true });
+    j.tous({ t: "fin", image: true, suite });
     DEUX.forEach((i) => j.image(i, this.affiche));
     j.ecoute = (_, r) => r.r === "ok" && (again = true);
     await j.jusqua(() => again);

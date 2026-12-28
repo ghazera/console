@@ -24,6 +24,14 @@ FAMILLES = {
     "[protesting, wounded pride]": "flotte_moi_touche flotte_moi_coule flotte_menti_moi armada_ok",
     "[alarmed, excited]": "flotte_caisse flotte_mouette flotte_bete bataille_sort bataille_vortex",
     "[triumphant, theatrical]": "flotte_gagne flotte_nul armada_rate",
+    # « La dernière bobine » : Marcel au téléphone, l'annonceur, et l'autre.
+    "[on the phone, hushed, deadpan]": "bob_nuit0 bob_nuit1 bob_nuit2 bob_nuit3 bob_sourire bob_cocotte bob_asticots bob_brouillon bob_hector bob_boniface bob_lits bob_nourrice bob_fin bob_noir bob_bas",
+    "[cold, quiet, serious]": "bob_nuit4 bob_nuit5 bob_cinq bob_six4 bob_dehors",
+    "[deadpan, dry, slow, quiet]": "bob_entre bob_revient bob_releve bob_piece_verre bob_piece_nuage bob_reprend bob_reprend3 bob_aide bob_encore bob_six0 bob_six1 bob_six2 bob_six3",
+    "[deadpan, funeral speech]": "bob_pris_sourire bob_pris_cocotte bob_pris_brouillon bob_pris_hector bob_pris_boniface bob_pris_nourrice bob_pris_fin bob_pris_noir",
+    "[1930s newsreel announcer, solemn]": "speaker_nuit0 speaker_nuit1 speaker_nuit2 speaker_nuit3 speaker_nuit4 speaker_nuit5 speaker_studio3 speaker_fete3 speaker_petits2 speaker_film speaker_film2",
+    "[1930s newsreel announcer, overjoyed]": "speaker_danse speaker_danse2 speaker_danse3 speaker_studio speaker_studio2 speaker_fete speaker_fete2 speaker_petits speaker_fin speaker_fin2",
+    "[whispers, smiling]": "sourire_loin sourire_porte sourire_ferme sourire_noir sourire_fin",
     # La Der, l'enquête, et l'homme au téléphone.
     "[theatrical, warm host]": "der der_nuage der_vite der_fin",
     "[yawning, sleepy]": "der_sieste der_sieste_moi",

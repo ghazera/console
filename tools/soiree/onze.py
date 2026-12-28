@@ -44,6 +44,12 @@ MUSIQUES = {
     "minute": (60, 0.125, "Frantic 1950s television cartoon panic: racing xylophone, big band brass stabs, ticking clock woodblock, snare rolls, upright bass running up and down stairs, comic urgency that never lets go. 176 bpm, C minor."),
     "abri": (60, 0.1, "1950s optimistic atomic age lounge heard from a cellar after the end of the world: lap steel guitar, muted trumpet, vibraphone, brushed drums, double bass, a slightly worn record, cosy, wry and a little sad. 84 bpm, F major."),
     "desert": (45, 0.12, "Sneaking and running through a ridiculous pink wasteland: twangy baritone surf western guitar, marimba, bongos, a lonely human style whistle melody, jew's harp, comic danger. 148 bpm, E minor."),
+    "bobine": (45, 0.11, "Early 1930s cartoon title music, black and white rubber hose animation: hot dance band foxtrot with muted cornet, clarinet, banjo, tuba, slide whistle, xylophone, played cheerfully but slightly warped, one bar in four turns sour and minor. Old optical soundtrack. 152 bpm."),
+    "garde": (60, 0.06, "Realistic horror ambience, night watch in an abandoned 1930s cinema: very low drone, distant projector ticking, a warped dance record playing far away behind several walls, water drops, long silences, dread. No percussion, no clear melody."),
+    "foire": (60, 0.07, "Horror ambience, abandoned funfair at night in fog: a broken fairground organ playing far away much too slowly, sub bass swells, wind in canvas, creaking metal, dread. No drums."),
+    "berceaux": (60, 0.06, "Horror ambience, abandoned nursery at night: detuned celesta playing three notes and stopping, breathing textures, very low cello drone, wood creaking, long silences, dread. No drums."),
+    "projo": (60, 0.075, "Horror ambience inside a film projector: rhythmic shutter flutter, reversed choir, grinding low brass clusters, warped 1930s record slowed to half speed, claustrophobic and huge. No drums."),
+    "aube": (45, 0.095, "Dawn after the last night of horror, old 1930s dance band ballad: soft clarinet, muted trumpet, celesta, brushes, tender and relieved, played on a worn record, with one wrong note at the very end. 84 bpm."),
     "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
     "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
 }
@@ -150,7 +156,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

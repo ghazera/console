@@ -33,6 +33,7 @@ import { vanne } from "./plume";
 import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
 import { minuteTel } from "./abri-tel";
+import { bobineTel } from "./bobine-tel";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -385,6 +386,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   der: (v) => der(main, v),
   enquete: (v) => enquete(main, v),
   minute: (v) => minuteTel(main, v),
+  bobine: (v) => bobineTel(main, v, sens),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),
@@ -646,11 +648,11 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     return [milieu(el("h1", {}, "Trinquez !"), el("p", {}, sens.ok === false ? "Appuyez tous les deux en même temps." : "Cognez doucement vos téléphones. Ou appuyez ensemble.")), gros("Tchin !", hit), petit(v.non, passe)];
   },
   mur: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w / 2, w / 2, { t, joie: 0.6, oeil: Math.sin(t * 0.7) }), true, "embleme petite"), el("h1", {}, v.mot)), v.ok && gros(v.ok, () => dis({ r: "ok" }), "vert"), v.non && petit(v.non, passe)],
-  fin: () => [
-    el("h2", {}, "Votre nuit"),
+  fin: (v) => [
+    el("h2", {}, v.suite ? "Souvenir" : "Votre nuit"),
     milieu(photo ? el("img", { class: "affiche", src: photo, alt: "L’affiche de votre soirée" }) : el("p", {}, "L’affiche arrive…"), el("small", {}, photo ? "Restez appuyé sur l’image pour la garder." : "")),
-    el("p", { style: "text-align:center" }, "Personne ne conduit ce soir."),
-    gros("Une autre partie", () => dis({ r: "ok" })),
+    v.suite ? "" : el("p", { style: "text-align:center" }, "Personne ne conduit ce soir."),
+    gros(v.suite ? "On continue" : "Une autre partie", () => dis({ r: "ok" })),
   ],
 };
 /** Paper, eight pens, two sizes. What is drawn leaves in small bits, for the wall to follow. */

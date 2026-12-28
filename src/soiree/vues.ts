@@ -1,5 +1,7 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
 import type { Coup, Outil, Place } from "./cartouches";
+import type { Plan2 } from "./bobine";
+import type { Monstre } from "./bobine-gens";
 import type { Id as Survivant, Outil as Outil2 } from "./abri";
 import type { Carte as Carte2 } from "./bataille";
 import type { Arme, Navire, Ordre as Manoeuvre } from "./flotte";
@@ -23,7 +25,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "cave" | "maison" | "manoir" | "abri" | "carte";
+export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "carte";
 /** What everybody knows of a case. */
 export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
 /** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
@@ -142,6 +144,8 @@ export type Vue =
   /** An order. `n`: how many times; `s`: in how many seconds; `moi`: it is in your hands. */
   | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
   /** A pad: what each button would do now, and what is held. `soif`: it is in the legs. */
+  /** The night watch: what each of you holds, sees, winds, rubs out. `role` 0: the cameras; 1: the doors. */
+  | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
   | { t: "minute"; ph: "course" | "ration" | "vote" | "saute" | "guide" | "ecoute" | "toque" | "antenne" | "radio" | "tiens" | "crevettes" | "mort" | "regarde"; mot: string; ici?: 0 | 1; jour?: number; jours?: number; a?: string; b?: string; rond?: 0 | 1 | 2; dedans?: boolean; gens?: { id: Survivant; nom: string; faim: number; soif: number; mal: boolean; blues: number; loin: boolean }[]; eau?: number; vivres?: number; tient?: ("eau" | "vivres")[]; troc?: string; pret?: boolean; indice?: string; choix?: { d: string; o?: Outil2; non?: boolean }[]; moi?: number; autre?: number; seul?: boolean; presse?: boolean; route?: [number, string, 0 | 1][]; code?: number[]; n?: number; essai?: number; l?: [number, number, number][]; doit?: string; doitDe?: number; tetes?: [Tete, Tete] }
   | { t: "manche"; dit: string; a: string; b: string; tient: Objet | null; soif: 0 | 1 }
@@ -228,7 +232,7 @@ export type Vue =
   /** The court: the one who lies, the one who listens, then the one who guesses. */
   | { t: "proces"; role: "accuse" | "procureur" | "soupcon"; dit: string; mots: string[]; places: boolean[]; n: number }
   | { t: "mur"; mot: string; ok?: string; non?: string }
-  | { t: "fin"; image: boolean };
+  | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
 export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
@@ -289,6 +293,7 @@ export type Reponse =
   | { r: "ordre"; n: number; ok: boolean }
   | { r: "levier"; n: number }
   | { r: "molette"; n: number; v: number }
+  | { r: "bobine"; n: number; a: string; x?: number; y?: number; q?: string }
   | { r: "minute"; n: number; a: string; x?: number; q?: string; l?: number[] }
   | { r: "manche"; n: number; x: number; y: number }
   | { r: "arene"; n: number; c: number; x: number; y: number }

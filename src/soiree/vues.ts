@@ -2,6 +2,8 @@
 import type { Coup, Outil, Place } from "./cartouches";
 import type { Plan2 } from "./bobine";
 import type { Monstre } from "./bobine-gens";
+import type { Piece } from "./logis";
+import type { Objet as Cachable } from "./logis-gens";
 import type { Id as Survivant, Outil as Outil2 } from "./abri";
 import type { Carte as Carte2 } from "./bataille";
 import type { Arme, Navire, Ordre as Manoeuvre } from "./flotte";
@@ -25,7 +27,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "carte";
+export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "carte";
 /** What everybody knows of a case. */
 export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
 /** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
@@ -145,6 +147,8 @@ export type Vue =
   | { t: "ordre"; k: Consigne; n: number; s: number; moi: boolean }
   /** A pad: what each button would do now, and what is held. `soif`: it is in the legs. */
   /** The night watch: what each of you holds, sees, winds, rubs out. `role` 0: the cameras; 1: the doors. */
+  /** Their own living room, through the telephone. `coins`: what is known of it so far; `ou`, `leurre`: where to look, from the middle of the room (turn, tilt). */
+  | { t: "logis"; ph: "mire" | "coins" | "plafond" | "tour" | "bas" | "tire" | "bouche" | "peint" | "cache" | "cherche" | "lampe"; mot: string; coins?: [number, number][]; piece?: Piece; teinte?: string; objet?: Cachable; ou?: [number, number]; leurre?: [number, number]; pose?: 0 | 1; fini?: boolean; demi?: number }
   | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
   | { t: "minute"; ph: "course" | "ration" | "vote" | "saute" | "guide" | "ecoute" | "toque" | "antenne" | "radio" | "tiens" | "crevettes" | "mort" | "regarde"; mot: string; ici?: 0 | 1; jour?: number; jours?: number; a?: string; b?: string; rond?: 0 | 1 | 2; dedans?: boolean; gens?: { id: Survivant; nom: string; faim: number; soif: number; mal: boolean; blues: number; loin: boolean }[]; eau?: number; vivres?: number; tient?: ("eau" | "vivres")[]; troc?: string; pret?: boolean; indice?: string; choix?: { d: string; o?: Outil2; non?: boolean }[]; moi?: number; autre?: number; seul?: boolean; presse?: boolean; route?: [number, string, 0 | 1][]; code?: number[]; n?: number; essai?: number; l?: [number, number, number][]; doit?: string; doitDe?: number; tetes?: [Tete, Tete] }
@@ -352,6 +356,11 @@ export type Reponse =
   | { r: "pis"; n: number; i: 0 | 1; v: number }
   | { r: "marche"; n: number; b: boolean }
   | { r: "tourne"; n: number }
+  /** Where the telephone points, in the room: its turn, its tilt; and whether something is held. */
+  | { r: "oeil360"; n: number; c: number; p: number; b: boolean }
+  | { r: "logis"; n: number; a: string; c?: number; p?: number }
+  /** A picture of the room, in pieces: which one, how the telephone was held (nine numbers), how wide its lens is. */
+  | { r: "vue360"; n: number; g: "coin" | "tour" | "bas"; i: number; k: number; sur: number; d: string; m: number[] }
   | { r: "torche"; n: number; x: number; y: number; b: boolean }
   | { r: "main"; n: number; s: Vu[] }
   /** How loud, and which note; 0: none. */

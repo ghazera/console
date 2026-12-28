@@ -762,6 +762,7 @@ body.sobre .tete canvas { filter: grayscale(1) brightness(.6); }
 .v-reglages > .portes, .v-reglages > .derriere { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; margin: 0 -18px; padding: 4px 18px 14px; display: flex; flex-direction: column; gap: 11px; }
 .portes h1 { font-size: clamp(32px, 10vw, 46px); }
 .affiches { flex: 1 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(104px, 1fr); gap: 11px; }
+.porte:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .porte { position: relative; padding: 0; overflow: hidden; border-radius: 22px; background: #000; box-shadow: 0 5px 0 rgba(0, 0, 0, .3); transition: transform .1s, box-shadow .1s; }
 .porte:active { transform: translateY(4px) scale(.985); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .porte canvas, .bandeau canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -946,3 +947,25 @@ header.tete:has(+ .v-bobine) { position: relative; z-index: 2; }
 .b-gomme canvas, .b-ronde canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .b-ronde p { position: absolute; inset: auto 0 max(28px, env(safe-area-inset-bottom)); font: 400 30px/1.1 Shrikhand, serif; pointer-events: none; }
 @media (max-height: 640px) { .v-bobine { gap: 7px; } .v-bobine h1 { font-size: 30px; line-height: 1.05; } .b-role { min-height: 62px; } .v-bobine .aide { font-size: 15px; } .b-cam { min-height: 46px; } .b-lampe { min-height: 50px; } .b-lit { height: 50px; } .b-gaine { height: 50px; } .b-gout { height: 70px; } .b-gout span { font-size: 12px; } .b-gout canvas { height: 44px; } .b-manivelle { width: 118px; height: 106px; } .b-poste { gap: 7px; } .b-notes p { padding: 8px 12px; } .b-volet { min-height: 76px; } }
+
+/* --- Chez vous : la pièce, à travers le téléphone ------------------------------------------------ */
+.logis-verre { position: absolute; inset: -120px -40px; z-index: -1; overflow: hidden; background: #140d1c; touch-action: none; }
+.logis-verre video, .logis-verre .verre { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logis-verre video { object-fit: cover; pointer-events: none; }
+.logis-verre .verre { touch-action: none; }
+.logis { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.logis.passe { pointer-events: none; }
+.logis h2 { margin: 0; text-align: center; color: #fffdf6; text-shadow: 0 3px 0 rgba(10, 6, 20, .6), 0 0 14px rgba(10, 6, 20, .7); }
+.logis .aide { flex: none; margin: 0 auto; padding: 8px 16px; border-radius: 16px; background: rgba(10, 6, 20, .62); color: #fffdf6; text-align: center; font-size: 17px; font-weight: 620; }
+.logis.passe .aide { animation: s-efface .8s 7s both; }
+@keyframes s-efface { to { opacity: 0; } }
+.logis .aide:empty { display: none; }
+.logis .ressort { flex: 1; min-height: 0; }
+.logis .creux { flex: none; height: 64px; }
+.logis .rang-petits { min-height: 44px; }
+.logis .petit { background: rgba(10, 6, 20, .62); color: #fffdf6; }
+.logis [hidden] { display: none; }
+.logis .gros.attend { opacity: .65; }
+header.tete:has(+ .v-logis) { position: relative; z-index: 2; }
+.v-logis { position: relative; }
+.v-logis.noir, .logis.noir h2 { color: #d8d2c0; }

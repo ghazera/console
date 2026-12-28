@@ -11,6 +11,7 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "horreurs", nom: "La salle des horreurs", dit: "Treize portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
+  { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
   { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
 ];
 /** Days in the cellar, for each length of evening. */
@@ -37,7 +38,7 @@ const haut = (g: G, l: [number, string][], a = -100, b = 100) => {
   g.stroke();
 };
 /** Him, from far away, in the light: a neck, a beak, one leg. */
-function flamant(g: G, x: number, y: number, k: number, t: number) {
+export function flamant(g: G, x: number, y: number, k: number, t: number) {
   g.save(), g.translate(x, y + 2 * sin(t * 3)), g.scale(k, k);
   trait(g, "#c2305f", 4, 2, 30, 4, 66), trait(g, "#c2305f", 4, -6, 30, -14, 46, 0, 48);
   rond(g, "#ff6f96", -2, 14, 30, 20, -0.15), rond(g, "#ff93b1", -10, 12, 20, 12, -0.3);
@@ -133,6 +134,18 @@ const SCENES: Record<Affiche, Dessin> = {
     // It drips from the frame.
     for (let i = 0; i < 9; i++) { const x = -L + (i + 0.5) * ((2 * L) / 9), h = 14 + 22 * Math.abs(sin(i * 2.7)) + 3 * sin(t * 1.1 + i); pave(g, "#b3122e", x - 14, -108, 29, 22, 6), pave(g, "#b3122e", x - 5.5, -100, 11, h, 5.5), rond(g, "#e23a52", x - 2, -100 + h - 5, 1.6, 3); }
     rond(g, "#8d0f26", -6, 88, 38, 7), rond(g, "#c21c38", -10, 87, 28, 4.6), g.save(), g.translate(14, 84), g.rotate(-0.5), pave(g, "#dfe6ee", -4, -40, 9, 34, 2), poly(g, "#dfe6ee", -4, -40, 5, -40, 5, -52), pave(g, "#3a2416", -6, -7, 13, 18, 3), poly(g, "#c21c38", -4, -30, 5, -36, 5, -52, -4, -40), g.restore();
+  },
+  chezvous: (g, t, L) => {
+    pave(g, haut(g, [[0, "#2f57a6"], [1, "#0d1a3f"]]), -L, -100, 2 * L, 200); for (let i = -12; i <= 12; i++) (g.fillStyle = i % 4 ? "rgba(180,215,255,.07)" : "rgba(180,215,255,.17)"), g.fillRect(i * 14, -100, 1.2, 200), g.fillRect(-L, i * 14, 2 * L, 1.2);
+    // A living room, without its roof, on a drawing table; and a beam that goes over it.
+    const u = 0.5 + 0.5 * sin(t * 0.9), fond = (c: string, ...p: number[]) => poly(g, c, ...p); fond("rgba(4,8,24,.45)", 0, 84, 104, 36, 0, -6, -104, 36);
+    fond("#d8694f", -96, -46, 0, -88, 0, -10, -96, 30), fond("#e8b04a", 0, -88, 96, -46, 96, 30, 0, -10), fond("#c08347", -96, 30, 0, -10, 96, 30, 0, 72), fond("#fff2dc", -96, -46, 0, -88, 96, -46, 96, -50, 0, -94, -96, -50), fond("#3f6f9c", -38, 32, 0, 16, 38, 32, 0, 48), fond("#ff6f96", -20, 32, 0, 24, 20, 32, 0, 40);
+    fond("#fff6e2", 32, -56, 66, -41, 66, -6, 32, -21), fond("#23346e", 36, -50, 62, -38.5, 62, -12, 36, -23.5), rond(g, "#fff2c4", 52, -34, 5); fond("#7a4a2a", -78, 14, -52, 3, -52, -44, -78, -33), rond(g, "#ffd23f", -58, -15, 2.4);
+    // Somebody comes through the wall.
+    g.save(), g.translate(-27, -36), g.transform(1, -0.42, 0, 1, 0, 0), g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = i % 2 ? 21 : 16; g.lineTo(cos(a) * r, sin(a) * r); } (g.fillStyle = "#160b18"), g.fill(), (g.strokeStyle = "#f0e0c4"), (g.lineWidth = 3), g.stroke(), rond(g, "#fffdf4", -6, 2 - 3 * u, 4.6), rond(g, "#fffdf4", 6, 2 - 3 * u, 4.6), rond(g, "#2b1230", -5, 2.6 - 3 * u, 2), rond(g, "#2b1230", 7, 2.6 - 3 * u, 2), g.restore();
+    flamant(g, 42, -2, 0.42, t);
+    const x = -96 + 192 * u, y = -46 - 42 * (1 - Math.abs(x) / 96); (g.strokeStyle = "rgba(126,240,255,.9)"), (g.lineWidth = 3), g.beginPath(), g.moveTo(x, y), g.lineTo(x, y + 78), g.lineTo(0, 72), g.stroke(); poly(g, "rgba(126,240,255,.16)", x, y, x, y + 78, 0, 72);
+    g.save(), g.translate(0, 78), g.rotate(0.06 * sin(t * 2)), pave(g, "#1d0a22", -13, -22, 26, 44, 6), pave(g, "#7ef0ff", -10, -18, 20, 34, 3), rond(g, "#1d0a22", 0, 0, 6), rond(g, "#7ef0ff", 0, 0, 3), g.restore();
   },
   abri: (g, t, L) => {
     pave(g, haut(g, [[0, "#ff5d8f"], [0.55, "#ff9f6b"], [1, "#ffd98a"]]), -L, -100, 2 * L, 200);

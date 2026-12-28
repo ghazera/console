@@ -34,6 +34,7 @@ import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
 import { minuteTel } from "./abri-tel";
 import { bobineTel } from "./bobine-tel";
+import { logisTel } from "./logis-tel";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -79,7 +80,7 @@ const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
 }) : null;
 const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
 /** What only matters now, and is said again a moment later: it may be lost. */
-const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "corps", "bave", "rouleau", "braise", "manche"]);
+const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "corps", "bave", "rouleau", "braise", "manche", "oeil360"]);
 /** Everything else is kept until the wall says it has heard it. */
 const serie = Math.floor(Math.random() * 1e9);
 let repond = false, numero = 0, attente: { m: number; r: object; de: number }[] = [], entendu = 0;
@@ -387,6 +388,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   enquete: (v) => enquete(main, v),
   minute: (v) => minuteTel(main, v),
   bobine: (v) => bobineTel(main, v, sens),
+  logis: (v) => logisTel(main, v, sens),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),

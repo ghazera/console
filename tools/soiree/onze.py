@@ -50,6 +50,11 @@ MUSIQUES = {
     "berceaux": (60, 0.06, "Horror ambience, abandoned nursery at night: detuned celesta playing three notes and stopping, breathing textures, very low cello drone, wood creaking, long silences, dread. No drums."),
     "projo": (60, 0.075, "Horror ambience inside a film projector: rhythmic shutter flutter, reversed choir, grinding low brass clusters, warped 1930s record slowed to half speed, claustrophobic and huge. No drums."),
     "aube": (45, 0.095, "Dawn after the last night of horror, old 1930s dance band ballad: soft clarinet, muted trumpet, celesta, brushes, tender and relieved, played on a worn record, with one wrong note at the very end. 84 bpm."),
+    "plan": (45, 0.095, "Curious architects' lounge from the 1960s: vibraphone, soft bass clarinet, brushed drums, plucked electric bass, tiny typewriter and tape measure percussion, building piece by piece, warm and clever. 96 bpm, F major."),
+    "voisins": (60, 0.125, "Cartoon home invasion chaos: frantic klezmer brass band, tuba, xylophone, washboard, hammer and drill percussion, police whistle, bouncing double bass, very funny and pressing. 168 bpm, D minor."),
+    "ravalement": (45, 0.125, "Paint battle funk: fat slap bass, clavinet, tight dry drums, brass stabs, wet percussive splats, cowbell, cheeky and competitive. 116 bpm, E minor."),
+    "cachette": (45, 0.105, "Playful hide and seek inside an apartment: tiptoeing pizzicato strings, bassoon, finger snaps, rubber duck squeaks as percussion, clock ticking, sly and warm. 104 bpm, G minor."),
+    "chezvous": (60, 0.055, "Realistic horror film ambience, your own living room at three in the morning with somebody standing in it: refrigerator hum, very low drone, a floorboard far away, bowed metal, long near silences, dread. No percussion, no melody."),
     "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
     "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
 }
@@ -156,7 +161,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

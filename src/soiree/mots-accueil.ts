@@ -8,6 +8,7 @@ export const DIT_ACCUEIL = {
   hor_encore: ["Vous êtes encore là. Je dis « vous ». J’en compte trois.", "Une autre porte ? Elles vous ont entendus passer.", "Celle du fond a changé de place. Ne lui en parlez pas."],
   hor_salue: ["Vous sortez. Comptez-vous. Deux ? Bon. Recomptez.", "C’est fini. Gardez la lumière allumée. Pas pour vous. Pour voir qui l’éteint."],
   lieu_manoir: ["L'enquête ! Quelqu'un a très mal digéré un couteau.", "L'enquête. Prenez un mouchoir. Un grand."],
+  lieu_chezvous: ["Chez vous. Le vidéoprojecteur montre votre salon. Oui, le vôtre. Rangez.", "On joue chez vous. Gardez vos chaussures, il y aura du plâtre."],
   lieu_abri: ["La dernière minute ! Soixante secondes pour tout sauver. Moi compris, j'insiste.", "La dernière minute. Ça commence par une crevetterie. Ça ne s'arrange pas."],
   lieu_carte: ["À la carte ! Cochez, je sers. Le chef, c'est moi, et j'ai le torchon.", "Vous choisissez les jeux un par un. Je ne me vexe pas. Presque pas."],
   sans_facon: ["Sans façon ? Très bien. Je m'en occupe. Quelqu'un doit se sacrifier.", "Refusé, avec élégance. Je la prends à votre place.", "On passe. Personne ne juge. Je note, c'est tout.", "Non, c'est non. Donc c'est pour moi. J'adore cette règle."],

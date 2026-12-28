@@ -24,6 +24,13 @@ FAMILLES = {
     "[protesting, wounded pride]": "flotte_moi_touche flotte_moi_coule flotte_menti_moi armada_ok",
     "[alarmed, excited]": "flotte_caisse flotte_mouette flotte_bete bataille_sort bataille_vortex",
     "[triumphant, theatrical]": "flotte_gagne flotte_nul armada_rate",
+    # « Chez vous » : il visite, il mesure, il ne juge pas.
+    "[deadpan, dry, estate agent visiting a flat]": "log_entre log_mire log_qui log_coins log_plafond log_tour log_bas log_calcule log_voila log_voila_faux log_choix log_encore log_salue lieu_chezvous",
+    "[alarmed, deadpan, municipal announcement]": "log_voisins log_echange log_syndic log_syndic_part",
+    "[flat, faintly disgusted]": "log_vole log_vole_nuage log_sale log_syndic_gagne log_clac",
+    "[mock solemn, relieved]": "log_syndic_mort log_propre log_peint",
+    "[theatrical, warm game show host, dry]": "log_ravale log_cadre log_cache log_piege log_cherche log_trouve log_cache_fin",
+    "[whispering, serious, tense]": "log_nuit log_nuit2 log_nuit3 log_part log_pres log_pris log_nuit_fin",
     # « La dernière bobine » : Marcel au téléphone, l'annonceur, et l'autre.
     "[on the phone, hushed, deadpan]": "bob_nuit0 bob_nuit1 bob_nuit2 bob_nuit3 bob_sourire bob_cocotte bob_asticots bob_brouillon bob_hector bob_boniface bob_lits bob_nourrice bob_fin bob_noir bob_bas",
     "[cold, quiet, serious]": "bob_nuit4 bob_nuit5 bob_cinq bob_six4 bob_dehors",

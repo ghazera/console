@@ -22,6 +22,7 @@ import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_CESTQUI } from "./mots-cestqui.ts";
 import { LIGNES_ABRI } from "./mots-abri.ts";
 import { LIGNES_BOBINE } from "./mots-bobine.ts";
+import { LIGNES_LOGIS } from "./mots-logis.ts";
 import { DIT_ACCUEIL } from "./mots-accueil.ts";
 import { DIT_DER } from "./mots-der.ts";
 import { DIT_ENQUETE } from "./mots-enquete.ts";
@@ -66,6 +67,7 @@ export const DIT = {
   ...DIT_ACCUEIL,
   ...LIGNES_ABRI,
   ...LIGNES_BOBINE,
+  ...LIGNES_LOGIS,
   ...DIT_DER,
   ...DIT_ENQUETE,
   ...DIT_FLOTTE,

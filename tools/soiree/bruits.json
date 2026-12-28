@@ -302,5 +302,41 @@
   "galop": [
     2.8,
     "Something huge and barefoot runs toward you in a tiled tunnel, faster and faster, wet breath, realistic horror"
+  ],
+  "renifle": [
+    2.2,
+    "Realistic horror: a large creature sniffing the air slowly in the dark, two wet nasal inhales, very close, dry, no music"
+  ],
+  "verre_pile": [
+    0.9,
+    "A bare foot carefully steps on broken glass on a wooden floor, crunch, close, dry, realistic"
+  ],
+  "planche": [
+    1.4,
+    "Old wooden floorboard creaks loudly under one careful step at night, realistic, dry, close"
+  ],
+  "jet": [
+    2.0,
+    "A metal bottle cap thrown far away in an empty corridor at night, it bounces several times and spins to a stop, realistic reverb"
+  ],
+  "poignee": [
+    2.4,
+    "Someone outside quietly tries a locked door handle, then rattles it harder and harder, realistic, dry, menacing"
+  ],
+  "carreau": [
+    1.6,
+    "Fingernail tapping slowly on a window pane at night then a palm sliding on wet glass, realistic, close"
+  ],
+  "camera": [
+    0.7,
+    "Old CCTV monitor switching channel: relay click, short burst of static, hum"
+  ],
+  "approche": [
+    2.6,
+    "Heavy barefoot steps coming fast down a corridor straight toward the listener, realistic horror, growing louder, abrupt stop"
+  ],
+  "claquement": [
+    0.5,
+    "A single soft tongue click in a silent empty room, tiny, close, slight reverb"
   ]
 }

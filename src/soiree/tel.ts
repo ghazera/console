@@ -21,6 +21,7 @@ import * as bidules from "./bidules";
 import { arene } from "./arene";
 import { braise } from "./doigts";
 import { couloir, judas, maisonnette, noir, tablee } from "./judas";
+import { allo, chut, flash, guet } from "./nuit-tel";
 import { manche } from "./manette";
 import * as jouets from "./jouets";
 import * as lampe from "./lampe";
@@ -29,6 +30,9 @@ import * as dessous from "./tablettes";
 import { foule } from "./jumelles";
 import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
+import { der } from "./der-tel";
+import { buste } from "./suspects";
+import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -262,7 +266,7 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["noir", "couloir", "judas", "tablee", "manche", "arene", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
@@ -374,7 +378,7 @@ function montre(v: Vue) {
   document.body.classList.toggle("nuit", v.t === "calme" && sens.ok !== false);
   // A white screen is a lamp: faces are easier to see.
   document.body.classList.toggle("jour", v.t === "oeil");
-  document.body.classList.toggle("sobre", v.t === "noir" || v.t === "couloir" || v.t === "judas" || v.t === "tablee");
+  document.body.classList.toggle("sobre", v.t === "chut" || v.t === "guet" || v.t === "allo" || v.t === "flash" || v.t === "noir" || v.t === "couloir" || v.t === "judas" || v.t === "tablee");
   racine.replaceChildren(
     el("header", { class: "tete" }, moi && (v.t === "attente" || !calme(v) ? macaron() : el("button", { class: `look ${v.t === "reglages" ? "grand" : ""}`, "aria-label": "Mon look", onclick: miroir }, macaron(), pinceau(), v.t === "reglages" && "Mon look")), temps, v.t !== "tete" && v.t !== "attente" && el("button", { class: "plus", "aria-label": "Menu", onclick: menu }, "⋯")),
     el("section", { class: `vue v-${v.t}` }, ...vues[v.t](v as never)),
@@ -392,6 +396,8 @@ const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () =>
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
+  der: (v) => der(main, v),
+  enquete: (v) => enquete(main, v),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),
@@ -411,6 +417,10 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   noir: (v) => noir(main, v),
   couloir: (v) => couloir(main, v),
   judas: (v) => judas(main, v),
+  chut: (v) => chut(main, v),
+  guet: (v) => guet(main, v),
+  allo: (v) => allo(main, v),
+  flash: (v) => flash(main, v),
   tablee: (v) => tablee(main, v),
   arene: (v) => arene(main, v),
   gratte: (v) => jouets.gratte(main, v),
@@ -458,9 +468,10 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     !posee && petit("Installer l’appli", pose),
   ],
   reglages: (v) => [
-    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"], ["maison", "N’ouvre pas"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "maison" ? maisonnette(g, w, h) : l === "cave" ? (g.fillStyle = "#0b0b0e", g.fillRect(0, 0, w, h), g.fillStyle = "#c9a66a", g.fillRect(w * 0.32, h * 0.1, w * 0.36, h), quelquun(g, w / 2, h * 1.02, h * 0.8, "#0b0b0e")) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
+    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"], ["maison", "N’ouvre pas"], ["manoir", "L’enquête"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "manoir" ? (g.fillStyle = "#232a5c", g.fillRect(0, 0, w, h), buste(g, "cameleon", "haut", w / 2, h * 0.56, h * 0.42, 1.2, {}, "#4a3768")) : l === "maison" ? maisonnette(g, w, h) : l === "cave" ? (g.fillStyle = "#0b0b0e", g.fillRect(0, 0, w, h), g.fillStyle = "#c9a66a", g.fillRect(w * 0.32, h * 0.1, w * 0.36, h), quelquun(g, w / 2, h * 1.02, h * 0.8, "#0b0b0e")) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
     v.lieu === "salle" && el("p", { class: "dit-salle" }, "Trois chaises, un tromblon, et de la tarte à la crème. Chacun pour soi."),
+    v.lieu === "manoir" && el("p", { class: "dit-salle" }, "Quelqu’un a tout vidé. Six suspects, six pièces, six objets. Une affaire différente à chaque fois."),
     v.lieu === "maison" && el("p", { class: "dit-salle" }, "Une maison isolée, trois nuits, des gens qui frappent. Certains n’en sont pas. À jouer dans le noir."),
     v.lieu === "cave" && el("p", { class: "dit-salle" }, "Cinq étages sous terre, trois bougies. Quelqu’un y vit déjà. Avec caméras, sursauts et photo souvenir sur votre mur."),
     (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),

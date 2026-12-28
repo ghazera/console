@@ -35,7 +35,7 @@ function fondu(nom: string) {
 export function visage(g: G, nom: string, x: number, y: number, r: number, o: { a?: number; penche?: number; flou?: boolean } = {}) {
   const i = fondu(nom);
   if (!i) return;
-  const k = nom.startsWith("grand") ? [0.41, 3.1] : [0.47, 3.6], h = r * k[1], w = (h * i.width) / i.height;
+  const k = /^(grand|aveugle)/.test(nom) ? [0.41, 3.1] : [0.47, 3.6], h = r * k[1], w = (h * i.width) / i.height;
   g.save(), (g.globalAlpha *= o.a ?? 1), g.translate(x, y), g.rotate(o.penche ?? 0), g.drawImage(i, -w / 2, -h * k[0], w, h), g.restore();
 }
 /** An eye that has not slept: what the telephone sees of yours. */

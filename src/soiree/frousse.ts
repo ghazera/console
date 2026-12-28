@@ -1,13 +1,13 @@
-// Down there: eyes that must stay open, something that sleeps, somebody behind you, and a scream without a sound.
+// Down there: eyes that must stay open, and a scream without a sound.
 import { DEUX, type Qui } from "./jeu";
 import { battement, CAMP } from "./joute";
 import { expose, Photographe } from "./cliches";
 import { demande, REFUS, Visages } from "./demande";
-import { EUX, LUI, nain, spectre, surgit } from "./nain";
-import { bougie, charge, grain, griffe, image, oeil, piece, quelquun, serif, vignette, visage } from "./ombre";
-import { maj, nomDe, son, type Manche } from "./outils";
-import { abs, box, clamp, exp, floor, lerp, max, min, random, shuffle, sin, smooth, type G } from "./pinceau";
-import { pave, rond } from "./traits";
+import { LUI, nain, surgit } from "./nain";
+import { bougie, charge, grain, griffe, oeil, piece, serif, vignette, visage } from "./ombre";
+import { maj, nomDe, type Manche } from "./outils";
+import { clamp, exp, lerp, max, min, random, sin, smooth, type G } from "./pinceau";
+import { pave } from "./traits";
 
 /** Scratched on the picture of each: he was there. */
 const trace = (g: G, i: number) => griffe(g, i ? 15 : 85, 126, 74);
@@ -85,161 +85,6 @@ export const clin: Manche["joue"] = async (j) => {
   fini = j.temps, (j.ecoute = null), j.sono.jouer("eteint"), j.sono.jouer("claque_porte", { apres: 0.9, vol: 0.8, pan: -0.8 }), j.tous({ t: "mur", mot: "Vous pouvez cligner" });
   await j.attendre(1.5), await j.dire(j.une("clin_oui"), "doute");
   return { ok: true, note: clamp(1 - n / PAS / 1.4) };
-};
-
-// --- Something sleeps ---------------------------------------------------------------------------------------------
-/** To be done for real, next to it. Nothing that breaks. */
-const TACHES = ["Échangez vos places", "Enlevez une chaussette", "Mouchez-vous", "Levez-vous, rasseyez-vous", "Faites-vous un bisou", "Retournez un coussin", "Tapez-vous dans la main", "Riez, bouche fermée", "Dites « chaussette », sans la voix", "Buvez une gorgée d’eau", "Dansez, cinq secondes", "Croisez les bras, en même temps", "Faites le tour de vous-même", "Chatouillez l’autre", "Applaudissez avec un doigt", "Mettez-vous à genoux", "Baillez en entier", "Touchez le sol", "Faites la poule, sans le son", "Coiffez l’autre", "Remettez la chaussette", "Faites un câlin", "Éternuez pour de faux", "Marchez comme un crabe", "Montrez vos muscles", "Tirez la langue jusqu’au menton", "Portez un coussin sur la tête"];
-export const dort: Manche["joue"] = async (j) => {
-  if (!(await demande(j, { t: "micro", jeu: "cri", dit: "Chuchotez « bonjour »", actif: true }))) return REFUS;
-  await charge(["lit-0", "lit-1", "lit-oeil", "lit-debout", ...LUI]);
-  const S = 75, BUT = 7, pas = battement(j), l = shuffle(TACHES).filter((x) => x !== "Remettez la chaussette"), k0 = l.indexOf("Enlevez une chaussette"), v = [0, 0], fait = [false, false], fond = [0.02, 0.02];
-  if (k0 >= 0 && k0 < 9) l.splice(k0 + 3, 0, "Remettez la chaussette");
-  let n = 0, jauge = 0, va = false, leve = 0, debout = 0, de = 0, sourd = 0;
-  const dis = () => j.tous({ t: "micro", jeu: "cri", dit: l[n], actif: true, bouton: "C’est fait" });
-  j.tableau((g, u) => {
-    const t = j.temps, dt = pas();
-    // Its own voice does not count: the wall hears itself.
-    if (j.sono.parole) sourd = t;
-    if (va && !debout) {
-      for (const i of DEUX) {
-        const x = max(0, v[i] - fond[i] - 0.07);
-        if (t - sourd > 0.35) jauge += x * dt * 1.05;
-      }
-      jauge = max(0, jauge - dt * 0.016);
-      if (jauge >= 1) debout = t;
-    }
-    leve = lerp(leve, debout ? 1 : 0, 1 - exp(-dt * 7));
-    // Somebody, on their back, who breathes. Near the end, the eyes are open.
-    const s = sin(t * 1.15), eveil = clamp((jauge - 0.62) * 5), z = 1.32 + 0.55 * jauge * jauge + 0.006 * s;
-    if (!debout) piece(g, "lit-0", z, 800, 60), piece(g, "lit-1", z, 800, 60, 0.5 + 0.5 * s), eveil > 0 && piece(g, "lit-oeil", z, 800, 60, eveil);
-    else { const e = t - debout; piece(g, "lit-debout", 1.05 + 1.9 * leve + e * 0.06, 798, 150); if (e > 1.25) surgit(g, 0, e - 1.25, t); }
-    // The candle does not like it either.
-    (g.fillStyle = `rgba(2,2,4,${clamp(0.05 + 0.05 * sin(t * 11) + 0.05 * sin(t * 23) + (jauge > 0.7 && sin(t * 31) > 0.7 ? 0.4 : 0))})`), g.fillRect(0, 0, 1600, 900), vignette(g, 0.7, 800, 380, 1080, 420), grain(g, 0.06);
-    if (va && !debout) {
-      // What to do, on a piece of paper.
-      const k = clamp((t - de) * 3);
-      g.save(), g.translate(800, 742 + 30 * (1 - k)), g.rotate(-0.012 + 0.01 * (n % 3)), (g.globalAlpha = k), (g.shadowColor = "#000"), (g.shadowBlur = 30), pave(g, "#d8ccb0", -430, -58, 860, 116, 2), (g.shadowBlur = 0), (g.fillStyle = "rgba(90,60,30,.12)"), g.fillRect(-430, -2, 860, 3), g.restore();
-      g.save(), (g.globalAlpha = k), (g.font = "italic 400 56px Georgia, serif"), (g.textAlign = "center"), (g.textBaseline = "middle"), (g.fillStyle = "#2a1c12"), g.fillText(l[n], 800, 742 + 30 * (1 - k), 800), g.restore();
-      DEUX.forEach((i) => fait[i] && rond(g, CAMP[i], i ? 1276 : 324, 742, 10));
-    }
-    // How lightly it sleeps.
-    if (!debout) {
-      pave(g, "rgba(233,226,210,.16)", 500, 846, 600, 4, 0), pave(g, jauge > 0.7 ? "#c4473f" : "#d8d2c2", 500, 844, max(4, 600 * clamp(jauge)), 8, 0);
-      for (const i of DEUX) { const b = clamp((v[i] - fond[i]) * 2.2); (g.globalAlpha = 0.85), pave(g, CAMP[i], i ? 1120 : 480 - 130 * b, 845, 4 + 130 * b, 6, 0), (g.globalAlpha = 1); }
-      for (let i = 0; i < BUT; i++) pave(g, i < n ? "#e9e2d2" : "rgba(233,226,210,.2)", 800 + (i - (BUT - 1) / 2) * 34 - 11, 54, 22, 3, 0);
-    }
-    if (!va && !debout) g.fillStyle = `rgba(2,2,4,${1 - smooth(u * 0.5)})`, g.fillRect(0, 0, 1600, 900);
-  });
-  j.seuls = j.sobre = true;
-  j.temoin = () => ({ jeu: "dort", n, jauge, va, debout: !!debout, tache: l[n] });
-  j.sono.jouer("dort", { vol: 0.45 });
-  // The room itself has a noise: it is taken away.
-  const ecoute: number[][] = [[], []];
-  j.ecoute = (i, r) => {
-    if (r.r === "son") (v[i] = clamp(Number(r.v) || 0)), va || ecoute[i].push(v[i]);
-    if (r.r !== "toc" || !va || fait[i] || debout) return;
-    fait[i] = true, j.sono.jouer("pop", { vol: 0.12, ...son(i) });
-    if (!fait[0] || !fait[1]) return;
-    n++, (fait[0] = fait[1] = false), (de = j.temps), (sourd = j.temps);
-    if (n < BUT) dis();
-  };
-  await j.attendre(2.2);
-  DEUX.forEach((i) => (fond[i] = clamp([...ecoute[i]].sort((a, b) => a - b)[ecoute[i].length >> 1] ?? 0.02, 0, 0.3)));
-  va = true, (de = j.temps), dis(), j.compte(S);
-  const ronfle = setInterval(() => !debout && va && j.sono.jouer("dort", { vol: 0.16 }), 5200);
-  try {
-    await j.jusqua(() => !!debout || n >= BUT, S);
-  } finally {
-    clearInterval(ronfle);
-  }
-  va = false, j.compte(null);
-  const ok = !debout && n >= 5;
-  if (debout || !ok) {
-    if (!debout) debout = j.temps;
-    j.sono.jouer("os"), j.sono.jouer("reveil", { apres: 0.2, vol: 0.6 }), j.sono.jouer("surgit", { apres: 1.25 }), DEUX.forEach((i) => j.signe(i, "toc")), (j.joie = [-1, -1]), j.tous({ t: "mur", mot: "Il est réveillé" });
-    await j.attendre(1.3), (j.scene.secousse = 1), await j.attendre(1.6), await j.dire(j.une("dort_non"), "choc");
-    return { ok: false, note: clamp(n / BUT) * 0.5 };
-  }
-  j.ecoute = null, (j.joie = [1, 1]), j.tous({ t: "mur", mot: "Reculez. Doucement." });
-  await j.dire(j.une("dort_oui"), "calme", undefined, "lent");
-  return { ok: true, note: clamp(n / BUT - jauge * 0.3) };
-};
-
-// --- Behind you -----------------------------------------------------------------------------------------------------
-export const hante: Manche["joue"] = async (j) => {
-  const vue = { t: "oeil", quoi: "visage", dit: "Regardez-vous", nuit: true, cliche: 0 } as const;
-  if (!(await demande(j, vue))) return REFUS;
-  await charge(["allee", "cave-flou", ...EUX]);
-  const q = new Visages(j), photo = new Photographe(j, "Derrière vous"), pas = battement(j), VIES = 3, vie = [VIES, VIES], eu = [-9, -9], ok = [-9, -9];
-  const la: ({ cote: -1 | 1; de: number; s: number; qui: number } | null)[] = [null, null], attend = [2.4, 3], serie = [0, 0], qui = [0, 0];
-  let va = false, num = 0, fini = false, dit = -9;
-  j.ecoute = (i, r) => (q.lit(i, r), photo.lit(i, r));
-  const parle = (id: string) => {
-    if (j.sono.parole || j.temps - dit < 5) return;
-    dit = j.temps, void j.dire(id).catch(() => 0);
-  };
-  j.tableau((g) => {
-    const t = j.temps, dt = pas();
-    q.pas(dt);
-    if (va && !fini) for (const i of DEUX) {
-      const f = la[i];
-      if (!f) {
-        // Straight ahead first: nobody waits with their head turned.
-        attend[i] -= dt * (q.vu(i) ? (abs(q.cap(i)) < 0.2 ? 1 : 0.25) : 1);
-        if (attend[i] > 0) continue;
-        const s = clamp(3.1 - serie[i] * 0.2, 1.35, 3.1), cote = random() < 0.5 ? -1 : 1, x = floor(random() * 6);
-        la[i] = { cote, de: t, s, qui: x }, j.change(i, { hante: [++num, cote, s, x] }), j.sono.jouer((["chuchote", "respire", "raclement"] as const)[floor(random() * 3)], { vol: 0.5, pan: (i ? 0.5 : -0.5) + cote * 0.4 });
-        continue;
-      }
-      if (q.vu(i) && q.cap(i) * f.cote > 0.26 && t - f.de > 0.18) {
-        ok[i] = t, serie[i]++, (la[i] = null), (attend[i] = 1 + random() * 1.8), (j.joie[i] = 0.9), j.change(i, { hante: undefined }), j.signe(i, "oui"), j.sono.jouer("glisse", { vol: 0.5, pan: i ? 0.5 : -0.5 });
-        if (random() < 0.4) parle(j.une("hante_ok"));
-      } else if (t - f.de > f.s) {
-        qui[i] = f.qui, (eu[i] = t), vie[i]--, (serie[i] = max(0, serie[i] - 2)), (la[i] = null), (attend[i] = 3), (j.joie[i] = -1), j.change(i, { hante: undefined }), j.signe(i, "non"), (j.scene.secousse = 0.8), j.sono.jouer("surgit", { vol: 0.8, pan: i ? 0.4 : -0.4 });
-        photo.prend(i);
-        if (vie[i] <= 0) fini = true;
-        else setTimeout(() => parle(j.une("hante_eu")), 900);
-      }
-    }
-    // Two screens of a night watchman who has gone home.
-    (g.fillStyle = "#060607"), g.fillRect(0, 0, 1600, 900);
-    for (const i of DEUX) {
-      const x = i ? 1190 : 410, y = 410, e = t - eu[i], f = la[i], b = f ? clamp((t - f.de) / f.s) : 0;
-      const m = g.createLinearGradient(0, y - 300, 0, y + 300); m.addColorStop(0, "#2a2a2c"), m.addColorStop(0.1, "#17171a"), m.addColorStop(1, "#0c0c0e"), pave(g, m as never, x - 360, y - 296, 720, 592, 26), pave(g, "#020302", x - 336, y - 272, 672, 528, 18);
-      g.save(), box(g, x - 324, y - 260, 648, 504, 30), g.clip(), g.translate(x, y - 8);
-      const saute = b > 0.02 && random() < 0.1 + 0.3 * b ? (random() - 0.5) * 60 : 0, d = image(i ? "allee" : "cave-flou");
-      if (d) g.drawImage(d, -448 + saute, -262, 896, 520);
-      // The one who watches, from behind; and somebody, further, and then not so far.
-      if (b > 0) { const k = 0.35 + 0.65 * b * b; g.save(), (g.globalAlpha = 0.25 + 0.75 * b), quelquun(g, 0, 300 + 160 * k, 620 * k, "#020302", "#dfe6d6", 0.1 * sin(t * 0.9)), g.restore(); }
-      g.save(), g.translate(q.cap(i) * 70, 0), (g.fillStyle = "#040504"), (g.shadowColor = "#000"), (g.shadowBlur = 30), g.beginPath(), g.ellipse(0, 150, 74 * (1 - 0.18 * abs(q.cap(i))), 100, 0, 0, 7), g.fill(), g.beginPath(), g.ellipse(0, 350, 210, 130, 0, 0, 7), g.fill(), g.restore();
-      if (e < 1.5) (g.fillStyle = "#030403"), g.fillRect(-330, -270, 660, 540), spectre(g, qui[i], (random() - 0.5) * 16, 10 + (random() - 0.5) * 16, 210 + 60 * smooth(e * 6), t, 1);
-      g.save(), (g.globalCompositeOperation = "multiply"), (g.fillStyle = "#8fd8a0"), g.fillRect(-330, -270, 660, 540), g.restore(), (g.fillStyle = "rgba(40,120,60,.09)"), g.fillRect(-330, -270, 660, 540);
-      g.fillStyle = "rgba(0,0,0,.26)";
-      for (let k = 0; k < 46; k++) g.fillRect(-330, -270 + k * 12 + ((t * 40) % 12), 660, 4);
-      if (b > 0.02 || e < 0.4) for (let k = 0; k < 7; k++) g.fillStyle = `rgba(214,240,220,${0.08 + 0.2 * b})`, g.fillRect(-330, -270 + ((k * 173 + floor(t * 24) * 91) % 540), 660, 2 + 10 * random() * b);
-      const r = g.createRadialGradient(0, 0, 160, 0, 0, 430); r.addColorStop(0, "rgba(0,0,0,0)"), r.addColorStop(1, "rgba(0,4,1,.9)"), (g.fillStyle = r), g.fillRect(-330, -270, 660, 540);
-      (g.font = "600 21px 'Courier New', monospace"), (g.textAlign = "left"), (g.fillStyle = "rgba(200,232,206,.85)"), g.fillText(`CAM ${i + 1}  03:33:${String(floor(t) % 60).padStart(2, "0")}`, -290, -220), t % 1 < 0.5 && rond(g, "#c4372f", 286, -227, 7);
-      if (b > 0) serif(g, "Derrière vous", 0, 208, 46 + 4 * sin(t * 18) * b, b > 0.6 ? "#e2847a" : "#dfeadf");
-      else if (t - ok[i] < 1) serif(g, "Personne.", 0, 208, 40, "#b9d8bf", 1 - (t - ok[i]));
-      else if (!q.vu(i) && va) serif(g, "Où êtes-vous ?", 0, 208, 38, "#d8b98a");
-      g.restore();
-      serif(g, maj(nomDe(j, i)), x - 190, 800, 38, CAMP[i], 0.95, 230);
-      for (let k = 0; k < VIES; k++) bougie(g, x + 10 + k * 74, 850, 62, t + k, k < vie[i], k === vie[i] ? e : 9);
-    }
-    vignette(g, 0.6), grain(g, 0.06);
-  });
-  j.seuls = j.sobre = true;
-  j.temoin = () => ({ jeu: "hante", va, fini, vie, la: la.map((f) => f && { ...f }), recus: photo.recus.map((x) => !!x) });
-  j.tous({ ...vue, dit: "Tournez la tête vers lui" });
-  await j.attendre(1.8), (q.apprend = false), (va = true);
-  await j.jusqua(() => fini, 100);
-  fini = true, (va = false), await j.attendre(1.7), (j.ecoute = (i, r) => photo.lit(i, r));
-  const duel: Qui | -1 = vie[0] === vie[1] ? -1 : vie[0] > vie[1] ? 0 : 1;
-  if (await expose(j, photo, [`${maj(nomDe(j, 0))}, la preuve`, `${maj(nomDe(j, 1))}, la preuve`], trace, "#08070a")) j.sono.jouer("ricane"), await j.attendre(1.2);
-  j.ecoute = null, j.tous((i) => ({ t: "mur", mot: i === duel ? "Même pas peur" : "Rallumez la lumière" }));
-  await j.dire(j.une("hante_fin"), "joie", "rit"), await j.attendre(0.8);
-  return { ok: true, duel, note: clamp(0.5 + abs(vie[0] - vie[1]) / 6) };
 };
 
 // --- A scream, without a sound -----------------------------------------------------------------------------------------

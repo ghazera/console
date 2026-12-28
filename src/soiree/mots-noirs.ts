@@ -23,14 +23,6 @@ export const DIT_CAVE_NOIRE = {
   clin_oui: ["C'est bon, vous pouvez cligner. ... Il est parti. ... Je n'aime pas quand il est parti.", "Quarante secondes. ... Quelqu'un a entendu la porte ?"],
   clin_non: ["Il est arrivé. ... Il ne dit rien. ... C'est ça, le pire.", "Il voulait vous voir de près. ... C'est fait."],
 
-  // --- Ça dort ---------------------------------------------------------------------------------
-  dort: [
-    "Chut. Il dort. Je ne sais pas qui c'est, il était dans le lit quand j'ai acheté. Faites ce qui est écrit. En vrai. Et sans un bruit. Quand c'est fait, appuyez.",
-    "Moins fort. Quelqu'un dort, là. Vous allez faire des choses toutes simples, en vrai, à côté de lui. Si la barre est pleine, il ouvre les yeux. ... Je préfère quand il les ferme.",
-  ],
-  dort_oui: ["Il dort toujours. Reculez. Doucement. Ne lui tournez pas le dos.", "Pas un bruit. Vous feriez de très bons cambrioleurs. Ou de très mauvais invités."],
-  dort_non: ["Il est réveillé. ... Il a vu vos têtes. Il oublie rarement une tête.", "Bravo. Il a les yeux ouverts. Et moi, maintenant, je fais quoi ?"],
-
   // --- Le couloir ------------------------------------------------------------------------------
   couloir: [
     "Il y a cinq étages à descendre. L'un marche, l'autre regarde. Le premier couloir est normal : retenez tout. Après, si un détail a changé, demi-tour. Tous les deux. Sinon, avancez. Et n'écoutez pas Patrick.",
@@ -44,15 +36,6 @@ export const DIT_CAVE_NOIRE = {
   couloir_rate: ["Regardez mieux. ... Là. ... Voilà.", "Et ça ? Ça, c'était normal, pour vous ?"],
   couloir_peur: ["Non. C'était le même. Vous avez fui un couloir.", "Rien n'avait bougé. ... C'est vous, qui bougez."],
   nain_conseil: ["Avancez.", "C'est pareil. Tout est pareil. Avancez.", "Faites demi-tour. Vite.", "Je n'ai touché à rien.", "Vous vous souvenez de moi ? J'étais là. Ou pas.", "Celui qui regarde ne regarde pas bien.", "Je suis derrière. Mais avancez."],
-
-  // --- Derrière toi ----------------------------------------------------------------------------
-  hante: [
-    "Regardez-vous dans le téléphone. Il fait sombre. C'est normal. Quelqu'un va venir derrière vous : tournez vite la tête vers lui, et il s'en va. Il paraît que ça marche aussi en vrai.",
-    "Chacun son écran. Quelqu'un arrive derrière vous, par un côté. Tournez la tête de ce côté-là, et il recule. Le premier qui se fait toucher trois fois a perdu.",
-  ],
-  hante_eu: ["Il a touché tes cheveux.", "Trop tard. Il a eu le temps de te sentir.", "Il était là. Il était vraiment là."],
-  hante_ok: ["Vu. Il recule.", "Il repart. ... Il n'est pas parti loin."],
-  hante_fin: ["C'est fini. Vous pouvez rallumer. ... Il y en a un qui est resté. Ne le cherchez pas.", "Voilà. Ce soir, vous dormirez la lumière allumée. Et c'est très bien."],
 
   // --- Esprit, es-tu là ? ----------------------------------------------------------------------
   esprit: [

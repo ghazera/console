@@ -7,7 +7,7 @@ import type { Mode } from "./textes";
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
 export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse" | "rote" | "vomit";
 /** Dressed for a number. */
-export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre";
+export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre" | "enquete";
 const DURE: Record<Geste, number> = { rote: 1.5, vomit: 4.2, salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
@@ -833,6 +833,11 @@ export class Marcel {
       g.restore();
     }
     if (tenue === "cowboy") g.save(), g.translate(-6, -48 - (1 - k) * 160), g.rotate(-0.14), g.scale(pop, pop), chapeau(g, 0, 0, 78, "#c98a4a"), g.restore();
+    if (tenue === "enquete") {
+      // A raincoat's collar, turned up, and the hat that goes with it. Rented.
+      g.fillStyle = "#b89a6a", g.beginPath(), g.moveTo(-44, 46), g.quadraticCurveTo(-10, 78, 44, 44), g.lineTo(56, 84), g.quadraticCurveTo(0, 112, -58, 88), g.closePath(), g.fill();
+      g.save(), g.translate(-6, -48 - (1 - k) * 160), g.rotate(-0.1), g.scale(pop, pop), chapeau(g, 0, 0, 74, "#8a7a5e"), g.restore();
+    }
     if (tenue === "arbitre") {
       // A visor, and the authority that comes with it.
       g.save();

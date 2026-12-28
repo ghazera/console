@@ -2982,7 +2982,7 @@ test.describe("la soirée", () => {
     }, 60);
     w.arrete = () => clearInterval(n);
   }, [jeu, f]);
-  for (const mode of ["Alcool", "Joint", "À l’eau"] as const) for (const lieu of ["N’ouvre pas", "Le sous-sol", "L’arrière-salle"] as const) test(`on entre : ${lieu}, ${mode}`, async ({ browser }) => {
+  for (const mode of ["Alcool", "Joint", "À l’eau"] as const) for (const lieu of ["N’ouvre pas", "Le sous-sol", "L’arrière-salle", "L’enquête"] as const) test(`on entre : ${lieu}, ${mode}`, async ({ browser }) => {
     test.setTimeout(70000);
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();

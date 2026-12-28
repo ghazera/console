@@ -45,9 +45,19 @@ export function enseigne(g: G, r: Ronde, t: number): boolean {
     g.beginPath(), g.moveTo(-96, 0), g.quadraticCurveTo(0, -100 * f, 96, 0), g.quadraticCurveTo(0, 100 * f, -96, 0), g.fill();
     g.save(), g.clip(), rond(g, "#c9b57a", 0, 0, 46), rond(g, "#6a5426", 0, 0, 46, 46), rond(g, "#0a0808", 0, 0, 31), quelquun(g, 0, 26, 50, "#d8dccb", "#0a0808", 0.1 * b), rond(g, "rgba(255,255,255,.75)", -18, -20, 7), g.restore(), trait(g, "#a8322c", 2, -86, 4, -66, -2, -52, 8), trait(g, "#a8322c", 2, 88, -4, 70, 4, 56, -6);
   } else if (r === "dort") {
-    for (const k of [-1, 1]) trait(g, "#14141a", 8, k * 58, 74, k * 58, -62), rond(g, "#2a2a33", k * 58, -66, 8);
-    trait(g, "#14141a", 6, -58, -46, 58, -46), [-34, -11, 11, 34].forEach((x) => trait(g, "#14141a", 4, x, -46, x, 0)), pave(g, "#cfc8b8", -46, -20, 92, 40, 14), rond(g, "#c2b4a0", 0, -16, 17, 21), rond(g, "#1a1210", -6, -20, 3.4, b > 0.6 ? 3 : 0.8), rond(g, "#1a1210", 6, -20, 3.4, b > 0.6 ? 3 : 0.8), rond(g, "#2a1210", 0, -5, 4.5, 5);
-    g.fillStyle = "#3c3a4a", g.beginPath(), g.moveTo(-72, 80), g.quadraticCurveTo(-60, 2 - 4 * b, 0, -2 - 5 * b), g.quadraticCurveTo(60, 2 - 4 * b, 72, 80), g.fill(), (g.fillStyle = "#4c4a5e"), g.beginPath(), g.moveTo(-50, 80), g.quadraticCurveTo(-26, 22 - 5 * b, 6, 80), g.fill();
+    // A head with a bandage where the eyes were, and a finger that is not his.
+    g.save(), g.rotate(0.05 * b), rond(g, "#cfc8bb", 0, -2, 56, 80), rond(g, "#bdb5a6", 0, 34, 40, 42), forme(g, "#a58f68", -62, -34, 62, -26, 60, 6, -60, -2), forme(g, "#8b7753", -60, -14, 60, -6, 60, 2, -60, -6), rond(g, "rgba(40,14,10,.7)", -22, -14, 13, 10), rond(g, "rgba(40,14,10,.7)", 23, -11, 13, 10), rond(g, "#1c0c0a", 0, 44, 15, 4 + 3 * abs(b)), g.restore();
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) (g.strokeStyle = `rgba(255,214,150,${0.7 - ((t * 0.8 + k / 3) % 1) * 0.7})`), (g.lineWidth = 4), g.beginPath(), g.arc(s * 62, 0, 14 + ((t * 0.8 + k / 3) % 1) * 34, s > 0 ? -0.9 : 2.24, s > 0 ? 0.9 : 4.04), g.stroke();
+  } else if (r === "guet") {
+    for (let k = 0; k < 6; k++) { const x = -98 + (k % 3) * 68, y = -62 + (k > 2 ? 66 : 0), on = Math.floor(t * 0.7) % 6 === k; pave(g, "#17171b", x, y, 62, 56, 6), pave(g, on ? "#b9cdbd" : "#4c5a52", x + 5, y + 5, 52, 42, 3), k === 4 ? quelquun(g, x + 34, y + 47, 34, "#0a0d0b", "", 0.1 * b) : pave(g, on ? "#5c6e63" : "#2b342f", x + 12 + 5 * k, y + 28, 24, 19, 2), rond(g, on ? "#d8372f" : "#4a1a18", x + 52, y + 51, 2.4); }
+  } else if (r === "allo") {
+    g.save(), g.rotate(-0.42 + 0.05 * sin(t * 26) * (t % 2 < 0.7 ? 1 : 0)), pave(g, "#1b1b20", -86, -22, 172, 40, 20), rond(g, "#26262d", -66, 14, 34, 28), rond(g, "#26262d", 66, 14, 34, 28), rond(g, "#0c0c0f", -66, 24, 22, 14), rond(g, "#0c0c0f", 66, 24, 22, 14), g.restore();
+    (g.strokeStyle = "#1b1b20"), (g.lineWidth = 6), g.beginPath(), g.moveTo(54, 6), g.bezierCurveTo(98, 60, 10, 58, 40, 96), g.stroke();
+  } else if (r === "flash") {
+    const f = (t * 0.6) % 1 < 0.14;
+    pave(g, f ? "#6d5a4e" : "#0d0b0c", -98, -78, 196, 156, 6);
+    for (const x of [-62, 0, 62]) pave(g, f ? "#a89a88" : "#171416", x - 25, -46, 50, 116, 2), pave(g, "#050405", x - 20, -41, 40, 111, 0);
+    if (f) quelquun(g, 62, 68, 100, "#d9d2c2", "#0a0808"); else rond(g, "#e6ddc8", 58, -22, 2.2), rond(g, "#e6ddc8", 66, -22, 2.2);
   } else if (r === "couloir") {
     forme(g, "#d8cdb4", -96, -84, 96, -84, 30, -32, -30, -32), forme(g, "#5a2029", -96, 88, 96, 88, 30, 34, -30, 34), forme(g, "#a5834f", -96, -84, -30, -32, -30, 34, -96, 88), forme(g, "#93733f", 96, -84, 30, -32, 30, 34, 96, 88), pave(g, "#2a1d14", -30, -32, 60, 66, 0), forme(g, "#4a2c1a", -82, -36, -52, -18, -52, 46, -82, 72), forme(g, "#4a2c1a", 82, -36, 52, -18, 52, 46, 82, 72), pave(g, "#fff2cf", -13, -62, 26, 5, 1), pave(g, "#1f7a4c", -15, -27, 30, 10, 1), quelquun(g, 0, 46, 62, "#050507", "", 0.1 * b);
   } else if (r === "hurle") {

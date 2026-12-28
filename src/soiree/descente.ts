@@ -3,7 +3,7 @@ import { shuffle } from "./pinceau";
 import type { Ronde } from "./textes";
 
 /** What is played down there: first in the dark, last in front of the boiler. */
-export const FROUSSES: Ronde[] = ["torches", "clin", "dort", "couloir", "hante", "esprit", "hurle"];
+export const FROUSSES: Ronde[] = ["torches", "clin", "dort", "couloir", "hante", "guet", "allo", "flash", "esprit", "hurle"];
 export const ETAGES = 5, BOUGIES = 3;
 export interface Descente {
   bougies: number;

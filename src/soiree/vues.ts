@@ -6,6 +6,8 @@ import type { Demande } from "./maison";
 import type { Famille } from "./troupes";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
+import type { CarteD, Robe } from "./der";
+import type { Affaire } from "./affaire";
 import type { Chose } from "./choses";
 import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
@@ -19,7 +21,11 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "cave" | "maison";
+export type Lieu = "soiree" | "salle" | "cave" | "maison" | "manoir";
+/** What everybody knows of a case. */
+export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
+/** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
+export interface Note { q: number; dit: string; flou: 0 | 1; d: string; par: number }
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -63,13 +69,23 @@ export type Vue =
   | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
   /** It looks at you. Nothing leaves the telephone but a few numbers. */
   /** `nuit`: seen in the dark, green; `hante`: who comes up behind, from which side, in how many seconds; `cliche`: one more picture each time it grows. */
-  | { t: "oeil"; quoi: "visage" | "mains" | "corps"; dit: string; nuit?: true; hante?: [n: number, cote: -1 | 1, s: number, qui: number]; cliche?: number }
+  | { t: "oeil"; quoi: "visage" | "mains" | "corps"; dit: string; nuit?: true; hante?: [n: number, cote: -1 | 1, s: number, qui: number, geste?: number]; cliche?: number }
   /** Buttons that do something as long as they are held. `c`: their colour. */
   | { t: "touches"; dit: string; l: [mot: string, c: string][] }
   /** Two teats, and a cow at the other end. */
   | { t: "pis"; dit: string }
   /** It lights up what it is pointed at, while the thumb is on it. `pile`: what is left. */
   | { t: "torche"; dit: string; pile: number }
+  /** In the house of the blind man: it listens all along, whatever the thumb has to do. `stop`: not now. */
+  | { t: "chut"; phase: "mur" | "tache" | "marche" | "appel" | "immobile" | "crie" | "cle"; dit: string; stop?: true }
+  /** The night watchman. `cam`: what is on your half of the wall; `n`: pictures you have put right; `coupe`: nothing but snow. */
+  | { t: "guet"; dit: string; cam: number; autre: number; n: number; l: string[]; ouvert: boolean; coupe?: true }
+  /** Somebody whispers in one telephone; the other one has the plan, and two bolts. `k`: which whisper. `la`: what each door leads to. */
+  | { t: "allo"; role: "oreille"; dit: string; k: string; mot: string; num: number }
+  | { t: "allo"; role: "portes"; dit: string; la: { nom: string; quoi: string[] }[]; tenu: number; ouvert: boolean }
+  /** A flash, or the legs. `sortie`: where the draught comes from. */
+  | { t: "flash"; role: "flash"; dit: string; pile: number; ouvert: boolean }
+  | { t: "flash"; role: "jambes"; dit: string; sortie: number; ouvert: boolean }
   /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
   | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number; /** Something to press when it is done; it says `toc`. */ bouton?: string }
   /** Cards, face down. `ote`: found already; `pris`, `autre`: yours, and the other one's. */
@@ -96,6 +112,10 @@ export type Vue =
   | { t: "tromblon"; tour: boolean; qui: string; vies: number; max: number; outils: { k: Outil; bon: boolean; sur?: Place[] }[]; cibles: { p: Place; tete: Tete | null }[]; vise: Place | -1; file: (Coup | null)[]; double: boolean }
   /** Cards that nobody else sees. `doit`: no choice but to cry out; `vu`: what only the dead can see. */
   | { t: "menteur"; tour: boolean; qui: string; table: Couleur; main: Carte[]; vies: number; max: number; doit: boolean; dernier: { qui: string; n: number; moi: boolean } | null; vu?: Carte[] }
+  /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
+  | { t: "der"; fume: boolean; tour: boolean; qui: string; main: CarteD[]; libres: number[]; couleur: Robe; dessus: CarteD; dette: number; boit: string; der: boolean; garde: boolean; autres: { p: Place; nom: string; n: number }[]; tape: "" | "attend" | "feu" | "fait" }
+  /** The manor. `ph`: looking, choosing, walking, searching, hearing, done, accusing. Places are written p0..p5, people s0..s5. */
+  | { t: "enquete"; ph: "regarde" | "choix" | "route" | "fouille" | "dit" | "pret" | "accuse"; a: Dossier; mot: string; ici: number[]; tour: number; tours: number; cible: string; autre: string; faits: string[]; notes: Note[]; texte: string; dessin: string; plus: string; acc: number[]; duel: boolean; signe: boolean; reste: number }
   /** Its teeth: true once pressed. `n`: how many are still to be pressed. */
   | { t: "croco"; dents: boolean[]; n: number }
   /** The telephone is a jug: it pours when it is tipped. */
@@ -223,6 +243,9 @@ export type Reponse =
   | { r: "tromblon"; n: number; a: "vise" | "feu" | "nargue"; c?: number }
   | { r: "outil"; n: number; k: Outil; c?: number }
   | { r: "menteur"; n: number; a: "pose" | "accuse"; c?: number[] }
+  /** `c`: which card, `f`: the colour asked for, `q`: with whom one swaps, `v`: how long the slap took. */
+  | { r: "der"; n: number; a: "joue" | "pioche" | "boit" | "garde" | "der" | "pris" | "tape"; c?: number; f?: Robe; q?: Place; v?: number }
+  | { r: "enquete"; n: number; a: "va" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
   /** How fast it pours, 0..1. */
   | { r: "flot"; n: number; v: number }
@@ -299,6 +322,11 @@ export type Reponse =
   | { r: "gorgee"; n: number }
   | { r: "stop"; n: number }
   | { r: "toc"; n: number }
+  /** A thumb that slides: how far (1: the height of the screen), and how fast in a second. */
+  | { r: "pas"; n: number; d: number; v: number }
+  | { r: "lache"; n: number }
+  | { r: "cam"; n: number; i: number }
+  | { r: "signale"; n: number; q: "qui" | "obj" | "por" | "lum" }
   | { r: "crevette"; n: number }
   | { r: "passe"; n: number }
   | { r: "capteurs"; n: number; ok: boolean }

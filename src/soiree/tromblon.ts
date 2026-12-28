@@ -14,6 +14,8 @@ export interface Maison {
   /** One of you has been hit: so many sips, or not. Resolves once it is done. */
   sert: (i: Qui, n: number, sorti: boolean) => Promise<void>;
   marcel: (n: number) => Promise<void>;
+  /** Both of you, together. */
+  tous: (n: number) => Promise<void>;
   /** Whether something may be offered now: a puff needs time. */
   libre: () => boolean;
   /** So many sips, or puffs, whatever the hour. */

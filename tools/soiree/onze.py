@@ -37,6 +37,9 @@ MUSIQUES = {
     "matin": (60, 0.07, "Cold grey morning after a terrible night: sparse detuned felt piano, tape hiss, one bowed low string, grief and suspicion, very slow, very quiet."),
     "sortie": (60, 0.06, "Realistic empty underground passage at night: fluorescent hum, ventilation, a very distant train, faint resonant tones, uneasy, minimal ambient. No melody, no percussion."),
     "boutique": (30, 0.12, "Cheap amusement park gift shop jingle after a scary ride: glockenspiel, toy piano, bright synth, handclaps, absurdly cheerful. 126 bpm, C major."),
+    "enquete": (60, 0.105, "Sneaky comic film noir detective jazz in an old manor on a stormy night: pizzicato double bass walking on tiptoe, brushed drums, vibraphone, muted trumpet with a plunger, bass clarinet, a sly tango feel, deadpan and elegant. 104 bpm, C minor."),
+    "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
+    "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
 }
 # (secondes, ce qu'on veut entendre)
 BRUITS = json.loads((pathlib.Path(__file__).parent / "bruits.json").read_text())
@@ -141,7 +144,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

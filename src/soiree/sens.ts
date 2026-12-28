@@ -28,14 +28,21 @@ export function regarde(k: Main, v: Extract<Vue, { t: "oeil" }>): Enfant[] {
     return { s: s * vh, at: (p: { x: number; y: number }) => [w / 2 - (p.x - 0.5) * vw * s * (v.quoi === "corps" ? -1 : 1), h / 2 + (p.y - 0.5) * vh * s] as const };
   };
   /** The dark, and who is in it: always behind the one who looks. */
-  let visage = [0, 0, 0], qui: { n: number; cote: number; s: number; q: number; de: number; part: number } | null = null, cliche = v.cliche ?? 0;
+  let visage = [0, 0, 0], qui: { n: number; cote: number; s: number; q: number; de: number; part: number; k: number } | null = null, cliche = v.cliche ?? 0;
   const nuit = (g: G, w: number, h: number, t: number) => {
     const n = performance.now() / 1000;
-    if (v.hante && qui?.n !== v.hante[0]) qui = { n: v.hante[0], cote: v.hante[1], s: v.hante[2], q: v.hante[3], de: n, part: 0 }, k.bip(90, 0.25, "sawtooth", 60);
+    if (v.hante && qui?.n !== v.hante[0]) qui = { n: v.hante[0], cote: v.hante[1], s: v.hante[2], q: v.hante[3], de: n, part: 0, k: v.hante[4] ?? 0 }, k.bip(90, 0.25, "sawtooth", 60);
     if (!v.hante && qui && !qui.part) qui.part = n;
     if (qui) {
       const u = (n - qui.de) / qui.s, p = qui.part ? (n - qui.part) * 3.4 : 0, R = max(46, visage[2] * 0.62 || w * 0.2), a = clamp(u * 1.15);
       if (p > 1) qui = null;
+      else if (qui.k) {
+        // From the front, right behind, or a red light that looks for you.
+        g.globalAlpha = (1 - p) * (qui.k === 2 ? clamp(u * 5) : 0.4 + 0.6 * a);
+        if (qui.k === 3) { const x = w * (0.5 + 0.42 * sin(t * 1.7)), l = g.createRadialGradient(x, h * 0.45, 8, x, h * 0.45, w * 0.6); l.addColorStop(0, "rgba(255,60,40,.75)"), l.addColorStop(1, "rgba(90,0,0,.15)"), (g.fillStyle = l), g.fillRect(0, 0, w, h); }
+        else rodeur(g, w / 2, qui.k === 2 ? h * 0.3 : h * 0.44, qui.k === 2 ? w * 0.2 : w * (0.05 + 0.3 * a * a), t);
+        g.globalAlpha = 1;
+      }
       else g.globalAlpha = 1 - p, rodeur(g, w / 2 + qui.cote * (w * (0.62 - 0.33 * a) + p * w * 0.5), h * 0.5 - p * 40 + 5 * sin(t * 3), R * (0.7 + 0.4 * a), t), (g.globalAlpha = 1);
     }
     // The old camera of a caretaker: lines, and a date nobody has set.

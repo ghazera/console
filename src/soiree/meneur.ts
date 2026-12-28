@@ -39,15 +39,16 @@ import { propre, type Look } from "./garde-robe";
 import { compte, maison, NUITS, PAR_NUIT, type Maison } from "./maison";
 import { GENS, THEMES, type Gens, type Theme } from "./mots-maison";
 import { onFrappe } from "./on-frappe";
+import { enquete } from "./enquete";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
 
 const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
 const SAGE: Record<Mode, string> = { verre: "Entre adultes. De petites gorgées, et de l’eau.", nuage: "Entre adultes. Jamais les deux le même soir.", eau: "Pour ceux qui conduisent, ou pas." };
-const DUREES = [5, 10, 16, 24], LIEUX: Lieu[] = ["soiree", "salle", "cave", "maison"];
+const DUREES = [5, 10, 16, 24], LIEUX: Lieu[] = ["soiree", "salle", "cave", "maison", "manoir"];
 const CAMPS: Record<Camp, string> = { marcel: "contre Marcel", melange: "avec des duels", duel: "l’un contre l’autre" };
-const FOND: Partial<Record<Ronde, Musique | null>> = { judas: "visite", shaker: "suspense", plateau: "suspense", mime: "suspense", dessin: "suspense", rire: null, souffle: "lagune", mot: "velours", question: "velours", prout: null, memory: null, labyrinthe: "suspense", soleil: null, zapping: null, bruiteur: null, clown: "suspense", envers: null, louche: "suspense", detecteur: "velours", coussin: "suspense", bombe: null, buffet: "buffet", regard: "suspense", gobe: null, signes: "suspense", sourire: null, louvre: null, chante: null, cartes: "fete", nenuphars: "fete", lifting: "fete", guimauve: "lagune", colonel: "marche", western: null, sumo: "duel", colle: "suspense", saucisson: "duel", boites: "velours", connais: "velours", patate: null, barbichette: "duel", goutte: "suspense", garcon: "marche", pong: "duel", enchere: "duel", front: "fete", levres: null, secondes: "velours", photo: "fete", statues: "suspense", verlan: null, ardoise: "velours", philo: "velours", roule: "lagune", fringale: "danse", limbo: "fete", jacques: "marche", smack: null, piou: null, escargots: "lagune", intrus: "fete", vannes: "velours", episode: "village", doublage: null, proces: null, rot: null, caddie: "rayon", service: "cuisine", bataille: "bataille", alliance: "bataille", gps: "route", pompiers: "pompe", traite: "ferme", sourcils: "yeye", hante: "soussol", esprit: "esprit", torches: "torche", clin: "soussol", dort: null, couloir: "couloir", hurle: "monstre" };
+const FOND: Partial<Record<Ronde, Musique | null>> = { guet: "guet", allo: "guet", flash: "sourd", judas: "visite", shaker: "suspense", plateau: "suspense", mime: "suspense", dessin: "suspense", rire: null, souffle: "lagune", mot: "velours", question: "velours", prout: null, memory: null, labyrinthe: "suspense", soleil: null, zapping: null, bruiteur: null, clown: "suspense", envers: null, louche: "suspense", detecteur: "velours", coussin: "suspense", bombe: null, buffet: "buffet", regard: "suspense", gobe: null, signes: "suspense", sourire: null, louvre: null, chante: null, cartes: "fete", nenuphars: "fete", lifting: "fete", guimauve: "lagune", colonel: "marche", western: null, sumo: "duel", colle: "suspense", saucisson: "duel", boites: "velours", connais: "velours", patate: null, barbichette: "duel", goutte: "suspense", garcon: "marche", pong: "duel", enchere: "duel", front: "fete", levres: null, secondes: "velours", photo: "fete", statues: "suspense", verlan: null, ardoise: "velours", philo: "velours", roule: "lagune", fringale: "danse", limbo: "fete", jacques: "marche", smack: null, piou: null, escargots: "lagune", intrus: "fete", vannes: "velours", episode: "village", doublage: null, proces: null, rot: null, caddie: "rayon", service: "cuisine", bataille: "bataille", alliance: "bataille", gps: "route", pompiers: "pompe", traite: "ferme", sourcils: "yeye", hante: "soussol", esprit: "esprit", torches: "torche", clin: "soussol", dort: "sourd", couloir: "couloir", hurle: "monstre" };
 const TEMPO: Partial<Record<Musique, number>> = { apero: 112 / 60, suspense: 126 / 60, nuage: 72 / 60, velours: 84 / 60, lagune: 0, danse: 124 / 60, buffet: 138 / 60, fete: 132 / 60, marche: 92 / 60, duel: 104 / 60, salle: 88 / 60, ferme: 88 / 60, yeye: 152 / 60 };
-const RECOMPENSE: Record<Ronde, keyof typeof PRIX> = { judas: "savants", telepathie: "telepathes", nous: "telepathes", mime: "mimes", shaker: "barmans", rire: "marbre", plateau: "equilibre", dessin: "artistes", monstre: "artistes", mot: "poetes", question: "poetes", souffle: "zen", flan: "savants", prout: "espions", memory: "nez", labyrinthe: "amis", soleil: "amis", zapping: "marbre", bruiteur: "mimes", clown: "clowns", photo: "mannequins", envers: "nez", louche: "savants", detecteur: "espions", coussin: "clowns", bombe: "demineurs", buffet: "gardiens", regard: "vigiles", gobe: "gloutons", signes: "mimes", sourire: "marbre", louvre: "voleurs", chante: "divas", cartes: "forains", nenuphars: "forains", lifting: "artistes", guimauve: "forains", colonel: "soldats", western: "rivaux", sumo: "rivaux", colle: "rivaux", saucisson: "rivaux", boites: "rivaux", connais: "rivaux", patate: "rivaux", barbichette: "rivaux", goutte: "rivaux", garcon: "rivaux", pong: "rivaux", enchere: "rivaux", front: "mimes", levres: "espions", secondes: "telepathes", statues: "mimes", verlan: "nez", ardoise: "artistes", philo: "savants", roule: "artistes", fringale: "gloutons", limbo: "rivaux", jacques: "rivaux", smack: "rivaux", piou: "rivaux", escargots: "rivaux", intrus: "rivaux", vannes: "rivaux", episode: "artistes", doublage: "divas", proces: "rivaux", rot: "divas", caddie: "rivaux", service: "gloutons", bataille: "rivaux", alliance: "gardiens", gps: "amis", pompiers: "equilibre", traite: "rivaux", sourcils: "rivaux", hante: "rivaux", esprit: "rivaux", torches: "vigiles", clin: "vigiles", dort: "espions", couloir: "vigiles", hurle: "mimes" };
+const RECOMPENSE: Record<Ronde, keyof typeof PRIX> = { guet: "vigiles", allo: "espions", flash: "vigiles", judas: "savants", telepathie: "telepathes", nous: "telepathes", mime: "mimes", shaker: "barmans", rire: "marbre", plateau: "equilibre", dessin: "artistes", monstre: "artistes", mot: "poetes", question: "poetes", souffle: "zen", flan: "savants", prout: "espions", memory: "nez", labyrinthe: "amis", soleil: "amis", zapping: "marbre", bruiteur: "mimes", clown: "clowns", photo: "mannequins", envers: "nez", louche: "savants", detecteur: "espions", coussin: "clowns", bombe: "demineurs", buffet: "gardiens", regard: "vigiles", gobe: "gloutons", signes: "mimes", sourire: "marbre", louvre: "voleurs", chante: "divas", cartes: "forains", nenuphars: "forains", lifting: "artistes", guimauve: "forains", colonel: "soldats", western: "rivaux", sumo: "rivaux", colle: "rivaux", saucisson: "rivaux", boites: "rivaux", connais: "rivaux", patate: "rivaux", barbichette: "rivaux", goutte: "rivaux", garcon: "rivaux", pong: "rivaux", enchere: "rivaux", front: "mimes", levres: "espions", secondes: "telepathes", statues: "mimes", verlan: "nez", ardoise: "artistes", philo: "savants", roule: "artistes", fringale: "gloutons", limbo: "rivaux", jacques: "rivaux", smack: "rivaux", piou: "rivaux", escargots: "rivaux", intrus: "rivaux", vannes: "rivaux", episode: "artistes", doublage: "divas", proces: "rivaux", rot: "divas", caddie: "rivaux", service: "gloutons", bataille: "rivaux", alliance: "gardiens", gps: "amis", pompiers: "equilibre", traite: "rivaux", sourcils: "rivaux", hante: "rivaux", esprit: "rivaux", torches: "vigiles", clin: "vigiles", dort: "espions", couloir: "vigiles", hurle: "mimes" };
 /** What a round needs of the telephones: without it, another one is played. */
 type Sens = "camera" | "micro";
 const SENS: Partial<Record<Ronde, Sens>> = { doublage: "micro", rot: "micro", regard: "camera", gobe: "camera", signes: "camera", sourire: "camera", louvre: "micro", chante: "micro", barbichette: "camera", statues: "camera", jacques: "camera", limbo: "camera", smack: "micro", verlan: "micro", sourcils: "camera", hante: "camera", clin: "camera", hurle: "camera", dort: "micro" };
@@ -105,6 +106,8 @@ interface Partie {
   cave?: Descente | null;
   /** Nor this one, least of all. */
   maison?: (Maison & { fini?: true }) | null;
+  /** The manor: how many cases have been closed tonight. */
+  manoir?: { n: number; justes: number; fini?: true } | null;
   /** What comes back all evening long. */
   gags?: Trame;
   vu: number;
@@ -311,7 +314,7 @@ export class Soiree {
   private relis(): Partie | null {
     try {
       const p: Partie = JSON.parse(kept("soiree.partie") ?? "null");
-      if (!p || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
+      if (!p || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.manoir || p.manoir.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
       // Faces are never written down: after a reload they are gone.
       return { ...p, camp: p.camp ?? "marcel", duels: p.duels ?? [0, 0], fils: p.fils ?? "", force: !!p.force, farces: p.farces ?? [], souvenirs: p.souvenirs.filter((s) => s.haut || s.tout || !("photo" in s)) };
     } catch {
@@ -342,13 +345,14 @@ export class Soiree {
       this.fond("apero");
       await this.accueil();
       await this.reglages();
-      if (!this.p!.salle && !this.p!.cave && !this.p!.maison) await this.ouverture();
+      if (!this.p!.salle && !this.p!.cave && !this.p!.maison && !this.p!.manoir) await this.ouverture();
     }
     j.montreTetes = true;
     const p = this.p!;
     if (p.salle) await this.derriere(p);
     if (p.cave && !p.cave.fini) await this.dessous(p, p.cave);
     if (p.maison) return this.isolee(p, p.maison);
+    if (p.manoir) return this.affaires(p, p.manoir);
     while (p.n < p.ordre.length) {
       if (p.n && p.n % (p.duree > 12 ? 5 : 4) === 0) await this.pause();
       else {
@@ -440,6 +444,22 @@ export class Soiree {
     else await this.lots(p, [{ k: "marcel", n: max(1, min(sauves, PLAFOND[p.mode])) }]);
     await this.rideau(feuille);
   }
+  /** One case after another, for as long as you like. */
+  private async affaires(p: Partie, m: NonNullable<Partie["manoir"]>) {
+    const { j } = this;
+    for (;;) {
+      const no = Number(kept("soiree.affaires") ?? 0) + 1, v = await enquete(j, { duel: p.camp === "duel", no, bu: (i, n) => void (p.nous[i] += n), fond: (x) => this.fond(x) });
+      keep("soiree.affaires", String(no)), m.n++, v.juste && m.justes++, this.fond("velours"), this.garde();
+      const l: Sort[] = [];
+      if (v.marcel) l.push({ k: "marcel", n: v.marcel });
+      for (const i of DEUX) if (v.eux[i]) l.push({ k: "un", i, n: v.eux[i] });
+      // Nothing else is asked for here: one drinks, or one smokes, and it is over.
+      p.taffe = 0, await this.lots(p, l), this.garde();
+      void j.dire(j.une("enq_encore"), "doute", "phone").catch(() => 0);
+      if ((await choisir(j, "Une autre affaire ?", ["On y va", "On rentre"], 60)).some((x) => x)) break;
+    }
+    m.fini = true, this.garde(), await j.dire(j.une("enq_fin"), "tendre", "salue"), await this.finale(p);
+  }
   /** Whether the last round went wrong: one candle. */
   private ratee = false;
   private async derriere(p: Partie) {
@@ -482,7 +502,7 @@ export class Soiree {
     j.scene.bu = p?.marcel ?? 0;
     j.scene.but = p ? this.but(p) : 0;
     // When he only keeps the score, he helps himself behind your back.
-    j.niveau = !p ? 0 : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
+    j.niveau = !p ? 0 : p.manoir ? min(1, p.manoir.n * 0.22 + p.marcel / 20) : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
   }
   // --- Come in -----------------------------------------------------------------------------------
   private async accueil() {
@@ -576,7 +596,7 @@ export class Soiree {
         }, on ? 0.02 * sin((u - since) * 3) : 0);
         g.restore();
       });
-      write(g, lieu === "salle" ? "L’arrière-salle : trois chaises, un tromblon" : lieu === "cave" ? "Le sous-sol : cinq étages, trois bougies" : lieu === "maison" ? "N’ouvre pas : une maison, trois nuits" : `${duree} épreuves  ·  ${CAMPS[camp]}${j.epice ? "  ·  un peu épicé" : ""}`, CX, 690, { size: 44, w: 1040, rows: 1, color: j.tons.texte });
+      write(g, lieu === "salle" ? "L’arrière-salle : trois chaises, un tromblon" : lieu === "cave" ? "Le sous-sol : cinq étages, trois bougies" : lieu === "maison" ? "N’ouvre pas : une maison, trois nuits" : lieu === "manoir" ? `L’enquête : six suspects, un seul menteur${camp === "duel" ? "  ·  Chacun la sienne" : ""}` : `${duree} épreuves  ·  ${CAMPS[camp]}${j.epice ? "  ·  un peu épicé" : ""}`, CX, 690, { size: 44, w: 1040, rows: 1, color: j.tons.texte });
       write(g, SAGE[j.mode], CX, 748, { size: 27, family: TEXTE, weight: 550, color: j.tons.texte });
       DEUX.forEach((i) => {
         coulisse[i] += ((this.avant[i] ? 1 : 0) - coulisse[i]) * 0.14;
@@ -642,9 +662,9 @@ export class Soiree {
     let ordre: Ronde[] = camp === "duel" ? shuffle(joutes.slice(0, duree)) : espace([first, ...shuffle(rest.slice(0, duree - 1 - k))]);
     // A round only comes back once all the others have been played.
     while (ordre.length < duree - k) ordre = [...ordre, ...ordre.slice(0, duree - k - ordre.length)];
-    ordre = lieu === "salle" || lieu === "maison" ? [] : lieu === "cave" ? plan((r) => deja[r] ?? 0, (r) => this.sans.has(r)) : mele(ordre, shuffle(joutes.slice(0, k)));
+    ordre = lieu === "salle" || lieu === "maison" || lieu === "manoir" ? [] : lieu === "cave" ? plan((r) => deja[r] ?? 0, (r) => this.sans.has(r)) : mele(ordre, shuffle(joutes.slice(0, k)));
     this.tordue = 0;
-    this.p = { mode: j.mode, epice: j.epice, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : lieu === "cave" || lieu === "maison" ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: lieu === "cave" ? { bougies: BOUGIES } : null, maison: lieu === "maison" ? this.batit() : null, ...(lieu !== "soiree" ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
+    this.p = { mode: j.mode, epice: j.epice, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : lieu === "cave" || lieu === "maison" ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: lieu === "cave" ? { bougies: BOUGIES } : null, maison: lieu === "maison" ? this.batit() : null, manoir: lieu === "manoir" ? { n: 0, justes: 0 } : null, ...(lieu !== "soiree" ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
     this.garde();
     this.score();
     this.refus.clear();

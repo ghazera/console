@@ -21,7 +21,10 @@ import { gps } from "./gps";
 import { pompiers } from "./pompiers";
 import { traite } from "./traite";
 import { sourcils } from "./sourcils";
-import { clin, dort, hante, hurle } from "./frousse";
+import { hante } from "./derriere";
+import { clin, hurle } from "./frousse";
+import { allo, flash, guet } from "./guet";
+import { dort } from "./nuit";
 import { couloir } from "./couloir";
 import { judasManche } from "./on-frappe";
 import { esprit } from "./esprit";
@@ -1128,11 +1131,14 @@ export const MANCHES: Record<Ronde, Manche> = {
   service: { titre: "Le coup de feu", regle: "Préparez, cuisez, servez. Et méfiez-vous des cadeaux.", joue: service },
   traite: { titre: "La traite", regle: "Tirez à gauche, à droite. Quand elle vous regarde, vous n’avez rien fait.", joue: traite },
   sourcils: { titre: "Les sourcils", regle: "Levez les sourcils pour voler. Oui, les vôtres.", joue: sourcils },
-  hante: { titre: "Derrière toi", regle: "Quelque chose arrive derrière vous. Tournez vite la tête vers lui.", joue: hante },
+  hante: { titre: "Derrière toi", regle: "Ils arrivent derrière vous. Lisez vite ce qu’il faut faire : ils sont quatre.", joue: hante },
   esprit: { titre: "Esprit, es-tu là ?", regle: "Chacun tire vers son mot. Quelqu’un d’autre écrit aussi.", joue: esprit },
   torches: { titre: "La panne", regle: "Visez le mur, le pouce éclaire. Trouvez les fusibles. Ne le perdez pas de vue.", joue: torches },
   clin: { titre: "Ne clignez pas", regle: "À chaque clignement, il avance.", joue: clin },
-  dort: { titre: "Ça dort", regle: "Faites ce qui est écrit. En vrai. Sans le réveiller.", joue: dort },
+  dort: { titre: "La traversée", regle: "Il ne voit rien, il entend tout. Traversez sa maison sans un bruit.", joue: dort },
+  guet: { titre: "Les veilleurs", regle: "Six caméras. Un détail change ? Signalez-le.", joue: guet },
+  allo: { titre: "Allô ?", regle: "L’un écoute où il est. L’autre verrouille la bonne porte.", joue: allo },
+  flash: { titre: "Le noir", regle: "Un éclair pour le voir, une flamme pour la sortie. Choisissez où passer.", joue: flash },
   judas: { titre: "On frappe", regle: "Trois visiteurs. L’un a la lampe, l’autre sait quoi regarder.", joue: judasManche },
   couloir: { titre: "Le couloir", regle: "Pareil ? On avance. Un détail a changé ? Demi-tour.", joue: couloir },
   hurle: { titre: "Le hurlement muet", regle: "Hurlez avec le visage, sans un bruit. S’il hurle, fermez les yeux.", joue: hurle },
@@ -1158,7 +1164,7 @@ export const DUELS: Duel[] = ["bataille", "western", "sumo", "colle", "saucisson
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["judas", "episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["judas", "episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
 };

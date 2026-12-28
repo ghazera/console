@@ -7,7 +7,7 @@ import { cornet, de, des } from "./des";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { tromblon as embleme } from "./arsenal";
 import { choisir, maj } from "./outils";
-import { back, clamp, max, min, pick, random, sin, write, type G } from "./pinceau";
+import { abs, back, clamp, max, min, pick, random, sin, write, type G } from "./pinceau";
 import { iris, Salle } from "./salle";
 import { sort } from "./envoi";
 import { tete } from "./tetes";
@@ -15,6 +15,8 @@ import { unite } from "./mises";
 import type { Occasion } from "./textes";
 import { bluff, eclate } from "./bluff";
 import { chanteur } from "./chorale-dessin";
+import { carteDer } from "./der-dessin";
+import { der } from "./der-table";
 import { chorale } from "./chorale";
 import { huitre } from "./huitres-dessin";
 import { huitres } from "./huitres";
@@ -54,8 +56,11 @@ interface Table {
   dit: [string, string, string, string];
   c: string;
   joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison) => Promise<Place>;
+  /** Everything has been drunk on the way: nothing left to settle. */
+  regle?: true;
 }
 const TABLES: Record<string, Table> = {
+  "La Der": { dit: ["der.0", "der_vite", "table_gagne", "table_marcel"], c: "#8d1546", regle: true, joue: (j, s, _, p, m) => der(j, s, p, m) },
   "La pièce": { dit: ["piece.0", "piece_vite", "table_gagne", "table_marcel"], c: "#b04a1c", joue: (j, s, _, p, m) => piece(j, s, p, m) },
   "La baston": { dit: ["bataille.0", "bataille_choix", "table_gagne", "table_marcel"], c: "#8a3a1c", joue: (j, _s, _d, _p, m) => baston(j, m, false) },
   "Contre Marcel": { dit: ["alliance.0", "alliance_choix", "table_gagne", "table_marcel"], c: "#b0406a", joue: (j, _s, _d, _p, m) => baston(j, m, true) },
@@ -133,7 +138,7 @@ export async function arriere(j: Jeu, h: Hote) {
     j.seuls = true;
     // --- The game --------------------------------------------------------------------------------
     j.tous({ t: "mur", mot: nom, non: "Passer" });
-    await j.dire(deja ? j.une(table.dit[1] as Occasion) : table.dit[0], "fier", "montre");
+    await j.dire(deja ? j.une(table.dit[1] as Occasion) : table.dit[0] === "der.0" && fume ? "der_nuage.0" : table.dit[0], "fier", "montre");
     if (deja === 1 && nom === "Le Tromblon") await j.dire("tromblon_objets.0", "joie", "montre");
     const premier = (random() < 0.5 ? 0 : 1) as Place;
     const maison = {
@@ -144,6 +149,7 @@ export async function arriere(j: Jeu, h: Hote) {
         await salle.boit([i], fume ? 1 : n, h.bu);
       },
       marcel: h.marcel,
+      tous: (n: number) => salle.boit([0, 1], n, h.bu),
       libre: () => !fume || !h.sobre(),
       donne: async (i: Qui, n: number) => {
         if (fume) h.taffe();
@@ -165,7 +171,8 @@ export async function arriere(j: Jeu, h: Hote) {
   salle.sort();
 }
 const affiche = (g: G, nom: string, u: number) => {
-  if (nom === "La pièce") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignettePiece(g, u), g.restore();
+  if (nom === "La Der") ([[3, "n", 5], [0, "plus", 0], [1, "n", 7], [2, "tournee", 0]] as const).forEach(([c, k, n], i) => carteDer(g, { id: i, c, k, n }, -96 + i * 64, -30 + abs(i - 1.5) * 12 + 4 * sin(u * 3 + i), 142, (i - 1.5) * 0.19, 1, u));
+  else if (nom === "La pièce") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignettePiece(g, u), g.restore();
   else if (nom === "La baston") troupe(g, "verre", "brute", -72, 66, 1.35, 1, { t: u, marche: u, coup: (u * 1.3) % 1.4 }), troupe(g, "eau", "tank", 76, 66, 1.05, -1, { t: u, marche: u, coup: (u * 1.3 + 0.7) % 1.4 });
   else if (nom === "Contre Marcel") troupe(g, "marcel", "tank", 30, 72, 0.98, -1, { t: u, marche: u, coup: (u * 1.1) % 1.6 }), troupe(g, "nuage", "essaim", -96, 72, 1.2, 1, { t: u, marche: u, coup: 9 }), troupe(g, "nuage", "essaim", -132, 58, 1.1, 1, { t: u, marche: u + 1, coup: 9 });
   else if (nom === "Le Tromblon") embleme(g, -20, -26, 0.95, -0.22 + 0.05 * sin(u * 3), { gros: 0 });
@@ -202,6 +209,7 @@ async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, table: Table, vi
   j.seuls = true;
   j.tous((i) => ({ t: "mur", mot: i === roi ? "Gagné !" : "Perdu…" }));
   await j.dire(j.une(table.dit[roi === 2 ? 3 : 2] as Occasion), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
+  if (table.regle) return;
   const gage = fume && h.sobre();
   if (roi === 2) {
     if (gage) return;

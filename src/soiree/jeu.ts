@@ -5,7 +5,7 @@ import { Ecran } from "./ecran";
 import type { Geste, Humeur } from "./marcel";
 import { H, Scene, W } from "./scene";
 import { Sono } from "./sono";
-import { habille, tete } from "./tetes";
+import { habille, tete, VRAIES } from "./tetes";
 import type { Look } from "./garde-robe";
 import { DIT, estColonel, estInvite, estMino, repliques, TETES, type Effet, type Mode, type Occasion, type Pet, type Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
@@ -135,7 +135,7 @@ export class Jeu {
     const t = this.tels[i];
     // A clock that is sent again must be right now, not as it was.
     if ("reste" in t.vue && this.chrono) t.vue = { ...t.vue, reste: this.reste } as Vue;
-    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger(), looks: this.habits(), face: this.tels[i ? 0 : 1].id ?? undefined } satisfies Ordre));
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger(), looks: this.habits(), vrai: t.id && VRAIES[t.id] ? (VRAIES[t.id]!.on ? 1 : -1) * VRAIES[t.id]!.n : undefined, face: this.tels[i ? 0 : 1].id ?? undefined } satisfies Ordre));
   }
   private portes = "";
   /** Who wears what: put on here, and told to the telephones. */

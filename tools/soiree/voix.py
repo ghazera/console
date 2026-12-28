@@ -19,7 +19,9 @@ from intentions import intention
 ICI = pathlib.Path(__file__).resolve().parents[2]
 TAUX, ESSAIS, VERSION = 24000, 6, "3"
 # Qui parle : la voix, la vitesse, et de combien le corps est plus gros que la voix.
-HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1.12, 1.04), "maman": (1, 1.0, 1.06)}
+HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1.12, 1.04), "maman": (1, 1.0, 1.06),
+             # Le commentateur du stade, la broyeuse de bureau, la voix des bandes-annonces.
+             "comm": (8, 1.2, 1.04), "broy": (4, 0.9, 0.95), "affiche": (7, 0.88, 0.85)}
 # « Flamant rose », dessinée pour Marcel ; « Harry », une voix du catalogue, pour le colonel. Les cinq autres sont inventées.
 ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie": "CPWiUqGoikryBNk6tdXJ", "gps": "qWlC17LTDoOJA9alrR2H", "vache": "3660ZJapsiEesh3uPKn9", "nain": "c4gXAy2od1VDiKekhOBI", "fantome": "PAsaTvnbqpYPI4rPwIE5",
         # Le cinéma Rigolo : l'annonceur de 1932, et celui qui chuchote.
@@ -222,10 +224,8 @@ if __name__ == "__main__":
             for k, (nom, cout, erreur) in enumerate(p.imap_unordered(essaie, reste.values())):
                 total += cout
                 if erreur:
-                    # Plus de crédits : on range ce qui est fait, le reste se lit dans sa bulle en attendant.
-                    p.terminate()
-                    print("Plus de crédits à", nom, flush=True)
-                    break
+                    # Plus de crédits : les voix hors ligne continuent, celle-ci se lit dans sa bulle en attendant.
+                    print("Plus de crédits pour", nom, flush=True)
                 if k % 20 == 0:
                     print(k, "/", len(reste), "-", total, "crédits", flush=True)
                 if total > PLAFOND:

@@ -36,7 +36,7 @@ export function appareil(k: Main, v: Extract<Vue, { t: "photo" }>, eclair: () =>
     cadre.classList.toggle("vide", e !== "voit" && e !== "compte" && !cadre.querySelector("canvas"));
     dit.textContent = mot;
   };
-  const dis = () => dernier.forEach((d, i) => k.dis({ r: "photo", k: i, sur: dernier.length, d }));
+  const dis = () => dernier.forEach((d, i) => k.dis({ r: "photo", k: i, sur: dernier.length, d, p: v.pose }));
   /** True if there is something to see in it. */
   const envoie = (img: CanvasImageSource, w: number, h: number, miroir: boolean) => {
     const c = el("canvas"), g = c.getContext("2d")!, z = Math.max(W / w, H / h);
@@ -53,7 +53,7 @@ export function appareil(k: Main, v: Extract<Vue, { t: "photo" }>, eclair: () =>
     for (let q = 0.8; q > 0.2 && (!url || url.length > 130000); q -= 0.15) url = c.toDataURL("image/jpeg", q);
     // Measured here, in the picture that goes: the jury gets numbers.
     const mine = mesure.lit(c);
-    if (mine) k.dis({ r: "mine", v: mine.v });
+    if (mine) k.dis({ r: "mine", v: mine.v, o: mine.o, p: v.pose });
     dernier = Array.from({ length: Math.ceil(url.length / 45000) }, (_, i) => url.slice(i * 45000, (i + 1) * 45000));
     va("part");
     dis();
@@ -102,14 +102,18 @@ export function appareil(k: Main, v: Extract<Vue, { t: "photo" }>, eclair: () =>
   }, 200);
   k.fin(() => ((fini = true), clearInterval(id), flux?.getTracks().forEach((t) => t.stop())));
   k.suivre((x) => {
-    if (x.t !== "photo" || !x.encore) return;
-    cadre.querySelector("canvas")?.remove();
-    va(flux ? "voit" : "sans", "Ratée. On recommence ?");
+    if (x.t !== "photo") return;
+    const autre = x.pose !== v.pose, rate = !!x.encore && x.encore !== v.encore;
+    (v = x), (titre.textContent = x.dit);
+    if (!autre && !rate) return;
+    cadre.querySelector("canvas")?.remove(), (dernier = []);
+    va(flux ? "voit" : "sans", autre ? "" : "Ratée. On recommence ?");
   });
+  const titre = el("h2", { class: "serre", style: "text-align:center" }, v.dit);
   va("demande");
   void ouvre();
   void mesure.chauffe();
-  return [el("h2", { class: "serre", style: "text-align:center" }, v.dit), el("div", { class: "milieu" }, cadre), dit, prise, album, bouton, autres];
+  return [titre, el("div", { class: "milieu" }, cadre), dit, prise, album, bouton, autres];
 }
 /** A camera that is somebody else's, or asleep, gives a picture all the same: a black one. */
 function noire(c: HTMLCanvasElement) {

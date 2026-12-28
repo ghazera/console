@@ -31,9 +31,13 @@ export interface Mine {
 /** What they have had, 0..1, by head: it is seen in the eyes. */
 export const ETAT: { fume: boolean; n: Partial<Record<Tete, number>> } = { fume: false, n: {} };
 const portraits = new Map<string, HTMLCanvasElement>(), POSES = 16, SOUFFLE = TAU / 2.2;
+/** Real faces instead of the animals: on the wall only, and only when one has said yes. */
+export const VRAIES: Partial<Record<Tete, { on: boolean; /** How many pictures were taken. */ n: number; peins: (g: G, x: number, y: number, r: number, m: Mine) => void }>> = {};
 /** A head of radius `r` around a point. On the wall, the small ones are painted once for each breath, then only laid down. */
 export function tete(g: G, who: Tete, x: number, y: number, r: number, m: Mine) {
   if (r <= 0) return;
+  const vrai = VRAIES[who];
+  if (vrai?.on && !m.essai) return vrai.peins(g, x, y, r, m);
   if (!ECONOME.on || m.rond === false || m.essai) return peinsTete(g, who, x, y, r, m);
   const k = hypot(g.getTransform().a, g.getTransform().b), gros = r * k;
   if (gros > 76 || gros < 6) return peinsTete(g, who, x, y, r, m);

@@ -1,4 +1,5 @@
 // The mirror, on the telephone: one shelf at a time, and everything one tries is seen at once on the wall.
+import { appareil } from "./appareil";
 import { BAINS } from "./couture";
 import { ALLURES, JOUES, YEUX } from "./fard";
 import { BOUCHES, CHAPEAUX, cleLook, COUS, FONDS, LONG_NOM, LUNETTES, NU, PELAGES, propre, RAYONS, type Look } from "./garde-robe";
@@ -10,7 +11,8 @@ import { tete } from "./tetes";
 
 const ETAGERES = [PELAGES, FONDS, CHAPEAUX, LUNETTES, BOUCHES, COUS, YEUX, JOUES, ALLURES] as { nom: string }[][];
 /** The order in which one gets dressed. */
-const ONGLETS = [-2, -1, 2, 3, 6, 7, 4, 0, 5, 8, 1], NOMS = (o: number) => (o === -2 ? "Tenues" : o < 0 ? "Bête" : RAYONS[o]);
+/** -3: no animal at all, a photograph. */
+const ONGLETS = [-2, -1, -3, 2, 3, 6, 7, 4, 0, 5, 8, 1], NOMS = (o: number) => (o === -2 ? "Tenues" : o === -3 ? "Ma vraie tête" : o < 0 ? "Bête" : RAYONS[o]);
 /** What lies on shelf `o`, and the same clothes with something else from it. */
 const porte = (k: Look, o: number) => (o < 6 ? k.l[o] : (k.p?.[o - 6] ?? 0));
 const avec = (k: Look, o: number, i: number): Look => {
@@ -51,7 +53,7 @@ export const monLook = (): Look | null => {
     return null;
   }
 };
-export function vestiaire(k: Main, qui: Tete, face: () => Tete | null, dit: (look: Look, id?: Tete, f?: true) => void) {
+export function vestiaire(k: Main, qui: Tete, face: () => Tete | null, dit: (look: Look, id?: Tete, f?: true) => void, vrai: () => number = () => 0) {
   const { el } = k;
   let look: Look = monLook() ?? { ...NU, l: [...NU.l] }, id = qui, onglet = monLook() ? 2 : -2, attend = 0;
   const stop: (() => void)[] = [], moi: Main = { ...k, fin: (f) => stop.push(f) };
@@ -93,9 +95,21 @@ export function vestiaire(k: Main, qui: Tete, face: () => Tete | null, dit: (loo
       }), el("span", {}, o === -2 ? TENUES[i].nom : o < 0 ? TETES[i].nom.replace(/^(la |le |l')/, "") : ETAGERES[o][i].nom));
     });
   };
+  // --- The photograph
+  let camera: (() => void)[] = [], vu = vrai(), veille = 0;
+  const lache = () => (camera.forEach((f) => f()), (camera = []), clearInterval(veille));
+  const portrait = (refaire = false) => {
+    lache(), (vu = vrai()), (boutons = []), bains.classList.add("cache"), (choix.scrollTop = 0);
+    const dis = k.dis;
+    if (vu && !refaire) choix.replaceChildren(el("p", {}, vu > 0 ? "Sur le mur, c’est votre vraie tête. Le chapeau et les lunettes se posent dessus." : "Sur le mur, c’est l’animal."), el("button", { class: "gros", onclick: () => (k.vibre(18), dis({ r: "tronche", a: vu > 0 ? "non" : "oui" })) }, vu > 0 ? "Remettre l’animal" : "Ma vraie tête"), el("button", { class: "petit", onclick: () => portrait(true) }, "Refaire la photo"));
+    else choix.replaceChildren(...appareil({ ...k, fin: (f) => camera.push(f), suivre: () => 0, dis: (r) => (r.r === "photo" ? dis({ r: "tronche", a: "photo", d: r.d, k: r.k, sur: r.sur }) : r.r === "mine" ? dis({ r: "tronche", a: "mine", o: r.o }) : r.r === "passe" && ((onglet = -2), range())) }, { t: "photo", dit: "Ce soir, elle remplace l’animal" }, () => 0));
+    veille = window.setInterval(() => vrai() !== vu && portrait(), 250);
+  };
   const range = () => {
+    lache(), choix.classList.toggle("selfie", onglet === -3), v.classList.toggle("en-photo", onglet === -3);
     onglets.forEach((b, i) => b.setAttribute("aria-pressed", String(ONGLETS[i] === onglet)));
     onglets[ONGLETS.indexOf(onglet)].scrollIntoView({ inline: "center", block: "nearest" });
+    if (onglet === -3) return portrait();
     boutons = (onglet === -2 ? TENUES : onglet < 0 ? TETES : ETAGERES[onglet]).map((x, i) => el("button", { disabled: onglet === -1 && (x as { id?: Tete }).id === face(), onclick: () => {
       if (onglet !== -1) return essaie(i);
       id = TETES[i].id;
@@ -112,7 +126,7 @@ export function vestiaire(k: Main, qui: Tete, face: () => Tete | null, dit: (loo
   };
   const ferme = () => {
     if (!v.isConnected) return;
-    clearTimeout(attend), change(), stop.forEach((f) => f()), dit(look, undefined, true), v.remove();
+    clearTimeout(attend), lache(), change(), stop.forEach((f) => f()), dit(look, undefined, true), v.remove();
   };
   const v = el("div", { class: "voile feuille robe" }, el("div", { class: "psyche" }, miroir, el("div", {}, nom, el("button", { class: "petit", onclick: hasard }, "Au hasard"))), el("div", { class: "onglets" }, ...onglets), choix, bains, el("button", { class: "gros vert", onclick: ferme }, "Superbe"));
   document.body.append(v);

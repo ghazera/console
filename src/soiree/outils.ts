@@ -3,7 +3,7 @@ import { back, box, clamp, disc, lerp, max, min, sin, smooth, write, type G } fr
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import type { Trait } from "./objets";
 import { tete } from "./tetes";
-import { BLAGUES, TETES, type Tete } from "./textes";
+import { BLAGUES, TETES, type Occasion, type Tete } from "./textes";
 import { avecDe, LOOKS } from "./garde-robe";
 
 /** Middle of the place where things are played. */
@@ -19,6 +19,8 @@ export interface Souvenir {
 export interface Manche {
   titre: string;
   regle: string;
+  /** Somebody else than Marcel explains it. */
+  dit?: Occasion;
   /** Won, lost; how brilliantly, for the prizes: 0..1; whether Marcel pays more than once; `duel`: who won, when it was one against the other; `annule`: it could not take place. */
   joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1; dette?: [number, number] }>;
 }

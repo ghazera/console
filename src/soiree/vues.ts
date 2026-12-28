@@ -70,7 +70,11 @@ export type Vue =
   | { t: "danse" }
   | { t: "nombre"; dit: string; max: number; unite: string }
   /** `encore`: how many were no picture at all. */
-  | { t: "photo"; dit: string; encore?: number }
+  /** Two arrows, a jump, a kick. `vers`: which way the other goal is. */
+  | { t: "foot"; c: string; vers: 1 | -1 }
+  /** The strips are on the wall: here, only what one holds them by. `offre`: the one held out, and whether the other holds one out too. */
+  | { t: "bandes"; m: number; pris: number; tourne: boolean; donne: boolean; offre: number; tend: boolean; juste: boolean; autre: string }
+  | { t: "photo"; dit: string; encore?: number; /** Which face is asked for, when there are several in a row: the camera stays open. */ pose?: number }
   | { t: "tampon"; actif: boolean; dit: string }
   /** The bomb in your hands. `gaz`: seconds before the valve gives way, and how many it had. */
   | { t: "bombe"; modules: Module[]; fait: boolean[]; fautes: number; gaz?: [number, number]; reste: number }
@@ -244,7 +248,7 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; /** How many pictures of the real face; below zero, the animal is worn. */ vrai?: number; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
   /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */
@@ -350,11 +354,13 @@ export type Reponse =
   /** `c`: which place. */
   | { r: "siege"; n: number; a: "vise" | "pose" | "monte" | "super"; c?: number; k?: Piege }
   /** A face, in pieces. */
-  | { r: "photo"; n: number; k: number; sur: number; d: string }
+  | { r: "photo"; n: number; k: number; sur: number; d: string; p?: number }
   /** Thirteen points of whoever is filmed, in thousandths of the height of the picture; -1: not seen. */
   | { r: "corps"; n: number; p: number[] }
   /** What the face in it was doing. */
-  | { r: "mine"; n: number; v: number[] }
+  | { r: "pied"; n: number; x: number; s: 0 | 1; f: 0 | 1 }
+  | { r: "bandes"; n: number; a: "touche" | "tourne" | "donne"; i: number }
+  | { r: "mine"; n: number; v: number[]; o?: number[]; p?: number }
   /** The eye, or the ear: on its way (`pc`), open, or refused. */
   | { r: "voit"; n: number; ok?: boolean; pc?: number }
   /** A face: seen or not, where (in a mirror), how open the mouth, how closed the eyes, how wide the smile. */
@@ -390,6 +396,7 @@ export type Reponse =
   /** `qui`: the same from one visit to the next, whatever the relay calls it. `v`: what it speaks. */
   | { r: "moi"; n: number; qui: string; v: number; look?: Look | null }
   /** Something else to wear, or another skin altogether; `f`: in front of the mirror no more. */
+  | { r: "tronche"; n: number; a: "photo" | "mine" | "oui" | "non"; d?: string; k?: number; sur?: number; o?: number[] }
   | { r: "look"; n: number; look: Look; id?: Tete; f?: true }
   | { r: "place"; n: number; i: number }
   /** Still here, looking at view `n`. */

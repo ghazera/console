@@ -139,6 +139,8 @@ export class Oeil {
 export interface Mine {
   /** Mouth open, smile, pout, eyebrows up, eyebrows down, eyes wide, eyes shut, crooked, leaning: 0..1 each. */
   v: number[];
+  /** Where the face is in the picture: its middle, half its width, half its height, in widths and heights of the picture; the mouth, 0..1 from top to chin; how it leans. */
+  o: number[];
 }
 export const mesure = {
   /** Fetched while they pose. */
@@ -150,7 +152,7 @@ export const mesure = {
       if (!p || !b) return null;
       const n = (k: string) => b.find((x) => x.categoryName === k)?.score ?? 0, deux = (k: string) => (n(`${k}Left`) + n(`${k}Right`)) / 2, ecart = (k: string) => Math.abs(n(`${k}Left`) - n(`${k}Right`)), w = c.width / c.height, a = Math.atan2(p[454].y - p[234].y, Math.abs(p[454].x - p[234].x) * w);
       const haut = hypot((p[10].x - p[152].x) * w, p[10].y - p[152].y) || 1, levres = hypot((p[13].x - p[14].x) * w, p[13].y - p[14].y) / haut;
-      return { v: [Math.max(n("jawOpen") * 1.3, (levres - 0.04) * 4), deux("mouthSmile"), Math.max(n("mouthPucker"), n("mouthFunnel"), n("mouthShrugLower") * 0.8, deux("mouthFrown")), Math.max(n("browInnerUp"), deux("browOuterUp")), deux("browDown"), deux("eyeWide") * 1.6, Math.min(n("eyeBlinkLeft"), n("eyeBlinkRight")), Math.max(ecart("eyeBlink"), ecart("mouthSmile") * 1.4, ecart("browDown"), n("jawLeft") * 2, n("jawRight") * 2, n("mouthLeft"), n("mouthRight")), Math.abs(a) * 2.2].map((x) => Math.round(clamp(x) * 100) / 100) };
+      return { v: [Math.max(n("jawOpen") * 1.3, (levres - 0.04) * 4), deux("mouthSmile"), Math.max(n("mouthPucker"), n("mouthFunnel"), n("mouthShrugLower") * 0.8, deux("mouthFrown")), Math.max(n("browInnerUp"), deux("browOuterUp")), deux("browDown"), deux("eyeWide") * 1.6, Math.min(n("eyeBlinkLeft"), n("eyeBlinkRight")), Math.max(ecart("eyeBlink"), ecart("mouthSmile") * 1.4, ecart("browDown"), n("jawLeft") * 2, n("jawRight") * 2, n("mouthLeft"), n("mouthRight")), Math.abs(a) * 2.2].map((x) => Math.round(clamp(x) * 100) / 100), o: [(p[10].x + p[152].x) / 2, (p[10].y + p[152].y) / 2, hypot((p[454].x - p[234].x) * w, p[454].y - p[234].y) / 2 / w, haut / 2, hypot(((p[13].x + p[14].x) / 2 - p[10].x) * w, (p[13].y + p[14].y) / 2 - p[10].y) / haut, a].map((x) => Math.round(x * 1000) / 1000) };
     } catch {
       return null;
     }

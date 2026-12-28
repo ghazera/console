@@ -37,6 +37,7 @@ import { minuteTel } from "./abri-tel";
 import { bobineTel } from "./bobine-tel";
 import { logisTel } from "./logis-tel";
 import { recreTel } from "./recre-tel";
+import { bandesTel, footTel } from "./trombines-tel";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -231,8 +232,8 @@ const pinceau = () => toile((g, w) => {
   g.fillStyle = "#ffd23f", g.beginPath(), g.arc(r, r, r * 0.96, 0, 7), g.fill();
   g.translate(r, r), g.rotate(0.75), (g.fillStyle = "#1d0a22"), g.fillRect(-r * 0.15, -r * 0.62, r * 0.3, r * 0.68), (g.fillStyle = "#e2343f"), g.beginPath(), g.moveTo(-r * 0.24, r * 0.12), g.lineTo(r * 0.24, r * 0.12), g.quadraticCurveTo(r * 0.26, r * 0.4, 0, r * 0.68), g.quadraticCurveTo(-r * 0.26, r * 0.4, -r * 0.24, r * 0.12), g.fill();
 }, false, "pinceau");
-const miroir = () => void (moi && !document.querySelector(".robe") && ((devant = vue?.t ?? ""), keep("soiree.miroir", "1"), rhabille = vestiaire(main, moi, () => face, (look: Look, id, f) => dis({ r: "look", look, id, f }))));
-let photo = "";
+const miroir = () => void (moi && !document.querySelector(".robe") && ((devant = vue?.t ?? ""), keep("soiree.miroir", "1"), rhabille = vestiaire(main, moi, () => face, (look: Look, id, f) => dis({ r: "look", look, id, f }), () => vrai)));
+let photo = "", vrai = 0;
 function recois(o: Ordre) {
   if ("signe" in o) {
     const good = o.signe !== "non";
@@ -269,7 +270,7 @@ function recois(o: Ordre) {
   document.body.dataset.ton = o.ton;
   legere = !!o.leger;
   moi = o.qui ?? moi;
-  face = o.face ?? null;
+  face = o.face ?? null, (vrai = o.vrai ?? 0);
   const p = JSON.stringify(o.looks ?? []), neuf = p !== portes;
   if (neuf) (portes = p), TETES.forEach(({ id }) => habille(id, o.looks?.find(([x]) => x === id)?.[1] ?? null)), document.querySelector("header.tete canvas")?.replaceWith(macaron());
   const mien = moi && !monLook() && o.looks?.find(([x]) => x === moi)?.[1];
@@ -294,7 +295,7 @@ const relache = () => {
 };
 addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
 for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
-const GARDE = new Set<Vue["t"]>(["sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -394,6 +395,8 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   bobine: (v) => bobineTel(main, v, sens),
   logis: (v) => logisTel(main, v, sens),
   recre: (v) => recreTel(main, v, sens),
+  foot: (v) => footTel(main, v),
+  bandes: (v) => bandesTel(main, v),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),

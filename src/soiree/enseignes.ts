@@ -6,16 +6,25 @@ import { encre } from "./encrage";
 import { trombines } from "./cestqui-dessin";
 import { vignetteFlotte } from "./flotte-dessin";
 import { quelquun } from "./ombre";
-import { abs, PI, sin, type G } from "./pinceau";
+import { abs, PI, sin, write, type G } from "./pinceau";
 import { tombeur } from "./pompiers";
 import { boitier } from "./route";
+import { tete } from "./tetes";
 import type { Ronde } from "./textes";
 import { forme, INK, pave, rond, trait } from "./traits";
 
 /** False: it is not one of them. */
 export function enseigne(g: G, r: Ronde, t: number): boolean {
   const b = sin(t * 4);
-  if (r === "caddie") g.save(), g.translate(20, 74), g.scale(0.78, 0.78), chariot(g, 0, 0, { id: "chevre", t, rot: 0, vole: 0, gateau: false, bouquet: false, prout: false, bouche: 0.5 + 0.5 * b, v: 300, c: "#ff5d8f", chute: 9 }), g.restore();
+  if (r === "foot") {
+    for (const s of [-1, 1] as const) tete(g, s < 0 ? "homard" : "raton", s * 74, 4 - 16 * abs(sin(t * 4 + (s > 0 ? 1.3 : 0))), 50, { t, joie: 1 });
+    g.save(), g.translate(0, -78 + 26 * abs(b)), g.rotate(t * 3), rond(g, INK, 0, 0, 33), rond(g, "#fffdf5", 0, 0, 28), (g.fillStyle = INK), g.beginPath(); for (let q = 0; q < 5; q++) g.lineTo(12 * Math.cos((q * 2 * PI) / 5), 12 * sin((q * 2 * PI) / 5)); g.fill(); for (let q = 0; q < 5; q++) trait(g, INK, 4, 11 * Math.cos((q * 2 * PI) / 5), 11 * sin((q * 2 * PI) / 5), 27 * Math.cos((q * 2 * PI) / 5), 27 * sin((q * 2 * PI) / 5)); g.restore(), trait(g, "#46b86a", 10, -130, 70, 130, 70);
+  } else if (r === "broyeur") {
+    pave(g, INK, -112, -58, 224, 92, 18), pave(g, "#d8d5c7", -104, -50, 208, 76, 12), pave(g, INK, -84, -44, 168, 9, 4); for (const s of [-1, 1]) rond(g, INK, s * 38, -14, 17), rond(g, "#fffdf5", s * 38, -14, 12.5), rond(g, INK, s * 38 + 3 * b, -10, 5), pave(g, "#b4b1a2", s * 38 - 15, -30, 30, 13, 3); g.save(), g.beginPath(), g.rect(-90, -130, 180, 88), g.clip(), pave(g, "#fffaf0", -58, -128 + 16 * ((t * 0.7) % 1), 116, 100, 3), tete(g, "raton", 0, -88 + 16 * ((t * 0.7) % 1), 32, { t }), g.restore();
+    for (let q = 0; q < 7; q++) g.save(), g.translate(-66 + q * 22, 32), g.rotate(0.12 * sin(t * 5 + q)), pave(g, INK, -10, 0, 20, 68 + 12 * (q % 3), 2), pave(g, q % 2 ? "#ff8fae" : "#fffaf0", -7, 0, 14, 64 + 12 * (q % 3), 2), g.restore();
+  } else if (r === "film") {
+    pave(g, INK, -118, -36, 236, 128, 12), pave(g, "#2b2340", -110, -28, 220, 112, 8), write(g, "PRISE 1", 0, 30, { size: 42, color: "#ffe36b" }), g.save(), g.translate(-114, -38), g.rotate(-0.32 * abs(sin(t * 2.6)) - 0.02), pave(g, INK, -4, -34, 240, 36, 6); for (let q = 0; q < 6; q++) forme(g, "#fffdf5", 6 + q * 39, -28, 26 + q * 39, -28, 14 + q * 39, -4, -4 + q * 39, -4); g.restore();
+  } else if (r === "caddie") g.save(), g.translate(20, 74), g.scale(0.78, 0.78), chariot(g, 0, 0, { id: "chevre", t, rot: 0, vole: 0, gateau: false, bouquet: false, prout: false, bouche: 0.5 + 0.5 * b, v: 300, c: "#ff5d8f", chute: 9 }), g.restore();
   else if (r === "bataille" || r === "alliance") g.save(), encre(g, "verre", "brute", -52, 92, 1.1, 1, { t, marche: t, coup: (t * 1.3) % 1.4 }), encre(g, r === "alliance" ? "marcel" : "eau", r === "alliance" ? "tank" : "brute", 62, 92, r === "alliance" ? 0.8 : 1.1, -1, { t, marche: t, coup: (t * 1.3 + 0.7) % 1.4 }), g.restore();
   else if (r === "flotte" || r === "armada") vignetteFlotte(g, t, r === "armada");
   else if (r === "cestqui") g.save(), g.translate(-4, 14), trombines(g, t), g.restore();

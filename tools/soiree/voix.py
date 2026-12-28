@@ -24,6 +24,8 @@ HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1
 ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie": "CPWiUqGoikryBNk6tdXJ", "gps": "qWlC17LTDoOJA9alrR2H", "vache": "3660ZJapsiEesh3uPKn9", "nain": "c4gXAy2od1VDiKekhOBI", "fantome": "PAsaTvnbqpYPI4rPwIE5",
         # Le cinéma Rigolo : l'annonceur de 1932, et celui qui chuchote.
         "speaker": "7Gu278zktYNzrFnqF99x", "sourire": "JhezBuWqeJ7YAifxL2VT",
+        # La Récré : le soleil en carton.
+        "soleil": "vo2941DHa6wfHVnAjn6G",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.
         "radio": "KDYDdzksiMtPBiMd8T0r", "nadia": "qslaD3vXnzHOVf5kGRKC", "moussa": "bqfOaWEOySWu1773zNTg", "armand": "M2K2zkvzV3sWPjjDS7BO", "solene": "QhLnYnbZWKCT0S50qGsN", "linh": "1MvyXcoc749d8Ox0Obwe", "yvon": "F9vrTFofk0RxMX7T6t6Z", "odette": "5joNNJStdJX4OPKDo7KM", "ferrand": "HQUr9jkvOdWJIBtgdrZ4", "ingrid": "e8H7CUrcAV0K5JFXRb5G", "bruno": "pZhYA75gxBE4DxAZrwG3"}
 MODELE = "eleven_v4"
@@ -189,6 +191,15 @@ def fait(tache):
     return nom, cout
 
 
+def essaie(tache):
+    try:
+        return (*fait(tache), "")
+    except RuntimeError as e:
+        if "quota_exceeded" not in str(e):
+            raise
+        return tache[0], 0, str(e)
+
+
 def ou(garde, nom, texte):
     """Une réplique déjà dite de la même façon n'est pas redite."""
     if qui(nom) in HORS_LIGNE:
@@ -208,8 +219,13 @@ if __name__ == "__main__":
     if reste:
         with Pool(int(sys.argv[4]) if len(sys.argv) > 4 else 4, prepare, (sys.argv[2], sys.argv[3])) as p:
             total = 0
-            for k, (nom, cout) in enumerate(p.imap_unordered(fait, reste.values())):
+            for k, (nom, cout, erreur) in enumerate(p.imap_unordered(essaie, reste.values())):
                 total += cout
+                if erreur:
+                    # Plus de crédits : on range ce qui est fait, le reste se lit dans sa bulle en attendant.
+                    p.terminate()
+                    print("Plus de crédits à", nom, flush=True)
+                    break
                 if k % 20 == 0:
                     print(k, "/", len(reste), "-", total, "crédits", flush=True)
                 if total > PLAFOND:
@@ -218,8 +234,11 @@ if __name__ == "__main__":
             print(total, "crédits", flush=True)
     ici = ICI / "src/soiree"
     avant, dedans = json.loads((ici / "voix.json").read_text()), (ici / "voix.bin").read_bytes()
-    table, tout, notes = {}, bytearray(), []
+    table, tout, notes, muettes = {}, bytearray(), [], []
     for nom, f in fichiers.items():
+        if not f.with_suffix(".json").exists():
+            muettes.append(nom)
+            continue
         b = f.read_bytes()
         n, entendu = json.loads(f.with_suffix(".json").read_text())
         notes.append((n, nom, lignes[nom], entendu))
@@ -230,6 +249,8 @@ if __name__ == "__main__":
     (ici / "suite.bin").write_bytes(tout)
     (ici / "suite.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
     print(len(table), "répliques nouvelles,", round(len(tout) / 1e6, 1), "Mo,", round(len(tout) / 6000), "s ; compréhension moyenne", round(float(np.mean([n[0] for n in notes])), 3))
+    if muettes:
+        print(len(muettes), "sans voix :", " ".join(muettes))
     for n, nom, dit, entendu in sorted(notes):
         if n < 0.88:
             print(f"{n:.2f} {nom} : {dit}\n     entendu : {entendu}")

@@ -17,7 +17,7 @@ type Table = Record<string, number[]>;
 const VOIX2 = suite as Table, SONS2 = monde as Table, VOIX = { ...(table as Table), ...VOIX2 }, SONS = { ...(sons as Table), ...SONS2 };
 const ouVoix = (id: string) => (id in VOIX2 ? suiteUrl : voixUrl), ouSon = (id: string) => (id in SONS2 ? mondeUrl : sonsUrl);
 const fin = (t: Table) => Object.keys(t).reduce((n, k) => Math.max(n, t[k][0] + t[k][1]), 0);
-export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "manoir" | "large" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "suspects" | "guet" | "sourd" | "minute" | "abri" | "desert" | "bobine" | "garde" | "foire" | "berceaux" | "projo" | "aube" | "plan" | "voisins" | "ravalement" | "cachette" | "chezvous";
+export type Musique = "apero" | "suspense" | "nuage" | "velours" | "lagune" | "danse" | "bombe" | "buffet" | "fete" | "marche" | "duel" | "salle" | "village" | "rayon" | "pente" | "plage" | "glace" | "noce" | "lune" | "route" | "pompe" | "ferme" | "yeye" | "soussol" | "torche" | "couloir" | "esprit" | "monstre" | "boutique" | "braise" | "cuisine" | "bataille" | "manoir" | "large" | "maison" | "visite" | "matin" | "sortie" | "enquete" | "suspects" | "guet" | "sourd" | "minute" | "abri" | "desert" | "bobine" | "garde" | "foire" | "berceaux" | "projo" | "aube" | "plan" | "voisins" | "ravalement" | "cachette" | "chezvous" | "recre" | "epreuve" | "hisse" | "baldingue" | "comptine" | "crepuscule" | "sousbock" | "sirops";
 /** A noise. Never a whole piece of music: played as one, nothing could stop it. */
 export type Son = Exclude<keyof typeof sons | keyof typeof monde, Musique>;
 /** A piece being played; `sort`: what will stop it, once it fades. */
@@ -132,7 +132,10 @@ export class Sono {
   /** Seconds of a noise. */
   longueur = (name: Son) => SONS[name][1] / 8000;
   /** Seconds a line lasts, whether or not it can be heard. */
-  duree = (id: string) => (VOIX[id] ? VOIX[id][1] / DEBIT : 1.5) / this.vitesse;
+  /** What a line says, for those nobody has recorded: they stay up as long as it takes to read them. */
+  texte = (_id: string) => "";
+  dite = (id: string) => !!VOIX[id];
+  duree = (id: string) => (VOIX[id] ? VOIX[id][1] / DEBIT : Math.max(1.5, 0.8 + this.texte(id).length * 0.055)) / this.vitesse;
   private get vitesse() {
     // Exactly 1 at first: a voice that is not stretched is a clean one.
     const n = Math.max(0, this.niveau - 0.25);

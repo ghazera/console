@@ -86,6 +86,7 @@ export class Jeu {
   constructor(canvas: HTMLCanvasElement, envoi: (lettre: string, text: string) => void) {
     this.scene = new Scene(canvas);
     this.envoi = envoi;
+    this.sono.texte = (id) => LINES[id] ?? "";
   }
   private lu(ou: string): Record<string, number[]> {
     try {
@@ -256,7 +257,9 @@ export class Jeu {
   /** A line for the occasion: one never heard, as long as there is one; then those of long ago. */
   une(o: Occasion): string {
     const all = DIT[o] as readonly string[];
-    return `${o}.${all.length < 2 ? 0 : this.pioche(this.dits, "soiree.dits", o, all.map((_, k) => k))}`;
+    // Those he has a voice for first.
+    const n = all.map((_, k) => k), dites = n.filter((k) => this.sono.dite(`${o}.${k}`)), l = dites.length ? dites : n;
+    return `${o}.${l.length < 2 ? l[0] : this.pioche(this.dits, "soiree.dits", o, l)}`;
   }
   /** `avec`: another line, said at the same time. */
   async dire(id: string, humeur?: Humeur, geste?: Geste, effet?: Effet, avec?: string) {

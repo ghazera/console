@@ -1,5 +1,6 @@
 // The doors of the evening: what each place is called, and its poster. The same on the wall and in the hand.
 import { crevette } from "./abri-cave";
+import { cire, soleil } from "./recre-gens";
 import { teteSourire } from "./bobine-gens";
 import { quelquun } from "./ombre";
 import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
@@ -12,10 +13,13 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
+  { id: "recre", nom: "La Récré", dit: "Cent cirés jaunes, des jeux d’enfants. Ça finit mal." },
   { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
 ];
 /** Days in the cellar, for each length of evening. */
 export const JOURS_M: Record<number, number> = { 5: 8, 10: 12, 16: 16, 24: 20 };
+/** Games of the big break, for each length of evening. */
+export const JEUX_M: Record<number, number> = { 5: 3, 10: 5, 16: 6, 24: 7 };
 export const place = (l: Lieu) => PLACES.find((p) => p.id === l) ?? PLACES[0];
 
 type Dessin = (g: G, t: number, L: number) => void;
@@ -146,6 +150,13 @@ const SCENES: Record<Affiche, Dessin> = {
     flamant(g, 42, -2, 0.42, t);
     const x = -96 + 192 * u, y = -46 - 42 * (1 - Math.abs(x) / 96); (g.strokeStyle = "rgba(126,240,255,.9)"), (g.lineWidth = 3), g.beginPath(), g.moveTo(x, y), g.lineTo(x, y + 78), g.lineTo(0, 72), g.stroke(); poly(g, "rgba(126,240,255,.16)", x, y, x, y + 78, 0, 72);
     g.save(), g.translate(0, 78), g.rotate(0.06 * sin(t * 2)), pave(g, "#1d0a22", -13, -22, 26, 44, 6), pave(g, "#7ef0ff", -10, -18, 20, 34, 3), rond(g, "#1d0a22", 0, 0, 6), rond(g, "#7ef0ff", 0, 0, 3), g.restore();
+  },
+  recre: (g, t, L) => {
+    // It looks at them; they are not moving.
+    const o = 0.5 + 0.5 * sin(t * 0.8), m = L + 20; pave(g, haut(g, [[0, "#3fa7d6"], [0.62, "#d8f1e6"], [0.63, "#58b36a"], [1, "#2f8a55"]]), -L, -100, 2 * L, 200); for (const [x, y, k] of [[-74, -72, 1], [70, -84, 0.8], [-20, -92, 0.6]] as const) for (const [a, b, r] of [[-14, 3, 9], [0, -3, 13], [15, 3, 10]]) rond(g, "rgba(255,253,244,.9)", x + a * k + 4 * sin(t * 0.3), y + b * k, r * k);
+    for (let i = 0; i < 5; i++) poly(g, i % 2 ? "rgba(255,255,255,.08)" : "rgba(0,40,20,.07)", -m, 25 + i * i * 4.5, m, 25 + i * i * 4.5, m, 25 + (i + 1) * (i + 1) * 4.5, -m, 25 + (i + 1) * (i + 1) * 4.5);
+    trait(g, "#8f5a2c", 8, 0, 30, 0, -10), soleil(g, 0, -28, 44, t, { ouvre: 0.25 + 0.2 * o, regard: [sin(t * 0.8), 0.7], colere: 0.15 }); for (const s of [-1, 1]) poly(g, `rgba(255,120,40,${0.1 + 0.08 * o})`, s * 13, -34, s * 30 - 26, 96, s * 30 + 26, 96);
+    for (const [x, y, k, n] of [[-58, 42, 0.3, 21], [58, 44, 0.3, 64], [-28, 50, 0.36, 7], [30, 52, 0.36, 88], [-66, 74, 0.56, 42], [66, 76, 0.56, 13], [0, 92, 0.74, 100]] as const) cire(g, x, y, k, { dos: true, no: n, t });
   },
   abri: (g, t, L) => {
     pave(g, haut(g, [[0, "#ff5d8f"], [0.55, "#ff9f6b"], [1, "#ffd98a"]]), -L, -100, 2 * L, 200);

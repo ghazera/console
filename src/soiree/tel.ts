@@ -31,10 +31,12 @@ import { foule } from "./jumelles";
 import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
 import { cestqui } from "./cestqui-tel";
+import { gout, sous } from "./sous-tel";
 import { der } from "./der-tel";
 import { minuteTel } from "./abri-tel";
 import { bobineTel } from "./bobine-tel";
 import { logisTel } from "./logis-tel";
+import { recreTel } from "./recre-tel";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -98,7 +100,7 @@ function dis(r: Sans<Reponse>) {
     setTimeout(essaie, 2600);
   }
 }
-const DENOUE = new Set<Vue["t"]>(["der", "menteur", "tromblon", "vingt", "cestqui", "flotte"]);
+const DENOUE = new Set<Vue["t"]>(["der", "menteur", "tromblon", "vingt", "cestqui", "flotte", "sous", "gout"]);
 const bat = () => brut({ r: "bat" });
 setInterval(() => {
   if (document.hidden || !relie || !mur) return;
@@ -292,7 +294,7 @@ const relache = () => {
 };
 addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
 for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
-const GARDE = new Set<Vue["t"]>(["reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -384,11 +386,14 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
   cestqui: (v) => cestqui(main, v),
+  sous: (v) => sous(main, v),
+  gout: (v) => gout(main, v),
   der: (v) => der(main, v),
   enquete: (v) => enquete(main, v),
   minute: (v) => minuteTel(main, v),
   bobine: (v) => bobineTel(main, v, sens),
   logis: (v) => logisTel(main, v, sens),
+  recre: (v) => recreTel(main, v, sens),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),

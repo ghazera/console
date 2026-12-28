@@ -25,7 +25,11 @@ import { huitres } from "./huitres";
 import { menteur } from "./menteur";
 import { OBJETS, palette } from "./objets-pile";
 import { vignetteFlotte } from "./flotte-dessin";
+import { gout } from "./gout-table";
+import { vignetteGout } from "./gout-dessin";
 import { sombre } from "./naval";
+import { sous } from "./sous-table";
+import { vignetteSous } from "./sous-dessin";
 import { piece, vignettePiece } from "./piece";
 import { pile } from "./pile";
 import { plinko, vignette } from "./plinko";
@@ -55,17 +59,21 @@ export interface Hote {
   garde: () => void;
   fond: (nom: Musique | null) => void;
 }
+/** Both of you have won, together. */
+export type Ensemble = 3;
 interface Table {
   /** Said the first time, then afterwards, then when one of you wins, then when Marcel does. */
   dit: [string, string, string, string];
   c: string;
-  joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison, sorte: number) => Promise<Place>;
+  joue: (j: Jeu, salle: Salle, deja: number, premier: Place, maison: Maison, sorte: number) => Promise<Place | Ensemble>;
   /** Played in more than one way: with Marcel, or without. What is said the first time, for each. */
   sortes?: { mot: string; options: string[]; dit: [Occasion | null, Occasion | null] };
   /** Everything has been drunk on the way: nothing left to settle. */
   regle?: true;
 }
 const TABLES: Record<string, Table> = {
+  "Sous-entendus": { dit: ["sous.0", "sous_vite", "table_gagne", "table_marcel"], c: "#7a3a1c", regle: true, joue: (j, s, _, p, m) => sous(j, s, p, m) },
+  "Goûte-moi ça": { dit: ["gout.0", "gout_vite", "table_gagne", "table_marcel"], c: "#1f5f63", regle: true, sortes: { mot: "Contre qui ?", options: ["Vous deux contre Marcel", "L’un contre l’autre"], dit: [null, "gout_duel"] }, joue: (j, s, _, p, m, k) => gout(j, s, p, m, !!k) },
   "La Der": { dit: ["der.0", "der_vite", "table_gagne", "table_marcel"], c: "#8d1546", regle: true, joue: (j, s, _, p, m) => der(j, s, p, m) },
   "C’est qui ?": { dit: ["cest.0", "cest_vite", "table_gagne", "table_marcel"], c: "#6a2350", regle: true, sortes: { mot: "Qui se cache ?", options: ["Vous deux, face à face", "À trois, avec Marcel"], dit: ["cestqui", null] }, joue: (j, s, _, p, m, k) => cestqui(j, s, p, m, !k) },
   "Tous au fond": { dit: ["flotte.0", "flotte_vite", "table_gagne", "table_marcel"], c: "#1c5a8a", regle: true, sortes: { mot: "Contre qui ?", options: ["L’un contre l’autre", "Vous deux contre Marcel"], dit: [null, "armada"] }, joue: (j, _s, _d, _p, m, k) => sombre(j, m, !!k) },
@@ -120,7 +128,7 @@ export async function arriere(j: Jeu, h: Hote) {
       j.tableau((g, u) => {
         vide(g, u);
         libres.forEach((n, i) => {
-          const haut = Math.ceil(libres.length / 2), r = i < haut ? 0 : 1, l = r ? libres.length - haut : haut, pas = min(258, 1548 / haut), k = 0.66 * (pas / 258) * back(u * 2.8 - i * 0.07), x = 800 + ((r ? i - haut : i) - (l - 1) / 2) * pas, y = 318 + r * 258;
+          const rangs = libres.length > 14 ? 3 : 2, haut = Math.ceil(libres.length / rangs), r = Math.floor(i / haut), l = min(haut, libres.length - r * haut), pas = min(rangs > 2 ? 216 : 258, 1548 / haut), k = 0.66 * (pas / 258) * back(u * 2.8 - i * 0.05), x = 800 + ((i % haut) - (l - 1) / 2) * pas, y = rangs > 2 ? 218 + r * 196 : 318 + r * 258;
           if (k <= 0) return;
           g.save(), g.translate(x, y), g.scale(k, k), g.rotate(0.02 * sin(u * 2 + i));
           g.fillStyle = "rgba(0,0,0,.45)", g.fillRect(-176, -146, 368, 316);
@@ -173,7 +181,7 @@ export async function arriere(j: Jeu, h: Hote) {
     };
     const roi = await table.joue(j, salle, deja, premier, maison, sorte);
     // --- Who pays --------------------------------------------------------------------------------
-    c.score[roi]++, salle.score[roi]++;
+    for (const q of roi === 3 ? DEUX : [roi]) c.score[q]++, salle.score[q]++;
     c.parties[cle] = deja + 1;
     h.garde();
     await finit(j, salle, h, roi, table, vide);
@@ -188,6 +196,8 @@ export async function arriere(j: Jeu, h: Hote) {
 const affiche = (g: G, nom: string, u: number) => {
   if (nom === "La Der") ([[3, "n", 5], [0, "plus", 0], [1, "n", 7], [2, "tournee", 0]] as const).forEach(([c, k, n], i) => carteDer(g, { id: i, c, k, n }, -96 + i * 64, -30 + abs(i - 1.5) * 12 + 4 * sin(u * 3 + i), 142, (i - 1.5) * 0.19, 1, u));
   else if (nom === "C’est qui ?") g.save(), g.translate(0, -26), g.scale(0.72, 0.72), trombines(g, u), g.restore();
+  else if (nom === "Sous-entendus") vignetteSous(g, u);
+  else if (nom === "Goûte-moi ça") vignetteGout(g, u);
   else if (nom === "Tous au fond") g.save(), g.translate(0, -36), vignetteFlotte(g, u), g.restore();
   else if (nom === "La pièce") g.save(), g.beginPath(), g.rect(-168, -140, 336, 216), g.clip(), vignettePiece(g, u), g.restore();
   else if (nom === "La baston") encre(g, "verre", "brute", -72, 66, 1.35, 1, { t: u, marche: u, coup: (u * 1.3) % 1.4 }), encre(g, "eau", "tank", 76, 66, 1.05, -1, { t: u, marche: u, coup: (u * 1.3 + 0.7) % 1.4 });
@@ -210,23 +220,24 @@ const affiche = (g: G, nom: string, u: number) => {
   }
 };
 /** The last one standing decides for the others. */
-async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, table: Table, vide: (g: G, u: number) => void) {
+async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place | Ensemble, table: Table, vide: (g: G, u: number) => void) {
   const fume = j.mode === "nuage", n = fume ? 1 : 3;
   salle.approche(null);
   j.sono.jouer(roi === 2 ? "perdu" : "gagne");
   j.sono.jouer("applaudit", { vol: 0.5 });
-  if (roi < 2) (j.joie[roi as Qui] = 1), (j.joie[(1 - roi) as Qui] = -0.7), j.scene.fete(800, 260, 90);
+  if (roi === 3) (j.joie[0] = j.joie[1] = 1), j.scene.fete(800, 260, 120);
+  else if (roi < 2) (j.joie[roi as Qui] = 1), (j.joie[(1 - roi) as Qui] = -0.7), j.scene.fete(800, 260, 90);
   j.tableau((g, u) => {
     vide(g, u);
     const k = clamp(back(u * 2), 0, 1.1);
     g.save(), g.translate(800, 440), g.scale(max(0.01, k), max(0.01, k)), g.rotate(-0.03);
-    write(g, `${maj(salle.nom(roi))} gagne !`, 0, 0, { size: 124, w: 1200, rows: 1, color: roi === 2 ? "#ff85a6" : "#ffe36b", shade: "rgba(0,0,0,.7)" });
+    write(g, roi === 3 ? "Vous gagnez !" : `${maj(salle.nom(roi))} gagne !`, 0, 0, { size: 124, w: 1200, rows: 1, color: roi === 2 ? "#ff85a6" : "#ffe36b", shade: "rgba(0,0,0,.7)" });
     g.restore();
   });
   j.seuls = true;
-  j.tous((i) => ({ t: "mur", mot: i === roi ? "Gagné !" : "Perdu…" }));
-  await j.dire(j.une(table.dit[roi === 2 ? 3 : 2] as Occasion), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
-  if (table.regle) return;
+  j.tous((i) => ({ t: "mur", mot: i === roi || roi === 3 ? "Gagné !" : "Perdu…" }));
+  await j.dire(j.une(roi === 3 ? "table_deux" : (table.dit[roi === 2 ? 3 : 2] as Occasion)), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
+  if (table.regle || roi === 3) return;
   const gage = fume && h.sobre() && !j.sansGage;
   if (roi === 2) {
     if (gage) return;

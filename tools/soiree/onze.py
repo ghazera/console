@@ -14,6 +14,8 @@ SR = 32000
 FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
 # (durée demandée, force, ce qu'on veut entendre)
 MUSIQUES = {
+    "sousbock": (32, 0.1, "Late night back room of a bar, two people trying to read each other's mind: brushed drums, walking upright bass, sly vibraphone, muted trumpet far away, finger snaps, long silences between phrases. 84 bpm, C minor, teasing and tense."),
+    "sirops": (32, 0.11, "Mischievous 1960s exotica cocktail bar: marimba, bongos, glass percussion, güiro, upright bass, breathy flute, a vibraphone that asks questions. 108 bpm, D minor, playful suspense, somebody is tasting something suspicious."),
     "rayon": (32, 0.125, "Frantic comedic supermarket chase: cheesy bossa nova muzak played far too fast, electric organ, brushed drums, walking bass, clarinet, slide whistle. 150 bpm, D major."),
     "pente": (32, 0.13, "Out of control downhill chase: comedic surf rock with twangy guitar, galloping drums, honking baritone sax, cowbell. 172 bpm, E minor, breathless and silly."),
     "plage": (32, 0.12, "Lazy sunburnt beach comedy: ukulele, kazoo, bongos, marimba, steel drum, a little out of breath. 104 bpm, G major, cheerful and clumsy."),
@@ -55,6 +57,12 @@ MUSIQUES = {
     "ravalement": (45, 0.125, "Paint battle funk: fat slap bass, clavinet, tight dry drums, brass stabs, wet percussive splats, cowbell, cheeky and competitive. 116 bpm, E minor."),
     "cachette": (45, 0.105, "Playful hide and seek inside an apartment: tiptoeing pizzicato strings, bassoon, finger snaps, rubber duck squeaks as percussion, clock ticking, sly and warm. 104 bpm, G minor."),
     "chezvous": (60, 0.055, "Realistic horror film ambience, your own living room at three in the morning with somebody standing in it: refrigerator hum, very low drone, a floorboard far away, bowed metal, long near silences, dread. No percussion, no melody."),
+    "recre": (45, 0.115, "Primary school anthem that went wrong: toy piano, recorders slightly out of tune, glockenspiel, a cheerful marching snare, tuba, and underneath a menacing low brass chord. 112 bpm, C major sliding to C minor, proud and sinister."),
+    "epreuve": (45, 0.105, "Silent deadly game tension: ticking woodblock, plucked prepared piano, bowed double bass, toy celesta playing a three note question, heartbeat bass drum far away, dry and precise. 90 bpm, E minor, never resolves."),
+    "hisse": (45, 0.125, "Tug of war on a rooftop: huge taiko and floor toms, stomps, low men's humming choir without words, growling cello ostinato, metal chain percussion, epic and sweaty. 92 bpm, D minor."),
+    "baldingue": (60, 0.125, "Crazy school fair merry-go-round galop: barrel organ, accordion, piccolo, tuba, snare drum, xylophone, spinning faster and faster, joyful and dizzy. 156 bpm, F major."),
+    "comptine": (45, 0.115, "Playground skipping game groove: handclaps, foot stomps on concrete, jaw harp, playful bassoon riff, triangle, finger snaps, sly and bouncy. 108 bpm, A minor."),
+    "crepuscule": (45, 0.095, "Two old friends playing marbles at sunset, one must lose: solo nylon guitar, melodica, soft upright piano, distant children, bittersweet and quiet, small tension underneath. 72 bpm, D major to B minor."),
     "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
     "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
 }

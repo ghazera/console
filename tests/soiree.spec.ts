@@ -54,10 +54,16 @@ import { Bataille, CARTES, DECKS, deckBon, FICHES, limite, pense as strategie, t
 import { conseil, Cuisine, HT as HAUTC, L as LARGEC, LIEUX as RESTOS } from "../src/soiree/cuisine";
 import { gagnant, MATIERES, Papier } from "../src/soiree/papier-feu";
 import * as cq from "../src/soiree/cestqui";
+import * as gt from "../src/soiree/gout";
+import { LOUCHES } from "../src/soiree/mots-sous";
+import * as sx from "../src/soiree/sous";
 import * as bf from "../src/soiree/bobine-jeu-fil";
 import * as bo from "../src/soiree/bobine";
 import * as der from "../src/soiree/der";
 import * as fl from "../src/soiree/flotte";
+import * as re from "../src/soiree/recre";
+import { ELEVES } from "../src/soiree/recre-eleves";
+import { JEUX_R } from "../src/soiree/mots-recre";
 import { affaire, reste as hypotheses, contre, TOURS as TOURS_E, type Indice } from "../src/soiree/affaire";
 import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 import * as mi from "../src/soiree/abri";
@@ -359,6 +365,38 @@ test("la dernière bobine : cinq nuits qui se tiennent à deux, et que personne 
 const SALON: Faux = { coins: [[-1.9, -2.6], [2.3, -2.1], [1.75, 2.4], [-2.45, 1.9]], haut: 2.6, oeil: 1.4, demi: Math.tan(30.5 * lo.DEG), nord: 1.1 };
 /** An arm that turns: so fast at most, after so long. */
 const bras = (v: number) => { let c = 0, p = 0; return { va(C: number, P: number, dt: number) { const d = lo.tour(C - c), q = P - p, l = Math.hypot(d, q), m = Math.min(l, v * dt); if (l > 1e-4) (c += (d / l) * m), (p += (q / l) * m); return l < 0.06; }, get c() { return c; }, get p() { return p; } }; };
+test("la récré : cent élèves, sept jeux, et chacun se joue comme il se raconte", () => {
+  // Who is who: a hundred different people, and the two of them are always somebody who is still there.
+  expect(new Set(ELEVES.map(([n]) => n)).size).toBe(ELEVES.length), expect(ELEVES.length).toBeGreaterThanOrEqual(re.CENT);
+  for (const d of [5, 10, 16, 24]) { const l = re.programmeR(d); expect(l[0]).toBe("soleil"), expect(l[l.length - 1]).toBe("billes"), expect(new Set(l).size).toBe(l.length); for (const x of l) expect(JEUX_R[x]).toBeTruthy(); }
+  for (let k = 0; k < 60; k++) {
+    const r = new re.Registre(); expect(r.reste).toBe(100);
+    for (let n = 0; n < 60; n++) { const i = (Math.random() < 0.5 ? 0 : 1) as re.Moi, { mort, suivant } = r.meurt(i); expect(r.moi[i]).toBe(suivant), expect(r.moi[0]).not.toBe(r.moi[1]), expect(r.vif[r.moi[i]]).toBe(true); if (r.autres().length) expect(r.vif[mort]).toBe(false); if (n % 9 === 0) r.fauche(5); }
+    expect(r.reste).toBeGreaterThanOrEqual(2);
+    // The wall goes out: it is all written down, and it reads back.
+    const c = new re.Registre(Math.random, JSON.parse(JSON.stringify(r.cahier))); expect([c.reste, c.moi, c.eleve(c.moi[0])]).toEqual([r.reste, r.moi, r.eleve(r.moi[0])]);
+  }
+  expect(re.partage(9, [true, true])).toEqual({ marcel: 9, eux: [0, 0] }), expect(re.partage(9, [true, false]).eux).toEqual([8, 0]), expect(re.partage(9, [false, false]).eux).toEqual([5, 5]);
+  // The sun: who stops when it turns lives; who does not, does not; who never starts is late.
+  const soleil = (rt: number, bouge = 13) => { let morts = 0, la = 0; for (let k = 0; k < 12; k++) { const g = new re.Soleil([...Array(60).keys()], [98, 99]); let n = 0; while (!g.fini) { si(n++ < 9000, "soleil sans fin"), g.pas(0.05); const u = g.t - g.de; g.force[0] = g.force[1] = g.phase === "dos" ? bouge : u < rt ? 13 : 0.3; for (const i of [0, 1] as const) if (g.l[i].mort && g.phase === "dos") morts++, g.releve(i, i); g.faits.length = 0; } la += +g.l[0].la + +g.l[1].la; } return { morts: morts / 12, la: la / 12 }; };
+  const vif = soleil(0.35), lent = soleil(1.2), pierre = soleil(0, 0); expect(vif.morts).toBeLessThan(0.5), expect(vif.la).toBeGreaterThan(1.9), expect(lent.morts).toBeGreaterThan(3), expect(pierre.la).toBe(0);
+  // The biscuit: every shape can be cut by a patient hand, and none by a hurried one.
+  const coupe = (f: re.FormeR, v: number, tremble = 0) => { const b = new re.Biscuit(f), l = b.points; let d = 0, t = 0; while (!b.fini && !b.casse && t < 90) { d += v * 0.02, (t += 0.02); const u = d / 3, i = Math.floor(u) % l.length, q = l[(i + 1) % l.length], w = u % 1; b.pique(l[i][0] + (q[0] - l[i][0]) * w + tremble * Math.sin(t * 5), l[i][1] + (q[1] - l[i][1]) * w + tremble * Math.cos(t * 4), 0.02); } return { b, t }; };
+  for (const { id } of re.FORMES_R) { const bon = coupe(id, 22, 2.5), presse = coupe(id, 62); expect(bon.b.fini, id).toBe(true), expect(bon.t).toBeLessThan(45), expect(presse.b.casse, id).toBe(true); for (const [x, y] of re.contour(id)) expect(Math.hypot(x, y)).toBeLessThan(92); }
+  // The rope: together and in time, or down the hole.
+  const corde = (ecart: number) => { let g = 0; for (let k = 0; k < 20; k++) { const c = new re.Corde(); let n = -1, m = 0; while (!c.fini) { si(m++ < 20000, "corde sans fin"), c.pas(0.02), (c.faits.length = 0); c.tient[0] = c.tient[1] = c.phase === "tenez"; if (c.phase === "hisse" && c.coup - c.t < 0.03 && c.n !== n) (n = c.n), Math.random() < 1 - ecart && c.tire(0), Math.random() < 1 - ecart && c.tire(1); } g += +c.gagne; } return g / 20; };
+  expect(corde(0)).toBe(1), expect(corde(1)).toBe(0), expect(corde(0.7)).toBeLessThan(0.3);
+  // Hopscotch: whoever saw a row knows it; two rows are pure luck, and there are two people to send first.
+  for (let k = 0; k < 100; k++) { const m = new re.Marelle(); expect([0, 1, 2].map((w) => m.vu.filter((x) => x === w).length)).toEqual([4, 4, 2]), expect(m.vu[0]).not.toBe(2); let n = 0; while (!m.fini) { si(n++ < 40, "marelle sans fin"); const r = m.rang; if (m.vu[r] === 2 && !m.casse[r].some(Boolean) && m.apres) { m.envoie(); if (!m.casse[r].some(Boolean)) expect(m.saute(m.bon[r])).toBe(true); continue; } const c = m.casse[r].findIndex(Boolean); expect(m.saute((c >= 0 ? 1 - c : m.bon[r]) as re.Moi)).toBe(true); } expect(n).toBeLessThanOrEqual(14); }
+  // Musical chairs: never on a taken one, never before the music stops, and always somebody left standing.
+  const assis = (rt: number) => { let n = 0; for (let k = 0; k < 200; k++) { const c = new re.Chaises(k % 4); let q = 0; c.va(0, 0), expect(c.assis.every((x) => x === null)).toBe(true); while (!c.fini) { si(q++ < 2000, "chaises sans fin"), c.pas(0.02), (c.faits.length = 0); if (!c.joue && c.t - c.stop > rt) { const l = c.assis.flatMap((x, i) => (x === null ? [i] : [])); if (l.length && !c.assis.includes(0)) c.va(0, l.reduce((a, b) => (c.loin(0, b) < c.loin(0, a) ? b : a), l[0])); } } expect(new Set(c.assis.filter((x) => x !== null)).size).toBe(c.assis.filter((x) => x !== null).length), expect(c.debout().length).toBe(c.gens - c.assis.filter((x) => x !== null).length); n += +c.assis.includes(0); } return n / 200; };
+  expect(assis(0.4)).toBeGreaterThan(0.93), expect(assis(1.6)).toBeLessThan(0.75), expect(assis(99)).toBe(0);
+  // The rope that goes round: jump when it comes, and nobody catches it.
+  const saut = (avance: number) => { const s = new re.Saut(); let n = 0, prend = 0; while (!s.fini) { si(n++ < 9000, "saut sans fin"), s.pas(0.02); prend += s.faits.filter((f) => f.k === "prend").length, (s.faits.length = 0); if (s.dans < avance) s.saute(0), s.saute(1); } return [prend, s.ens]; };
+  expect(saut(0.23)[0]).toBe(0), expect(saut(0.23)[1]).toBe(22), expect(saut(-1)[0]).toBeGreaterThan(8);
+  // The marbles: none is lost, whoever cheats, whoever shouts.
+  for (let k = 0; k < 300; k++) { const b = new re.Billes((k % 2) as re.Moi); let n = 0; while (!b.fini) { si(n++ < 20, "billes sans fin"); b.ferme(1 + Math.floor(Math.random() * 9)), expect(b.cache).toBeLessThanOrEqual(b.a[b.qui]), b.parie(Math.random() < 0.5 ? 0 : 1); if (Math.random() < 0.5) b.glisse(); if (Math.random() < 0.4) b.denonce(); const { crie, triche, qui } = b, r = b.ouvre(); expect(b.a[0] + b.a[1]).toBe(20), expect(Math.min(...b.a)).toBeGreaterThanOrEqual(0); if (crie) expect(r.vers).toBe(triche ? 1 - qui : qui), expect(r.pris).toBe(triche ? "triche" : "faux"); } }
+});
 test("chez vous : quatre coins montrés à peu près font une pièce, et l’on sait quel mur on vise", () => {
   const { DEG } = lo;
   for (let k = 0; k < 200; k++) {
@@ -468,7 +506,10 @@ test("chaque réplique a sa voix, chaque bruit a son enregistrement", () => {
   const lis = (n: string) => Object.keys(JSON.parse(readFileSync(`src/soiree/${n}.json`, "utf8")));
   // What was said first, and what has been said since: nothing without a voice, nothing for nobody.
   const dites = new Set([...lis("voix"), ...lis("suite")]), toutes = repliques();
-  expect(Object.keys(toutes).filter((k) => !dites.has(k))).toEqual([]);
+  // Written after the month's credits ran out: read in his bubble until they are recorded. To be emptied, never lengthened.
+  const attend = Object.keys(toutes).filter((k) => /^gout_(peu\.2|(mieux|presque|mal|trouve|duel_trouve|moi|ivre|moi_trouve|sec)\.\d)$/.test(k));
+  expect(attend).toHaveLength(23);
+  expect(Object.keys(toutes).filter((k) => !dites.has(k))).toEqual(attend);
   expect(lis("suite").filter((k) => !(k in toutes))).toEqual([]);
   for (const name of ["voix", "suite", "sons", "monde"]) {
     const table: Record<string, number[]> = JSON.parse(readFileSync(`src/soiree/${name}.json`, "utf8")), pack = readFileSync(`src/soiree/${name}.bin`);
@@ -1454,11 +1495,14 @@ test.describe("la soirée", () => {
       { t: "tablee", ouvert: true, droit: 1, gens: ["armand", "odette", "bruno", "nadia", "linh"].map((q, k) => ({ qui: q, nom: q, la: k !== 2 })), notes: [{ dit: "Des dents trop blanches, toutes pareilles" }, { dit: "Les mains lisses comme de la cire", barre: true }, { dit: "Un œil qui regarde ailleurs" }, { dit: "Les doigts beaucoup trop longs", neuf: true }], vote: "armand", autre: "-" },
       { t: "arene", f: "verre", main: CARTES.slice(0, 4), suite: CARTES[5], mousse: 6, debit: 0.4, camp: 0, tours: [true, true, true, true, true, true], gorgees: 2, noms: ["homard", "meduse"], ensemble: false, parti: true },
       { t: "deck", f: "nuage", reste: 60, pris: false },
+      // Twenty words, the longest ones first; and eight glasses already tasted.
+      ...["donne", "ecoute", "tais", "cherche", "noir", "fini"].flatMap((ph) => [false, true].map((plein) => ({ t: "sous", ph, mots: LOUCHES.map((_, m) => m).sort((a, b) => LOUCHES[b][0].length - LOUCHES[a][0].length).slice(0, 20), cle: ph === "cherche" || ph === "noir" ? null : Array.from({ length: 20 }, (_, c) => (["oui", "non", "mort", "non"] as const)[c % 4]), pris: Array.from({ length: 20 }, (_, c) => plein && c % 3 === 0), vide: Array.from({ length: 20 }, (_, c) => plein && c % 5 === 1), vise: -1, n: 3, faits: plein ? 2 : 0, encore: 4, aide: plein ? "1 gorgée" : "gratuit", indice: plein ? LOUCHES.map((x) => x[1]).sort((a, b) => b.length - a.length)[0] : "", autre: "la Méduse", peut: true }))),
+      ...["secret", "joue", "attend", "fini"].flatMap((ph) => [[0, 1], [0, 1, 2, 3]].map((miens) => ({ t: "gout", ph, v: [0, 4, null, 2], miens, essais: Array.from({ length: miens.length * 2 }, (_, k) => ({ v: [k % 6, 1, 2, 3], bien: k % 3, mal: k % 2 })), code: null, pris: false, pret: false, autre: "le Homard", de: "du Homard", duel: miens.length > 2, encore: 1 }))),
       ...["place", "ordre", "fuis", "attend"].flatMap((ph) => [false, true].map((plein) => ({
         t: "flotte", mode: plein ? "nuage" : "eau", reste: 20, ph, peau: 0, mienne: fl.auHasard().map((b) => ({ k: b.k, x: b.x, y: b.y, v: b.v, pv: b.pv, moi: !plein || b.k !== "sous", p: 0 })), mm: Array(36).fill(plein ? 1 : 0), eux: Array(36).fill(plein ? 4 : 0), vus: plein ? [[2, 2, 3]] : [], morts: [], coules: [], caisse: plein ? [1, 1] : null,
         armes: [["tir", 0], ["fuite", 0], ["torpille", plein ? 2 : 0], ["jumelles", plein ? -1 : 0], ["salve", 3]], obus: 2, encore: plein ? 2 : 1, pret: false, autre: plein ? { nom: "La Loutre", o: [{ a: "tir", p: [[3, 3]] }] } : null, bete: ph === "fuis" ? [false, 3] : null, boire: plein ? "1 gorgée" : "", doute: plein,
       }))),
-      { t: "choix", dit: "On joue à quoi ?", options: ["La dernière huître", "Tous au fond", "Contre Marcel", "Dés menteurs"].flatMap((o) => Array(5).fill(o)) },
+      { t: "choix", dit: "On joue à quoi ?", options: ["La dernière huître", "Tous au fond", "Contre Marcel", "Dés menteurs"].flatMap((o) => Array(5).fill(o)).concat("On rentre") },
       // A colour to follow, from two cards to twenty; somebody to accuse; and those who walk at night.
       ...[2, 6, 13, 20].map((n) => ({ t: "der", fume: n === 13, tour: n !== 6, qui: "Marcel", main: der.paquet().filter((_, k) => k % 3 === 0).slice(0, n), libres: [0, 3, 6, 9], couleur: 2, dessus: der.paquet()[30], dette: n === 13 ? 6 : 0, boit: n === 13 ? "Boire 6 gorgées" : "", der: n === 2, garde: n === 20, autres: [{ p: 2, nom: "Marcel", n: 1 }, { p: 1, nom: "Le Homard", n: 12 }], tape: "" })), ...["attend", "feu", "fait"].map((tape) => ({ t: "der", fume: false, tour: false, qui: "Marcel", main: [], libres: [], couleur: 0, dessus: der.paquet()[3], dette: 0, boit: "", der: false, garde: false, autres: [], tape })),
       // A face to hide, sixteen things to ask, and up to twenty-four people to point at.
@@ -2999,12 +3043,13 @@ test.describe("la soirée", () => {
     for (const t of tels) await expect(t.locator("img.affiche")).toBeVisible({ timeout: 50000 });
   });
   /** Any other table, to the last heart or the last flamingo: `coup` plays the hand of whoever it is. */
+  let temoinS: (() => any) | null = null;
   async function table(browser: Browser, nom: string, vue: string, coup: (t: Page, v: any, i: number) => Promise<unknown>, presse = "", sorte = "") {
     const { wall, tels, choisit, boit, lit } = await arriere(browser);
     await choisit(nom);
     // Some are played with Marcel, or without.
     if (sorte) for (const t of tels) await t.getByRole("button", { name: sorte }).tap({ timeout: 20000 });
-    const cle = /Marcel/.test(sorte) ? `${nom} 1` : nom;
+    const cle = /Marcel/.test(sorte) !== (nom === "Goûte-moi ça") ? (sorte ? `${nom} 1` : nom) : nom;
     let coups = 0, coupe = false, vers = 9;
     // One piece of music, two while they change over; never one more that nobody can stop.
     await wall.evaluate(() => {
@@ -3012,7 +3057,8 @@ test.describe("la soirée", () => {
       w.trop = 0, setInterval(() => (w.trop = w.pistes.size > 1 ? w.trop + 1 : 0, w.pire = Math.max(w.pire ?? 0, w.trop)), 100);
     });
     for (const fin = Date.now() + 130000; Date.now() < fin; await wall.waitForTimeout(70)) {
-      const [, vues, p] = await lit();
+      const [, vues, p] = await lit(), vu = await wall.evaluate(() => JSON.parse(JSON.stringify((window as any).soiree.jeu.temoin?.() ?? null)));
+      temoinS = () => vu;
       if (p[cle]) break;
       // Seen enough: the end comes sooner.
       if (presse && coups >= vers) await etat(wall, presse), (vers += 4);
@@ -3026,7 +3072,7 @@ test.describe("la soirée", () => {
     const roi = (await etat<number[]>(wall, "s.p.salle.score")).indexOf(1);
     expect(roi).toBeGreaterThanOrEqual(0);
     // Whoever wins treats; and the night goes back to the tables.
-    if (nom === "La Der" || nom === "C’est qui ?" || nom === "Tous au fond") {
+    if (["La Der", "C’est qui ?", "Tous au fond", "Sous-entendus", "Goûte-moi ça"].includes(nom)) {
       // Nothing to choose, no dare: what is left in the hands is drunk there and then.
       for (const fin = Date.now() + 60000; Date.now() < fin && !(await tels[0].getByText("On joue à quoi ?").isVisible()); await wall.waitForTimeout(100)) {
         const [, vues] = await lit();
@@ -3104,6 +3150,76 @@ test.describe("la soirée", () => {
     expect(fait.choix).toBe(2);
     expect(fait.joue).toBeGreaterThan(1);
     expect(fait.accuse).toBeGreaterThan(0);
+  });
+  test("les règles : deux clés pour vingt sous-bocks, et une recette qu’on finit toujours par trouver", () => {
+    for (let k = 0; k < 60; k++) {
+      const p = new sx.Sous(sx.tirage(LOUCHES.length, []), (k % 2) as 0 | 1), n = (i: 0 | 1, q: string) => p.cle[i].filter((x) => x === q).length;
+      expect(new Set(p.mots).size).toBe(sx.CARTES_S);
+      for (const i of [0, 1] as const) expect([n(i, "oui"), n(i, "mort")]).toEqual([7, 3]);
+      // Twelve to find between the two of them, and nobody touches before having heard a word.
+      expect(p.cle[0].filter((x, c) => x === "oui" || p.cle[1][c] === "oui")).toHaveLength(sx.A_TROUVER);
+      expect(p.touche(p.cherche, 0)).toBeNull(), expect(p.nombre(p.cherche, 2)).toBe(false);
+      while (p.phase !== "fini") {
+        const d = p.donne, l = p.aFaire(p.phase === "noir" ? (p.aFaire(0).length ? 0 : 1) : d);
+        if (p.phase === "noir") p.touche(p.aFaire(0).length ? 1 : 0, l[0]);
+        else p.nombre(d, l.length), l.forEach((c) => p.touche(p.donne === d ? p.cherche : d, c));
+      }
+      expect(p.gagne).toBe(true), expect(p.trouve).toBe(sx.A_TROUVER);
+    }
+    // One that burns ends it; one that is nothing costs a match, and may still be right for the other one.
+    const q = new sx.Sous(sx.tirage(LOUCHES.length, []), 0), nul = q.cle[0].findIndex((x, c) => x === "non" && q.cle[1][c] === "oui");
+    q.nombre(0, 1), expect(q.touche(1, nul)).toBe("non"), expect(q.reste).toBe(sx.TOURS_S - 1), expect(q.donne).toBe(1), expect(q.libre(0, nul)).toBe(false), expect(q.libre(1, nul)).toBe(true);
+    q.nombre(1, 1), expect(q.touche(0, nul)).toBe("oui"), expect(q.stop(0)).toBe(true);
+    q.nombre(0, 1), expect(q.stop(1)).toBe(false), expect(q.touche(1, q.cle[0].indexOf("mort"))).toBe("mort"), expect(q.phase).toBe("fini"), expect(q.gagne).toBe(false);
+    // In the dark, what is nothing burns as well.
+    const o = new sx.Sous(sx.tirage(LOUCHES.length, []), 0);
+    for (let k = 0; k < sx.TOURS_S; k++) o.nombre(o.donne, 1), o.souffle();
+    expect(o.phase).toBe("noir"), expect(o.touche(1, o.cle[0].indexOf("non"))).toBe("perdu");
+    expect(new Set(LOUCHES.map((x) => x[0])).size).toBe(LOUCHES.length);
+    for (const [mot, dit] of LOUCHES) expect(dit.toLowerCase(), mot).not.toContain(mot.toLowerCase());
+    // --- Four floors.
+    expect(gt.juge([0, 1, 2, 3], [0, 2, 1, 5])).toEqual({ bien: 1, mal: 2 }), expect(gt.juge([0, 0, 1, 1], [1, 1, 0, 0])).toEqual({ bien: 0, mal: 4 }), expect(gt.juge([0, 0, 1, 2], [0, 3, 0, 0])).toEqual({ bien: 1, mal: 1 }), expect(gt.juge([4, 4, 4, 5], [1, 2, 3, 0])).toEqual({ bien: 0, mal: 0 });
+    let total = 0;
+    for (let k = 0; k < 30; k++) {
+      const code = gt.recette(), l: gt.Essai[] = [];
+      while (!l.some((e) => e.bien === gt.ETAGES_G)) { const v = gt.verse(l, 1); expect(gt.possibles(l).some((c) => c.join() === code.join())).toBe(true), l.push({ v, ...gt.juge(code, v) }), expect(l.length).toBeLessThan(11); }
+      total += l.length;
+    }
+    expect(total / 30).toBeLessThan(6.5);
+    expect(gt.lucide(8)).toBeLessThan(gt.lucide(1));
+  });
+  test("l’arrière-salle : sous-entendus, un mot, un chiffre, et douze sous-bocks à deux", async ({ browser }) => {
+    test.setTimeout(215000);
+    const fait = { donne: 0, touche: 0, aide: 0, rate: 0 };
+    const { coups } = await table(browser, "Sous-entendus", "sous", async (t, v, i) => {
+      if (!v.peut) return false;
+      if (v.ph === "donne") {
+        // Whoever guesses must never be shown the key.
+        expect(v.cle.filter((x: string) => x === "mort").length).toBe(3);
+        if (!fait.aide) return await t.locator(".petit").tap({ timeout: 500 }), fait.aide++, true;
+        return await t.locator(".combien .gros").nth(Math.min(v.encore, 3) - 1).tap({ timeout: 500 }), fait.donne++, true;
+      }
+      if ((v.ph !== "cherche" && v.ph !== "noir") || !v.encore) return false;
+      expect(v.cle).toBeNull();
+      const m = temoinS!(), de = v.ph === "noir" ? 1 - i : m.donne, l = m.cle[de].flatMap((k: string, c: number) => (m.pris[c] === null && !m.vide[de][c] ? [[k, c] as const] : [])), c = l.find((x: readonly [string, number]) => x[0] === (fait.touche === 2 ? "non" : "oui"))![1];
+      await t.locator(".bocks button").nth(c).tap({ timeout: 500 }), await t.locator(".gros.rose").tap({ timeout: 700 });
+      return fait.touche++, true;
+    });
+    expect(coups).toBeGreaterThan(12), expect(fait.aide).toBe(1), expect(fait.donne).toBeGreaterThan(1), expect(fait.touche).toBeGreaterThan(11);
+  });
+  for (const sorte of ["Vous deux contre Marcel", "L’un contre l’autre"]) test(`l’arrière-salle : goûte-moi ça, ${sorte.toLowerCase()}, jusqu’à la recette`, async ({ browser }) => {
+    test.setTimeout(215000);
+    const fait = { verse: 0, cache: 0, goute: 0 };
+    const { coups } = await table(browser, "Goûte-moi ça", "gout", async (t, v) => {
+      if ((v.ph !== "secret" && v.ph !== "joue") || v.pris) return false;
+      expect(v.code === null || !v.duel || v.ph !== "secret").toBe(true);
+      const e = v.miens.find((x: number) => v.v[x] === null);
+      if (e === undefined) return v.v.includes(null) ? false : (await t.locator(".gros.rose").tap({ timeout: 500 }), v.ph === "joue" ? fait.goute++ : fait.cache++, true);
+      const m = temoinS!(), b = v.ph === "joue" && v.essais.length ? m.code[m.tour][e] : v.ph === "joue" ? (e * 2 + fait.goute) % 6 : (e * 2 + 1) % 6;
+      await t.locator(".sirops button").nth(b).tap({ timeout: 500 });
+      return fait.verse++, true;
+    }, "", sorte);
+    expect(coups).toBeGreaterThan(14), expect(fait.verse).toBeGreaterThan(11), expect(fait.goute).toBeGreaterThan(1);
   });
   test("l’arrière-salle : le 421, on garde, on relance, et le dernier debout l’emporte", async ({ browser }) => {
     test.setTimeout(195000);
@@ -3779,6 +3895,81 @@ test.describe("la soirée", () => {
     for (const t of tels) await t.getByRole("button", { name: "On rentre" }).tap();
     for (const t of tels) await expect(t.locator("img.affiche")).toBeVisible({ timeout: 60000 });
   });
+  /** Through the school gate; and what is played there can be chosen. */
+  const enRecre = async (browser: Browser, l: re.JeuR[], o: { petit?: true; mode?: string } = {}) => {
+    const { wall, tels } = await ouvre(browser, o.petit && { taille: { width: 320, height: 540 } });
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La Récré");
+    await expect(tels[0].getByRole("button", { name: "Un peu épicé" })).toBeHidden();
+    await tels[1].getByRole("button", { name: o.mode ?? "Alcool" }).tap();
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.ailleurs?.recre, null, { timeout: 30000 });
+    await wall.evaluate((l) => (window as any).soiree.soiree.p.ailleurs.recre.l.splice(0, 9, ...l), l);
+    return { wall, tels };
+  }, enCire = async (tels: Page[]) => { for (const t of tels) await t.getByRole("button", { name: "Prêt", exact: true }).tap({ timeout: 45000, force: true }); };
+  test("la récré : on court, on s’arrête, on brûle, on revient sous un autre nom, et la page rechargée s’en souvient", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels } = await enRecre(browser, ["soleil", "marelle", "billes"]);
+    const avant = await etat<number[]>(wall, "s.p.ailleurs.recre.l.length ? [0] : []"); expect(avant).toEqual([0]);
+    await enCire(tels), await enCire(tels), await attend(wall, "recre", 'm.ph === "soleil" && m.phase === "dos"');
+    // The arm that runs is the one that holds the telephone.
+    await tels[0].evaluate(() => void ((window as any).force = 15)), await attend(wall, "recre", 'm.ph === "soleil" && m.d[0] > 0.012', 25000), expect(await etat<number>(wall, "j.temoin().d[1]")).toBeLessThan(0.01);
+    await tels[0].evaluate(() => void ((window as any).force = 0));
+    // And now the wrong moment, on purpose: number so-and-so is no more.
+    await joue(wall, "recre", `if (m.ph !== "soleil") return; if (!i && !m.morts[0]) return void dis({ r: "recre", a: "force", v: 14 }); dis({ r: "recre", a: "force", v: m.phase === "dos" || m.depuis < 0.2 ? 14 : 0.2 });`);
+    await attend(wall, "recre", "m.morts?.[0] === 1", 40000), expect(await etat(wall, "j.temoin().morts[1]")).toBe(0);
+    await vite(wall, 5), await wall.waitForFunction(() => (window as any).soiree.soiree.p.ailleurs.recre.n === 1, null, { timeout: 60000 });
+    const reg = await etat<re.Cahier>(wall, "s.p.ailleurs.recre.reg"); expect(reg.ete[0]).toHaveLength(1), expect(reg.ete[1]).toHaveLength(0), expect(reg.vif[reg.ete[0][0]]).toBe(false), expect(reg.vif[reg.moi[0]]).toBe(true);
+    // The projector goes out. The school is still there, with the same people, and the game that came next.
+    await wall.waitForTimeout(700), await wall.reload(), await wall.waitForFunction(() => (window as any).soiree, null, { timeout: 30000 }), await rapide(wall);
+    for (const t of tels) await t.getByRole("button", { name: /reprend|Continuer|continue/i }).first().tap({ timeout: 15000 }).catch(() => 0);
+    await expect(tels[0].locator(".recre h2")).toContainText("La marelle", { timeout: 60000 });
+    expect(await etat(wall, "[s.p.ailleurs.recre.n, s.p.ailleurs.recre.reg.moi]")).toEqual([1, reg.moi]);
+  });
+  test("la récré : le biscuit, la corde, la marelle, les chaises, la corde à sauter, les billes, et la tirelire", async ({ browser }) => {
+    test.setTimeout(400000);
+    const { wall, tels } = await enRecre(browser, ["biscuit", "corde", "marelle", "chaises", "saut", "billes"], { mode: "Joint" }), vus = new Set<string>();
+    await enCire(tels), await enCire(tels);
+    // A needle that is really held, for a little while; then a hand that does not tremble.
+    for (const t of tels) await t.getByRole("button", { name: "J’échange" }).tap({ timeout: 45000 });
+    await attend(wall, "recre", 'm.ph === "biscuit"'); await expect(tels[0].locator(".recre canvas")).toBeVisible();
+    const f = await etat<re.FormeR>(wall, "j.tels[0].vue.forme"), c = (await tels[0].locator(".recre canvas").boundingBox())!, K = Math.min(c.width, c.height) / 232, l = re.contour(f);
+    await tels[0].evaluate(async ([l, x, y, K]) => { const c = document.querySelector(".recre canvas")!, ev = (k: string, p: number[]) => c.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, pointerId: 1, clientX: x + p[0] * K, clientY: y + p[1] * K + 46 })); ev("down", l[0]); for (let i = 0; i < 24; i++) ev("move", l[i]), await new Promise((r) => setTimeout(r, 130)); ev("up", l[23]); }, [l, c.x + c.width / 2, c.y + c.height / 2, K] as [number[][], number, number, number]);
+    await expect.poll(() => etat<number>(wall, "j.temoin()?.part?.[0] ?? 1"), { timeout: 8000 }).toBeGreaterThan(0.05);
+    await joue(wall, "recre", `
+      const r = (a, o) => dis({ r: "recre", n: 0, a, ...o }), v = j.tels[i].vue;
+      if (m.ph === "biscuit" && !q.b) (q.b = 1), r("pique", { x: 0, y: 0, v: 0.1, s: "f".repeat(400) });
+      if (m.ph === "corde") { if (m.phase === "tenez") q.t || ((q.t = 1), r("tire")); else { if (q.t) (q.t = 0), r("lache"); if (m.dans < 0.1 && !q.f) (q.f = 1), r("tire"), r("lache"); if (m.dans > 0.4) q.f = 0; } }
+      if (m.ph === "marelle" && m.libre && m.premier === i && t - (q.m || 0) > 0.5) (q.m = t), r("case", { v: m.bon[m.rang] });
+      if (m.ph === "chaises" && !m.joue && !m.assis.includes(i)) { const l = m.assis.flatMap((x, c) => (x === null ? [c] : [])), d = (c) => { const x = Math.abs(m.ou[i] - (c + 0.5) / m.assis.length); return Math.min(x, 1 - x); }; if (l.length) r("chaise", { v: l.reduce((a, b) => (d(b) < d(a) ? b : a), l[0]) }); }
+      if (m.ph === "saut" && m.dans < 0.25) r("saute", { v: 0 });
+      if (v.ph === "cire" && !v.pret) r("pret");
+      if (v.ph === "ferme") r("ferme", { v: 1 + (i ? 2 : 1) }); if (v.ph === "parie") r("parie", { v: i ? 0 : 1 }); if (v.ph === "crie" && i && !v.pret) r("crie");
+    `);
+    await vite(wall, 3);
+    const fin = Date.now() + 260000; let craie = false;
+    while (Date.now() < fin && !craie) { const m = await temoin<{ ph: string }>(wall); if (m?.ph) vus.add(m.ph); craie = m?.ph === "craie"; await wall.waitForTimeout(120); for (const [i, x] of (await etat<string[]>(wall, "j.tels.map((t) => t.vue.t)")).entries()) if (x === "gorgees") await tels[i].locator(".avale").tap({ timeout: 400 }).catch(() => 0); }
+    expect([...vus]).toEqual(expect.arrayContaining(["biscuit", "corde", "plan", "marelle", "chaises", "saut", "billes", "craie"]));
+    // One shares, the other keeps everything. The one who shared carries it all.
+    await tels[0].getByRole("button", { name: "Partager" }).tap({ timeout: 20000 }), await tels[1].getByRole("button", { name: "Garder" }).tap({ timeout: 20000 });
+    await expect(tels[0].locator(".vue")).toContainText(/taffe/, { timeout: 45000 });
+    // It is paid, and there is a picture of the evening.
+    await expect.poll(async () => { for (const t of tels) await t.locator(".avale").tap({ timeout: 300 }).catch(() => 0); return Promise.all(tels.map((t) => t.locator("img.affiche").isVisible())); }, { timeout: 90000 }).toEqual([true, true]);
+  });
+  test("la récré : tout tient et tout se touche sur un petit téléphone", async ({ browser }) => {
+    test.setTimeout(90000);
+    const { wall, tels } = await ouvre(browser, { sensible: false, taille: { width: 320, height: 540 } });
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[0].locator(".porte").first().waitFor({ timeout: 20000 }).catch(() => 0);
+    const plan = [0, null, 1, null, 0, null, null, 1, null, null];
+    for (const v of [{ ph: "cire", mot: "La corde à sauter", dit: JEUX_R.marelle[1], no: 100, nom: "Mauricette" }, { ph: "soleil", mot: "Plus un geste", face: true }, { ph: "echange", mot: "Le flamant", forme: "flamant" }, { ph: "biscuit", mot: "Le flamant", forme: "flamant" }, { ph: "corde", mot: "TENEZ", tenez: true }, { ph: "plan", mot: "Retenez", plan }, { ph: "marelle", mot: "Rangée 10", moi: true, rang: 9, casse: [0, 0], apres: 2 }, { ph: "chaises", mot: "Une chaise !", stop: true, chaises: Array(9).fill(0) }, { ph: "saut", mot: "Sautez !" }, { ph: "ferme", mot: "Combien dans le poing ?", max: 6 }, { ph: "parie", mot: "Pair, ou impair ?" }, { ph: "manche", mot: "Impair, dit-on", dit: "Vous en avez 4. C’est perdu.", max: 4 }, { ph: "crie", mot: "Ça s’ouvre", dit: "On surveille la manche." }, { ph: "craie", mot: "La tirelire", dit: "Dedans : 12 gorgées" }, { ph: "regarde", mot: "Mauricette, n° 100", dit: "4 gorgées" }]) {
+      await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, { t: "recre", ...v }), v), await expect(tels[0].locator(".recre")).toBeVisible(), await tels[0].waitForTimeout(420);
+      const out = await tels[0].evaluate(() => [...document.querySelectorAll(".recre button, .recre h2, .recre h3, .recre p, .recre canvas")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.left < -1 || b.top < -1 || (e.tagName === "BUTTON" && Math.min(b.width, b.height) < 38)); }).map((e) => `${e.tagName} ${(e.textContent || e.className).slice(0, 40)} ${JSON.stringify(e.getBoundingClientRect())}`));
+      expect(out, v.ph).toEqual([]);
+      // Without a sensor: one foot, then the other.
+      if (v.ph === "soleil") await expect(tels[0].locator(".pieds button")).toHaveCount(2), await expect(tels[0].getByRole("button", { name: "Droit" })).toBeVisible();
+    }
+  });
   /** The two of them in the middle of their living room, each with a telephone that films it. */
   const chezEux = async (browser: Browser, coins = false) => {
     const { wall, tels } = await ouvre(browser, { piece: SALON });
@@ -4045,7 +4236,7 @@ test.describe("la soirée", () => {
     }, 60);
     w.arrete = () => clearInterval(n);
   }, [jeu, f]);
-  for (const mode of ["Alcool", "Joint", "À l’eau"] as const) for (const lieu of ["La salle des horreurs", "L’arrière-salle", "L’enquête", "La dernière minute", "Chez vous"] as const) test(`on entre : ${lieu}, ${mode}`, async ({ browser }) => {
+  for (const mode of ["Alcool", "Joint", "À l’eau"] as const) for (const lieu of ["La salle des horreurs", "L’arrière-salle", "L’enquête", "La dernière minute", "Chez vous", "La Récré"] as const) test(`on entre : ${lieu}, ${mode}`, async ({ browser }) => {
     test.setTimeout(70000);
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();

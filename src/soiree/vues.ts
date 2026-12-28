@@ -3,6 +3,7 @@ import type { Coup, Outil, Place } from "./cartouches";
 import type { Plan2 } from "./bobine";
 import type { Monstre } from "./bobine-gens";
 import type { Piece } from "./logis";
+import type { FormeR } from "./recre";
 import type { Objet as Cachable } from "./logis-gens";
 import type { Id as Survivant, Outil as Outil2 } from "./abri";
 import type { Carte as Carte2 } from "./bataille";
@@ -27,7 +28,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "carte";
+export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
 /** What everybody knows of a case. */
 export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
 /** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
@@ -121,6 +122,10 @@ export type Vue =
   | { t: "tromblon"; tour: boolean; qui: string; vies: number; max: number; outils: { k: Outil; bon: boolean; sur?: Place[] }[]; cibles: { p: Place; tete: Tete | null }[]; vise: Place | -1; file: (Coup | null)[]; double: boolean }
   /** Cards that nobody else sees. `doit`: no choice but to cry out; `vu`: what only the dead can see. */
   | { t: "menteur"; tour: boolean; qui: string; table: Couleur; main: Carte[]; vies: number; max: number; doit: boolean; dernier: { qui: string; n: number; moi: boolean } | null; vu?: Carte[] }
+  /** « Sous-entendus »: the same twenty words, and one's own key; `cle` is null for whoever must guess. `vide`: tried for nothing with these words. `aide`: what Marcel asks for a clue. */
+  | { t: "sous"; ph: "donne" | "ecoute" | "tais" | "cherche" | "noir" | "fini"; mots: number[]; cle: ("oui" | "non" | "mort")[] | null; pris: boolean[]; vide: boolean[]; vise: number; n: number; faits: number; encore: number; aide: string; indice: string; autre: string; peut: boolean }
+  /** « Goûte-moi ça »: a glass with four floors, and those one may fill. `essais`: what has been tasted, for whoever is looking. */
+  | { t: "gout"; ph: "secret" | "joue" | "attend" | "fini"; v: (number | null)[]; miens: number[]; essais: { v: number[]; bien: number; mal: number }[]; code: number[] | null; pris: boolean; pret: boolean; autre: string; /** « du Homard ». */ de: string; duel: boolean; encore: number }
   /** « C'est qui ? »: one's own face, and the walls of the others. The same twenty-four, from `graine`. `demande`: what must be answered; `crie`: whose word may be doubted, now. */
   | { t: "cestqui"; mode: Mode; graine: number; theme: number; etape: "choix" | "attend" | "joue" | "repond" | "apres"; moi: number; offre: number[]; reste: number; vu: boolean; vise: Place; cibles: { p: Place; nom: string; reste: number[] }[]; demande: { q: number; vrai: boolean; qui: string } | null; ment: boolean; crie: string; qui: string }
   /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
@@ -148,6 +153,7 @@ export type Vue =
   /** A pad: what each button would do now, and what is held. `soif`: it is in the legs. */
   /** The night watch: what each of you holds, sees, winds, rubs out. `role` 0: the cameras; 1: the doors. */
   /** Their own living room, through the telephone. `coins`: what is known of it so far; `ou`, `leurre`: where to look, from the middle of the room (turn, tilt). */
+  | { t: "recre"; ph: "cire" | "regarde" | "soleil" | "echange" | "biscuit" | "corde" | "plan" | "marelle" | "chaises" | "saut" | "ferme" | "parie" | "manche" | "crie" | "craie"; mot: string; dit?: string; nom?: string; no?: number; pret?: boolean; face?: boolean; la?: boolean; mort?: boolean; canard?: number; forme?: FormeR; secoue?: boolean; tenez?: boolean; plan?: (0 | 1 | null)[]; rang?: number; moi?: boolean; apres?: number; casse?: number[]; chaises?: number[]; stop?: boolean; max?: number }
   | { t: "logis"; ph: "mire" | "coins" | "plafond" | "tour" | "bas" | "tire" | "bouche" | "peint" | "cache" | "cherche" | "lampe"; mot: string; coins?: [number, number][]; piece?: Piece; teinte?: string; objet?: Cachable; ou?: [number, number]; leurre?: [number, number]; pose?: 0 | 1; fini?: boolean; demi?: number }
   | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
@@ -281,6 +287,8 @@ export type Reponse =
   /** `c`: which card, `f`: the colour asked for, `q`: with whom one swaps, `v`: how long the slap took. */
   | { r: "der"; n: number; a: "joue" | "pioche" | "boit" | "garde" | "der" | "pris" | "tape"; c?: number; f?: Robe; q?: Place; v?: number }
   /** `p`: about whom; `q`: which question; `id`: which face; `v`: yes, or no. */
+  | { r: "sous"; n: number; a: "n" | "aide" | "vise" | "touche" | "stop"; v?: number }
+  | { r: "gout"; n: number; a: "verse" | "vide" | "ok"; e?: number; b?: number }
   | { r: "cestqui"; n: number; a: "choix" | "vise" | "demande" | "accuse" | "repond" | "passe" | "crie"; p?: Place; q?: number; id?: number; v?: boolean }
   | { r: "enquete"; n: number; a: "va" | "geste" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
@@ -358,6 +366,7 @@ export type Reponse =
   | { r: "tourne"; n: number }
   /** Where the telephone points, in the room: its turn, its tilt; and whether something is held. */
   | { r: "oeil360"; n: number; c: number; p: number; b: boolean }
+  | { r: "recre"; n: number; a: string; v?: number; x?: number; y?: number; s?: string }
   | { r: "logis"; n: number; a: string; c?: number; p?: number }
   /** A picture of the room, in pieces: which one, how the telephone was held (nine numbers), how wide its lens is. */
   | { r: "vue360"; n: number; g: "coin" | "tour" | "bas"; i: number; k: number; sur: number; d: string; m: number[] }

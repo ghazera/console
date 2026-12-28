@@ -3,6 +3,16 @@ voix suit sans la lire. Elle n'est jamais affichée. Une réplique précise l'em
 
 SUSPECTS = "veuve chirurgien pharmacienne boucher comtesse violoniste heritier garde cuisiniere notaire jardinier medium".split()
 FAMILLES = {
+    # « Sous-entendus » et « Goûte-moi ça » : un barman qui en sait trop.
+    "[deadpan, sly, slightly smug]": "sous_indice sous_marcel gout_peu gout_mieux",
+    "[theatrical, warm game show host, complicit]": "sous sous_vite gout gout_vite gout_duel table_deux",
+    "[whispering, teasing]": "sous_mot gout_secret",
+    "[deadpan, dry, amused]": "sous_oui sous_non sous_non_nuage sous_perdu gout_rien gout_mal gout_sec",
+    "[grudging, impressed]": "sous_serie sous_gagne gout_presque gout_duel_trouve",
+    "[grave, theatrical]": "sous_mort sous_subite",
+    "[boasting, sipping]": "gout_moi gout_moi_trouve",
+    "[tipsy, slurring slightly]": "gout_ivre",
+    "[outraged, incredulous]": "gout_trouve",
     # « C'est qui ? » : vingt-quatre têtes, et des questions posées sans rire.
     "[theatrical, warm game show host]": "cest cest_nuage cest_vite cest_fin cest_choix",
     "[deadpan, noir narrator]": "cest_theme cest_vide cest_avoue",
@@ -24,6 +34,14 @@ FAMILLES = {
     "[protesting, wounded pride]": "flotte_moi_touche flotte_moi_coule flotte_menti_moi armada_ok",
     "[alarmed, excited]": "flotte_caisse flotte_mouette flotte_bete bataille_sort bataille_vortex",
     "[triumphant, theatrical]": "flotte_gagne flotte_nul armada_rate",
+    # « La Récré » : le règlement intérieur, au haut-parleur ; et un soleil en carton beaucoup trop aimable.
+    "[deadpan, dry, school loudspeaker announcement]": "rec_entre rec_cire rec_soleil rec_biscuit rec_corde rec_marelle rec_chaises rec_saut rec_vote rec_vote_tous rec_vote_oui rec_fin lieu_recre",
+    "[flat, faintly disgusted, dry]": "rec_table rec_corde_ok rec_corde_non rec_chaises_debout rec_bilan rec_mort rec_deux rec_marelle_fin rec_chaises_feinte",
+    "[sly, dry, quiet]": "rec_echange rec_marelle_plan rec_marelle_va rec_billes rec_tirelire rec_triche rec_triche_faux",
+    "[mock solemn, relieved]": "rec_marelle_ok rec_saut_ok rec_propre rec_partage rec_trahi rec_garde rec_billes_fin rec_billes_nul",
+    "[theatrical, sing-song, slow]": "soleil_un soleil_deux soleil_trois soleil_bonjour",
+    "[shouting, theatrical, delighted]": "soleil_la",
+    "[theatrical, overly polite, amused]": "soleil_vu soleil_foule soleil_canard soleil_arrive soleil_tard",
     # « Chez vous » : il visite, il mesure, il ne juge pas.
     "[deadpan, dry, estate agent visiting a flat]": "log_entre log_mire log_qui log_coins log_plafond log_tour log_bas log_calcule log_voila log_voila_faux log_choix log_encore log_salue lieu_chezvous",
     "[alarmed, deadpan, municipal announcement]": "log_voisins log_echange log_syndic log_syndic_part",

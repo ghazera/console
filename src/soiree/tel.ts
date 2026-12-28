@@ -82,7 +82,7 @@ let repond = false, numero = 0, attente: { m: number; text: string; de: number }
 const redis = (x: { text: string; de: number }) => ((x.de = performance.now()), fil?.say(x.text));
 function dis(r: Sans<Reponse>) {
   if (COULE.has(r.r)) return brut(r);
-  const x = { m: ++numero, text: JSON.stringify({ ...r, n, m: numero, s: serie }), de: 0 };
+  const x = { m: ++numero, text: JSON.stringify({ ...r, n, _m: numero, _s: serie }), de: 0 };
   attente = [...attente.slice(-300), x];
   // In order, always: what waits goes first.
   if (mur) redis(x);

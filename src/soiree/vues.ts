@@ -32,7 +32,7 @@ export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 7;
+export const PAROLE = 8;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
@@ -313,6 +313,10 @@ export type Reponse =
   /** The screen goes dark. */
   | { r: "dort"; n: number };
 /** What must arrive carries a number, in a series that starts again with the page. */
-export type Suivi = { m?: number; s?: number };
+export type Suivi = { _m?: number; _s?: number };
+/** Never a name that an answer already uses: the bomb once lost its own letter that way, and heard nothing. */
+type Cles<T> = T extends unknown ? keyof T : never;
+type Aucune<T extends never> = T;
+export type SansConflit = Aucune<Extract<keyof Suivi, Cles<Reponse>>>;
 /** Pens, the same on both screens. The last one is the paper itself: it rubs out. */
 export const ENCRES = ["#2b1230", "#ff5d8f", "#ff9f1c", "#ffd23f", "#2ec4a6", "#3a86ff", "#8d5a3b", "#fffaf0"];

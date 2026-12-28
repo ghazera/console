@@ -142,7 +142,7 @@ export class Sono {
   dire(id: string, effet?: Effet, avec?: string): Promise<void> {
     this.tais();
     return new Promise((done) => {
-      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = effet === "regle" ? 60000 : (this.duree(id) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(ouVoix(id), VOIX[id][0], VOIX[id][1]);
+      const from = performance.now(), slow = effet === "lent" ? 0.6 : effet === "helium" ? 1.6 : 1, long = effet === "regle" ? 60000 : ((this.duree(id) || 4) * 1000) / slow + 120, la = !VOIX[id] || this.packs.la(ouVoix(id), VOIX[id][0], VOIX[id][1]);
       // Not here yet: he holds his breath a moment. If it takes too long, he will be read.
       const me: NonNullable<Sono["now"]> = (this.now = { source: null, gain: null, done, from, at: 0, dure: 0, until: from + long, id, effet, attend: !la && this.entend });
       void this.buffer("voix", id).then((b) => {
@@ -177,7 +177,8 @@ export class Sono {
         source.loop = effet === "regle";
         Object.assign(me, { source, gain, at: a.currentTime, dure: source.loop ? 60 : b.duration / speed });
         this.music.gain.setTargetAtTime(0.17, a.currentTime, 0.08);
-      });
+        // A noise that fails is only a noise: he is read, and the evening goes on.
+      }).catch(() => 0);
     });
   }
   /** One of his lines, as a curve: to be drawn, and compared. */

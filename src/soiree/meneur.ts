@@ -246,9 +246,9 @@ export class Soiree {
       return void (j.tels.some((t) => t.lettre === lettre && t.la && t.qui === qui) || this.place(lettre, qui));
     }
     // Said twice because the thread broke in between: heard once.
-    if (typeof r.m === "number") {
-      const deja = l.s === r.s && r.m <= l.m;
-      if (!deja) (l.s = r.s ?? 0), (l.m = r.m);
+    if (typeof r._m === "number") {
+      const deja = l.s === r._s && r._m <= l.m;
+      if (!deja) (l.s = r._s ?? 0), (l.m = r._m);
       j.accuse(lettre, l.m);
       if (deja) return;
     }
@@ -482,7 +482,7 @@ export class Soiree {
     j.scene.bu = p?.marcel ?? 0;
     j.scene.but = p ? this.but(p) : 0;
     // When he only keeps the score, he helps himself behind your back.
-    j.niveau = !p ? 0 : p.salle ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
+    j.niveau = !p ? 0 : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
   }
   // --- Come in -----------------------------------------------------------------------------------
   private async accueil() {

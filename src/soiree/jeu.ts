@@ -99,7 +99,7 @@ export class Jeu {
     DEUX.forEach((i) => this.renvoie(i));
   }
   set niveau(n: number) {
-    this.marcel.niveau = this.sono.niveau = clamp(n);
+    this.marcel.niveau = this.sono.niveau = clamp(n || 0);
   }
   get niveau() {
     return this.marcel.niveau;

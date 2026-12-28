@@ -41,6 +41,9 @@ MUSIQUES = {
     "large": (60, 0.12, "Playful naval adventure for a cartoon sea battle: accordion, tuba, timpani, pizzicato strings, whistled sea shanty melody, sneaky suspense in the verses, brass swells. 112 bpm, G minor, instrumental."),
     "manoir": (60, 0.105, "Adult animated horror comedy score, twisted and groovy: fuzzy analog synth bass, theremin, upright bass, dusty hip hop drums, harpsichord, bowed saw, tiny sinister glockenspiel, gory but playful, stealthy. 92 bpm, D minor."),
     "enquete": (60, 0.105, "Sneaky comic film noir detective jazz in an old manor on a stormy night: pizzicato double bass walking on tiptoe, brushed drums, vibraphone, muted trumpet with a plunger, bass clarinet, a sly tango feel, deadpan and elegant. 104 bpm, C minor."),
+    "minute": (60, 0.125, "Frantic 1950s television cartoon panic: racing xylophone, big band brass stabs, ticking clock woodblock, snare rolls, upright bass running up and down stairs, comic urgency that never lets go. 176 bpm, C minor."),
+    "abri": (60, 0.1, "1950s optimistic atomic age lounge heard from a cellar after the end of the world: lap steel guitar, muted trumpet, vibraphone, brushed drums, double bass, a slightly worn record, cosy, wry and a little sad. 84 bpm, F major."),
+    "desert": (45, 0.12, "Sneaking and running through a ridiculous pink wasteland: twangy baritone surf western guitar, marimba, bongos, a lonely human style whistle melody, jew's harp, comic danger. 148 bpm, E minor."),
     "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
     "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
 }

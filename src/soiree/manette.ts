@@ -1,25 +1,26 @@
 // The telephone as a pad: the left thumb walks, the right one works. Nothing to look at.
 import { objet } from "./cuisine-dessin";
 import type { Main } from "./mallette";
-import { clamp, disc, hypot, lerp, max, sin, write } from "./pinceau";
+import { clamp, disc, hypot, lerp, max, sin, write, type G } from "./pinceau";
 import type { Vue } from "./vues";
 
 type Dit<K extends Vue["t"]> = Extract<Vue, { t: K }>;
 const mil = (x: number) => Math.round(x * 100) / 100;
-export function manche(k: Main, v: Dit<"manche">): (Node | string)[] {
-  // The stick is born under the thumb, wherever it lands.
+/** The stick, born under the thumb wherever it lands; `dessine` paints over it. */
+export function baton(k: Main, dessine?: (g: G, w: number, h: number, t: number) => void, tient: () => { soif: 0 | 1; objet: Extract<Vue, { t: "manche" }>["tient"] } = () => ({ soif: 0, objet: null })): HTMLElement {
   let id = -1, ox = 0, oy = 0, x = 0, y = 0, vx = 0, vy = 0, der = 0, sent = "0 0", bat = 0;
   const z = k.el("div", { class: "pave stick" }, k.toile((g, w, h, t) => {
     const s = `${mil(x)} ${mil(y)}`;
     // Said again every second, in case one was lost on the way.
     if ((s !== sent && t - der > 0.045) || (id >= 0 && t - der > 0.7)) (der = t), (sent = s), k.dis({ r: "manche", x: mil(x), y: mil(y) });
     vx = lerp(vx, x, 0.5), (vy = lerp(vy, y, 0.5));
-    const cx = id < 0 ? w / 2 : ox, cy = id < 0 ? h / 2 : oy, R = 58, penche = v.soif ? 5 * sin(t * 3) : 0;
+    const cx = id < 0 ? w / 2 : ox, cy = id < 0 ? h / 2 : oy, R = 58, penche = tient().soif ? 5 * sin(t * 3) : 0;
     g.fillStyle = "rgba(255,255,255,.07)", disc(g, cx, cy, R + 18), g.fill(), (g.strokeStyle = "rgba(255,255,255,.22)"), (g.lineWidth = 3), disc(g, cx, cy, R + 18), g.stroke();
     for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2, X = cx + (R + 2) * Math.cos(a), Y = cy + (R + 2) * Math.sin(a); g.save(), g.translate(X, Y), g.rotate(a), (g.fillStyle = "rgba(255,255,255,.35)"), g.beginPath(), g.moveTo(8, 0), g.lineTo(-4, -8), g.lineTo(-4, 8), g.fill(), g.restore(); }
-    g.fillStyle = "rgba(0,0,0,.3)", disc(g, cx + vx * R + 2, cy + vy * R + 6, 35), g.fill(), (g.fillStyle = v.soif ? "#ffcf3f" : "#fff6e2"), disc(g, cx + vx * R + penche, cy + vy * R, 34), g.fill();
-    if (v.tient) g.save(), g.translate(cx + vx * R + penche, cy + vy * R), objet(g, v.tient, 0, -2, 22, t), g.restore();
+    g.fillStyle = "rgba(0,0,0,.3)", disc(g, cx + vx * R + 2, cy + vy * R + 6, 35), g.fill(), (g.fillStyle = tient().soif ? "#ffcf3f" : "#fff6e2"), disc(g, cx + vx * R + penche, cy + vy * R, 34), g.fill();
+    const o = tient().objet; if (o) g.save(), g.translate(cx + vx * R + penche, cy + vy * R), objet(g, o, 0, -2, 22, t), g.restore();
     if (id < 0 && !bat) write(g, "Pouce ici", w / 2, h / 2 + R + 48, { size: 20, color: "rgba(255,255,255,.55)" });
+    dessine?.(g, w, h, t);
   }, true));
   z.addEventListener("pointerdown", (e) => {
     const b = z.getBoundingClientRect();
@@ -35,6 +36,10 @@ export function manche(k: Main, v: Dit<"manche">): (Node | string)[] {
   };
   z.addEventListener("pointermove", va);
   for (const q of ["pointerup", "pointercancel", "lostpointercapture"] as const) z.addEventListener(q, (e) => { if ((e as PointerEvent).pointerId === id) (id = -1), (x = y = 0); });
+  return z;
+}
+export function manche(k: Main, v: Dit<"manche">): (Node | string)[] {
+  const z = baton(k, undefined, () => ({ soif: v.soif, objet: v.tient }));
   const bouton = (i: 0 | 1, c: string) => {
     const mot = k.el("span", {}), b = k.el("button", { class: "commande", style: `--c:${c}` }, mot);
     let tenu = false;

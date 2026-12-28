@@ -366,7 +366,7 @@ export class Jeu {
     const bits = text.match(/[^.!?…]+[.!?…]+[\s»]*/g) ?? [text], all = bits.reduce((n, s) => n + s.length + 6, 0);
     let at = 0;
     const s = bits.find((b) => (at += b.length + 6) / all >= clamp(p.u)) ?? bits[bits.length - 1], line = s.replace(/^\.+\s*/, "").trim();
-    if (!/\w/.test(line)) return;
+    if (!/\w/.test(line) || !this.ligne) return;
     if (this.sobre) {
       // In that house nobody writes in bubbles.
       g.save(), (g.font = "italic 400 34px Georgia, 'Times New Roman', serif"), (g.shadowColor = "#000"), (g.shadowBlur = 12), (g.fillStyle = "#f0eadc"), (g.textAlign = "center"), (g.textBaseline = "middle");

@@ -1,4 +1,5 @@
 // The doors of the evening: what each place is called, and its poster. The same on the wall and in the hand.
+import { crevette } from "./abri-cave";
 import { quelquun } from "./ombre";
 import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
 import type { Lieu } from "./vues";
@@ -9,8 +10,11 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "cave", nom: "Le sous-sol", dit: "Cinq étages, trois bougies. Caméra et sursauts." },
   { id: "maison", nom: "N’ouvre pas", dit: "Une maison, trois nuits, des gens qui frappent." },
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
+  { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
 ];
+/** Days in the cellar, for each length of evening. */
+export const JOURS_M: Record<number, number> = { 5: 8, 10: 12, 16: 16, 24: 20 };
 export const place = (l: Lieu) => PLACES.find((p) => p.id === l) ?? PLACES[0];
 
 type Dessin = (g: G, t: number, L: number) => void;
@@ -112,6 +116,23 @@ const SCENES: Record<Lieu, Dessin> = {
     // It drips from the frame.
     for (let i = 0; i < 9; i++) { const x = -L + (i + 0.5) * ((2 * L) / 9), h = 14 + 22 * Math.abs(sin(i * 2.7)) + 3 * sin(t * 1.1 + i); pave(g, "#b3122e", x - 14, -108, 29, 22, 6), pave(g, "#b3122e", x - 5.5, -100, 11, h, 5.5), rond(g, "#e23a52", x - 2, -100 + h - 5, 1.6, 3); }
     rond(g, "#8d0f26", -6, 88, 38, 7), rond(g, "#c21c38", -10, 87, 28, 4.6), g.save(), g.translate(14, 84), g.rotate(-0.5), pave(g, "#dfe6ee", -4, -40, 9, 34, 2), poly(g, "#dfe6ee", -4, -40, 5, -40, 5, -52), pave(g, "#3a2416", -6, -7, 13, 18, 3), poly(g, "#c21c38", -4, -30, 5, -36, 5, -52, -4, -40), g.restore();
+  },
+  abri: (g, t, L) => {
+    pave(g, haut(g, [[0, "#ff5d8f"], [0.55, "#ff9f6b"], [1, "#ffd98a"]]), -L, -100, 2 * L, 200);
+    // It rises, over the roofs, and it is pink.
+    const b = 1 + 0.02 * sin(t * 1.6);
+    g.save(), g.translate(34, 34), g.scale(b, b);
+    poly(g, "#ffb0cd", -20, 0, -12, -62, 14, -62, 24, 0), rond(g, "#ff86b2", 0, -4, 46, 12);
+    for (const [x, y, r] of [[-44, -72, 24], [46, -72, 24], [-22, -94, 28], [24, -96, 28], [0, -76, 34]] as const) rond(g, "#ff86b2", x + 2 * sin(t + x), y, r);
+    for (const [x, y, r] of [[-40, -78, 15], [-18, -100, 18], [24, -103, 18], [2, -84, 20], [44, -78, 13]] as const) rond(g, "#ffc6dc", x + 2 * sin(t + x), y, r);
+    g.restore();
+    poly(g, "#7a3a6a", -L, 42, -70, 42, -70, 24, -46, 6, -22, 24, -22, 42, 40, 42, 40, 30, 62, 14, 84, 30, 84, 44, L, 44, L, 100, -L, 100), pave(g, "#ffe36b", -52, 26, 11, 11, 2), pave(g, "#ffe36b", 57, 32, 9, 9, 2);
+    pave(g, "#4a1f3f", -L, 66, 2 * L, 40);
+    // The hatch, one hand out of it; and somebody with ten legs, in a hurry.
+    rond(g, "#23102a", -58, 72, 38, 10), rond(g, "#8d9bb0", -58, 71, 38, 10), rond(g, "#23102a", -58, 71, 31, 7), g.save(), g.translate(-94, 68), g.rotate(-1.05 + 0.05 * sin(t * 5)), pave(g, "#c8d2e0", 0, -7, 66, 13, 6), g.restore();
+    trait(g, "#23102a", 11, -54, 72, -50, 50 + 2 * sin(t * 6)), trait(g, "#ffcfa8", 7, -54, 72, -50, 50 + 2 * sin(t * 6)), rond(g, "#ffcfa8", -49, 46 + 2 * sin(t * 6), 7);
+    crevette(g, 52 + 5 * sin(t * 1.4), 92, 0.42, t, { marche: 1, habit: "cravate", vers: -1 });
+    g.save(), g.translate(-74, -58), g.rotate(-0.07), pave(g, "#23102a", -43, -25, 86, 50, 11), pave(g, "#3a1220", -38, -20, 76, 40, 7), (g.fillStyle = floor(t * 2) % 2 ? "#ff4a5e" : "#ff8a94"), (g.font = "800 32px Outfit, sans-serif"), (g.textAlign = "center"), (g.textBaseline = "middle"), g.fillText(`0:${String(59 - (floor(t) % 60)).padStart(2, "0")}`, 0, 2), g.restore();
   },
   carte: (g, t, L) => {
     pave(g, haut(g, [[0, "#ff9f3f"], [1, "#ff5f57"]]), -L, -100, 2 * L, 200);

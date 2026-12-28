@@ -550,5 +550,19 @@
   "rame": [
     1.0,
     "Wooden boat moving a short distance, oars creaking, water lapping"
-  ]
+  ],
+  "whoosh": [0.7, "Quick cartoon throw swish, something soft flung across a room"],
+  "saut": [0.8, "Cartoon jump, short springy boing with a small upward whistle"],
+  "coup": [1.0, "Cartoon bonk: hollow head hit, squeaky rubber, tiny birds chirping at the end"],
+  "toque_un": [0.5, "One single knuckle knock on an old brick wall, dry, close"],
+  "effort": [1.1, "Two people straining and pushing a heavy iron hatch together, short comical grunt, metal creak"],
+  "fanfaron": [1.8, "Tiny pathetic kazoo and tin whistle fanfare, three notes, proud and out of tune"],
+  "fanfare": [3.4, "Triumphant village brass band fanfare, slightly drunk, one trombone late, cymbal at the end"],
+  "coq": [1.6, "Old rooster tries to crow, coughs, gives up"],
+  "glacier": [3.4, "Old ice cream truck chime melody playing from a broken loudspeaker, warped and out of tune, approaching"],
+  "helice": [3.4, "Helicopter hovering overhead, slow heavy blades, wind blowing things around"],
+  "babil": [2.6, "Crowd of small wet creatures chattering excitedly, clicking claws and tiny legs on wood, comical and unsettling"],
+  "claquettes": [2.2, "Many tiny hard feet tap dancing across a wooden floor, passing by, comical"],
+  "nuage_rose": [3.2, "Huge soft gelatinous cloud rolls over a street, wet rumbling, bubbles, windows rattling"],
+  "ouvre_boite": [1.0, "Tin can pulled open, lid snaps off, wet spoonful"]
 }

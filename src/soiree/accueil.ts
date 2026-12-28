@@ -1,7 +1,7 @@
 // The way in: which door, then what one does behind it. Everything is moved in place: a button is never taken away from under a finger.
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
 import { keep, kept } from "./fil";
-import { affiche, place, PLACES } from "./lieux";
+import { affiche, JOURS_M, place, PLACES } from "./lieux";
 import type { Main } from "./mallette";
 import { MAX_MENU } from "./menu";
 import { dessineMode, NOMS } from "./modes";
@@ -44,7 +44,7 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
   suit.push((x) => { const p = place(x.lieu ?? "soiree"); (nom.textContent = p.nom), (dit.textContent = p.dit); });
   const modes = (["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { onclick: tap(() => regle({ mode: m })) }, k.toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]));
   suit.push((x) => modes.forEach((b, i) => b.setAttribute("aria-pressed", String((["verre", "nuage", "eau"] as Mode[])[i] === x.mode))));
-  const durees = ([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => [d, el("button", { onclick: tap(() => regle({ duree: d })) }, el("b", {}, String(d)), s)] as const), camps = ([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => [c as Camp, el("button", { class: "camp", onclick: tap(() => regle({ camp: c })) }, el("span", {}, a), el("span", {}, b))] as const);
+  const MOTS_D: Record<number, string> = { 5: "Courte", 10: "Normale", 16: "Longue", 24: "Folle" }, durees = ([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => [d, el("button", { onclick: tap(() => regle({ duree: d })) }, el("b", {}, String(d)), s)] as const), camps = ([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => [c as Camp, el("button", { class: "camp", onclick: tap(() => regle({ camp: c })) }, el("span", {}, a), el("span", {}, b))] as const);
   const rangD = el("div", { class: "rang" }, ...durees.map(([, b]) => b)), rangC = el("div", { class: "rang" }, ...camps.map(([, b]) => b));
   const inter = (mot: string, sous: string, act: () => void) => { const s = el("small", {}, sous), b = el("button", { class: "epice", onclick: tap(act) }, el("span", {}, mot, s), el("i")); return { b, s }; };
   const epice = inter("Un peu épicé", "", () => regle({ epice: !v.epice })), gages = inter("Gages", "", () => regle({ gages: v.gages === false }));
@@ -52,12 +52,12 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
   const nMenu = el("em", {}), liste = el("div", { class: "plats" }), menu = el("button", { class: "gros rose", onclick: () => ouvre(catalogue(true)) }, "Choisir les jeux "), carte = el("div", { class: "menu-c" }, menu, liste);
   menu.append(nMenu);
   suit.push((x) => {
-    const l = x.lieu ?? "soiree", s = l === "soiree", c = l === "carte";
-    (rangD.hidden = !s), (rangC.hidden = !(s || l === "manoir")), (duo.hidden = !(s || c)), (jeux.hidden = c), (carte.hidden = !c);
+    const l = x.lieu ?? "soiree", s = l === "soiree", c = l === "carte", jours = l === "abri";
+    (rangD.hidden = !s && !jours), (rangC.hidden = !(s || l === "manoir")), (duo.hidden = !(s || c)), (jeux.hidden = c), (carte.hidden = !c);
     camps[0][1].hidden = l === "manoir";
-    durees.forEach(([d, b]) => b.setAttribute("aria-pressed", String(d === x.duree))), camps.forEach(([q, b]) => b.setAttribute("aria-pressed", String(l === "manoir" ? (q === "duel") === (x.camp === "duel") : q === (x.camp ?? "melange"))));
+    durees.forEach(([d, b]) => (b.setAttribute("aria-pressed", String(d === x.duree)), (b.firstChild!.textContent = String(jours ? JOURS_M[d] : d)), (b.lastChild!.textContent = jours ? "jours" : MOTS_D[d]))), camps.forEach(([q, b]) => b.setAttribute("aria-pressed", String(l === "manoir" ? (q === "duel") === (x.camp === "duel") : q === (x.camp ?? "melange"))));
     camps[1][1].replaceChildren(el("span", {}, l === "manoir" ? "Vous deux" : "Un peu"), el("span", {}, l === "manoir" ? "ensemble" : "des deux")), camps[2][1].replaceChildren(el("span", {}, l === "manoir" ? "Chacun" : "L’un contre"), el("span", {}, l === "manoir" ? "la sienne" : "l’autre"));
-    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "maison"), (epice.b.hidden = l === "manoir" || l === "maison" || l === "cave");
+    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "maison" || jours), (epice.b.hidden = l === "manoir" || l === "maison" || l === "cave" || jours);
     gages.s.textContent = x.gages === false ? (x.mode === "nuage" ? "Aucun : on perd, on fume." : "Aucun : on perd, on boit.") : `Parfois, à la place d’une ${x.mode === "nuage" ? "taffe" : "gorgée"}`;
     const on = (x.jeux ?? []).filter((j) => j[2] !== 2 && !(x.sans ?? []).includes(j[0])).length, m = x.menu ?? [];
     (nJeux.textContent = String(on)), (nClips.textContent = x.clips?.length ? `${x.clips.length} / ${MAX_CLIPS}` : "＋"), (nMenu.textContent = m.length ? String(m.length) : "");

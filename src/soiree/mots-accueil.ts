@@ -6,6 +6,7 @@ export const DIT_ACCUEIL = {
   lieu_cave: ["Le sous-sol. Je ne descends jamais. Il y a une raison. Elle a des dents.", "Le sous-sol. Tenez-vous la main. Pas pour l'amour, pour compter."],
   lieu_maison: ["N'ouvre pas. C'est le nom du jeu, et c'est un conseil.", "Une maison isolée, la nuit. Rien de grave. Si on n'ouvre pas."],
   lieu_manoir: ["L'enquête ! Quelqu'un a très mal digéré un couteau.", "L'enquête. Prenez un mouchoir. Un grand."],
+  lieu_abri: ["La dernière minute ! Soixante secondes pour tout sauver. Moi compris, j'insiste.", "La dernière minute. Ça commence par une crevetterie. Ça ne s'arrange pas."],
   lieu_carte: ["À la carte ! Cochez, je sers. Le chef, c'est moi, et j'ai le torchon.", "Vous choisissez les jeux un par un. Je ne me vexe pas. Presque pas."],
   sans_facon: ["Sans façon ? Très bien. Je m'en occupe. Quelqu'un doit se sacrifier.", "Refusé, avec élégance. Je la prends à votre place.", "On passe. Personne ne juge. Je note, c'est tout.", "Non, c'est non. Donc c'est pour moi. J'adore cette règle."],
   bouffee_sec: ["Une taffe chacun. Vous l'avez méritée, dans le mauvais sens.", "Deux taffes chacun. Tranquillement. Le temps est à nous.", "Trois taffes chacun. On respire entre les deux. Entre les trois."],

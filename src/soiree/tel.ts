@@ -32,6 +32,7 @@ import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
 import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
+import { minuteTel } from "./abri-tel";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
@@ -383,6 +384,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   cestqui: (v) => cestqui(main, v),
   der: (v) => der(main, v),
   enquete: (v) => enquete(main, v),
+  minute: (v) => minuteTel(main, v),
   croco: (v) => croco(main, v),
   des: (v) => des(main, v),
   vingt: (v) => vingt(main, v),

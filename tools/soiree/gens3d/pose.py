@@ -34,6 +34,8 @@ def plie(v,p):
             h=tete(b); t=np.eye(4)
             if len(p[b])==1:  # une torsion, autour de l'os lui-même
                 e=[n for n in OS if OS[n].get('parent')==b]; x=np.mean([tete(k) for k in e],0)-h; x=x/np.linalg.norm(x); q=math.radians(p[b][0]); K=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); r=np.eye(3)+math.sin(q)*K+(1-math.cos(q))*K@K
+            elif len(p[b])==4:  # autour d'un axe donné
+                q=math.radians(p[b][0]); x=np.array(p[b][1:],float); x=x/np.linalg.norm(x); K=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); r=np.eye(3)+math.sin(q)*K+(1-math.cos(q))*K@K
             else: r=rot(p[b])
             t[:3,:3]=r; t[:3,3]=h-r@h; m=m@t
         M[b]=m; return m

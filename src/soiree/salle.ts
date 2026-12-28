@@ -51,6 +51,11 @@ export class Salle {
     scene.vise = { x: W / 2, y: H / 2, k: 1 };
     this.j.marcel.habille(null);
   }
+  /** Only the room, without its slate. */
+  mur_(g: G, t: number) {
+    this.nu = true, this.fond(g, t);
+  }
+  private nu = false;
   sort() {
     this.j.scene.piece = null;
     this.j.scene.vise = { x: W / 2, y: H / 2, k: 1 };
@@ -167,6 +172,7 @@ export class Salle {
       g.beginPath(), g.moveTo(222, 214), g.lineTo(222, 158), g.moveTo(222, 158), g.bezierCurveTo(150, 156, 168, 88, 222, 96), g.bezierCurveTo(282, 102, 272, 158, 222, 158), g.moveTo(258, 112), g.bezierCurveTo(306, 84, 246, 62, 268, 34), g.bezierCurveTo(282, 16, 314, 26, 306, 52), g.lineTo(326, 60), g.moveTo(222, 214), g.lineTo(240, 214), g.moveTo(222, 184), g.lineTo(190, 196), g.stroke();
     }
     g.globalAlpha = 1;
+    if (this.nu) return this.lampe(g, t);
     // What has been won so far, in chalk.
     write(g, "Ardoise", 536, 156, { size: 27, color: "rgba(255,255,255,.75)" });
     ([0, 1, 2] as Place[]).forEach((p, i) => {

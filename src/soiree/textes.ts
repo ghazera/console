@@ -22,6 +22,7 @@ import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_CESTQUI } from "./mots-cestqui.ts";
 import { DIT_DER } from "./mots-der.ts";
 import { DIT_ENQUETE } from "./mots-enquete.ts";
+import { DIT_FLOTTE } from "./mots-flotte.ts";
 import { DIT_VANNES } from "./mots-vannes.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
 import { BLAGUES_MINO, CHAINES, DIT_VERSIONS, VERSIONS } from "./mots-versions.ts";
@@ -36,9 +37,9 @@ import { COURSES, DECORS, DIT_PALAIS, LUBIES } from "./mots-palais.ts";
 export { TETES, type Tete } from "./mots-tetes.ts";
 
 export type Mode = "verre" | "nuage" | "eau";
-export type Ronde = "guet" | "allo" | "flash" | "judas" | "service" | "alliance" | "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | "episode" | "gps" | "pompiers" | "clin" | "dort" | "couloir" | "torches" | "hurle" | Duel;
+export type Ronde = "guet" | "allo" | "flash" | "judas" | "service" | "alliance" | "armada" | "telepathie" | "shaker" | "plateau" | "rire" | "mime" | "nous" | "flan" | "monstre" | "dessin" | "souffle" | "question" | "mot" | "prout" | "memory" | "labyrinthe" | "soleil" | "zapping" | "bruiteur" | "clown" | "envers" | "louche" | "detecteur" | "coussin" | "bombe" | "buffet" | "regard" | "gobe" | "signes" | "sourire" | "louvre" | "chante" | "cartes" | "nenuphars" | "lifting" | "guimauve" | "colonel" | "front" | "levres" | "secondes" | "statues" | "verlan" | "ardoise" | "philo" | "roule" | "fringale" | "episode" | "gps" | "pompiers" | "clin" | "dort" | "couloir" | "torches" | "hurle" | Duel;
 /** One against the other. */
-export type Duel = "bataille" | "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus" | "vannes" | "doublage" | "proces" | "rot" | "caddie" | "traite" | "sourcils" | "hante" | "esprit";
+export type Duel = "bataille" | "flotte" | "cestqui" | "western" | "sumo" | "colle" | "saucisson" | "boites" | "connais" | "patate" | "barbichette" | "goutte" | "garcon" | "pong" | "enchere" | "photo" | "limbo" | "jacques" | "smack" | "piou" | "escargots" | "intrus" | "vannes" | "doublage" | "proces" | "rot" | "caddie" | "traite" | "sourcils" | "hante" | "esprit";
 
 /** What he says, by occasion. */
 export const DIT = {
@@ -61,7 +62,7 @@ export const DIT = {
   ...DIT_CESTQUI,
   ...DIT_DER,
   ...DIT_ENQUETE,
-  enq_motif_f: DIT_ENQUETE.enq_motif,
+  ...DIT_FLOTTE,
   ...DIT_VILLAGE,
   ...DIT_VANNES,
   ...DIT_TORDUS,
@@ -656,7 +657,7 @@ export const estMino = (id: string) => id.startsWith("mino_");
 export const estColonel = (id: string) => id.startsWith("col_");
 /** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
 const INVITES = new RegExp(`^(voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|${GENS.join("|")})_(?!table$)`);
-export const estInvite = (id: string) => INVITES.test(id) || id.startsWith("enq_motif");
+export const estInvite = (id: string) => INVITES.test(id) || /^enq_[xm]_/.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));

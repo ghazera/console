@@ -94,6 +94,7 @@ def peau(c,v):
     lev=masque('mpfb_lips.jpg'); col=n.mix(n.math('MULTIPLY',lev,.75),col,lin(c.get('levres','#8f4a44')))
     ong=masque('mpfb_fingernails.jpg'); col=n.mix(n.math('MULTIPLY',ong,.7),col,lin(c.get('ongles','#d9a996')))
     if sale: col=n.mix(n.math('MULTIPLY',n.rampe(n.bruit(6,6,.7,co),[(.44,(0,0,0)),(.7,(1,1,1))]),sale),col,(.028,.018,.011,1))
+    if c.get('ensang'): col=n.mix(n.math('MULTIPLY',n.rampe(n.bruit(c.get('sang_ech',1.1),7,.68,co,.5),[(.62-.3*c['ensang'],(0,0,0)),(.66-.3*c['ensang'],(1,1,1))]),.93),col,(.16,.004,.003,1))
     # rides et pores : du relief, pas du dessin
     pores=n('ShaderNodeTexVoronoi',{'Scale':95.,'Vector':co}).outputs['Distance']; ma=n('ShaderNodeMapping',{'Vector':co,'Scale':(1.6,1.6,9.)}); rid=n.bruit(3.4,7,.62,ma.outputs[0],.6)
     h=n.math('ADD',n.math('MULTIPLY',pores,.30*(1-cire)),n.math('ADD',n.math('MULTIPLY',b3,.32*(1-cire)),n.math('MULTIPLY',rid,(.35+2.3*age)*(1-cire)))); bu=n('ShaderNodeBump',{'Strength':.55,'Distance':.02,'Height':h})
@@ -205,10 +206,13 @@ def barbe(c,v,arbre,ro):
         if joue<.34 and p[2]>lv[2]+.1: continue
         nn=np.array(hit[1]); dr=nn*.5+np.array([p[0]*.25,-.05,-.9])+ro.normal(0,.22,3); dr/=np.linalg.norm(dr); l=L*(.6+.8*ro.random()); out.append([p+dr*l*t for t in np.linspace(0,1,5)])
     meches('barbe',np.array(out),.0012,poil(c.get('barbe_c',c.get('cheveux','#2a1c14')),.4))
+SANG=0.
 def tissu(col,col2=None,ech=60,maille='laine'):
     n=N('tissu'); co=n('ShaderNodeTexCoord').outputs['Object']; a,b=lin(col),lin(col2) if col2 else tuple(x*.45 for x in lin(col)[:3])+(1,)
     w=n('ShaderNodeTexWave',{'Scale':ech/6 if maille=='laine' else ech/3,'Distortion':1.4,'Detail':3.,'Detail Scale':2.,'Vector':co},bands_direction='Z' if maille!='laine' else 'X').outputs[1]; br=n.bruit(ech,4,.7,co); gd=n.bruit(1.6,4,.6,co)
-    cc=n.mix(n.math('ADD',n.math('MULTIPLY',w,.45),n.math('MULTIPLY',gd,.5),clamp=True),b,a); h=n.math('ADD',n.math('MULTIPLY',w,1.),n.math('MULTIPLY',br,.6)); bu=n('ShaderNodeBump',{'Strength':.7,'Distance':.05,'Height':h})
+    cc=n.mix(n.math('ADD',n.math('MULTIPLY',w,.45),n.math('MULTIPLY',gd,.5),clamp=True),b,a)
+    if SANG: cc=n.mix(n.math('MULTIPLY',n.rampe(n.bruit(.62,8,.7,co,.6),[(.60-.3*SANG,(0,0,0)),(.65-.3*SANG,(1,1,1))]),.95),cc,(.075,.002,.0015,1))
+    h=n.math('ADD',n.math('MULTIPLY',w,1.),n.math('MULTIPLY',br,.6)); bu=n('ShaderNodeBump',{'Strength':.7,'Distance':.05,'Height':h})
     p=n('ShaderNodeBsdfPrincipled',{'Base Color':cc,'Roughness':.9 if maille!='cire' else .22,'Normal':bu.outputs[0],'Sheen Weight':.25 if maille!='cire' else 0.,'Coat Weight':.7 if maille=='cire' else 0.}); n.met(n.o,0,p); return n.m
 def main_(q):
     if pose._p is None: pose._p=pose.poids()

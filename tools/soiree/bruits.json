@@ -346,5 +346,209 @@
   "tampon": [
     0.6,
     "A heavy rubber stamp slammed once on a paper form on a wooden desk, deep satisfying thud with a metallic mechanism click, close, dry"
+  ],
+  "chair": [
+    0.9,
+    "Wet squelching flesh being pulled and stretched, cartoon gore foley, close and sticky"
+  ],
+  "arrache": [
+    1.1,
+    "Gory cartoon foley: something ripped out of flesh with a wet pop, then a short squirt of liquid"
+  ],
+  "gratte": [
+    0.8,
+    "Scraping thick frost and ice off a freezer wall with a scraper, two quick strokes, close"
+  ],
+  "creuse": [
+    0.9,
+    "Digging in dirt with bare hands, two quick scoops of soil and small stones, close"
+  ],
+  "baignoire": [
+    2.6,
+    "Bathtub draining thick liquid with a loud disgusting gurgling and sucking sound"
+  ],
+  "tambour": [
+    1.6,
+    "Heavy washing machine drum turning by hand with something heavy and wet thumping inside"
+  ],
+  "livre": [
+    0.8,
+    "Heavy old leather book pulled out of a bookshelf and dropped on a wooden floor"
+  ],
+  "decoupe": [
+    1.0,
+    "Thick leather cut open with big scissors, two snips and a rip"
+  ],
+  "cloche": [
+    1.2,
+    "Silver dinner cloche lifted off a plate, metallic ring and shimmer"
+  ],
+  "levier": [
+    1.3,
+    "Crowbar forcing a metal car boot, creaking and groaning metal, close"
+  ],
+  "dalle": [
+    1.5,
+    "Heavy stone slab of a tomb grinding and sliding on stone"
+  ],
+  "verse": [
+    1.8,
+    "Thick blood poured out of a shoe onto a stone floor, wet splatter, cartoon gore"
+  ],
+  "essuie": [
+    0.8,
+    "Wet cloth wiping thick liquid off a surface, one squeaky swipe"
+  ],
+  "bande": [
+    1.2,
+    "Old cassette tape rewinding fast, high pitched squeal of tape and plastic reels"
+  ],
+  "spray": [
+    0.6,
+    "Spray bottle squirting a mist twice, close"
+  ],
+  "bande_moteur": [
+    3.0,
+    "Old tape recording: a chainsaw engine revs loudly, then a man screams in terror, cuts off abruptly, lo-fi tape sound"
+  ],
+  "bande_cri": [
+    3.0,
+    "Old tape recording: quiet room, footsteps, then a long terrified human scream, cuts off abruptly, lo-fi tape sound"
+  ],
+  "cri_manoir": [
+    2.4,
+    "A long horrified scream of a man coming from inside an old mansion at night, heard from outside in the rain, cartoon horror"
+  ],
+  "tranche": [
+    1.2,
+    "Cartoon gore: a huge blade swings through the air and slices clean through flesh and bone, then a spray of liquid"
+  ],
+  "perce": [
+    1.3,
+    "Cartoon gore: sharp metal stabs through a body with a wet crunch, then a squirting fountain of liquid"
+  ],
+  "ecrase": [
+    1.2,
+    "Cartoon gore: heavy hammer squashes a body flat, bones crunch and a big wet splat"
+  ],
+  "carnage": [
+    4.6,
+    "Frantic cartoon fight cloud gore: chainsaw, chopping, bones cracking, screaming, wet splats, things flying and hitting walls, chaotic and funny"
+  ],
+  "eclabousse": [
+    0.8,
+    "Big splash of thick liquid hitting a glass window, wet splat, then drips"
+  ],
+  "tete_roule": [
+    1.6,
+    "A severed head falls on a wooden floor, bounces twice and rolls, cartoon foley"
+  ],
+  "goutte_sang": [
+    0.7,
+    "Two thick drops falling into a puddle in a silent room, reverb"
+  ],
+  "ombre_entre": [
+    2.8,
+    "Horror: a door slowly creaks open, one heavy wet footstep, slow deep breathing very close"
+  ],
+  "coup_lame": [
+    1.4,
+    "Horror jump scare: violent knife slash very close to the listener with a loud orchestral stab"
+  ],
+  "aspire": [
+    1.2,
+    "Tense inhale then a very long quiet held breath, close, horror"
+  ],
+  "morceaux": [
+    1.4,
+    "Several wet pieces of meat falling one after another in a pile on the floor, cartoon gore"
+  ],
+  "explose": [
+    1.6,
+    "Big punchy cartoon explosion with debris falling and one last metallic bounce"
+  ],
+  "soigne": [
+    0.9,
+    "Soft healing magic chime, warm sparkle, gentle, game sound"
+  ],
+  "piecette": [
+    0.6,
+    "Sneaky pickpocket grabbing one shiny coin, quick, game sound"
+  ],
+  "grappin": [
+    1.0,
+    "Metal hook on a chain shot fast, clank, then violently yanked back, game sound"
+  ],
+  "siphon": [
+    2.2,
+    "Giant bathtub drain sucking everything down in a gurgling whirlpool, cartoon"
+  ],
+  "magie": [
+    1.0,
+    "Magic duplication: two quick pops and a glittering shimmer, cartoon game sound"
+  ],
+  "roule_fut": [
+    1.8,
+    "Heavy metal beer keg rolling fast over a wooden table, bumping into things"
+  ],
+  "canonnade": [
+    1.5,
+    "Old naval cannon fires once, deep powerful boom, sea air echo"
+  ],
+  "obus": [
+    1.5,
+    "Cartoon cannonball falling from the sky, long descending whistle, no impact"
+  ],
+  "plouf": [
+    1.6,
+    "Heavy cannonball lands in the sea, huge splash, water column falls back"
+  ],
+  "explose_mer": [
+    1.9,
+    "Explosion on a wooden and metal ship, planks breaking, burning debris splashing into water"
+  ],
+  "naufrage": [
+    4.0,
+    "Ship sinking: long creaking hull, bubbles, groaning metal, last glug glug, slightly comical"
+  ],
+  "ping": [
+    1.8,
+    "Single submarine sonar ping with long underwater echo"
+  ],
+  "torpille": [
+    1.9,
+    "Torpedo launched underwater, compressed air burst then fast whirring propeller moving away"
+  ],
+  "avion": [
+    2.8,
+    "Old propeller plane flies low overhead from left to right, comical sputtering engine"
+  ],
+  "corne": [
+    2.0,
+    "Deep ship horn, one long blast, foggy harbor"
+  ],
+  "orage": [
+    3.0,
+    "Violent storm at sea, huge wave crash, wind, one thunder strike"
+  ],
+  "bete": [
+    2.6,
+    "Colossal sea monster surfaces and roars, tentacles slapping the water, wet and huge"
+  ],
+  "mouette": [
+    1.2,
+    "One rude seagull laughing"
+  ],
+  "cloche_bord": [
+    1.4,
+    "Ship bell rung twice, bright brass"
+  ],
+  "ricoche": [
+    0.8,
+    "Cartoon ricochet, metallic ping bouncing away"
+  ],
+  "rame": [
+    1.0,
+    "Wooden boat moving a short distance, oars creaking, water lapping"
   ]
 }

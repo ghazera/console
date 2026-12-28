@@ -19,6 +19,8 @@ import { gobelet, joint, unite } from "./mises";
 import * as bar from "./plateaux";
 import * as bidules from "./bidules";
 import { arene } from "./arene";
+import { deck } from "./decks-tel";
+import { flotte } from "./flotte-tel";
 import { braise } from "./doigts";
 import { couloir, judas, maisonnette, noir, tablee } from "./judas";
 import { allo, chut, flash, guet } from "./nuit-tel";
@@ -32,7 +34,7 @@ import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
 import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
-import { buste } from "./suspects";
+import { buste, GENS } from "./pantins";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { tromblon as arme } from "./arsenal";
@@ -56,7 +58,7 @@ if (salle) try {
   // A private window: the address is enough.
 }
 const sens = new Capteurs();
-let n = -1, vue: Vue | null = null, moi: Tete | null = null, face: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [], suite: ((v: Vue) => void) | null = null;
+let n = -1, vue: Vue | null = null, moi: Tete | null = null, face: Tete | null = null, mur = false, relie = false, code = 0, fin = 0, stop: (() => void)[] = [], suite: ((v: Vue) => void) | null = null, cine: ((o: Extract<Ordre, { film: number[] }>) => void) | null = null;
 const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
   if (m === "!+" || m === "!-") {
     mur = m === "!+";
@@ -240,6 +242,7 @@ function recois(o: Ordre) {
     return location.reload();
   }
   if ("prepare" in o) return void prepare(o.prepare);
+  if ("film" in o) return void cine?.(o);
   if ("image" in o) {
     images[o.k] = o.image;
     if (images.filter(Boolean).length === o.sur) {
@@ -267,10 +270,10 @@ function recois(o: Ordre) {
   vue = o.v;
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
-const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal"]);
+const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
 function voile() {
   document.querySelector(".voile:not(.feuille)")?.remove();
   if (salle && relie && mur) return;
@@ -363,7 +366,7 @@ function montre(v: Vue) {
   if (!calme(v) || ((v.t === "pret" || v.t === "choix") && devant !== v.t)) rhabille?.(), (rhabille = null);
   stop.forEach((f) => f());
   stop = [];
-  suite = null;
+  suite = cine = null;
   sens.choc = sens.secoue = null;
   const temps = el("span", { class: "temps" });
   if ("reste" in v && v.reste > 0) {
@@ -391,7 +394,7 @@ const milieu = (...kids: Enfant[]) => el("div", { class: "milieu" }, ...kids);
 const gros = (text: string, act: () => void, cls = "") => el("button", { class: `gros ${cls}`, onclick: act }, text);
 const petit = (text: string, act: () => void) => el("button", { class: "petit", onclick: act }, text);
 const passe = () => dis({ r: "passe" });
-const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () => audio, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), fin: (f) => stop.push(f) };
+const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () => audio, reste: () => Math.max(0, (fin - performance.now()) / 1000), suivre: (f) => (suite = f), film: (f) => (cine = f), fin: (f) => stop.push(f) };
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
@@ -425,6 +428,8 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   flash: (v) => flash(main, v),
   tablee: (v) => tablee(main, v),
   arene: (v) => arene(main, v),
+  deck: (v) => deck(main, v),
+  flotte: (v) => flotte(main, v),
   gratte: (v) => jouets.gratte(main, v),
   voix: (v) => bidules.voix(main, v),
   cachette: (v) => bidules.cachette(main, v, sens),
@@ -470,10 +475,10 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     !posee && petit("Installer l’appli", pose),
   ],
   reglages: (v) => [
-    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"], ["maison", "N’ouvre pas"], ["manoir", "L’enquête"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "manoir" ? (g.fillStyle = "#232a5c", g.fillRect(0, 0, w, h), buste(g, "cameleon", "haut", w / 2, h * 0.56, h * 0.42, 1.2, {}, "#4a3768")) : l === "maison" ? maisonnette(g, w, h) : l === "cave" ? (g.fillStyle = "#0b0b0e", g.fillRect(0, 0, w, h), g.fillStyle = "#c9a66a", g.fillRect(w * 0.32, h * 0.1, w * 0.36, h), quelquun(g, w / 2, h * 1.02, h * 0.8, "#0b0b0e")) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
+    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"], ["maison", "N’ouvre pas"], ["manoir", "L’enquête"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "manoir" ? (g.fillStyle = "#232a5c", g.fillRect(0, 0, w, h), buste(g, GENS.boucher, w / 2, h * 0.54, h * 0.44, 1.2, { sang: 1, humeur: 0.6 }, "#7a1420")) : l === "maison" ? maisonnette(g, w, h) : l === "cave" ? (g.fillStyle = "#0b0b0e", g.fillRect(0, 0, w, h), g.fillStyle = "#c9a66a", g.fillRect(w * 0.32, h * 0.1, w * 0.36, h), quelquun(g, w / 2, h * 1.02, h * 0.8, "#0b0b0e")) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
     el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
     v.lieu === "salle" && el("p", { class: "dit-salle" }, "Trois chaises, un tromblon, et de la tarte à la crème. Chacun pour soi."),
-    v.lieu === "manoir" && el("p", { class: "dit-salle" }, "Quelqu’un a tout vidé. Six suspects, six pièces, six objets. Une affaire différente à chaque fois."),
+    v.lieu === "manoir" && el("p", { class: "dit-salle" }, "Quelqu’un a été servi à dîner. En plusieurs plats. Six suspects, six pièces, six armes, et des morceaux partout."),
     v.lieu === "maison" && el("p", { class: "dit-salle" }, "Une maison isolée, trois nuits, des gens qui frappent. Certains n’en sont pas. À jouer dans le noir."),
     v.lieu === "cave" && el("p", { class: "dit-salle" }, "Cinq étages sous terre, trois bougies. Quelqu’un y vit déjà. Avec caméras, sursauts et photo souvenir sur votre mur."),
     (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
@@ -490,7 +495,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   ],
   choix: (v) => {
     const done = v.pris !== undefined;
-    return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
+    return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 16 ? "deux tas" : v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
   },
   penche: (v) => {
     let y = 0, held = false, zero = sens.penche, sent = 0;

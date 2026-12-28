@@ -1,6 +1,6 @@
 // The faces on the wall: photographs of people who had not planned on it.
-import { a as aDe, TRAITS, type Perso, type Trait } from "./cestqui";
-import { box, cos, disc, floor, min, PI, sin, TAU, write, type G } from "./pinceau";
+import { a as aDe, planche, TRAITS, type Perso, type Trait } from "./cestqui";
+import { back, box, cos, disc, floor, min, PI, sin, TAU, write, type G } from "./pinceau";
 import type { Mode } from "./textes";
 import { pave, rond, toileDe } from "./traits";
 
@@ -381,4 +381,12 @@ export function tirage(p: Perso, graine: number, theme: number, mode: Mode, k: n
   }
   return c;
 }
-
+/** Six of them, who take turns looking away. */
+export const trombines = (g: G, u: number) => {
+  const l = planche(13, 0);
+  [1, 4, 7, 9, 13, 20].forEach((id, i) => {
+    const x = -112 + (i % 3) * 112, y = i < 3 ? -72 : 34, v = (u * 0.5 + i * 0.29) % 2.4, k = v < 0.3 ? 1 - v / 0.3 : v < 0.7 ? 0 : v < 1 ? back((v - 0.7) / 0.3) : 1;
+    pave(g, "rgba(20,4,10,.8)", x - 42, y - 54, 84, 108, 6);
+    if (k > 0.02) g.drawImage(tirage(l[id], 13, 0, "verre", 0.8), x - 39, y + 51 - 102 * k, 78, 102 * k);
+  });
+};

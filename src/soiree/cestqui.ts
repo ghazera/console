@@ -91,8 +91,10 @@ export interface Partie {
   vu: boolean[];
   tour: Place;
   saute: number[];
+  /** Only the two of them: Marcel has no face to hide, and never plays. */
+  duel: boolean;
 }
-export const ouvre = (l: Perso[], tour: Place): Partie => ({ l, secret: [-1, -1, -1], reste: [0, 1, 2].map(() => l.map((p) => p.id)), dits: [], hors: [[], [], []], menti: [false, false, false], vu: [false, false, false], tour, saute: [0, 0, 0] });
+export const ouvre = (l: Perso[], tour: Place, duel = false): Partie => ({ duel, l, secret: [-1, -1, -1], reste: [0, 1, 2].map(() => l.map((p) => p.id)), dits: [], hors: [[], [], []], menti: [false, false, false], vu: [false, false, duel], tour, saute: [0, 0, 0] });
 /** Six to choose from, each time others. */
 export const offre = (l: Perso[], pris: number[]) => l.map((p) => p.id).filter((i) => !pris.includes(i)).map((i) => [random(), i]).sort((x, y) => x[0] - y[0]).slice(0, 6).map((x) => x[1]).sort((x, y) => x - y);
 export const PLACES = [0, 1, 2] as const;
@@ -110,6 +112,11 @@ export function repond(t: Partie, de: Place, p: Place, q: number, r: boolean): n
 }
 /** The lie that is still believed, if there is one. */
 export const mensonge = (t: Partie, p: Place) => t.dits.find((d) => d.a === p && !d.vrai);
+/** What tells them both the most, asked of both at once: as near to a half as it gets, on each wall. */
+export function commune(t: Partie): number {
+  const vaut = (p: Place, q: number) => { const n = t.reste[p].length; return n < 2 ? 0 : abs(t.reste[p].filter((i) => a(t.l[i], q)).length / n - 0.5); };
+  return TRAITS.map((_, q) => q).filter((q) => !t.dits.some((d) => d.q === q)).map((q) => [vaut(0, q) + vaut(1, q) + 0.08 * random(), q]).sort((x, y) => x[0] - y[0])[0]?.[1] ?? -1;
+}
 /** Found out: the answer is turned over, and everything is counted again. Who stands up, who falls. */
 export function corrige(t: Partie, p: Place) {
   t.dits.forEach((d) => { if (d.a === p && !d.vrai) (d.r = !d.r), (d.vrai = true); });
@@ -129,7 +136,7 @@ export const seul = (t: Partie): Place | -1 => { const l = PLACES.filter((p) => 
 export function suivant(t: Partie): Place[] {
   const dort: Place[] = [];
   for (;;) {
-    t.tour = ((t.tour + 1) % 3) as Place;
+    t.tour = ((t.tour + 1) % (t.duel ? 2 : 3)) as Place;
     if (!t.saute[t.tour]) return dort;
     t.saute[t.tour]--, dort.push(t.tour);
   }

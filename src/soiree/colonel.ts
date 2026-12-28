@@ -94,9 +94,10 @@ export async function colonel(j: Jeu) {
   });
   j.seuls = true;
   const tirage = (chacun: boolean): Consigne => {
-    if (!reste.length) reste.push(...shuffle(["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "boulettes", "chips", "tourne"] as Consigne[]));
-    const i = reste.findIndex((k) => k !== ordres?.[0].k && !(chacun && k === "tourne"));
-    return reste.splice(max(0, i), 1)[0];
+    // Passing it on takes two: when only that is left, a new pile.
+    const va = (k: Consigne) => k !== ordres?.[0].k && !(chacun && k === "tourne");
+    if (!reste.some(va)) reste.push(...shuffle(["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "boulettes", "chips", "tourne"] as Consigne[]));
+    return reste.splice(reste.findIndex(va), 1)[0];
   };
   await j.attendre(0.6);
   col.pose = "crie";

@@ -51,5 +51,7 @@ export const DIT_CESTQUI = {
   cest_vide_moi: ["Plus personne au mur ? Tiens. C'est curieux. Il y a peut-être un courant d'air.", "Zéro tête. Bon. J'ai peut-être répondu un peu vite. Et un peu faux."],
   cest_fin: ["Personne n'a trouvé cette tête ! Elle peut rentrer chez elle.", "Et cette tête-là, on ne l'a pas eue ! Voilà quelqu'un qui sait ne pas exister."],
   cest_fin_moi: ["Et moi, personne ne m'a trouvé ! Je suis un mystère ! Avec des genoux à l'envers !", "Toujours caché ! Mon ex dirait que c'est ma spécialité."],
+  cestqui: ["C'est qui ? À deux. Chacun son mur, chacun sa tête cachée. Le premier qui trouve l'autre a gagné. Un mensonge chacun. Moi, je ne joue pas. Je surveille.", "Un mur chacun, une tête chacun. On pose une question, les têtes tombent. Trouvez l'autre avant que l'autre vous trouve. Moi, je tiens le sifflet."],
+  cest_fin_duel: ["Trouver l'autre sans se faire trouver. En couple, c'est un métier.", "Une tête trouvée, une tête introuvable. Il va falloir vivre avec les deux.", "C'est plié. Le mur est vide. Et l'ambiance aussi, d'un côté du canapé."],
   cest_avoue: ["Au fait. Une des réponses était fausse. Personne n'a rien vu. Moi non plus. Enfin, si.", "Un dernier mot. Il y a eu un mensonge. Il est passé comme une lettre à la poste. Une lettre anonyme."],
 } as const;

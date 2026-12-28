@@ -47,6 +47,7 @@ export class Jeu {
   pendu = 0;
   /** How low the clock hangs, when there are heads above. */
   horloge = 118;
+  pendule = 1500;
   chrono: { fin: number; total: number; cache: boolean } | null = null;
   /** -1..1: how each of you takes it. */
   joie: [number, number] = [0.3, 0.3];
@@ -134,6 +135,11 @@ export class Jeu {
     const l = this.tels.flatMap((t): [Tete, Look][] => (t.id && t.look ? [[t.id, t.look]] : [])), s = JSON.stringify(l);
     if (s !== this.portes) (this.portes = s), TETES.forEach(({ id }) => habille(id, l.find(([x]) => x === id)?.[1] ?? null));
     return l;
+  }
+  /** A picture of what moves, for a telephone: the next one replaces it. */
+  film(i: Qui, o: Extract<Ordre, { film: number[] }>) {
+    const t = this.tels[i];
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify(o satisfies Ordre));
   }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
     const t = this.tels[i];
@@ -234,7 +240,7 @@ export class Jeu {
   /** Hangs a picture in front of the decor; null takes it down. */
   tableau(draw: ((g: G, u: number) => void) | null) {
     this.seuls = this.sobre = false, (this.ligne = 720);
-    this.horloge = 118;
+    (this.horloge = 118), (this.pendule = 1500);
     this.peint = draw;
     this.pendu = this.temps;
     this.scene.sombre = draw ? 1 : 0;
@@ -306,7 +312,7 @@ export class Jeu {
       const hot = this.reste < 6;
       g.save(), (g.font = `400 ${hot ? 58 + 6 * sin(t * 12) : 46}px Georgia, serif`), (g.textAlign = "center"), (g.textBaseline = "middle"), (g.shadowColor = "#000"), (g.shadowBlur = 12), (g.fillStyle = hot ? "#d8574c" : "#cfc6b2"), g.fillText(String(Math.ceil(this.reste)), 1530, 58), g.restore();
     } else if (this.chrono && !this.chrono.cache) {
-      const u = clamp(this.reste / this.chrono.total), x = 1500, y = this.horloge, hot = this.reste < 6;
+      const u = clamp(this.reste / this.chrono.total), x = this.pendule, y = this.horloge, hot = this.reste < 6;
       g.lineWidth = 13;
       g.strokeStyle = "rgba(0,0,0,.4)";
       disc(g, x, y, 48);

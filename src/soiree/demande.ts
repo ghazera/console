@@ -1,5 +1,5 @@
 // "May I see you? May I hear you?" Both telephones must say yes; if not, something else is played.
-import { clamp, lerp, max, sin, write, type G } from "./pinceau";
+import { clamp, lerp, max, min, sin, write, type G } from "./pinceau";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { oeilGeant } from "./oeil-geant";
 import { CX, son } from "./outils";
@@ -100,7 +100,8 @@ export class Visages {
       if (Number.isFinite(v)) cible[k][i] = clamp(v, -1, 1);
     }
     this.la[i] = this.j.temps;
-    if (!this.apprend) return;
+    // Whoever was already trying their eyebrows while it learned: they rest lower than it thought.
+    if (!this.apprend) return void (this.base.b[i] += min(0, max(0, cible.b[i]) - this.base.b[i]) * 0.06);
     for (const k of ["c", "s", "b"] as const) {
       const l = vus[i][k];
       l.push(cible[k][i]);

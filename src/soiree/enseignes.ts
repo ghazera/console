@@ -2,7 +2,9 @@
 import { maisonnette } from "./judas";
 import { chariot } from "./caddie-dessin";
 import { aliment, flammes } from "./cuisine-dessin";
-import { troupe } from "./troupes";
+import { encre } from "./encrage";
+import { trombines } from "./cestqui-dessin";
+import { vignetteFlotte } from "./flotte-dessin";
 import { quelquun } from "./ombre";
 import { abs, PI, sin, type G } from "./pinceau";
 import { tombeur } from "./pompiers";
@@ -14,7 +16,9 @@ import { forme, INK, pave, rond, trait } from "./traits";
 export function enseigne(g: G, r: Ronde, t: number): boolean {
   const b = sin(t * 4);
   if (r === "caddie") g.save(), g.translate(20, 74), g.scale(0.78, 0.78), chariot(g, 0, 0, { id: "chevre", t, rot: 0, vole: 0, gateau: false, bouquet: false, prout: false, bouche: 0.5 + 0.5 * b, v: 300, c: "#ff5d8f", chute: 9 }), g.restore();
-  else if (r === "bataille" || r === "alliance") g.save(), troupe(g, "verre", "brute", -52, 92, 1.1, 1, { t, marche: t, coup: (t * 1.3) % 1.4 }), troupe(g, r === "alliance" ? "marcel" : "eau", r === "alliance" ? "tank" : "brute", 62, 92, r === "alliance" ? 0.8 : 1.1, -1, { t, marche: t, coup: (t * 1.3 + 0.7) % 1.4 }), g.restore();
+  else if (r === "bataille" || r === "alliance") g.save(), encre(g, "verre", "brute", -52, 92, 1.1, 1, { t, marche: t, coup: (t * 1.3) % 1.4 }), encre(g, r === "alliance" ? "marcel" : "eau", r === "alliance" ? "tank" : "brute", 62, 92, r === "alliance" ? 0.8 : 1.1, -1, { t, marche: t, coup: (t * 1.3 + 0.7) % 1.4 }), g.restore();
+  else if (r === "flotte" || r === "armada") vignetteFlotte(g, t, r === "armada");
+  else if (r === "cestqui") g.save(), g.translate(-4, 14), trombines(g, t), g.restore();
   else if (r === "judas") g.save(), g.translate(-150, -150), maisonnette(g, 300, 300), g.restore();
   else if (r === "service") g.save(), g.translate(0, 26), flammes(g, 0, 30, 0.55 + 0.2 * b, t), rond(g, "#15171c", 0, 22, 74, 30), rond(g, "#3a3f49", 0, 14, 66, 24), trait(g, "#15171c", 20, 66, 22, 126, 34), aliment(g, "crevette", "cuit", 0, -4 - 40 * abs(b), 44, t), g.restore();
   else if (r === "gps") g.save(), g.translate(0, -8), boitier(g, 0, 0, 58, t, { humeur: -1, bouche: abs(sin(t * 5)), mot: "Demi-tour", fleche: 0 }), g.restore();

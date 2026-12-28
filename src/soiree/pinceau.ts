@@ -6,7 +6,7 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp = (x: number, a = 0, b = 1) => max(a, min(b, x));
 export const smooth = (x: number) => ((x = clamp(x)), x * x * (3 - 2 * x));
 /** Goes past the mark, then comes back. */
-export const back = (x: number) => ((x = clamp(x)), 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2);
+export const back = (x: number) => ((x = clamp(x)), max(0, 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2));
 export const pick = <T>(l: readonly T[]) => l[floor(random() * l.length)];
 export const shuffle = <T>(l: readonly T[]) => {
   const a = [...l];

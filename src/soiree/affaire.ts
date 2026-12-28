@@ -1,27 +1,28 @@
-// A case: who emptied it, where, with what. The truth first, then what everybody says about it, and a solver that makes sure there is only one answer. No drawing here.
+// A case: who cut him up, where, with what. The truth first, then what everybody says about it, and a solver that makes sure there is only one answer. No drawing here.
 import { abs, floor, pick, random, shuffle } from "./pinceau.ts";
 import type { Mode } from "./textes";
 
-export type Peau = "plume" | "poil" | "lisse";
-export type Sol = "carrelage" | "parquet" | "tapis";
-export type Matiere = "metal" | "plastique" | "mou";
-export type Porte = "haut" | "echarpe" | "monocle";
-export type Bete = "autruche" | "paon" | "corbeau" | "caille" | "girafe" | "elan" | "blaireau" | "taupe" | "morse" | "rhino" | "escargot" | "cameleon";
-export type Piece = "cuisine" | "bains" | "buanderie" | "veranda" | "biblio" | "billard" | "musique" | "armes" | "salon" | "chambre" | "bureau" | "boudoir";
-export type Truc = "entonnoir" | "arrosoir" | "louche" | "trompette" | "perceuse" | "ventilateur" | "paille" | "pistolet" | "tuyau" | "poire" | "aspirateur" | "seche" | "casque" | "eponge" | "botte" | "chaussette" | "cornemuse" | "soufflet";
-export type Trait = "peau" | "taille" | "porte";
+export type Poil = "noir" | "roux" | "gris";
+export type Sol = "carrelage" | "parquet" | "pierre";
+export type Plaie = "tranche" | "perce" | "ecrase";
+export type Acc = "lunettes" | "gants" | "foulard";
+export type Suspect = "veuve" | "chirurgien" | "pharmacienne" | "boucher" | "comtesse" | "violoniste" | "heritier" | "garde" | "cuisiniere" | "notaire" | "jardinier" | "medium";
+export type Piece = "cuisine" | "bains" | "buanderie" | "froide" | "biblio" | "salon" | "chambre" | "manger" | "cave" | "serre" | "garage" | "chapelle";
+export type Arme = "hachoir" | "rasoir" | "tronconneuse" | "scie" | "pic" | "crochet" | "perceuse" | "cloueuse" | "masse" | "fer" | "broyeur" | "moulin";
+export type Trait = "poil" | "taille" | "acc";
 
-export const BETES: Record<Bete, { peau: Peau; grand: boolean }> = {
-  autruche: { peau: "plume", grand: true }, paon: { peau: "plume", grand: true }, corbeau: { peau: "plume", grand: false }, caille: { peau: "plume", grand: false },
-  girafe: { peau: "poil", grand: true }, elan: { peau: "poil", grand: true }, blaireau: { peau: "poil", grand: false }, taupe: { peau: "poil", grand: false },
-  morse: { peau: "lisse", grand: true }, rhino: { peau: "lisse", grand: true }, escargot: { peau: "lisse", grand: false }, cameleon: { peau: "lisse", grand: false },
+/** They always look the same: only the crime changes. */
+export const SUSPECTS: Record<Suspect, { poil: Poil; grand: boolean; acc: Acc }> = {
+  veuve: { poil: "noir", grand: false, acc: "foulard" }, chirurgien: { poil: "noir", grand: true, acc: "gants" }, pharmacienne: { poil: "noir", grand: false, acc: "lunettes" }, boucher: { poil: "noir", grand: true, acc: "gants" },
+  comtesse: { poil: "roux", grand: true, acc: "foulard" }, violoniste: { poil: "roux", grand: false, acc: "gants" }, heritier: { poil: "roux", grand: true, acc: "lunettes" }, garde: { poil: "roux", grand: false, acc: "foulard" },
+  cuisiniere: { poil: "gris", grand: false, acc: "gants" }, notaire: { poil: "gris", grand: false, acc: "lunettes" }, jardinier: { poil: "gris", grand: true, acc: "foulard" }, medium: { poil: "gris", grand: true, acc: "lunettes" },
 };
-export const PIECES: Record<Piece, Sol> = { cuisine: "carrelage", bains: "carrelage", buanderie: "carrelage", veranda: "carrelage", biblio: "parquet", billard: "parquet", musique: "parquet", armes: "parquet", salon: "tapis", chambre: "tapis", bureau: "tapis", boudoir: "tapis" };
-/** What it is made of, whether it is heard two rooms away, and in which evenings it is any use. */
-export const TRUCS: Record<Truc, { m: Matiere; bruit: boolean; pour: "verre" | "nuage" | "tout" }> = {
-  entonnoir: { m: "metal", bruit: false, pour: "tout" }, arrosoir: { m: "metal", bruit: false, pour: "tout" }, louche: { m: "metal", bruit: false, pour: "verre" }, trompette: { m: "metal", bruit: true, pour: "tout" }, perceuse: { m: "metal", bruit: true, pour: "verre" }, ventilateur: { m: "metal", bruit: true, pour: "nuage" },
-  paille: { m: "plastique", bruit: true, pour: "verre" }, pistolet: { m: "plastique", bruit: true, pour: "verre" }, tuyau: { m: "plastique", bruit: false, pour: "tout" }, poire: { m: "plastique", bruit: false, pour: "verre" }, aspirateur: { m: "plastique", bruit: true, pour: "tout" }, seche: { m: "plastique", bruit: true, pour: "nuage" }, casque: { m: "plastique", bruit: false, pour: "nuage" },
-  eponge: { m: "mou", bruit: false, pour: "verre" }, botte: { m: "mou", bruit: false, pour: "tout" }, chaussette: { m: "mou", bruit: false, pour: "tout" }, cornemuse: { m: "mou", bruit: true, pour: "tout" }, soufflet: { m: "mou", bruit: true, pour: "tout" },
+export const PIECES: Record<Piece, Sol> = { cuisine: "carrelage", bains: "carrelage", buanderie: "carrelage", froide: "carrelage", biblio: "parquet", salon: "parquet", chambre: "parquet", manger: "parquet", cave: "pierre", serre: "pierre", garage: "pierre", chapelle: "pierre" };
+/** What it does to somebody, and whether it is heard two rooms away. */
+export const ARMES: Record<Arme, { m: Plaie; bruit: boolean }> = {
+  hachoir: { m: "tranche", bruit: false }, rasoir: { m: "tranche", bruit: false }, tronconneuse: { m: "tranche", bruit: true }, scie: { m: "tranche", bruit: true },
+  pic: { m: "perce", bruit: false }, crochet: { m: "perce", bruit: false }, perceuse: { m: "perce", bruit: true }, cloueuse: { m: "perce", bruit: true },
+  masse: { m: "ecrase", bruit: false }, fer: { m: "ecrase", bruit: false }, broyeur: { m: "ecrase", bruit: true }, moulin: { m: "ecrase", bruit: true },
 };
 /** Everything below speaks in places: suspect 0..5, room 0..5 (upstairs 0 1 2, downstairs 3 4 5), thing 0..5. */
 export type Indice =
@@ -31,28 +32,29 @@ export type Indice =
   | { k: "lui"; s: number; q: number; o: number }
   | { k: "trait"; t: Trait; v: string }
   | { k: "sol"; v: Sol } | { k: "etage"; v: 0 | 1 }
-  | { k: "matiere"; v: Matiere } | { k: "vacarme"; v: boolean }
+  | { k: "plaie"; v: Plaie } | { k: "vacarme"; v: boolean }
   | { k: "intact"; o: number }
   | { k: "ensemble"; l: number[] };
 export type Ou = "haut" | "bas" | "cote" | "loin";
 export type Hyp = [qui: number, ou: number, quoi: number];
 export interface Affaire {
-  no: number; mode: Mode; victime: number; motif: number;
-  gens: { id: Bete; porte: Porte }[]; pieces: Piece[]; trucs: Truc[];
+  no: number; mode: Mode; victime: Suspect; motif: number;
+  gens: Suspect[]; pieces: Piece[]; trucs: Arme[];
   vrai: Hyp;
   /** Where everybody was at eleven, and what they had in hand. */
-  a23: number[]; a22: number[]; tenait: number[];
+  a23: number[]; tenait: number[];
   /** The one who has had too much: says it all backwards, or an hour late. */
   flou: number;
   dires: Indice[][]; caches: Indice[][];
   /** Where they are now, turn after turn. */
   tours: number[][];
+  /** In the dark: the first one dies, the second one loses an arm trying to help. */
   coupure: number[];
 }
 export const TOURS = 5;
 const SIX = [0, 1, 2, 3, 4, 5];
 export const ou = (de: number, r: number): Ou => (de % 3 === r % 3 ? (r < de ? "haut" : "bas") : floor(de / 3) === floor(r / 3) && abs(de - r) === 1 ? "cote" : "loin");
-export const trait = (a: Affaire, s: number, t: Trait) => (t === "peau" ? BETES[a.gens[s].id].peau : t === "taille" ? (BETES[a.gens[s].id].grand ? "grand" : "petit") : a.gens[s].porte);
+export const trait = (a: Affaire, s: number, t: Trait) => (t === "taille" ? (SUSPECTS[a.gens[s]].grand ? "grand" : "petit") : SUSPECTS[a.gens[s]][t]);
 
 /** Does what is known leave room for that? Only the one who did it lies. */
 export function tient(a: Affaire, l: readonly Indice[], [c, r, o]: Hyp): boolean {
@@ -63,8 +65,8 @@ export function tient(a: Affaire, l: readonly Indice[], [c, r, o]: Hyp): boolean
     if (x.k === "trait") { if (trait(a, c, x.t) !== x.v) return false; }
     else if (x.k === "sol") { if (PIECES[a.pieces[r]] !== x.v) return false; }
     else if (x.k === "etage") { if (floor(r / 3) !== x.v) return false; }
-    else if (x.k === "matiere") { if (TRUCS[a.trucs[o]].m !== x.v) return false; }
-    else if (x.k === "vacarme") { if (TRUCS[a.trucs[o]].bruit !== x.v) return false; }
+    else if (x.k === "plaie") { if (ARMES[a.trucs[o]].m !== x.v) return false; }
+    else if (x.k === "vacarme") { if (ARMES[a.trucs[o]].bruit !== x.v) return false; }
     else if (x.k === "intact") { if (o === x.o) return false; }
     else if (x.k === "ensemble") { if (x.l.includes(c)) return false; }
     else if (x.s === c) { if ((x.k === "alibi" && x.p === r) || (x.k === "moi" && x.o === o)) return false; }
@@ -92,40 +94,42 @@ export function contre(a: Affaire, l: readonly Indice[], h: Hyp): Indice | null 
 const tout = (a: Affaire): Indice[] => [...a.dires.flat(), ...a.caches.flat(), { k: "ensemble", l: a.coupure }];
 
 /** `vus`: how often each has been seen, so that the least seen come first. */
-export function affaire(mode: Mode, no: number, moins: <T extends string>(nom: string, l: readonly T[], n: number) => T[] = (_, l, n) => shuffle(l).slice(0, n), victimes = 1, motifs = 1): Affaire {
+export function affaire(mode: Mode, no: number, moins: <T extends string>(nom: string, l: readonly T[], n: number) => T[] = (_, l, n) => shuffle(l).slice(0, n)): Affaire {
   for (let essai = 0; ; essai++) {
     const a = tire(mode, no, essai > 40 ? (_, l, n) => shuffle(l).slice(0, n) : moins);
     if (!a) continue;
-    a.victime = floor(random() * victimes), a.motif = floor(random() * motifs);
+    a.victime = moins("gens", (Object.keys(SUSPECTS) as Suspect[]).filter((q) => !a.gens.includes(q)), 1)[0], (a.motif = floor(random() * 3));
     const l = reste(a, tout(a));
     if (l.length === 1 && l[0].every((x, i) => x === a.vrai[i])) return a;
     if (essai > 400) throw new Error("affaire");
   }
 }
 function tire(mode: Mode, no: number, moins: <T extends string>(nom: string, l: readonly T[], n: number) => T[]): Affaire | null {
-  const ids = moins("gens", Object.keys(BETES) as Bete[], 6), pieces = shuffle(moins("pieces", Object.keys(PIECES) as Piece[], 6)), trucs = shuffle(moins("trucs", (Object.keys(TRUCS) as Truc[]).filter((t) => TRUCS[t].pour === "tout" || TRUCS[t].pour === (mode === "nuage" ? "nuage" : "verre")), 6));
-  if (new Set(ids.map((b) => BETES[b].peau)).size < 3 || new Set(pieces.map((p) => PIECES[p])).size < 3 || new Set(trucs.map((t) => TRUCS[t].m)).size < 3) return null;
-  const grands = ids.filter((b) => BETES[b].grand).length;
+  const ids = moins("gens", Object.keys(SUSPECTS) as Suspect[], 6), pieces = shuffle(moins("pieces", Object.keys(PIECES) as Piece[], 6)), trucs = shuffle(moins("trucs", Object.keys(ARMES) as Arme[], 6));
+  // Stone floors belong downstairs.
+  { const bas = (p: Piece) => PIECES[p] === "pierre"; if (pieces.filter(bas).length > 3) return null; pieces.sort((x, y) => +bas(x) - +bas(y)); const h = shuffle(pieces.slice(0, 3)), b = shuffle(pieces.slice(3)); pieces.splice(0, 6, ...h, ...b); }
+  if (new Set(ids.map((b) => SUSPECTS[b].poil)).size < 3 || new Set(pieces.map((p) => PIECES[p])).size < 3 || new Set(trucs.map((t) => ARMES[t].m)).size < 3) return null;
+  const grands = ids.filter((b) => SUSPECTS[b].grand).length;
   if (grands < 2 || grands > 4) return null;
-  const portes = shuffle<Porte>(["haut", "haut", "echarpe", "echarpe", "monocle", "monocle"]), gens = shuffle(ids).map((id, i) => ({ id, porte: portes[i] }));
+  const gens = shuffle(ids);
   const c = floor(random() * 6), r = floor(random() * 6), tenait = shuffle(SIX), o = tenait[c], autres = SIX.filter((i) => i !== c), libres = SIX.filter((p) => p !== r);
-  const a23 = SIX.map(() => 0), a22 = SIX.map(() => floor(random() * 6));
+  const a23 = SIX.map(() => 0);
   a23[c] = r;
   // Two of them were together, perhaps three; the others were alone, and that is hard to prove.
   { const f = shuffle(libres), g = shuffle(autres); a23[g[0]] = a23[g[1]] = f[0], (a23[g[2]] = f[1]), (a23[g[3]] = random() < 0.4 ? f[1] : f[2]), (a23[g[4]] = random() < 0.25 ? f[0] : f[3]); }
   const avec = (s: number) => SIX.filter((q) => q !== s && a23[q] === a23[s]), prise = libres.filter((p) => autres.some((s) => a23[s] === p)), vide = libres.filter((p) => !prise.includes(p));
   // The one who did it picks a room: sometimes one where somebody was sitting.
   const ment = random() < 0.7 || !vide.length ? pick(prise) : pick(vide), faux = pick(tenait.filter((x) => x !== o));
-  const a: Affaire = { no, mode, victime: 0, motif: 0, gens, pieces, trucs, vrai: [c, r, o], a23, a22, tenait, flou: floor(random() * 6), dires: [], caches: [], tours: [], coupure: [] };
+  const a: Affaire = { no, mode, victime: gens[0], motif: 0, gens, pieces, trucs, vrai: [c, r, o], a23, tenait, flou: floor(random() * 6), dires: [], caches: [], tours: [], coupure: [] };
   a.dires = SIX.map((s) => {
     if (s === c) return [{ k: "alibi", s, p: ment, avec: [] }, { k: "moi", s, o: faux }];
     const q = pick(SIX.filter((x) => x !== s && x !== c)), deux: Indice[] = [{ k: "moi", s, o: tenait[s] }, { k: "bruit", s, p: a23[s], ou: ou(a23[s], r) }, { k: "lui", s, q, o: tenait[q] }];
-    return [{ k: "alibi", s, p: a23[s], avec: avec(s) }, pick(TRUCS[trucs[o]].bruit ? deux : [deux[0], deux[2]])];
+    return [{ k: "alibi", s, p: a23[s], avec: avec(s) }, pick(ARMES[trucs[o]].bruit ? deux : [deux[0], deux[2]])];
   });
   // What was left lying about: never enough to name anybody at once.
-  const traits = shuffle<Trait>(["peau", "taille", "porte"]).slice(0, 2);
+  const traits = shuffle<Trait>(["poil", "taille", "acc"]).slice(0, 2);
   if (gens.filter((_, s) => traits.every((t) => trait(a, s, t) === trait(a, c, t))).length < 2) return null;
-  const reel: Indice[] = [...traits.map((t) => ({ k: "trait" as const, t, v: trait(a, c, t) })), { k: "sol", v: PIECES[pieces[r]] }, { k: "matiere", v: TRUCS[trucs[o]].m }, { k: "vacarme", v: TRUCS[trucs[o]].bruit }];
+  const reel: Indice[] = [...traits.map((t) => ({ k: "trait" as const, t, v: trait(a, c, t) })), { k: "sol", v: PIECES[pieces[r]] }, { k: "plaie", v: ARMES[trucs[o]].m }, { k: "vacarme", v: ARMES[trucs[o]].bruit }];
   const intacts = shuffle(SIX.filter((x) => x !== o)).slice(0, 2).map((x) => ({ k: "intact" as const, o: x }));
   const l = shuffle<Indice>([...reel, intacts[0]]), m = shuffle<Indice>([{ k: "etage", v: floor(r / 3) as 0 | 1 }, intacts[1]]);
   a.caches = SIX.map((p) => (m[p] ? [l[p], m[p]] : [l[p]]));
@@ -136,11 +140,12 @@ function tire(mode: Mode, no: number, moins: <T extends string>(nom: string, l: 
     if (random() < 0.7) nu[pick(SIX)] = pick(SIX);
     a.tours.push(nu.map((p, i) => (p === avant[i] && random() < 0.6 ? (p + 1) % 6 : p))), (avant = a.tours[t]);
   }
-  // When the lights go out again, two of them are in the same room: they did not do it.
+  // When the lights go out, two of them are in the same room. One will not see the end: they did not do it.
   a.coupure = shuffle(autres).slice(0, 2);
   const p = pick(SIX), t = a.tours[2];
   a.coupure.forEach((i) => (t[i] = p));
   SIX.forEach((i) => { if (!a.coupure.includes(i) && t[i] === p) t[i] = (p + 1 + (i % 5)) % 6; });
   if (new Set(SIX.filter((i) => !a.coupure.includes(i)).map((i) => t[i])).size < 4) return null;
+  a.tours[3][a.coupure[0]] = a.tours[4][a.coupure[0]] = p;
   return a;
 }

@@ -1,6 +1,7 @@
 """Comment Marcel et le colonel disent chaque réplique : une indication de jeu, entre crochets, que la
 voix suit sans la lire. Elle n'est jamais affichée. Une réplique précise l'emporte sur sa famille."""
 
+SUSPECTS = "veuve chirurgien pharmacienne boucher comtesse violoniste heritier garde cuisiniere notaire jardinier medium".split()
 FAMILLES = {
     # « C'est qui ? » : vingt-quatre têtes, et des questions posées sans rire.
     "[theatrical, warm game show host]": "cest cest_nuage cest_vite cest_fin cest_choix",
@@ -13,13 +14,23 @@ FAMILLES = {
     "[protesting, caught red-handed]": "cest_trouve_moi cest_menti_moi cest_rate_moi",
     "[outraged, delighted]": "cest_menti cest_crie cest_flair",
     "[ecstatic, boasting]": "cest_fin_moi",
+    "[theatrical, warm game show host, amused]": "cestqui cest_fin_duel",
+    # « Tous au fond » : un amiral qui a le mal de mer. Et la bataille de cartes.
+    "[pompous old admiral, theatrical]": "flotte armada flotte_vite flotte_place flotte_double",
+    "[pompous admiral, hushed]": "flotte_feu flotte_fuite flotte_vus flotte_avoue",
+    "[shouting, excited, pompous]": "flotte_touche flotte_esquive bataille_boum bataille_croche bataille_gros",
+    "[mock solemn, funeral speech]": "flotte_coule flotte_mange",
+    "[deadpan, dry, slow]": "flotte_plouf flotte_faim flotte_vrai flotte_bois flotte_bois_nuage bataille_presse bataille_taupe",
+    "[protesting, wounded pride]": "flotte_moi_touche flotte_moi_coule flotte_menti_moi armada_ok",
+    "[alarmed, excited]": "flotte_caisse flotte_mouette flotte_bete bataille_sort bataille_vortex",
+    "[triumphant, theatrical]": "flotte_gagne flotte_nul armada_rate",
     # La Der, l'enquête, et l'homme au téléphone.
     "[theatrical, warm host]": "der der_nuage der_vite der_fin",
     "[yawning, sleepy]": "der_sieste der_sieste_moi",
     "[protesting, indignant]": "der_echange_moi der_tape_moi der_pris_moi der_prend_moi der_faux",
-    "[deadpan, noir detective]": "enq_debut enq_regle enq_verre enq_nuage enq_eau enq_rang enq_tour enq_deux enq_dernier enq_paye enq_encore enq_fin enq_presque enq_gagne_duel enq_egal_duel",
+    "[deadpan, noir detective]": "enq_debut enq_regle enq_mort enq_rang enq_tour enq_trouve enq_ouf enq_deux enq_dernier enq_paye enq_encore enq_fin enq_presque enq_gagne_duel enq_egal_duel",
     "[grave, theatrical]": "enq_accuse enq_accuse_duel enq_reco enq_vrai",
-    "[confessing, unrepentant, deadpan]": "enq_motif enq_motif_f",
+    "[confessing calmly, unrepentant, deadpan]": " ".join(f"enq_m_{q}" for q in SUSPECTS),
     "[whispering into a telephone, slow, calm]": "nain_allo_horloge nain_allo_gaz nain_allo_bain nain_allo_lit nain_allo_manteaux nain_allo_piano nain_allo_fenetre nain_allo_miroir nain_allo_carrelage nain_allo_frigo nain_allo_poupees nain_allo_livres nain_allo_lessive nain_allo_bougies nain_allo_tapis",
     # Les terrains, la route, la bâche, la traite, les sourcils ; et le sous-sol.
     "[theatrical, warm, amused]": "caddie gps pompiers traite sourcils",
@@ -36,7 +47,9 @@ FAMILLES = {
     "[cold, administrative]": "gps_urssaf",
     "[shouting, urgent]": "hante_cables pompier_quoi pompier_piege sous_courant hurle_gare",
     "[deadpan, relieved]": "pompier_rate pompier_troue",
-    "[nervous]": "enq_coupure der_cri pompier_marcel sous_noir",
+    "[whispering, terrified]": "enq_ombre",
+    "[deadpan, unsettling, matter-of-fact]": " ".join(f"enq_x_{q}" for q in SUSPECTS),
+    "[nervous]": "enq_coupure enq_touche der_cri pompier_marcel sous_noir",
     "[ecstatic, shouting]": "der_fin_moi pompier_vole",
     "[groaning, dazed]": "pompier_ecrase",
     "[bored, slow, deadpan]": "vache_debut vache_regarde vache_vite vache_fin",

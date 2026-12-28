@@ -1,6 +1,7 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
 import type { Coup, Outil, Place } from "./cartouches";
 import type { Carte as Carte2 } from "./bataille";
+import type { Arme, Navire, Ordre as Manoeuvre } from "./flotte";
 import type { Objet } from "./cuisine";
 import type { Demande } from "./maison";
 import type { Famille } from "./troupes";
@@ -117,7 +118,7 @@ export type Vue =
   /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
   | { t: "der"; fume: boolean; tour: boolean; qui: string; main: CarteD[]; libres: number[]; couleur: Robe; dessus: CarteD; dette: number; boit: string; der: boolean; garde: boolean; autres: { p: Place; nom: string; n: number }[]; tape: "" | "attend" | "feu" | "fait" }
   /** The manor. `ph`: looking, choosing, walking, searching, hearing, done, accusing. Places are written p0..p5, people s0..s5. */
-  | { t: "enquete"; ph: "regarde" | "choix" | "route" | "fouille" | "dit" | "pret" | "accuse"; a: Dossier; mot: string; ici: number[]; tour: number; tours: number; cible: string; autre: string; faits: string[]; notes: Note[]; texte: string; dessin: string; plus: string; acc: number[]; duel: boolean; signe: boolean; reste: number }
+  | { t: "enquete"; ph: "regarde" | "choix" | "route" | "fouille" | "dit" | "pret" | "accuse"; a: Dossier; mot: string; ici: number[]; tour: number; tours: number; cible: string; autre: string; faits: string[]; notes: Note[]; texte: string; dessin: string; plus: string; acc: number[]; duel: boolean; signe: boolean; reste: number; mort: number; manchot: number; /** Somebody came in: 1 on the way, 2 looking, 3 too late. */ ombre: number; mal: number }
   /** Its teeth: true once pressed. `n`: how many are still to be pressed. */
   | { t: "croco"; dents: boolean[]; n: number }
   /** The telephone is a jug: it pours when it is tipped. */
@@ -139,7 +140,19 @@ export type Vue =
   /** A pad: what each button would do now, and what is held. `soif`: it is in the legs. */
   | { t: "manche"; dit: string; a: string; b: string; tient: Objet | null; soif: 0 | 1 }
   /** A hand of cards, and the table they fall on. `mousse`: what is left to spend, growing by `debit` a second; `gorgees`: how many times one may still drink for more. */
-  | { t: "arene"; f: Famille; main: Carte2[]; suite: Carte2; mousse: number; debit: number; camp: 0 | 1; tours: boolean[]; gorgees: number }
+  | { t: "arene"; f: Famille; main: Carte2[]; suite: Carte2; mousse: number; debit: number; camp: 0 | 1; tours: boolean[]; gorgees: number; noms: [Tete, Tete]; ensemble: boolean; parti: boolean }
+  /** Eight cards to choose among twenty-four. */
+  | { t: "deck"; f: Famille; reste: number; pris: boolean }
+  /** « Tous au fond »: one's own sea, and what is known of the other one. */
+  | {
+      t: "flotte"; mode: Mode; reste: number; ph: "place" | "ordre" | "fuis" | "attend"; peau: 0 | 1 | 2;
+      /** Only what one may know: one's own boats, and those one shares. */
+      mienne: { k: Navire; x: number; y: number; v: boolean; pv: boolean[]; moi: boolean; p: 0 | 1 | 2 }[]; mm: number[];
+      eux: number[]; vus: [number, number, number][]; morts: { k: Navire; x: number; y: number; v: boolean; p: 0 | 1 | 2 }[]; coules: { k: Navire; x: number; y: number; v: boolean; p: 0 | 1 | 2 }[]; caisse: [number, number] | null;
+      /** What one can do, and in how many turns: -1, it is at the bottom. */
+      armes: [Arme, number][]; obus: number; encore: number; pret: boolean;
+      autre: { nom: string; o: Manoeuvre[] } | null; bete: [boolean, number] | null; boire: string; doute: boolean;
+    }
   /** Nothing to do but listen. `passe`: it may be cut short. */
   | { t: "noir"; mot: string; passe?: 1 }
   /** Behind the door: the lamp, or the notebook. `droit`: how many questions are left, then what one more costs. */
@@ -213,6 +226,8 @@ export type Vue =
 export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
+  /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */
+  | { film: number[]; tours: number[]; mousse: number; faits: [string, number, number, number][] }
   | { recharge: true } | { prepare: ("visage" | "mains" | "corps")[] };
 /** From a phone: `n` is the view it answers. */
 export type Reponse =
@@ -249,7 +264,7 @@ export type Reponse =
   | { r: "der"; n: number; a: "joue" | "pioche" | "boit" | "garde" | "der" | "pris" | "tape"; c?: number; f?: Robe; q?: Place; v?: number }
   /** `p`: about whom; `q`: which question; `id`: which face; `v`: yes, or no. */
   | { r: "cestqui"; n: number; a: "choix" | "vise" | "demande" | "accuse" | "repond" | "passe" | "crie"; p?: Place; q?: number; id?: number; v?: boolean }
-  | { r: "enquete"; n: number; a: "va" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
+  | { r: "enquete"; n: number; a: "va" | "geste" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
   /** How fast it pours, 0..1. */
   | { r: "flot"; n: number; v: number }
@@ -267,6 +282,9 @@ export type Reponse =
   | { r: "manche"; n: number; x: number; y: number }
   | { r: "arene"; n: number; c: number; x: number; y: number }
   | { r: "arene_bois"; n: number }
+  /** What is in it so far; `ok`: it will be this one. */
+  | { r: "deck"; n: number; l: Carte2[]; ok: boolean }
+  | { r: "flotte"; n: number; a: "place" | "vise" | "feu" | "fuis" | "boit" | "doute"; l?: [number, number, boolean][]; o?: Manoeuvre | null; ok?: boolean }
   | { r: "demande"; n: number; e: Demande; q?: string }
   | { r: "porte"; n: number; v: "ouvre" | "ferme" }
   | { r: "vise"; n: number; q: string }

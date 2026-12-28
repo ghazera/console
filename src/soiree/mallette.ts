@@ -3,7 +3,7 @@ import { horloge, type Geste, type Journal, type Module } from "./engin";
 import { glyphe, segments, TEINTES } from "./rebus";
 import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, sin, type G } from "./pinceau";
 import type { Tete } from "./textes";
-import type { Reponse, Vue } from "./vues";
+import type { Ordre, Reponse, Vue } from "./vues";
 
 type Enfant = Node | string | null | false | undefined;
 /** What the page lends. */
@@ -24,6 +24,8 @@ export interface Main {
   reste: () => number;
   /** Called with every change of what is shown. */
   suivre: (f: (v: Vue) => void) => void;
+  /** Called with every picture of what happens on the wall. */
+  film: (f: (o: Extract<Ordre, { film: number[] }>) => void) => void;
   fin: (f: () => void) => void;
 }
 type Bombe = Extract<Vue, { t: "bombe" }>;

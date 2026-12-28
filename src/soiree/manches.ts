@@ -16,6 +16,8 @@ import { photo } from "./concours";
 import { escargots, fringale, philo, roule } from "./fumette";
 import { caddie } from "./caddie";
 import { alliance, bataille } from "./combat";
+import { visages } from "./cestqui-table";
+import { armada, flotte } from "./naval";
 import { service } from "./service";
 import { gps } from "./gps";
 import { pompiers } from "./pompiers";
@@ -1126,8 +1128,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   caddie: { titre: "Mamie est pressée", regle: "Deux caddies, deux mamies. Un seul bouton, et il change tout le temps.", joue: caddie },
   gps: { titre: "Le GPS vexé", regle: "L’un a le volant, l’autre les pédales. Et le GPS fait la tête.", joue: gps },
   pompiers: { titre: "La grande bâche", regle: "Chacun tient un bout. Tout le monde saute. Pas le piano.", joue: pompiers },
+  cestqui: { titre: "Face à face", regle: "Une tête cachée chacun. Trouvez l’autre en premier.", joue: visages },
   bataille: { titre: "Baston sur la table", regle: "Une carte, un combattant. Cassez les tours d’en face.", joue: bataille },
   alliance: { titre: "Deux contre Marcel", regle: "Vos deux mains, contre toute sa famille.", joue: alliance },
+  flotte: { titre: "Tous au fond", regle: "Cachez vos bateaux. Coulez ceux d’en face.", joue: flotte },
+  armada: { titre: "La marine de Marcel", regle: "Une flotte pour deux. Méfiez-vous de lui, il ment.", joue: armada },
   service: { titre: "Le coup de feu", regle: "Préparez, cuisez, servez. Et méfiez-vous des cadeaux.", joue: service },
   traite: { titre: "La traite", regle: "Tirez à gauche, à droite. Quand elle vous regarde, vous n’avez rien fait.", joue: traite },
   sourcils: { titre: "Les sourcils", regle: "Levez les sourcils pour voler. Oui, les vôtres.", joue: sourcils },
@@ -1160,11 +1165,11 @@ export const MANCHES: Record<Ronde, Manche> = {
   barbichette: { titre: "La barbichette", regle: "L’un fait l’idiot, l’autre résiste. La caméra regarde.", joue: barbichette },
 };
 /** Those where there is one winner. */
-export const DUELS: Duel[] = ["bataille", "western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "esprit"];
+export const DUELS: Duel[] = ["bataille", "flotte", "cestqui", "western", "sumo", "colle", "saucisson", "boites", "connais", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "smack", "piou", "escargots", "intrus", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "esprit"];
 export const estDuel = (r: Ronde): r is Duel => (DUELS as Ronde[]).includes(r);
 /** What is played in each mood. The first ones break the ice. */
 export const SOIREES: Record<"verre" | "nuage" | "eau", { debut: Ronde[]; suite: Ronde[] }> = {
-  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
-  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["judas", "episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
-  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
+  verre: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "question", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "armada", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
+  nuage: { debut: ["telepathie", "flan", "monstre", "envers"], suite: ["judas", "episode", "telepathie", "rire", "nous", "monstre", "souffle", "question", "mot", "flan", "dessin", "memory", "zapping", "prout", "bruiteur", "envers", "louche", "labyrinthe", "detecteur", "clown", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "colonel", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "roule", "fringale", "gps", "pompiers", "service", "alliance", "armada", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
+  eau: { debut: ["telepathie", "nous", "flan", "louche"], suite: ["judas", "episode", "telepathie", "shaker", "plateau", "rire", "nous", "mime", "flan", "dessin", "monstre", "question", "mot", "prout", "memory", "labyrinthe", "soleil", "zapping", "bruiteur", "clown", "envers", "louche", "detecteur", "coussin", "bombe", "buffet", "regard", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "levres", "secondes", "statues", "verlan", "ardoise", "philo", "fringale", "gps", "pompiers", "service", "alliance", "armada", "torches", "clin", "dort", "couloir", "hurle", "guet", "allo", "flash"] },
 };

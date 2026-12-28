@@ -1,0 +1,134 @@
+// The doors of the evening: what each place is called, and its poster. The same on the wall and in the hand.
+import { quelquun } from "./ombre";
+import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
+import type { Lieu } from "./vues";
+
+export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
+  { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
+  { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
+  { id: "cave", nom: "Le sous-sol", dit: "Cinq étages, trois bougies. Caméra et sursauts." },
+  { id: "maison", nom: "N’ouvre pas", dit: "Une maison, trois nuits, des gens qui frappent." },
+  { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
+  { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
+];
+export const place = (l: Lieu) => PLACES.find((p) => p.id === l) ?? PLACES[0];
+
+type Dessin = (g: G, t: number, L: number) => void;
+const poly = (g: G, c: string | CanvasGradient, ...p: number[]) => {
+  g.fillStyle = c, g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+  g.fill();
+}, rond = (g: G, c: string | CanvasGradient, x: number, y: number, a: number, b = a, r = 0) => ((g.fillStyle = c), disc(g, x, y, a, b, r), g.fill()), pave = (g: G, c: string | CanvasGradient, x: number, y: number, w: number, h: number, r = 0) => ((g.fillStyle = c), box(g, x, y, w, h, r), g.fill());
+const haut = (g: G, l: [number, string][], a = -100, b = 100) => {
+  const q = g.createLinearGradient(0, a, 0, b);
+  l.forEach(([k, c]) => q.addColorStop(k, c));
+  return q;
+}, lueur = (g: G, x: number, y: number, r: number, c: string, z: string) => {
+  const q = g.createRadialGradient(x, y, 0, x, y, r);
+  q.addColorStop(0, c), q.addColorStop(1, z);
+  return q;
+}, trait = (g: G, c: string, w: number, ...p: number[]) => {
+  (g.strokeStyle = c), (g.lineWidth = w), (g.lineCap = g.lineJoin = "round"), g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+  g.stroke();
+};
+/** Him, from far away, in the light: a neck, a beak, one leg. */
+function flamant(g: G, x: number, y: number, k: number, t: number) {
+  g.save(), g.translate(x, y + 2 * sin(t * 3)), g.scale(k, k);
+  trait(g, "#c2305f", 4, 2, 30, 4, 66), trait(g, "#c2305f", 4, -6, 30, -14, 46, 0, 48);
+  rond(g, "#ff6f96", -2, 14, 30, 20, -0.15), rond(g, "#ff93b1", -10, 12, 20, 12, -0.3);
+  (g.strokeStyle = "#ff6f96"), (g.lineWidth = 11), (g.lineCap = "round"), g.beginPath(), g.moveTo(20, 8), g.bezierCurveTo(46, -2, 6, -26, 24, -44), g.stroke();
+  rond(g, "#ff6f96", 26, -48, 13, 11), rond(g, "#ffe3c4", 38, -44, 9, 6, 0.4), rond(g, "#2b1230", 44, -39, 5, 5), rond(g, "#fff", 28, -51, 4), rond(g, "#2b1230", 29, -50, 2);
+  // The bow tie, and what he holds.
+  poly(g, "#2b1230", 12, -20, 24, -14, 12, -8), poly(g, "#2b1230", 36, -22, 24, -14, 36, -6);
+  trait(g, "#ff6f96", 6, 8, 8, 40, 2 + 3 * sin(t * 4)), trait(g, "#ffe9a8", 2.5, 46, 14, 46, 2), poly(g, "#ffe9a8", 36, -14, 56, -14, 46, 3), poly(g, "#ffc531", 39, -9, 53, -9, 46, 2);
+  g.restore();
+}
+const SCENES: Record<Lieu, Dessin> = {
+  soiree: (g, t, L) => {
+    pave(g, haut(g, [[0, "#7a1f6a"], [0.7, "#c22d72"], [1, "#ff7a5c"]]), -L, -100, 2 * L, 200);
+    for (let i = -3; i < 4; i++) (g.globalAlpha = 0.13 + 0.05 * sin(t * 2 + i)), poly(g, "#fff1b8", i * 26, -112, i * 62 - 26 + 8 * sin(t + i), 100, i * 62 + 26 + 8 * sin(t + i), 100);
+    g.globalAlpha = 1;
+    rond(g, "#3d0f3a", 0, 104, 190, 44), rond(g, "#ffc94d", 0, 84, 96, 20), rond(g, "#ffe39a", 0, 80, 88, 16);
+    flamant(g, -6, 14, 0.98, t);
+    // Curtains, held on both sides.
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const x = s * (L - i * 13);
+      poly(g, i % 2 ? "#a3123c" : "#d11f4f", x, -100, x - s * 15, -100, x - s * (15 - 5 * i) + 3 * sin(t * 1.3 + i), 20 + i * 4, x + s * 8, 100, x + s * 20, 100);
+    }
+    for (let i = 0; i < 13; i++) { const x = -L + (i + 0.5) * ((2 * L) / 13), y = -86 + 10 * Math.abs(sin(i * 1.05)); rond(g, (i + floor(t * 3)) % 3 ? "#fff1b8" : "#ff9f3f", x, y, 4.2); }
+    for (let i = 0; i < 16; i++) { const y = ((t * 26 + i * 53) % 210) - 105; g.save(), g.translate(sin(i * 7) * L * 0.72 + 6 * sin(t * 2 + i), y), g.rotate(t * 2 + i), pave(g, ["#ffe36b", "#5cd6ff", "#8effc7", "#fff"][i % 4], -3, -1.8, 6, 3.6), g.restore(); }
+  },
+  salle: (g, t, L) => {
+    pave(g, haut(g, [[0, "#0d1f1a"], [1, "#17372b"]]), -L, -100, 2 * L, 200);
+    for (let i = -8; i < 9; i++) pave(g, i % 2 ? "rgba(0,0,0,.16)" : "rgba(255,255,255,.02)", i * 26, -100, 26, 200);
+    const a = 0.05 * sin(t * 1.2);
+    g.save(), g.translate(0, -108), g.rotate(a), trait(g, "#0a0f0c", 3, 0, 0, 0, 44);
+    (g.globalAlpha = 0.42), poly(g, haut(g, [[0, "#ffe9a8"], [1, "rgba(255,220,140,0)"]], 50, 210), -30, 58, 30, 58, 128, 210, -128, 210), (g.globalAlpha = 1);
+    poly(g, "#c2402f", -34, 60, -12, 38, 12, 38, 34, 60), rond(g, "#fff6d0", 0, 61, 14, 6), g.restore();
+    rond(g, "#4a2716", 0, 74, 148, 52), rond(g, "#6e3c20", 0, 68, 146, 50), rond(g, "#1f7a4e", 0, 66, 130, 42), rond(g, "#2a9862", 0, 62, 112, 33);
+    [["#fff6e2", "#d6336c"], ["#fff6e2", "#2b1230"], ["#fff6e2", "#d6336c"], ["#ffc94d", "#7a1c3a"]].forEach(([c, d], i) => { g.save(), g.translate(-44, 66), g.rotate(-0.55 + i * 0.3), pave(g, "rgba(0,0,0,.3)", -13, -50, 30, 44, 4), pave(g, c, -15, -53, 30, 44, 4), rond(g, d, 0, -31, 7, 8), g.restore(); });
+    for (const [x, y, q, n] of [[38, 54, 0.3, 3], [66, 62, -0.35, 1]] as const) g.save(), g.translate(x, y), g.rotate(q), pave(g, "rgba(0,0,0,.3)", -9, -7, 22, 22, 4), pave(g, "#fff6e2", -11, -11, 22, 22, 4), rond(g, "#d6336c", 0, 0, 2.6), n > 1 && (rond(g, "#d6336c", -6, -6, 2.4), rond(g, "#d6336c", 6, 6, 2.4)), g.restore();
+    for (let i = 0; i < 4; i++) rond(g, "#8a1f3a", 14, 84 - i * 5, 15, 6), rond(g, "#e2456f", 14, 82 - i * 5, 15, 6);
+    for (let i = 0; i < 5; i++) { const u = (t * 0.12 + i / 5) % 1; (g.globalAlpha = 0.16 * sin(u * PI)), rond(g, "#dfeee6", 92 + 16 * sin(u * 5 + i), 40 - u * 130, 9 + u * 22); }
+    g.globalAlpha = 1;
+  },
+  cave: (g, t, L) => {
+    pave(g, "#07080b", -L, -100, 2 * L, 200);
+    const nuit = max(0.25, sin(t * 0.9) > 0.94 ? 0.3 : 1 - 0.12 * Math.abs(sin(t * 7)));
+    // A corridor, one light, and somebody who should not be there.
+    poly(g, "#14171d", -L, -100, -34, -40, -34, 34, -L, 100), poly(g, "#101218", L, -100, 34, -40, 34, 34, L, 100), poly(g, "#1b1f27", -L, 100, -34, 34, 34, 34, L, 100), pave(g, "#1d2129", -34, -40, 68, 74);
+    for (let i = 1; i < 5; i++) { const k = 1 / i, x = 34 + (L - 34) * k * 0.9; trait(g, "rgba(0,0,0,.6)", 2.5, -x, -40 - 58 * k, -x, 34 + 62 * k), trait(g, "rgba(0,0,0,.6)", 2.5, x, -40 - 58 * k, x, 34 + 62 * k); }
+    (g.globalAlpha = nuit), rond(g, lueur(g, 0, -34, 120, "rgba(255,196,110,.55)", "rgba(255,150,60,0)"), 0, -34, 120), (g.globalAlpha = 1);
+    trait(g, "#000", 1.6, 0, -70, 0, -44), rond(g, nuit > 0.5 ? "#ffe9b0" : "#7a5a30", 0, -40, 5, 6);
+    quelquun(g, 6 + 1.5 * sin(t * 0.7), 36, 62, "#020203", "rgba(255,240,210,.9)");
+    // Candles, near us.
+    for (const [x, h, k] of [[-86, 30, 0], [-68, 20, 2]] as const) rond(g, lueur(g, x, 92 - h - 10, 44, "rgba(255,170,70,.4)", "rgba(255,150,60,0)"), x, 92 - h - 10, 44), pave(g, "#e8dcc0", x - 6, 92 - h, 12, h + 10, 3), rond(g, "#ffb648", x + sin(t * 9 + k), 84 - h, 3.4, 7 + sin(t * 13 + k)), rond(g, "#fff6d0", x, 87 - h, 1.8, 3.6);
+    poly(g, haut(g, [[0, "rgba(0,0,0,.7)"], [0.4, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,.5)"]]), -L, -100, L, -100, L, 100, -L, 100);
+  },
+  maison: (g, t, L) => {
+    pave(g, haut(g, [[0, "#0b1220"], [0.62, "#1b2a3c"], [1, "#0a0e14"]]), -L, -100, 2 * L, 200);
+    rond(g, lueur(g, -72, -58, 62, "rgba(214,228,240,.38)", "rgba(214,228,240,0)"), -72, -58, 62), rond(g, "#dfe7ea", -72, -58, 17), rond(g, "#c3ced4", -66, -62, 4), rond(g, "#c3ced4", -78, -53, 3);
+    for (let i = 0; i < 9; i++) { const x = -L + i * (L / 4), h = 62 + 34 * Math.abs(sin(i * 5.1)); poly(g, "#0c131c", x - 20, 70, x, 60 - h, x + 20, 70), poly(g, "#0c131c", x - 26, 74, x, 86 - h, x + 26, 74); }
+    poly(g, "#070a0f", -L, 62, -40, 50, 60, 54, L, 46, L, 100, -L, 100);
+    // The house. One window; and at the door, somebody.
+    poly(g, "#05070b", -6, -8, 46, -52, 98, -8), pave(g, "#0a0d13", 4, -12, 84, 72), pave(g, "#05070b", 74, -50, 12, 26);
+    const f = sin(t * 0.8) > 0.97 ? 0.35 : 1;
+    (g.globalAlpha = f), rond(g, lueur(g, 66, 12, 46, "rgba(255,190,90,.5)", "rgba(255,170,70,0)"), 66, 12, 46), pave(g, "#ffc46a", 54, 0, 24, 24), (g.globalAlpha = 1), pave(g, "#0a0d13", 65, 0, 2, 24), pave(g, "#0a0d13", 54, 11, 24, 2);
+    pave(g, "#241610", 16, 16, 24, 44), rond(g, "#c9a66a", 36, 40, 1.8), poly(g, "rgba(255,190,90,.32)", 16, 60, 40, 60, 58, 88, -4, 88);
+    quelquun(g, 8 + 1.2 * sin(t * 0.5), 78, 58, "#010204", "rgba(230,240,255,.85)");
+    for (let i = 0; i < 3; i++) (g.globalAlpha = 0.12), rond(g, "#c8d6e2", -90 + i * 90 + 14 * sin(t * 0.3 + i), 84, 70, 9);
+    g.globalAlpha = 1;
+  },
+  manoir: (g, t, L) => {
+    pave(g, haut(g, [[0, "#1d1b4a"], [0.6, "#6a2c74"], [1, "#d4486a"]]), -L, -100, 2 * L, 200);
+    rond(g, "#ffe9b0", 62, -46, 34), rond(g, "#ffd98a", 72, -40, 7), rond(g, "#ffd98a", 50, -56, 5), rond(g, "#ffd98a", 58, -32, 4);
+    for (const [x, y, q] of [[18, -62, 0], [96, -72, 1.4], [40, -78, 2.6]] as const) { const a = 5 * sin(t * 8 + q); trait(g, "#1a1033", 3, x - 9, y - a, x, y, x + 9, y - a); }
+    poly(g, "#24163f", -L, 74, -70, 40, 30, 46, L, 68, L, 100, -L, 100);
+    // Crooked, as such houses are.
+    poly(g, "#150d28", -84, 60, -78, -20, -34, -24, -30, 60), poly(g, "#150d28", -92, -16, -56, -70, -24, -22), poly(g, "#1c1235", -40, 62, -36, -2, 30, -6, 34, 62), poly(g, "#150d28", -48, 2, -4, -38, 42, -4), poly(g, "#150d28", 26, 62, 28, -30, 54, -30, 58, 62), poly(g, "#0f091e", 18, -26, 41, -74, 66, -26);
+    for (const [x, y, k] of [[-62, -4, 0], [-50, 24, 1], [-14, 18, 2], [12, 18, 3], [41, -8, 4], [42, 26, 5]] as const) pave(g, (sin(t * 1.7 + k * 2) > 0.9 ? "#7a4a2a" : "#ffd35c"), x - 6, y - 9, 12, 18, 5), pave(g, "#150d28", x - 0.8, y - 9, 1.6, 18);
+    pave(g, "#0b0616", -10, 38, 20, 26, 9), rond(g, "#8effc7", -56, 25, 2.2 + 0.6 * sin(t * 3));
+    // It drips from the frame.
+    for (let i = 0; i < 9; i++) { const x = -L + (i + 0.5) * ((2 * L) / 9), h = 14 + 22 * Math.abs(sin(i * 2.7)) + 3 * sin(t * 1.1 + i); pave(g, "#b3122e", x - 14, -108, 29, 22, 6), pave(g, "#b3122e", x - 5.5, -100, 11, h, 5.5), rond(g, "#e23a52", x - 2, -100 + h - 5, 1.6, 3); }
+    rond(g, "#8d0f26", -6, 88, 38, 7), rond(g, "#c21c38", -10, 87, 28, 4.6), g.save(), g.translate(14, 84), g.rotate(-0.5), pave(g, "#dfe6ee", -4, -40, 9, 34, 2), poly(g, "#dfe6ee", -4, -40, 5, -40, 5, -52), pave(g, "#3a2416", -6, -7, 13, 18, 3), poly(g, "#c21c38", -4, -30, 5, -36, 5, -52, -4, -40), g.restore();
+  },
+  carte: (g, t, L) => {
+    pave(g, haut(g, [[0, "#ff9f3f"], [1, "#ff5f57"]]), -L, -100, 2 * L, 200);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.12; poly(g, "rgba(255,255,255,.12)", 0, 6, cos(a) * 260, 6 + sin(a) * 260, cos(a + 0.22) * 260, 6 + sin(a + 0.22) * 260); }
+    for (let y = 0; y < 3; y++) for (let x = -7; x < 7; x++) pave(g, (x + y) & 1 ? "#fff6e2" : "#d6336c", x * 26, 58 + y * 18, 26, 18);
+    const o = 0.5 + 0.5 * sin(t * 1.4), H = 14 + 30 * o;
+    rond(g, "rgba(0,0,0,.25)", 0, 72, 92, 14), rond(g, "#c8d2e0", 0, 64, 92, 14), rond(g, "#eef3fa", 0, 61, 84, 10);
+    // Under it, a bit of every game.
+    rond(g, lueur(g, 0, 40, 76, "rgba(255,255,220,.9)", "rgba(255,255,200,0)"), 0, 40, 76);
+    g.save(), g.translate(-30, 44), g.rotate(-0.24), pave(g, "#fff6e2", -12, -20, 26, 36, 4), rond(g, "#d6336c", 1, -2, 6, 7), g.restore(), g.save(), g.translate(32, 48), g.rotate(0.3), pave(g, "#fff6e2", -11, -11, 22, 22, 4), rond(g, "#2b1230", -4, -4, 2.4), rond(g, "#2b1230", 4, 4, 2.4), g.restore(), rond(g, "#2b1230", 0, 44, 13), trait(g, "#8a5832", 3, 7, 34, 14, 26), rond(g, (floor(t * 8) & 1) ? "#ffe36b" : "#ff5a2f", 15, 24, 4);
+    g.save(), g.translate(0, 52 - H), g.rotate(-0.1 * o), (g.fillStyle = haut(g, [[0, "#ffffff"], [0.5, "#c8d2e0"], [1, "#8f9db3"]], -70, 0)), g.beginPath(), g.ellipse(0, 0, 78, 66, 0, PI, TAU), g.fill(), rond(g, "#aab6c8", 0, 0, 78, 8), rond(g, "#eef3fa", 0, -70, 8), (g.strokeStyle = "rgba(255,255,255,.8)"), (g.lineWidth = 6), g.beginPath(), g.ellipse(0, 0, 60, 50, 0, PI * 1.12, PI * 1.38), g.stroke(), g.restore();
+  },
+};
+/** A poster, whatever the frame: its middle is always there. */
+export function affiche(g: G, l: Lieu, w: number, h: number, t: number) {
+  const k = max(w / 260, h / 200);
+  g.save(), g.beginPath(), g.rect(0, 0, w, h), g.clip(), g.translate(w / 2, h / 2), g.scale(k, k);
+  SCENES[l](g, t, max(130, w / k / 2 + 2));
+  g.restore();
+}

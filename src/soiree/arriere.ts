@@ -227,13 +227,13 @@ async function finit(j: Jeu, salle: Salle, h: Hote, roi: Place, table: Table, vi
   j.tous((i) => ({ t: "mur", mot: i === roi ? "Gagné !" : "Perdu…" }));
   await j.dire(j.une(table.dit[roi === 2 ? 3 : 2] as Occasion), roi === 2 ? "fier" : "joie", roi === 2 ? "rit" : "applaudit");
   if (table.regle) return;
-  const gage = fume && h.sobre();
+  const gage = fume && h.sobre() && !j.sansGage;
   if (roi === 2) {
     if (gage) return;
     if (fume) h.taffe();
     return salle.boit([0, 1], fume ? 1 : 2, h.bu);
   }
-  const q = roi as Qui, l = [...(gage ? [] : [`${n} ${unite(j.mode, n)} pour l’autre`]), "Un gage pour l’autre", "Tout pour Marcel"];
+  const q = roi as Qui, l = [...(gage ? [] : [`${n} ${unite(j.mode, n)} pour l’autre`]), ...(j.sansGage ? [] : ["Un gage pour l’autre"]), "Tout pour Marcel"];
   let pris = -1;
   j.montre(q, { t: "choix", dit: "Vous régalez qui ?", options: l });
   j.montre((1 - q) as Qui, { t: "mur", mot: "Souriez. Ça aide." });

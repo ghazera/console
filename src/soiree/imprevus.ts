@@ -11,6 +11,8 @@ import { W } from "./scene";
 import { tete } from "./tetes";
 import type { Mode } from "./textes";
 
+/** Without dares, their picture is somebody's turn to drink. */
+const permis = (j: Jeu, l: Symbole[]): Symbole[] => (j.sansGage ? l.map((s) => (s === "gage" ? "moi" : s)) : l);
 const mots = (j: Jeu, s: Symbole, i: Qui) => ({ marcel: j.mode === "nuage" ? "Marcel fume" : "Marcel boit", moi: `Pour ${nomDe(j, i)}`, autre: `Pour ${nomDe(j, autre(i))}`, bisou: "Un bisou", double: "Compte double", gage: "Un gage", rien: "Rien !" })[s];
 /** What a symbol means, for the one who found it. */
 const sens = (s: Symbole, i: Qui, m: Mode): Sort | null => ({ marcel: { k: "marcel", n: m === "nuage" ? 1 : 3 }, moi: { k: "un", i, n: 1 }, autre: { k: "un", i: autre(i), n: m === "nuage" ? 1 : 2 }, bisou: { k: "bisou" }, double: { k: "double" }, gage: { k: "gage" }, rien: null } as Record<Symbole, Sort | null>)[s];
@@ -18,9 +20,9 @@ const vers = (a: number, b: number, dt: number, k = 8) => lerp(a, b, 1 - exp(-dt
 
 // --- Tickets -------------------------------------------------------------------------------------------
 export async function grattage(j: Jeu): Promise<Sort[]> {
-  const gain = DEUX.map(() => pick<Symbole>(["marcel", "marcel", "autre", "autre", "moi", "bisou", "double", "gage", "rien"])), p = [0, 0], fini = [false, false], cases = gain.map((s) => {
-    const reste = shuffle(SYMBOLES.filter((x) => x !== s));
-    return shuffle(s === "rien" ? ["rien", "rien", ...shuffle(["marcel", "marcel", "autre", "autre", "moi", "bisou", "gage"] as const)] : [s, s, s, reste[0], reste[0], reste[1], reste[1], reste[2], reste[3]]) as Symbole[];
+  const gain = DEUX.map(() => pick(permis(j, ["marcel", "marcel", "autre", "autre", "moi", "bisou", "double", "gage", "rien"]))), p = [0, 0], fini = [false, false], cases = gain.map((s) => {
+    const reste = shuffle(SYMBOLES.filter((x) => x !== s && !(j.sansGage && x === "gage")));
+    return shuffle(s === "rien" ? ["rien", "rien", ...shuffle(permis(j, ["marcel", "marcel", "autre", "autre", "moi", "bisou", "gage"]))] : [s, s, s, reste[0], reste[0], reste[1], reste[1], reste[2], reste[3]]) as Symbole[];
   });
   const quand = [9e9, 9e9];
   j.scene.place = { x: 262, y: 812, k: 0.9 };
@@ -68,7 +70,7 @@ export async function grattage(j: Jeu): Promise<Sort[]> {
 
 // --- The claw --------------------------------------------------------------------------------------------
 export async function pince(j: Jeu): Promise<Sort[]> {
-  const prix = shuffle<Symbole>(["marcel", "marcel", "autre", "moi", "double", "gage", "bisou"]), betes = shuffle(["loutre", "homard", "chevre", "hibou", "meduse", "ours", "renard", "grenouille", "manchot", "cochon", "panda", "licorne", "requin", "paresseux", "raton", "lama"] as const).slice(0, 7), X0 = CX - 300, PAS = 92, toys = prix.map((s, i) => ({ s, qui: betes[i], x: X0 + 48 + i * PAS + (random() - 0.5) * 22, y: 640, a: (random() - 0.5) * 0.7, vy: 0 }));
+  const prix = shuffle(permis(j, ["marcel", "marcel", "autre", "moi", "double", "gage", "bisou"])), betes = shuffle(["loutre", "homard", "chevre", "hibou", "meduse", "ours", "renard", "grenouille", "manchot", "cochon", "panda", "licorne", "requin", "paresseux", "raton", "lama"] as const).slice(0, 7), X0 = CX - 300, PAS = 92, toys = prix.map((s, i) => ({ s, qui: betes[i], x: X0 + 48 + i * PAS + (random() - 0.5) * 22, y: 640, a: (random() - 0.5) * 0.7, vy: 0 }));
   let qui: Qui = pick(DEUX), but = 0, x = CX, y = 150, phase: "va" | "descend" | "monte" | "porte" | "fin" = "va", pris = -1, serre = 0, lache = -1, avant = j.temps, essai = 0, gagne: Symbole | null = null, montre = 0;
   j.scene.place = { x: 232, y: 812, k: 0.84 };
   j.tableau((g, u) => {
@@ -166,7 +168,7 @@ export async function pince(j: Jeu): Promise<Sort[]> {
 
 // --- Balls ------------------------------------------------------------------------------------------------
 export async function bille(j: Jeu): Promise<Sort[]> {
-  const cases: Symbole[] = shuffle(["marcel", "moi", "autre", "double", "gage", "bisou", "marcel"]), L = 760, X = CX - L / 2, Y0 = 210, clous: [number, number][] = [], B = DEUX.map((i) => ({ x: 0, y: 176, vx: 0, vy: 0, etat: 0 as 0 | 1 | 2, ou: -1, i }));
+  const cases: Symbole[] = shuffle(permis(j, ["marcel", "moi", "autre", "double", "gage", "bisou", "marcel"])), L = 760, X = CX - L / 2, Y0 = 210, clous: [number, number][] = [], B = DEUX.map((i) => ({ x: 0, y: 176, vx: 0, vy: 0, etat: 0 as 0 | 1 | 2, ou: -1, i }));
   for (let r = 0; r < 7; r++) for (let q = 0; q < 8 - (r % 2); q++) clous.push([X + 54 + (r % 2 ? 47 : 0) + q * 93, Y0 + 40 + r * 56]);
   const eclat = clous.map(() => 0);
   let avant = j.temps;
@@ -352,7 +354,7 @@ export async function mouche(j: Jeu): Promise<Sort[]> {
 
 // --- Three boxes ----------------------------------------------------------------------------------------------
 export async function brocante(j: Jeu): Promise<Sort[]> {
-  const l = [0, 1, 2].map(() => j.tire("carton", CARTONS)), c = l.map((k) => CARTONS[k]);
+  const l = [0, 1, 2].map(() => j.tire("carton", CARTONS, (x) => !j.sansGage || !["gage", "decret"].includes(x.sort))), c = l.map((k) => CARTONS[k]);
   let ouvert = -1, de = 0;
   j.scene.place = { x: 232, y: 812, k: 0.84 };
   j.tableau((g, u) => {

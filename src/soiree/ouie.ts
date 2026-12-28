@@ -40,11 +40,20 @@ export class Ouie {
   /** The noise of the room, in decibels. */
   private fond = -58;
   private fini = false;
+  /** When what is heard last changed. A room is never perfectly silent: an ear that hears nothing at all is asleep. */
+  private bouge = 0;
+  private trace = 0;
+  private ronde = 0;
+  private refait = 0;
+  get vit() {
+    return !!this.an && performance.now() - this.bouge < 1300;
+  }
   async ouvre(a: AudioContext | null) {
     if (!(navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia) throw new Error("no microphone");
     this.mien = !a;
     this.a = a;
     await this.branche();
+    if (!this.fini) this.ronde = window.setInterval(() => this.tate(), 250);
     if (!this.fini) document.addEventListener("visibilitychange", this.retour);
   }
   private async branche() {
@@ -54,11 +63,37 @@ export class Ouie {
     this.flux?.getTracks().forEach((t) => t.stop());
     this.flux = s;
     const a = (this.a ??= new AudioContext());
-    if (a.state !== "running") await a.resume().catch(() => 0);
+    // Outside a tap an iPhone may never answer: we do not wait for it.
+    if (a.state !== "running") await Promise.race([a.resume().catch(() => 0), new Promise((r) => setTimeout(r, 500))]);
+    if (this.fini) return s.getTracks().forEach((t) => t.stop());
     this.source = a.createMediaStreamSource(s);
     this.an ??= a.createAnalyser();
     this.an.fftSize = 4096;
     this.source.connect(this.an);
+    this.bouge = this.refait = performance.now();
+  }
+  /** Four times a second: does it still hear? If not, woken; and if that is not enough, another ear altogether. */
+  private tate() {
+    const { an, a, x } = this;
+    if (!an || !a || document.hidden) return;
+    const t = performance.now();
+    if (a.state !== "running") void a.resume().catch(() => 0);
+    an.getFloatTimeDomainData(x);
+    let s = 0;
+    for (let i = 0; i < x.length; i += 7) s += x[i] * (1 + (i % 13));
+    if (s !== this.trace && a.state === "running") (this.trace = s), (this.bouge = t);
+    if (t - this.bouge > 3000 && t - this.refait > 4000) this.reveille();
+  }
+  /** Best called in a tap. */
+  reveille() {
+    if (this.fini || performance.now() - this.refait < 900) return;
+    this.refait = performance.now();
+    const vieux = this.mien ? this.a : null;
+    this.a = new AudioContext();
+    this.mien = true;
+    this.an = null;
+    void this.a.resume().catch(() => 0);
+    void this.branche().then(() => vieux?.close(), () => 0).catch(() => 0);
   }
   /** A telephone that slept comes back deaf. */
   private retour = () => {
@@ -92,6 +127,7 @@ export class Ouie {
   }
   ferme() {
     this.fini = true;
+    clearInterval(this.ronde);
     document.removeEventListener("visibilitychange", this.retour);
     this.source?.disconnect();
     this.flux?.getTracks().forEach((t) => t.stop());

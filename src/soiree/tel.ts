@@ -2,11 +2,10 @@
 import "@fontsource/shrikhand";
 import "@fontsource-variable/archivo";
 import "./tel.css";
+import { accueil } from "./accueil";
 import { appareil } from "./appareil";
 import { Capteurs } from "./capteurs";
 import { Fil, keep, kept, secret } from "./fil";
-import { dessineMode, NOMS } from "./modes";
-import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
 import { crevette } from "./gens";
 import { fleches, plan } from "./guide";
 import { ecoute, regarde } from "./sens";
@@ -22,30 +21,26 @@ import { arene } from "./arene";
 import { deck } from "./decks-tel";
 import { flotte } from "./flotte-tel";
 import { braise } from "./doigts";
-import { couloir, judas, maisonnette, noir, tablee } from "./judas";
+import { couloir, judas, noir, tablee } from "./judas";
 import { allo, chut, flash, guet } from "./nuit-tel";
 import { manche } from "./manette";
 import * as jouets from "./jouets";
 import * as lampe from "./lampe";
-import { quelquun } from "./ombre";
 import * as dessous from "./tablettes";
 import { foule } from "./jumelles";
 import { plaidoirie } from "./plaidoirie";
 import { vanne } from "./plume";
 import { cestqui } from "./cestqui-tel";
 import { der } from "./der-tel";
-import { buste, GENS } from "./pantins";
 import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
-import { tromblon as arme } from "./arsenal";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
 import { habille, tete } from "./tetes";
 import { TETES, type Tete } from "./mots-tetes";
-import type { Mode } from "./textes";
 import { monLook, vestiaire } from "./vestiaire";
 import type { Look } from "./garde-robe";
-import { ENCRES, PAROLE, type Jeux, type Ordre, type Reponse, type Vue } from "./vues";
+import { ENCRES, PAROLE, type Ordre, type Reponse, type Vue } from "./vues";
 
 type Sans<T> = T extends unknown ? Omit<T, "n"> : never;
 // An application on the home screen may start with an empty memory: a cookie travels better than the rest.
@@ -85,15 +80,22 @@ const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
 const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "corps", "bave", "rouleau", "braise", "manche"]);
 /** Everything else is kept until the wall says it has heard it. */
 const serie = Math.floor(Math.random() * 1e9);
-let repond = false, numero = 0, attente: { m: number; text: string; de: number }[] = [], entendu = 0;
-const redis = (x: { text: string; de: number }) => ((x.de = performance.now()), fil?.say(x.text));
+let repond = false, numero = 0, attente: { m: number; r: object; de: number }[] = [], entendu = 0;
+/** `_d`: the oldest thing still waiting here. What lies between that and the last thing heard over there has been lost on the way. */
+const redis = (x: { m: number; r: object; de: number }) => ((x.de = performance.now()), fil?.say(JSON.stringify({ ...x.r, _m: x.m, _s: serie, _d: attente[0]?.m ?? x.m })));
 function dis(r: Sans<Reponse>) {
   if (COULE.has(r.r)) return brut(r);
-  const x = { m: ++numero, text: JSON.stringify({ ...r, n, _m: numero, _s: serie }), de: 0 };
+  const x = { m: ++numero, r: { ...r, n }, de: 0 };
   attente = [...attente.slice(-300), x];
   // In order, always: what waits goes first.
   if (mur) redis(x);
+  // At a table one may only play once; but if nothing has come of it, the hand is given back.
+  if (vue && DENOUE.has(vue.t)) {
+    const ici = vue, essaie = () => vue === ici && (attente.some((q) => q.m === x.m) ? void setTimeout(essaie, 1500) : suite?.(ici));
+    setTimeout(essaie, 2600);
+  }
 }
+const DENOUE = new Set<Vue["t"]>(["der", "menteur", "tromblon", "vingt", "cestqui", "flotte"]);
 const bat = () => brut({ r: "bat" });
 setInterval(() => {
   if (document.hidden || !relie || !mur) return;
@@ -141,7 +143,8 @@ function toile(draw: (g: G, w: number, h: number, t: number) => void, live = fal
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, w, h);
     if (w) draw(g, w, h, (performance.now() - t0) / 1000);
-    if (live) id = requestAnimationFrame(frame);
+    // Not to be seen yet: it will be drawn when it is.
+    if (live || !w) id = requestAnimationFrame(frame);
   };
   id = requestAnimationFrame(frame);
   stop.push(() => cancelAnimationFrame(id));
@@ -234,7 +237,13 @@ function recois(o: Ordre) {
     else bip(220, 0.25, "square", 110);
     return;
   }
-  if ("recu" in o) return void ((repond = true), attente = attente.filter((x) => x.m > o.recu));
+  if ("recu" in o) {
+    repond = true;
+    attente = attente.filter((x) => x.m > o.recu);
+    // It heard what came after, and not that: said again at once, and in order.
+    if (mur && attente.length && performance.now() - attente[0].de > 450) attente.forEach(redis);
+    return;
+  }
   if ("recharge" in o) {
     // Once: if the page is still too old after that, better an old page than none.
     if (kept(`soiree.recharge.${PAROLE}`) && Date.now() - Number(kept(`soiree.recharge.${PAROLE}`)) < 60000) return;
@@ -268,9 +277,19 @@ function recois(o: Ordre) {
   // Something said again after a broken thread must not wipe out a drawing.
   if (same && GARDE.has(o.v.t)) return (vue = o.v), suite?.(o.v);
   vue = o.v;
+  // A button that is taken away from under a finger has not been pressed: it waits until the finger is up.
+  if (same && doigt) return void (remise = true);
   montre(o.v);
 }
-const GARDE = new Set<Vue["t"]>(["chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+let doigt = false, remise = false, leve = 0;
+const relache = () => {
+  doigt = false;
+  // After the click, which comes just behind the finger.
+  setTimeout(() => remise && !doigt && vue && montre(vue), 60);
+};
+addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
+for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
+const GARDE = new Set<Vue["t"]>(["reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -321,47 +340,8 @@ function menu() {
   const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), moi && el("button", { class: "petit", onclick: () => (v.remove(), miroir()) }, "Changer de look"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
   document.body.append(v);
 }
-/** What is played, and what is not, while it is open. */
-let rayons: ((sans: string[]) => void) | null = null;
-function nosJeux(jeux: Jeux, sans: string[]) {
-  const v = el("div", { class: "voile feuille jeux" }), ferme = () => ((rayons = null), v.remove());
-  const etages = ([0, 1, 2] as const).map((q) => {
-    const l = jeux.filter((x) => x[2] === q), tout = el("button", { class: "petit", onclick: () => dis({ r: "regle", tout: q }) }), pions = l.map(([id, titre]) => el("button", { onclick: () => dis({ r: "regle", sans: id }) }, titre));
-    return { l, tout, pions, boite: el("section", {}, el("h3", {}, ["À deux", "L’un contre l’autre", "Entre deux jeux"][q], tout), el("div", { class: "pions" }, ...pions)) };
-  });
-  rayons = (s) => etages.forEach(({ l, tout, pions }) => {
-    l.forEach(([id], i) => pions[i].setAttribute("aria-pressed", String(!s.includes(id))));
-    tout.textContent = l.some(([id]) => s.includes(id)) ? "Tout remettre" : "Tout enlever";
-  });
-  rayons(sans);
-  v.append(el("h2", {}, "Vos jeux"), el("p", {}, "Touchez ceux que vous ne voulez plus voir."), ...etages.map((e) => e.boite), el("button", { class: "gros vert", onclick: ferme }, "C’est bon"));
-  document.body.append(v);
-}
-/** The list of clips, while it is open. */
-let liste: ((l: Clip[]) => void) | null = null;
-function nosClips(l: Clip[]) {
-  const champ = el("input", { type: "url", placeholder: "Collez un lien", autocomplete: "off", enterkeyhint: "done" }), dit = el("small", {}, ""), rang = el("div", { class: "clips" }), v = el("div", { class: "voile feuille" }), ajoute = () => {
-    if (!champ.value.trim()) return champ.focus();
-    const c = lisLien(champ.value);
-    if (typeof c === "string") return void (dit.textContent = c);
-    dis({ r: "clip", lien: champ.value.slice(0, 400) });
-    champ.value = "";
-    champ.blur();
-    dit.textContent = "Ajouté.";
-  };
-  champ.addEventListener("keydown", (e) => e.key === "Enter" && ajoute());
-  liste = (all) => rang.replaceChildren(...all.map((c, i) => {
-    const b = el("button", { "aria-label": `Enlever le clip ${i + 1}`, onclick: () => (dis({ r: "clip", ote: i }), (dit.textContent = "Enlevé.")) }, c.k === "y" ? el("img", { src: `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`, alt: "", referrerpolicy: "no-referrer" }) : el("span", {}, c.k === "w" ? "Twitch" : "TikTok"), el("b", {}, "✕"));
-    b.dataset.lien = adresse(c);
-    return b;
-  }));
-  liste(l);
-  v.append(el("h2", {}, "Nos clips"), el("p", {}, "YouTube, Twitch ou TikTok. Ils passeront dans le zapping."), champ, el("button", { class: "gros vert", onclick: ajoute }, "Ajouter"), dit, rang, el("button", { class: "petit", onclick: () => ((liste = null), v.remove()) }, "Retour"));
-  document.body.append(v);
-}
 function montre(v: Vue) {
-  if (v.t === "reglages") liste?.(v.clips ?? []), rayons?.(v.sans ?? []);
-  else if (liste || rayons) (liste = rayons = null), document.querySelector(".feuille")?.remove();
+  remise = false;
   // The show goes on: no time left to look at oneself.
   if (!calme(v) || ((v.t === "pret" || v.t === "choix") && devant !== v.t)) rhabille?.(), (rhabille = null);
   stop.forEach((f) => f());
@@ -474,25 +454,20 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
     el("small", {}, "Le téléphone va demander s’il peut sentir vos mouvements : dites oui, le jeu s’en sert."),
     !posee && petit("Installer l’appli", pose),
   ],
-  reglages: (v) => [
-    el("div", { class: "rang lieu" }, ...([["soiree", "La soirée"], ["salle", "L’arrière-salle"], ["cave", "Le sous-sol"], ["maison", "N’ouvre pas"], ["manoir", "L’enquête"]] as const).map(([l, s]) => el("button", { "aria-pressed": String((v.lieu ?? "soiree") === l), onclick: () => dis({ r: "regle", lieu: l }) }, toile((g, w, h) => (l === "manoir" ? (g.fillStyle = "#232a5c", g.fillRect(0, 0, w, h), buste(g, GENS.boucher, w / 2, h * 0.54, h * 0.44, 1.2, { sang: 1, humeur: 0.6 }, "#7a1420")) : l === "maison" ? maisonnette(g, w, h) : l === "cave" ? (g.fillStyle = "#0b0b0e", g.fillRect(0, 0, w, h), g.fillStyle = "#c9a66a", g.fillRect(w * 0.32, h * 0.1, w * 0.36, h), quelquun(g, w / 2, h * 1.02, h * 0.8, "#0b0b0e")) : l === "salle" ? arme(g, w * 0.44, h * 0.54, w / 420, -0.2) : embleme(g, "telepathie", w / 2, h / 2, w * 0.42, 1))), el("span", {}, s)))),
-    el("div", { class: "modes" }, ...(["verre", "nuage", "eau"] as Mode[]).map((m) => el("button", { "aria-pressed": String(v.mode === m), onclick: () => dis({ r: "regle", mode: m }) }, toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]))),
-    v.lieu === "salle" && el("p", { class: "dit-salle" }, "Trois chaises, un tromblon, et de la tarte à la crème. Chacun pour soi."),
-    v.lieu === "manoir" && el("p", { class: "dit-salle" }, "Quelqu’un a été servi à dîner. En plusieurs plats. Six suspects, six pièces, six armes, et des morceaux partout."),
-    v.lieu === "maison" && el("p", { class: "dit-salle" }, "Une maison isolée, trois nuits, des gens qui frappent. Certains n’en sont pas. À jouer dans le noir."),
-    v.lieu === "cave" && el("p", { class: "dit-salle" }, "Cinq étages sous terre, trois bougies. Quelqu’un y vit déjà. Avec caméras, sursauts et photo souvenir sur votre mur."),
-    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([[5, "Courte"], [10, "Normale"], [16, "Longue"], [24, "Folle"]] as const).map(([d, s]) => el("button", { "aria-pressed": String(v.duree === d), onclick: () => dis({ r: "regle", duree: d }) }, el("b", {}, String(d)), s))),
-    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang" }, ...([["marcel", "Contre", "Marcel"], ["melange", "Un peu", "des deux"], ["duel", "L’un contre", "l’autre"]] as const).map(([c, a, b]) => el("button", { class: "camp", "aria-pressed": String((v.camp ?? "melange") === c), onclick: () => dis({ r: "regle", camp: c }) }, el("span", {}, a), el("span", {}, b)))),
-    el("button", { class: "epice", "aria-pressed": String(v.epice), onclick: () => dis({ r: "regle", epice: !v.epice }) }, "Un peu épicé", el("i")),
-    (v.lieu ?? "soiree") === "soiree" && el("div", { class: "rang duo" }, el("button", { onclick: () => nosJeux(v.jeux ?? [], v.sans ?? []) }, "Vos jeux", el("em", {}, `${(v.jeux ?? []).filter((x) => x[2] < 2 && !v.sans?.includes(x[0])).length}`)), el("button", { onclick: () => nosClips(v.clips ?? []) }, "Nos clips", el("em", {}, v.clips?.length ? `${v.clips.length} / ${MAX_CLIPS}` : "＋"))),
-    milieu(el("small", {}, v.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. Chaque gorgée, chaque taffe peut être échangée contre un gage.")),
-    gros(v.prets[v.moi] ? (v.prets[1 - v.moi] ? "C’est parti !" : "On attend l’autre…") : "On est prêts", () => dis({ r: "regle", pret: !v.prets[v.moi] }), v.prets[v.moi] ? "vert enfonce" : ""),
-  ],
-  pret: (v) => [
-    milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), (v.tordu || v.interdit) && el("div", { class: "rubans" }, v.tordu && el("p", { class: "tordu" }, v.tordu), v.interdit && el("p", { class: "interdit" }, el("s", {}, v.interdit))), el("p", { class: "enjeu" }, v.enjeu)),
-    gros(v.fait ? "On attend l’autre…" : "Prêt !", () => !v.fait && dis({ r: "ok" }), v.fait ? "vert enfonce" : ""),
-    v.crevette === undefined ? (v.fait ? null : petit("Une autre épreuve", passe)) : el("div", { class: "vigie" }, v.fait ? null : petit("Une autre épreuve", passe), el("button", { class: "crevette", disabled: !v.crevette, onclick: () => (vibre(35), dis({ r: "crevette" })) }, toile((g, w, h, t) => crevette(g, w / 2 - w * 0.02, h / 2 + h * 0.05, h * 0.32, v.crevette ? t : 0), true), "Vue !")),
-  ],
+  reglages: (v) => accueil(main, v),
+  pret: (v) => {
+    // Everything that can change changes in place: the button stays under the finger.
+    let ici = v;
+    const enjeu = el("p", { class: "enjeu" }), oui = gros("Prêt !", () => !ici.fait && ((ici = { ...ici, fait: true }), vibre(30), dis({ r: "ok" }), pose(ici))), autre = petit("Une autre épreuve", passe), vue_ = v.crevette === undefined ? null : el("button", { class: "crevette", onclick: () => (vibre(35), dis({ r: "crevette" })) }, toile((g, w, h, t) => crevette(g, w / 2 - w * 0.02, h / 2 + h * 0.05, h * 0.32, ici.crevette ? t : 0), true), "Vue !"), pose = (x: typeof v) => {
+      ici = x;
+      enjeu.textContent = x.enjeu, (oui.textContent = x.fait ? "On attend l’autre…" : "Prêt !"), oui.classList.toggle("vert", !!x.fait), oui.classList.toggle("enfonce", !!x.fait), autre.classList.toggle("cache", !!x.fait), vue_ && ((vue_ as HTMLButtonElement).disabled = !x.crevette);
+    };
+    pose(v), (suite = (x) => x.t === "pret" && pose(x));
+    return [
+      milieu(toile((g, w, h, t) => embleme(g, v.ronde, w / 2, h / 2, w * 0.4, t), true, "embleme"), el("h1", {}, v.titre), el("p", {}, v.regle), (v.tordu || v.interdit) && el("div", { class: "rubans" }, v.tordu && el("p", { class: "tordu" }, v.tordu), v.interdit && el("p", { class: "interdit" }, el("s", {}, v.interdit))), enjeu),
+      oui, vue_ ? el("div", { class: "vigie" }, autre, vue_) : autre,
+    ];
+  },
   choix: (v) => {
     const done = v.pris !== undefined;
     return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 16 ? "deux tas" : v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];

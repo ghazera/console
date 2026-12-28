@@ -223,7 +223,7 @@ export async function piece(j: Jeu, salle: Salle, premier: Place, maison: Maison
         if (libre && random() < 0.5 && !fume) { const i = trous[0] && trous[1] && gagnant(quoi, [trous[0], trous[1], null]) === 0 ? 1 : 0; e.dit("piece_marcel_envoie", "joie"), await maison.donne(i as Qui, m); }
         else (pot = min(PLAFOND[j.mode], pot * 2)), (potDe = j.temps), e.dit("piece_marcel_pot", "fier"), await j.attendre(1.2);
       } else {
-        const i = roi as Qui, a = (1 - i) as Qui, choix = [...(libre ? (fume ? [`Une taffe pour ${nomDe(j, a)}`, `Un turbo pour ${nomDe(j, a)}`] : [`${m + 1} ${unite(j.mode, m + 1)} pour ${nomDe(j, a)}`]) : []), ...(fume ? [] : [`${m + 2} pour Marcel`]), `Un gage pour ${nomDe(j, a)}`, `Au pot, doublé (${min(PLAFOND[j.mode], pot * 2)})`];
+        const i = roi as Qui, a = (1 - i) as Qui, choix = [...(libre ? (fume ? [`Une taffe pour ${nomDe(j, a)}`, `Un turbo pour ${nomDe(j, a)}`] : [`${m + 1} ${unite(j.mode, m + 1)} pour ${nomDe(j, a)}`]) : []), ...(fume ? [] : [`${m + 2} pour Marcel`]), ...(j.sansGage ? [] : [`Un gage pour ${nomDe(j, a)}`]), `Au pot, doublé (${min(PLAFOND[j.mode], pot * 2)})`];
         let pris = -1;
         j.montre(i, { t: "choix", dit: "Vous envoyez quoi ?", options: choix }), j.montre(a, { t: "mur", mot: "Souriez. Ça aide." });
         j.ecoute = (q, r) => q === i && r.r === "choix" && choix[r.i] && (pris = r.i);

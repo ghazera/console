@@ -15,8 +15,11 @@ export interface Regles {
   double: boolean;
   mino: boolean;
   colonel: boolean;
+  /** No dares, no decrees: only what one drinks, or smokes. */
+  sansGage?: boolean;
 }
-const doux = (s: Sort, r: Regles): Sort => ((s.k === "vous" || s.k === "tous") && r.sobre) || (s.k === "double" && !r.double) || (s.k === "mino" && !r.mino) || (s.k === "colonel" && !r.colonel) ? { k: s.k === "vous" ? "gage" : s.k === "double" ? "decret" : "prout" } : s;
+const doux = (s: Sort, r: Regles): Sort => r.sansGage && ["gage", "decret"].includes(sage(s, r).k) ? { k: "tous", n: 1 } : sage(s, r);
+const sage = (s: Sort, r: Regles): Sort => ((s.k === "vous" || s.k === "tous") && r.sobre) || (s.k === "double" && !r.double) || (s.k === "mino" && !r.mino) || (s.k === "colonel" && !r.colonel) ? { k: s.k === "vous" ? "gage" : s.k === "double" ? "decret" : "prout" } : s;
 export const nomSort = (s: Sort, mode: Mode) => ("n" in s ? `${s.n} ${unite(mode, s.n)} ${s.k === "marcel" ? "pour Marcel" : s.k === "vous" ? "pour vous" : s.k === "un" ? "pour toi" : "pour tous"}` : { double: "Compte double !", gage: "Un gage !", prout: "Prouts !", mino: "Oh non…", decret: "Un décret !", rien: "Rien !", colonel: "Au rapport !", bisou: "Un bisou !" }[s.k]);
 
 /** Something that smells, and is pleased with itself. */

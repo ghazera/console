@@ -19,43 +19,60 @@ const ou = (z: HTMLElement, e: PointerEvent) => {
 // --- Three seconds of a voice ------------------------------------------------------------------------------
 export function voix(k: Main, v: Dit<"voix">): Enfants {
   const ouie = new Ouie(), LONG = 3.4, aide = k.el("p", { class: "aide" }, "Maintenez, répétez, lâchez.");
-  let pret = false, tenu = 0, bouts: Float32Array[] = [], rate = 48000, stop: (() => void) | null = null, parti = false, niveau = 0;
+  let etat: "ouvre" | "pret" | "part" | "perdu" | "recu" | "refus" = "ouvre", depuis = now(), tenu = 0, bouts: Float32Array[] = [], rate = 48000, stop: (() => void) | null = null, niveau = 0, lot: string[] = [], fois = 0;
+  const encore = k.el("button", { class: "gros rose cache", onclick: () => ((fois = 0), envoie()) }, "Renvoyer"), va = (e: typeof etat, mot: string) => ((etat = e), (depuis = now()), (aide.textContent = mot), encore.classList.toggle("cache", e !== "perdu"));
+  const envoie = () => (va("part", "Ça part au mur…"), lot.forEach((d, i) => k.dis({ r: "voix", k: i, sur: lot.length, d })));
   const lache = () => {
     if (!tenu) return;
-    const d = now() - tenu;
+    const d = now() - tenu, long = bouts.reduce((n, b) => n + b.length, 0) / rate;
     tenu = 0;
     stop?.(), (stop = null);
-    if (d < 0.45) return void (aide.textContent = "Plus long que ça !");
-    const s = enTexte(serre(bouts, rate, LONG)), n = Math.ceil(s.length / 45000);
-    parti = true;
-    aide.textContent = "C’est parti au mur…";
+    if (d < 0.45) return void (aide.textContent = "Restez appuyé pendant que vous parlez.");
+    // Pressed long enough, and nothing in it: the ear was asleep, and it must say so.
+    if (long < 0.3) return ouie.reveille(), void (aide.textContent = "Le micro dormait. Encore une fois ?");
+    const o = serre(bouts, rate, LONG);
+    if (o.length < 1500) return void (aide.textContent = "Je n’ai rien entendu. Plus fort, plus près !");
+    const s = enTexte(o);
+    lot = Array.from({ length: Math.ceil(s.length / 45000) }, (_, i) => s.slice(i * 45000, (i + 1) * 45000));
+    fois = 0;
     k.vibre([20, 40, 20]);
-    for (let i = 0; i < n; i++) k.dis({ r: "voix", k: i, sur: n, d: s.slice(i * 45000, (i + 1) * 45000) });
+    envoie();
   };
   const z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
-    const r = min(w, h) * 0.3, x = w / 2, y = h / 2, q = tenu ? clamp((now() - tenu) / LONG) : 0;
+    const r = min(w, h) * 0.3, x = w / 2, y = h / 2, q = tenu ? clamp((now() - tenu) / LONG) : 0, parti = etat === "part" || etat === "recu", dort = etat === "ouvre" || (etat === "pret" && !ouie.vit), T = now() - depuis;
     niveau = lerp(niveau, tenu ? ouie.lis(false).v : 0, 0.4);
     if (q >= 1) lache();
+    // Sent, and not a word from the wall: once more by itself, then it is up to you.
+    if (etat === "part" && T > 5) fois++ ? va("perdu", "Le mur n’a rien reçu.") : envoie(), (depuis = now());
     for (let i = 3; i > 0; i--) (g.fillStyle = `rgba(255,93,143,${0.16 * niveau})`), disc(g, x, y, r * (1.05 + i * 0.22 * niveau)), g.fill();
     g.fillStyle = "rgba(0,0,0,.35)", disc(g, x + 3, y + 10, r), g.fill();
-    g.fillStyle = parti ? "#2ec4a6" : pret ? "#ff5d8f" : "#6b5a74", disc(g, x, y, r * (tenu ? 0.94 : 1 + 0.02 * sin(t * 4))), g.fill();
+    g.fillStyle = etat === "recu" ? "#2ec4a6" : dort || parti ? "#6b5a74" : "#ff5d8f", disc(g, x, y, r * (tenu ? 0.94 : 1 + 0.02 * sin(t * 4))), g.fill();
     g.strokeStyle = "#fff6e2", (g.lineWidth = r * 0.09), (g.lineCap = "round");
     if (q > 0) g.beginPath(), g.arc(x, y, r * 1.16, -PI / 2, -PI / 2 + TAU * q), g.stroke();
+    else if (etat === "part" || etat === "ouvre") g.beginPath(), g.arc(x, y, r * 1.16, t * 5, t * 5 + 1.4), g.stroke();
     // A microphone, or a tick.
-    if (parti) g.lineWidth = r * 0.16, (g.lineJoin = "round"), g.beginPath(), g.moveTo(x - r * 0.36, y + r * 0.04), g.lineTo(x - r * 0.08, y + r * 0.32), g.lineTo(x + r * 0.42, y - r * 0.3), g.stroke();
+    if (etat === "recu") g.lineWidth = r * 0.16, (g.lineJoin = "round"), g.beginPath(), g.moveTo(x - r * 0.36, y + r * 0.04), g.lineTo(x - r * 0.08, y + r * 0.32), g.lineTo(x + r * 0.42, y - r * 0.3), g.stroke();
     else g.fillStyle = "#fff6e2", box(g, x - r * 0.18, y - r * 0.5, r * 0.36, r * 0.62, r * 0.18), g.fill(), g.beginPath(), g.arc(x, y - r * 0.06, r * 0.34, 0.15, PI - 0.15), g.moveTo(x, y + r * 0.3), g.lineTo(x, y + r * 0.5), g.stroke();
   }, true));
-  void ouie.ouvre(k.son()).then(() => (pret = true), () => ((aide.textContent = "Pas de micro : on passe."), k.dis({ r: "passe" })));
+  void ouie.ouvre(k.son()).then(() => etat === "ouvre" && va("pret", "Maintenez, répétez, lâchez."), () => (va("refus", "Pas de micro : on passe."), k.dis({ r: "passe" })));
   surZone(k, z, { bas: () => {
-    if (!pret || parti || tenu) return;
-    (tenu = now()), (bouts = []), k.vibre(30);
+    if (etat === "part" || etat === "recu" || etat === "refus" || tenu) return;
+    if (etat === "ouvre") return void (aide.textContent = "Dites oui au micro.");
+    if (!ouie.vit) return ouie.reveille(), void (aide.textContent = "Je réveille le micro… une seconde.");
+    encore.classList.add("cache"), (etat = "pret"), (tenu = now()), (bouts = []), k.vibre(30);
     aide.textContent = "J’écoute…";
     stop = ouie.capte((x, r) => ((rate = r), bouts.push(x)));
   }, haut: lache });
   k.fin(() => (stop?.(), ouie.ferme()));
-  const ton = v.ton ? k.el("b", { class: "ton" }, v.ton) : null;
-  k.suivre((x) => x.t === "voix" && x !== v && (parti = false, (aide.textContent = "On recommence ?"), x.ton && ton && (ton.textContent = x.ton)));
-  return [titre(k, v.dit), ton, z, aide, k.el("small", { class: "secret" }, "Votre voix passe au mur, puis elle s’efface.")].filter(Boolean) as Enfants;
+  const dit = titre(k, v.dit), ton = k.el("b", { class: `ton ${v.ton ? "" : "cache"}` }, v.ton ?? "");
+  let n = v.encore ?? 0;
+  k.suivre((x) => {
+    if (x.t !== "voix") return;
+    dit.textContent = x.dit, x.ton && ((ton.textContent = x.ton), ton.classList.remove("cache"));
+    if (x.recu) return va("recu", "Reçu !");
+    if ((x.encore ?? 0) !== n) (n = x.encore ?? 0), va("pret", "Trop court ou trop bas. On recommence ?");
+  });
+  return [dit, ton, z, aide, encore, k.el("small", { class: "secret" }, "Votre voix passe au mur, puis elle s’efface.")];
 }
 
 // --- It hides, and it sings --------------------------------------------------------------------------------------

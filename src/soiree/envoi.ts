@@ -130,6 +130,7 @@ const pickMot = (k: number) => ["Encore !", "Re-paf !", "Oh !", "Aïe aïe aïe 
 /** Two dares, and the other one chooses. Whoever must do it can always ask for others. */
 export async function sort(j: Jeu, qui: Qui, titre = "Gage") {
   const maitre = autre(qui);
+  if (j.sansGage) return j.regle?.([qui ? 0 : j.mode === "nuage" ? 1 : 3, qui ? (j.mode === "nuage" ? 1 : 3) : 0]);
   for (let tour = 0; ; tour++) {
     const ok = (x: (typeof GAGES_DUEL)[number]) => j.epice || !x.epice, a = j.tire("gage_duel", GAGES_DUEL, ok), b = j.tire("gage_duel", GAGES_DUEL, (x) => ok(x) && x !== GAGES_DUEL[a]), l = [a, b];
     let pris = -1, depuis = 0, fait = false, non = false;

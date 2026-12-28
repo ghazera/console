@@ -61,6 +61,7 @@ export const verlan: Manche["joue"] = async (j) => {
     // It can be heard again: the other one is in charge of that.
     let rejoue = false;
     const bits: string[] = [];
+    let ratees = 0;
     j.montre(i, { t: "voix", dit: "Imitez ça !" });
     j.montre(autre(i), { t: "mur", mot: "Pas de fou rire", ok: "Réécouter" });
     j.ecoute = (q, r) => {
@@ -71,8 +72,9 @@ export const verlan: Manche["joue"] = async (j) => {
       if (bits.filter((x) => x !== undefined).length < r.sur) return;
       const o = enOctets(bits.join(""));
       bits.length = 0;
-      if (!o || o.length < 1500) return void j.change(i, { dit: "Encore, plus fort !" });
+      if (!o || o.length < 1500) return void j.change(i, { dit: "Encore, plus fort !", encore: ++ratees });
       voix = desserre(o);
+      j.change(i, { recu: true });
     };
     j.temoin = () => ({ quoi: "verlan", bon: VERLAN[k], qui: i });
     j.compte(40);

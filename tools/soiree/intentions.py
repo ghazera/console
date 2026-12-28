@@ -205,7 +205,7 @@ FAMILLES = {
     "[vexed]": "mieux_oui",
     "[playful, rhythmic]": "chaine",
     # Le colonel ne parle pas : il commande.
-    "[shouting like a drill sergeant]": "col_entre col_secoue col_statue col_retourne col_debout col_coups col_rien col_feuille col_roule col_tourne col_boulettes col_chips col_chacun col_non col_vite col_quiz col_faux col_ordre col_fait col_suite col_mission col_taffe col_perdu",
+    "[shouting like a drill sergeant]": "col_entre col_secoue col_statue col_retourne col_debout col_coups col_rien col_feuille col_roule col_tourne col_boulettes col_chips col_taffe_sec col_chacun col_non col_vite col_quiz col_faux col_ordre col_fait col_suite col_mission col_taffe col_perdu",
     "[shouting proudly]": "col_oui col_juste col_gagne",
     "[slow, stoned drill sergeant]": "col_sort",
 }

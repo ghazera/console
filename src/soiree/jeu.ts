@@ -35,6 +35,13 @@ export class Jeu {
   temps = 0;
   mode: Mode = "verre";
   epice = false;
+  /** Dares, or nothing but what is in the glass. With water there is nothing else. */
+  gages = true;
+  get sansGage() {
+    return !this.gages && this.mode !== "eau";
+  }
+  /** What a dare becomes when there are none: so much for each. */
+  regle: ((recu: [number, number]) => Promise<void>) | null = null;
   tels: [Tel, Tel] = [this.vide(), this.vide()];
   /** What the round does with an answer. */
   ecoute: ((i: Qui, r: Reponse) => void) | null = null;

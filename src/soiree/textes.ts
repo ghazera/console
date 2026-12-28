@@ -20,6 +20,7 @@ import { DIT_TABLE } from "./mots-table.ts";
 import { DIT_VILLAGE } from "./mots-village.ts";
 import { DIT_CAVE } from "./mots-cave.ts";
 import { DIT_CESTQUI } from "./mots-cestqui.ts";
+import { DIT_ACCUEIL } from "./mots-accueil.ts";
 import { DIT_DER } from "./mots-der.ts";
 import { DIT_ENQUETE } from "./mots-enquete.ts";
 import { DIT_FLOTTE } from "./mots-flotte.ts";
@@ -60,6 +61,7 @@ export const DIT = {
   ...DIT_MAISON,
   ...DIT_CAVE,
   ...DIT_CESTQUI,
+  ...DIT_ACCUEIL,
   ...DIT_DER,
   ...DIT_ENQUETE,
   ...DIT_FLOTTE,

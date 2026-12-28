@@ -1099,12 +1099,19 @@ test.describe("la soirée", () => {
   });
   const rapide = (wall: Page) => wall.evaluate(() => void ((window as any).soiree.jeu.sono.duree = () => 0.12));
   const etat = <T>(wall: Page, read: string) => wall.evaluate((r) => new Function("j", "s", `return ${r}`)((window as any).soiree.jeu, (window as any).soiree.soiree), read) as Promise<T>;
-  async function commence(wall: Page, tels: Page[], mode: string, ordre: string[]) {
+  /** Through a door: from the posters, once the two of them are there. */
+  const porte = async (t: Page, nom: string) => {
+    await t.locator(".porte").filter({ hasText: nom }).tap({ timeout: 30000 });
+    await expect(t.locator(".bandeau")).toContainText(nom, { timeout: 15000 });
+  };
+  async function commence(wall: Page, tels: Page[], mode: string, ordre: string[], avant?: () => Promise<void>) {
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await expect(tels[1].getByRole("button", { name: "La Loutre" })).toBeDisabled({ timeout: 20000 });
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[1], "La soirée");
     await tels[1].getByRole("button", { name: mode }).tap();
     await expect(tels[0].getByRole("button", { name: mode })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+    await avant?.();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.soiree.p);
     // The rounds asked for, without one more rule on top.
@@ -1149,7 +1156,7 @@ test.describe("la soirée", () => {
     expect(await etat(wall, "j.marcel.occupe")).toBe("tombe");
     // The same two, another night.
     await tels[1].getByRole("button", { name: "Une autre partie" }).tap();
-    await expect(tels[0].getByRole("button", { name: "On est prêts" })).toBeVisible();
+    await expect(tels[0].getByRole("heading", { name: "On va où ?" })).toBeVisible();
     expect(await etat(wall, "[j.marcel.occupe, j.scene.bu, j.niveau]")).toEqual([null, 0, 0]);
   });
   test("raté : on trinque en cognant les téléphones, ou on préfère un gage", async ({ browser }) => {
@@ -1209,7 +1216,7 @@ test.describe("la soirée", () => {
     // Stopping forgets the night, and keeps the faces.
     await tels[0].getByRole("button", { name: "Menu" }).tap();
     await tels[0].getByRole("button", { name: "Tout arrêter" }).tap();
-    await expect(tels[1].getByRole("button", { name: "On est prêts" })).toBeVisible({ timeout: 10000 });
+    await expect(tels[1].getByRole("heading", { name: "On va où ?" })).toBeVisible({ timeout: 10000 });
   });
   test("interdit de rire : respirer ne compte pas, rire compte", async ({ browser }) => {
     test.setTimeout(90000);
@@ -1241,18 +1248,19 @@ test.describe("la soirée", () => {
     const e = engin([...RUBRIQUES]), palais = etage("palais", 2), dossier = affaire("verre", 12);
     const { wall, tels } = await ouvre(browser, { sensible: false, taille: { width: 320, height: 540 } }), rang = [{ couleur: "rouge", forme: "ronde", signe: "lune" }, { couleur: "verte", forme: "longue", signe: "moustache" }, { couleur: "bleue", forme: "carrée", signe: "poisson" }, { couleur: "jaune", forme: "ronde", signe: "cœur" }];
     await wall.evaluate(() => void ((window as any).soiree.jeu.tels[0].id = "loutre"));
-    const vues = [
-      { t: "reglages", mode: "nuage", duree: 12, epice: true, prets: [true, false], moi: 0 }, { t: "pret", ronde: "shaker", titre: "Le shaker piégé", regle: "L’un verse, l’autre lit. Ne montrez pas votre écran : parlez !" }, { t: "choix", dit: "Que se disent les poissons quand on tourne le dos ?", options: ["Ils se moquent", "Ils prient", "Ils comptent", "Glou"] },
+    const RAYON = [["shaker", "Le shaker piégé", 0, "", 0], ["i:pub", "La page de pub", 2, "", 0]], vues = [
+      { t: "reglages", mode: "verre", duree: 10, epice: false, prets: [false, false], moi: 0 }, { t: "reglages", choisi: true, jeux: RAYON, mode: "nuage", duree: 24, epice: true, gages: false, prets: [false, true], moi: 0, lieu: "carte", menu: ["shaker"] }, { t: "reglages", choisi: true, jeux: RAYON, mode: "eau", duree: 24, epice: true, prets: [true, false], moi: 0, lieu: "carte", menu: [] },
+      { t: "reglages", choisi: true, jeux: RAYON, mode: "nuage", duree: 12, epice: true, prets: [true, false], moi: 0 }, { t: "pret", ronde: "shaker", titre: "Le shaker piégé", regle: "L’un verse, l’autre lit. Ne montrez pas votre écran : parlez !" }, { t: "choix", dit: "Que se disent les poissons quand on tourne le dos ?", options: ["Ils se moquent", "Ils prient", "Ils comptent", "Glou"] },
       { t: "choix", dit: "Il y a plus d'arbres sur Terre que d'étoiles dans la Voie lactée.", options: ["Vrai", "Flan"], oui: true }, { t: "penche", cote: "gauche" }, { t: "calme", mot: "Posez-moi sur votre ventre, et ne riez pas." }, { t: "carte", mot: "un chewing-gum sous la chaussure", reste: 40 }, { t: "dessin", mot: "une montgolfière", part: "tout", reste: 40 }, { t: "dessin", mot: "Le bas du monstre", part: "bas", reste: 60 },
       { t: "ecrit", dit: "Un souvenir de nous, que je garde dans ma poche..." }, { t: "pouce" }, { t: "bouteilles", rang, tour: "2/4", reste: 80 }, { t: "livre", regles: ["La troisième est longue : celle à la moustache.", "Plus de carrées que de rondes : la deuxième.", "Deux bouteilles jaunes, ou plus : la bleue.", "Sinon : celle au poisson."], tour: "2/4", reste: 80 },
-      { t: "reglages", mode: "verre", duree: 24, epice: false, prets: [false, false], moi: 0, clips: ASTERION }, { t: "calme", mot: "Sur le ventre, et pas un sourire.", non: "Clip suivant" }, { t: "carte", dit: "Inventez tout, l’air innocent", mot: "pipeau", seul: true, reste: 50 }, { t: "prout" },
+      { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 24, epice: false, prets: [false, false], moi: 0, clips: ASTERION }, { t: "calme", mot: "Sur le ventre, et pas un sourire.", non: "Clip suivant" }, { t: "carte", dit: "Inventez tout, l’air innocent", mot: "pipeau", seul: true, reste: 50 }, { t: "prout" },
       { t: "grille", trouve: [true, false, false, true, false, false, false, false, false, false], vus: [2], actif: true }, { t: "plan", e: palais, ici: palais.depart, but: palais.buts[0], quoi: "papier", cle: false, gens: palais.gens.map((q) => [q.k, q.c, 1]), vue: "", dit: "Rapportez le papier !", pouvoir: 2, reste: 99 }, { t: "fleches", reste: 99 }, { t: "fleches", axe: 0, pouvoir: 1, reste: 99 }, { t: "fleches", dort: true, reste: 99 }, { t: "danse" }, { t: "nombre", dit: "Combien de litres de salive avale-t-on dans une vie ?", max: 90000, unite: "litres" },
       { t: "photo", dit: "Quelqu’un qui a marché dans quelque chose" }, { t: "oeil", quoi: "visage", dit: "Votre tête, c’est la manette" }, { t: "oeil", quoi: "mains", dit: "Montrez vos mains" }, { t: "micro", jeu: "moteur", dit: "Vrrrr…", actif: true }, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false }, { t: "tampon", actif: true, dit: "Des endroits où il ne faut pas péter." }, { t: "tampon", actif: false, dit: "Des endroits où il ne faut pas péter." }, { t: "secoue", reste: 14 }, { t: "camp", camp: "Une très bonne chaise", parle: true, reste: 30 }, { t: "gorgees", mode: "nuage", n: 3, bu: 1, non: "Plutôt un gage" }, { t: "gorgees", mode: "verre", n: 6, bu: 0, non: "Plutôt un gage" }, { t: "stop" }, { t: "cartes", dit: "Où est la chaussette ?", n: 12, ote: Array.from({ length: 12 }, (_, i) => i === 3), pris: 2, autre: 5 }, { t: "saute" }, { t: "lifting", part: 0, p: Array(16).fill(0.3), dit: "", reste: 22 }, { t: "lifting", part: 1, p: Array(16).fill(-0.7), dit: "", reste: 22 }, { t: "broche", reste: 30 }, { t: "levier" }, { t: "lance" },
       ...["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "tourne", "boulettes", "chips"].map((k) => ({ t: "ordre", k, n: k === "coups" ? 5 : 0, s: 60, moi: true })), { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, { t: "bombe", modules: e.modules, fait: e.fait, fautes: 1, gaz: [9, 14], reste: 94 }, { t: "journal", journal: e.journal, reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
-      { t: "reglages", mode: "verre", duree: 10, epice: true, camp: "duel", prets: [false, true], moi: 0 }, { t: "degaine", dit: "Pouce sur l’étui !", pret: true }, { t: "colle", graine: 0.4, niveau: 2, actif: true }, { t: "vole", role: "main" }, { t: "vole", role: "tape" },
+      { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 10, epice: true, camp: "duel", prets: [false, true], moi: 0 }, { t: "degaine", dit: "Pouce sur l’étui !", pret: true }, { t: "colle", graine: 0.4, niveau: 2, actif: true }, { t: "vole", role: "main" }, { t: "vole", role: "tape" },
       { t: "boites", dit: "Laquelle ?" }, { t: "boites", dit: "Baratinez !", dedans: ["slip", "crevette"] }, { t: "patate", moi: true, dit: "Des excuses pour ne pas faire la vaisselle.", jokers: 2 }, { t: "patate", moi: false, dit: "Des mots doux qui ne sont pas « chéri ».", jokers: 0 },
       ...["gorgee", "taffe", "gage"].flatMap((quoi) => ["lance", "pare", "attend"].map((role) => ({ t: "envoi", role, quoi }))),
-      { t: "reglages", mode: "nuage", duree: 12, epice: false, camp: "melange", lieu: "salle", prets: [false, false], moi: 0 },
+      { t: "reglages", choisi: true, jeux: RAYON, mode: "nuage", duree: 12, epice: false, camp: "melange", lieu: "salle", prets: [false, false], moi: 0 },
       { t: "goutte", tour: true }, { t: "goutte", tour: false }, { t: "garcon", coup: 0, service: true }, { t: "fronde", tour: true, dit: "Tirez, lâchez !" }, { t: "fronde", tour: false, dit: "Déconcentrez l’autre" },
       ...["porte", "souffle"].flatMap((role) => [false, true].map((pret) => ({ t: "front", role, mot: "Un chewing-gum sous la table", dit: "Comme un présentateur météo ému !", pret, reste: 40 }))), { t: "levres", mot: "J’ai pété dans l’ascenseur de ta sœur" },
       ...["monte", "attend", "cite", "compte"].map((phase) => ({ t: "enchere", phase, dit: "des choses qu’on trouve sous un canapé", n: 12, vu: 3 })), { t: "instinct", dit: "Appuyez après 11 secondes", pris: false },
@@ -1273,11 +1281,11 @@ test.describe("la soirée", () => {
       { t: "grue", tour: true, qui: "" }, { t: "grue", tour: false, qui: "le Homard" },
       { t: "foule", dit: "Trouvez l’intrus", qui: "loutre", motif: "files", seed: 0.3, n: 24, looks: [[0, 0, 1, 1, 0, 0], [0, 0, 2, 1, 0, 0]], porte: Array(24).fill(0), ou: 5, modele: false, aide: false },
       { t: "vanne", dit: "Votre grand-mère vous écrit. Je suis coincée dans la machine à laver, mais ça sent bon, qu’est-ce que je fais ?", bouee: "Merci", impose: "belle-mère", max: 70 }, { t: "vanne", dit: "Quelque chose qui se boit, avec du ou de la", de: "3 sur 4", bouee: "Merci", impose: "", max: 30, exemple: "de l'eau de moules", idee: "Une idée ?" },
-      { t: "proces", role: "accuse", dit: "", mots: ["congélateur", "cathédrale", "clarinette"], places: [true, true, true], n: 2 }, { t: "proces", role: "procureur", dit: "L’Ours", mots: [], places: [], n: 0 },
+      { t: "proces", role: "accuse", dit: "", mots: ["congélateur", "cathédrale", "clarinette"], places: [true, true, true], n: 2 }, { t: "proces", role: "procureur", dit: "L’Ours", mots: [], places: [true, false, false], n: 0 },
       { t: "proces", role: "soupcon", dit: "Quels étaient les 3 mots ?", mots: ["congélateur", "cathédrale", "clarinette", "imprimante", "ventilateur", "horoscope"], places: [], n: 3 }, { t: "touches", dit: "La patinoire", l: [["Pirouette", "#8fdcff"]] }, { t: "touches", dit: "Les pédales", l: [["Accélère", "#2ec4a6"], ["Klaxon", "#ffcf3f"]] }, { t: "pis", dit: "Tirez !" }, { t: "torche", dit: "Visez le mur", pile: 0.4 }, { t: "curseur", dit: "Le volant", axe: "x", penche: true, volant: true }, { t: "curseur", dit: "Votre mot", axe: "xy", mot: "FLAMBE" },
       { t: "oeil", quoi: "visage", dit: "Regardez le mur. Ne clignez pas.", nuit: true, cliche: 0 }, { t: "oeil", quoi: "visage", dit: "Tournez la tête vers lui", nuit: true, hante: [1, -1, 0.5, 2], cliche: 0 }, { t: "micro", jeu: "cri", dit: "Enlevez une chaussette", actif: true, bouton: "C’est fait" }, { t: "voix", dit: "J'ai une famille nombreuse d'estomacs.", ton: "avec un petit sourire de comédien" },
       // The dark ones: a hallway, a door, a table in the morning.
-      { t: "reglages", mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "maison" }, { t: "reglages", mode: "eau", duree: 5, epice: false, prets: [true, false], moi: 0, lieu: "cave" },
+      { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "maison" }, { t: "reglages", choisi: true, jeux: RAYON, mode: "eau", duree: 5, epice: false, prets: [true, false], moi: 0, lieu: "cave" },
       { t: "couloir", role: "jambes", ouvert: true, vote: false, autre: true, retour: false }, { t: "couloir", role: "yeux", ouvert: true, vote: true, autre: false, retour: false }, { t: "noir", mot: "Vous n’ouvrez pas.", passe: 1 },
       { t: "judas", role: "lampe", ouvert: true, droit: 1, cout: "Une gorgée", faites: ["yeux"], notes: [], fiche: null, vote: "", autre: "ouvre", plein: false },
       { t: "judas", role: "carnet", ouvert: true, droit: 1, cout: "Une gorgée", faites: ["yeux"], notes: [{ dit: "Des dents trop blanches, toutes pareilles" }, { dit: "Les mains lisses comme de la cire", barre: true }, { dit: "Un œil qui regarde ailleurs" }, { dit: "Les doigts beaucoup trop longs", neuf: true }], fiche: { qui: "armand", nom: "Armand", age: 78, metier: "notaire à la retraite", vu: "dans son jardin, dimanche", cicatrice: "Cicatrice à la joue" }, vote: "ferme", autre: "ouvre", plein: true },
@@ -1297,7 +1305,7 @@ test.describe("la soirée", () => {
       ...["mur", "tache", "marche", "appel", "immobile", "crie", "cle"].flatMap((phase) => [false, true].map((stop) => ({ t: "chut", phase, dit: phase === "tache" ? "Dites « chaussette », sans la voix" : "Le pouce ici. Ne bougez plus. Ne respirez plus.", ...(stop ? { stop } : {}) }))),
       ...[true, false].map((ouvert) => ({ t: "guet", dit: "Quelque chose a changé ? Signalez-le", cam: 1, autre: 3, n: 6, l: ["Salon", "Cuisine", "Couloir", "Chambre", "Cave", "Jardin"], ouvert })), { t: "allo", role: "oreille", dit: "Répétez ce qu’il dit", k: "nain_allo_fenetre.0", mot: "", num: 1 },
       { t: "allo", role: "portes", dit: "Quelle porte ?", la: ["Porte 1", "Porte 2", "Porte 3", "Porte 4"].map((nom) => ({ nom, quoi: ["Les manteaux", "La baignoire", "Le carrelage"] })), tenu: 1, ouvert: true }, { t: "flash", role: "flash", dit: "Un éclair. Pas plus.", pile: 12, ouvert: true }, { t: "flash", role: "jambes", dit: "La flamme fuit la sortie", sortie: 2, ouvert: true },
-      ...[0, 1, 2, 3].map((g) => ({ t: "oeil", quoi: "visage", dit: "Regardez le mur", nuit: true, hante: [1, 1, 0.5, 2, g], cliche: 0 })), { t: "reglages", mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "manoir" },
+      ...[0, 1, 2, 3].map((g) => ({ t: "oeil", quoi: "visage", dit: "Regardez le mur", nuit: true, hante: [1, 1, 0.5, 2, g], cliche: 0 })), { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "manoir" },
       { t: "manche", dit: "La pinte de tomate", a: "Prendre", b: "Couper", tient: null, soif: 1 }, { t: "braise", tour: true, dit: "Le plus petit trou", qui: "L’Ours brûle…", trous: "0".repeat(683), piece: [0, 0], outil: "joint", noir: false, reste: 4 },
     ];
     for (const v of vues) {
@@ -1313,17 +1321,146 @@ test.describe("la soirée", () => {
       expect(out, v.t).toEqual([]);
     }
   });
+  test("l’accueil : le bouton « prêts » se touche sur tous les iPhone, dans tous les lieux, et deux tapes n’annulent rien", async ({ browser }) => {
+    test.setTimeout(90000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    const lieux = ["La soirée", "L’arrière-salle", "Le sous-sol", "N’ouvre pas", "L’enquête"];
+    for (const [i, nom] of lieux.entries()) {
+      // An iPhone SE, the same with the bars of Safari, a 16 with them, and the biggest.
+      for (const t of tels) await t.setViewportSize([{ width: 320, height: 454 }, { width: 375, height: 548 }, { width: 393, height: 659 }, { width: 393, height: 852 }, { width: 440, height: 782 }][i]);
+      await porte(tels[0], nom);
+      const pret = tels[0].getByRole("button", { name: "On est prêts" });
+      await expect(pret).toBeInViewport({ ratio: 1 });
+      expect(await pret.evaluate((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b && r.height >= 44; })).toBe(true);
+      // Twice, as one does when nothing seems to happen.
+      await pret.tap(), await tels[0].locator(".pied .gros").tap();
+      await expect.poll(() => etat(wall, "j.fait[0]")).toBe(true);
+      await wall.waitForTimeout(250);
+      expect(await etat(wall, "[j.fait[0], j.tels[0].vue.prets[0]]")).toEqual([true, true]);
+      await expect(tels[1].getByRole("button", { name: "On est prêts" })).toHaveClass(/vert/);
+      // A change of mind, and one is asked again.
+      await wall.waitForTimeout(500);
+      await tels[0].getByRole("button", { name: "Attendez" }).tap();
+      await expect.poll(() => etat(wall, "j.fait[0]")).toBe(false);
+      await tels[1].getByRole("button", { name: "Changer de lieu" }).tap();
+      await expect(tels[0].getByRole("heading", { name: "On va où ?" })).toBeVisible();
+    }
+  });
+  test("à la carte : on cherche, on coche, on joue dans l’ordre, et rien d’autre", async ({ browser }) => {
+    test.setTimeout(60000);
+    const { wall, tels } = await ouvre(browser), lignes = tels[0].locator(".ligne-j:visible"), note = tels[0].getByPlaceholder("Chercher un jeu");
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await wall.evaluate(() => void ((window as any).soiree.soiree.jouees = () => ({ shaker: 9, mot: 2 })));
+    await porte(tels[0], "À la carte");
+    await expect(tels[0].locator(".pied .gros")).toBeDisabled();
+    await tels[0].getByRole("button", { name: /Choisir les jeux/ }).tap();
+    // Without accents, in pieces, and in any case.
+    await note.fill("TELEPA");
+    await expect(lignes).toHaveCount(1);
+    await lignes.first().tap();
+    await note.fill("piege shak");
+    await lignes.first().tap();
+    await note.fill("zzzz");
+    await expect(lignes).toHaveCount(0);
+    await note.fill("");
+    await tels[0].getByRole("button", { name: "Trier" }).tap(), await tels[0].getByRole("button", { name: "Trier" }).tap();
+    await expect(lignes.first()).toContainText("joué 9 fois");
+    await tels[0].getByRole("button", { name: "Frissons", exact: true }).tap();
+    for (const x of await lignes.allTextContents()) expect(x).toContain("Frissons");
+    await tels[0].getByRole("button", { name: "Choisis", exact: true }).tap();
+    await expect(lignes).toHaveCount(2);
+    await tels[0].getByRole("button", { name: "C’est bon" }).tap();
+    await expect(tels[1].locator(".plats button")).toHaveCount(2);
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p);
+    expect(await etat(wall, "[s.p.ordre, s.p.duree, s.p.gags ?? null]")).toEqual([["telepathie", "shaker"], 2, null]);
+  });
+  test("sans gages : qui perd boit, qui refuse passe, et rien ne propose un gage", async ({ browser }) => {
+    test.setTimeout(100000);
+    const { wall, tels } = await ouvre(browser, { hasard: 0.35 }), dits: string[] = [];
+    await commence(wall, tels, "Alcool", ["telepathie", "telepathie"], async () => {
+      await tels[0].getByRole("button", { name: /^Gages/ }).tap();
+      await expect(tels[1].getByRole("button", { name: /^Gages/ })).toHaveAttribute("aria-pressed", "false");
+    });
+    expect(await etat(wall, "[s.p.gages, j.sansGage]")).toEqual([false, true]);
+    await prets(tels);
+    for (let n = 0; n < 2; n++) for (const [i, t] of tels.entries()) await t.locator(".choix:not(.fini) button").nth(i).tap({ timeout: 25000 });
+    await expect(tels[0].getByRole("heading", { name: "Trinquez !" })).toBeVisible({ timeout: 25000 });
+    for (const t of tels) dits.push(await t.locator("body").innerText());
+    expect(dits.join(" ")).not.toMatch(/gage/i);
+    const avant = await etat<number>(wall, "s.p.marcel");
+    await tels[0].getByRole("button", { name: "Je passe" }).tap();
+    // Somebody has to drink it: he does.
+    await expect.poll(() => etat(wall, "s.p.marcel"), { timeout: 20000 }).toBe(avant + 1);
+    await expect.poll(() => etat(wall, "s.p.ordre.length - s.p.n"), { timeout: 30000 }).toBe(1);
+  });
+  test("un message perdu en route repart tout seul, et rien n’arrive deux fois ni dans le désordre", async ({ browser }) => {
+    test.setTimeout(60000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La soirée");
+    await wall.evaluate(() => {
+      const w = window as any, { jeu } = w.soiree;
+      let f = jeu.ecoute;
+      w.lu = [], Object.defineProperty(jeu, "ecoute", { configurable: true, get: () => f && ((i: number, r: any) => (r.r === "regle" && w.lu.push(r.mode ?? r.duree), f(i, r))), set: (x) => (f = x) });
+    });
+    // The Wi-Fi swallows the next three things that are said.
+    await tels[0].evaluate(() => {
+      const send = WebSocket.prototype.send;
+      let mange = 3;
+      WebSocket.prototype.send = function (d) { if (mange > 0 && String(d).includes('"regle"')) return void mange--; return send.call(this, d); };
+    });
+    await tels[0].getByRole("button", { name: "Joint" }).tap();
+    await tels[0].getByRole("button", { name: "Folle" }).tap();
+    await tels[0].getByRole("button", { name: "Courte" }).tap();
+    await tels[0].getByRole("button", { name: "Longue" }).tap();
+    await expect.poll(() => wall.evaluate(() => (window as any).lu), { timeout: 15000 }).toEqual(["nuage", 24, 5, 16]);
+    await wall.waitForTimeout(1500);
+    expect(await wall.evaluate(() => (window as any).lu)).toHaveLength(4);
+    await expect(tels[1].getByRole("button", { name: "Longue" })).toHaveAttribute("aria-pressed", "true");
+  });
+  test("l’armoire : un projecteur qui a tout oublié retrouve vos clips et vos jeux dans les téléphones", async ({ browser }) => {
+    test.setTimeout(80000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La soirée");
+    await tels[0].getByRole("button", { name: "Joint" }).tap();
+    await tels[0].getByRole("button", { name: /^Gages/ }).tap();
+    await tels[0].getByRole("button", { name: /Vos jeux/ }).tap();
+    await tels[0].locator(".ligne-j").filter({ hasText: "La bombe" }).tap();
+    await tels[0].getByRole("button", { name: "C’est bon" }).tap();
+    await tels[0].getByRole("button", { name: "Nos clips" }).tap();
+    await tels[0].getByPlaceholder("Collez un lien").fill("https://youtu.be/aaaaaaaaaaa");
+    await tels[0].getByRole("button", { name: "Ajouter" }).tap();
+    await expect(tels[1].getByRole("button", { name: "Nos clips" })).toContainText("1 / 20");
+    await wall.context().close();
+    // Another wall: nothing in its memory.
+    const mur = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage();
+    watch(mur), await mur.goto(`http://${base}/soiree/`), await mur.waitForFunction(() => (window as any).soiree), await rapide(mur);
+    const salle = await mur.evaluate(() => (window as any).soiree.salle);
+    for (const [i, t] of tels.entries()) await t.goto("about:blank"), await t.goto(`http://${base}/soiree/t#${salle}`), await t.getByRole("button", { name: i ? "L'Ours" : "La Loutre" }).tap({ timeout: 20000 });
+    await expect.poll(() => etat(mur, "[j.mode, j.gages, [...s.sans]]"), { timeout: 20000 }).toEqual(["nuage", false, ["bombe"]]);
+    await porte(tels[1], "La soirée");
+    await expect(tels[1].getByRole("button", { name: "Nos clips" })).toContainText("1 / 20");
+    expect(await mur.evaluate(() => JSON.parse(localStorage.getItem("soiree.clips")!))).toHaveLength(1);
+  });
   test("vos jeux : ce qui est décoché ne tombe jamais, et « Une autre épreuve » évite ce qui a déjà été joué", async ({ browser }) => {
     test.setTimeout(80000);
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La soirée");
     await tels[0].getByRole("button", { name: "Joint" }).tap();
     await tels[1].getByRole("button", { name: "Folle" }).tap();
     await tels[0].getByRole("button", { name: /Vos jeux/ }).tap();
     const non = ["Télépathie", "La bombe", "Le dernier saucisson"];
     for (const nom of non) {
-      const b = tels[0].getByRole("button", { name: nom, exact: true });
+      const b = tels[0].locator(".ligne-j").filter({ hasText: nom });
       await b.tap();
       await expect(b).toHaveAttribute("aria-pressed", "false");
     }
@@ -1373,6 +1510,7 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La soirée");
     await tels[0].getByRole("button", { name: "Joint" }).tap();
     await tels[1].getByRole("button", { name: "Folle" }).tap();
     await expect(tels[0].getByRole("button", { name: "Folle" })).toHaveAttribute("aria-pressed", "true");
@@ -1503,6 +1641,7 @@ test.describe("la soirée", () => {
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
     // The link is pasted on one telephone, the other sees it too.
+    await porte(tels[1], "La soirée");
     await tels[0].getByRole("button", { name: "Nos clips" }).tap();
     await tels[0].getByPlaceholder("Collez un lien").fill("n’importe quoi");
     await tels[0].getByRole("button", { name: "Ajouter" }).tap();
@@ -2184,6 +2323,7 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La soirée");
     await tels[0].getByRole("button", { name: "À l’eau" }).tap();
     await tels[0].getByRole("button", { name: "Normale" }).tap();
     await tels[1].getByRole("button", { name: "L’un contre l’autre" }).tap();
@@ -2412,7 +2552,7 @@ test.describe("la soirée", () => {
       const a = tels[m.acc], q = tels[1 - m.acc];
       if (m.phase === "parle" && m.acc === premier) {
         const reste = a.locator(".secret-mot:not(.oui)");
-        if (!objections && (await q.locator(".objection").tap({ timeout: 500 }).then(() => true, () => false))) objections++, await expect(q.getByText("Encore 1")).toBeVisible();
+        if (!objections && (await q.locator(".objection").tap({ timeout: 500 }).then(() => true, () => false))) objections++, await expect(q.getByText("c’est la dernière")).toBeVisible(), await q.locator(".oreille").nth(1).tap(), await expect.poll(async () => (await temoin<any>(wall))?.notes).toEqual([false, true, false]);
         else if (await reste.count()) await reste.first().tap({ timeout: 500 }).catch(() => 0);
         else await a.getByRole("button", { name: "J’ai fini" }).tap({ timeout: 500 }).catch(() => 0);
       }
@@ -2634,9 +2774,8 @@ test.describe("la soirée", () => {
     await etat(wall, "j.sono.start()");
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[1], "L’arrière-salle");
     await tels[0].getByRole("button", { name: "Alcool" }).tap();
-    await tels[1].getByRole("button", { name: "L’arrière-salle" }).tap();
-    await expect(tels[0].getByRole("button", { name: "L’arrière-salle" })).toHaveAttribute("aria-pressed", "true");
     // No number of rounds, no camps: one leaves when one leaves.
     await expect(tels[0].getByRole("button", { name: "Folle" })).toHaveCount(0);
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
@@ -2654,12 +2793,14 @@ test.describe("la soirée", () => {
     test.setTimeout(150000);
     const { wall, tels, choisit, boit, lit } = await arriere(browser);
     await choisit("Le Tromblon");
-    let perdus = 0, avant = [2, 2, 2], secrets = 0;
+    let perdus = 0, siens = 0, avant = [2, 2, 0], secrets = 0;
     for (const fin = Date.now() + 80000; Date.now() < fin; await wall.waitForTimeout(80)) {
       const [s, vues, p] = await lit();
       if (p["Le Tromblon"]) break;
       if (s?.t) {
         for (const i of [0, 1, 2]) perdus += i < 2 ? Math.max(0, avant[i] - s.t.vies[i]) : 0;
+        // He may mend a heart with a cheese, and lose it again.
+        siens += Math.max(0, avant[2] - s.t.vies[2]);
         avant = s.t.vies;
       }
       for (const [i, v] of vues.entries()) if (v.t === "tromblon") {
@@ -2682,7 +2823,7 @@ test.describe("la soirée", () => {
     await expect(tels[0].getByText("On joue à quoi ?")).toBeVisible({ timeout: 30000 });
     const [nous, marcel] = await etat<[number[], number]>(wall, "[s.p.nous, s.p.marcel]");
     expect(nous[0] + nous[1]).toBe(perdus);
-    expect(marcel).toBe(3 + 2);
+    expect(marcel).toBe(siens + avant[2] + 3);
     // --- The wall goes dark, and comes back: the slate has not been wiped.
     await wall.reload();
     await wall.waitForFunction(() => (window as any).soiree?.soiree.p?.salle);
@@ -3240,8 +3381,8 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "L’enquête");
     await tels[1].getByRole("button", { name: "Alcool" }).tap();
-    await tels[0].getByRole("button", { name: "L’enquête" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
     // The first one never lets go; the second one lets go every time.
@@ -3267,8 +3408,8 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "L’enquête");
     await tels[1].getByRole("button", { name: "Alcool" }).tap();
-    await tels[0].getByRole("button", { name: "L’enquête" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
     await vite(wall, 3);
@@ -3420,8 +3561,8 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], lieu);
     await tels[1].locator(".modes button").nth(["Alcool", "Joint", "À l’eau"].indexOf(mode)).tap();
-    await tels[0].getByRole("button", { name: lieu }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     // He speaks, he stops, and something else comes: an evening once stayed on its first line for ever.
     await wall.waitForFunction(() => (window as any).soiree.jeu.sono.parole, null, { timeout: 20000 });
@@ -3437,8 +3578,8 @@ test.describe("la soirée", () => {
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "N’ouvre pas");
     await tels[1].getByRole("button", { name: "Alcool" }).tap();
-    await tels[0].getByRole("button", { name: "N’ouvre pas" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await attend(wall, "maison", 'm.phase === "porte" && m.v', 100000);
     // By hand first: one has the lamp, a question is asked, and it takes two to open.
@@ -3632,9 +3773,9 @@ test.describe("la soirée", () => {
     await sens(tels, "tout");
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "Le sous-sol");
     await tels[1].getByRole("button", { name: "À l’eau" }).tap();
-    await tels[0].getByRole("button", { name: "Le sous-sol" }).tap();
-    await expect(tels[1].getByRole("button", { name: "Le sous-sol" })).toHaveAttribute("aria-pressed", "true");
+    await expect(tels[0].getByRole("button", { name: "À l’eau" })).toHaveAttribute("aria-pressed", "true");
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.soiree.p?.cave);
     expect(await etat(wall, "[s.p.ordre.length, s.p.ordre[0], s.p.ordre[4], s.p.cave.bougies]")).toEqual([5, "torches", "hurle", 3]);

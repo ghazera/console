@@ -17,8 +17,8 @@ export const proces: Manche["joue"] = async (j) => {
   j.sono.musique(null);
   for (let n = 0; n < 2; n++) {
     const acc = ((premier + n) % 2) as Qui, pro = autre(acc), motif = j.tire("proces", ACCUSATIONS), mots = [0, 1, 2].map(() => SECRETS[j.tire("proces_mots", SECRETS)]), autres = shuffle(SECRETS.filter((m) => !(mots as string[]).includes(m))).slice(0, 3), six = shuffle([...mots, ...autres]);
-    const places = [false, false, false], jury = shuffle(TOUS.filter((q) => q !== "gamin")).slice(0, 3) as Habitant[];
-    let phase: "lit" | "parle" | "cherche" | "verdict" = "lit", crie = -9, question = "", questionDe = -9, choix: number[] = [], vu = -1, vuDe = -9, fini = false, murmure = -9, v = 0;
+    const places = [false, false, false], notes = [false, false, false], jury = shuffle(TOUS.filter((q) => q !== "gamin")).slice(0, 3) as Habitant[];
+    let phase: "lit" | "parle" | "cherche" | "verdict" = "lit", crie = -9, question = "", questionDe = -9, choix: number[] = [], vu = -1, vuDe = -9, fini = false, murmure = -9, noteDe = -9, v = 0;
     const cine = new Cine(j), jure = (i: number): Jouer => ({ joie: j.temps - crie < 2 ? -0.8 : 0.4, parle: j.temps - murmure < 1.4 && i !== 1 });
     cine.cadre = { x: 452, y: 176, w: 1096, h: 616 };
     cine.autour = (g) => joute.affiche(g, 88);
@@ -55,23 +55,35 @@ export const proces: Manche["joue"] = async (j) => {
           const q = bon ? acc : pro; rond(g, CAMP[q], 474, 0, 66), tete(g, j.nom(q), 474, 0, 58, { t, joie: 1 }), g.restore();
         });
       }
+      // What the prosecution writes down: everybody can see that something has been heard.
+      if (phase === "parle") {
+        const n = notes.filter(Boolean).length, b = back(clamp((now - noteDe) * 4));
+        g.save(), g.translate(1500, 742), g.rotate(0.06), bout(g, "#fff6e2", -66, -84, 62, -88, 68, 78, -62, 82), bout(g, "#d6336c", -66, -84, 62, -88, 63, -62, -65, -58);
+        notes.forEach((x, i) => { const y = -28 + i * 40; (g.strokeStyle = "#cdbfa6"), (g.lineWidth = 3), g.beginPath(), g.moveTo(-14, y + 12), g.lineTo(48, y + 10), g.stroke(); if (x) (g.strokeStyle = "#c2426e"), (g.lineWidth = 8), (g.lineCap = g.lineJoin = "round"), g.beginPath(), g.moveTo(-46, y), g.lineTo(-36, y + 11), g.lineTo(-16, y - 14), g.stroke(); });
+        g.restore();
+        if (n && now - noteDe < 1.3) g.save(), g.translate(1330, 396), g.scale(b, b), write(g, "J’ai entendu !", 0, 0, { size: 44, color: "#ffe36b", shade: "rgba(0,0,0,.6)" }), g.restore();
+      }
       claque(g, "Objection !", 800, 430, now - crie, 210, "#ffe36b", -0.07, 1.3);
     };
     cine.pose(), (v = j.temps), (j.horloge = 88);
     const cadran = cine.autour;
     cine.autour = (g, u) => (cadran(g, u), (j.horloge = 236));
-    j.temoin = () => ({ jeu: "proces", phase, acc, places, mots, six });
+    j.temoin = () => ({ jeu: "proces", phase, acc, places, notes, mots, six });
     j.tous((i) => ({ t: "mur", mot: i === acc ? "On vous accuse…" : "Vous êtes procureur" }));
     j.sono.jouer("adjuge");
     await j.attendre(0.5);
     await j.dire(`accuse_de.${motif}`, "fier", "montre");
     // --- The defence ----------------------------------------------------------------------------------------
     let reste = 2, plein = 0;
-    const vueA = () => ({ t: "proces" as const, role: "accuse" as const, dit: ACCUSATIONS[motif], mots: mots as string[], places: [...places], n: reste }), vueP = () => ({ t: "proces" as const, role: "procureur" as const, dit: maj(nomDe(j, acc)), mots: [], places: [], n: reste });
+    const vueA = () => ({ t: "proces" as const, role: "accuse" as const, dit: ACCUSATIONS[motif], mots: mots as string[], places: [...places], n: reste }), vueP = () => ({ t: "proces" as const, role: "procureur" as const, dit: maj(nomDe(j, acc)), mots: [], places: [...notes], n: reste });
     j.montre(acc, vueA()), j.montre(pro, vueP());
     j.ecoute = (i, r) => {
       if (i === acc && r.r === "case" && places[r.i] !== undefined) return (places[r.i] = !places[r.i]), j.change(acc, { places: [...places] });
       if (i === acc && r.r === "ok") return void (fini = places.every(Boolean));
+      if (i === pro && r.r === "case" && notes[r.i] !== undefined) {
+        if ((notes[r.i] = !notes[r.i])) (noteDe = j.temps), j.sono.jouer("pop", { vol: 0.8, ...son(pro) });
+        return j.change(pro, { places: [...notes] });
+      }
       if (i !== pro || r.r !== "objecte" || reste <= 0 || j.temps - crie < 7 || phase !== "parle") return;
       const o = j.tire("objections", OBJECTIONS);
       reste--, (crie = questionDe = j.temps), (question = OBJECTIONS[o]), (murmure = j.temps + 0.4);

@@ -22,7 +22,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "cave" | "maison" | "manoir";
+export type Lieu = "soiree" | "salle" | "cave" | "maison" | "manoir" | "carte";
 /** What everybody knows of a case. */
 export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
 /** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
@@ -34,18 +34,21 @@ export interface Bouteille {
   forme: "ronde" | "longue" | "carrée";
   signe: "lune" | "étoile" | "cactus" | "moustache" | "poisson" | "cœur";
 }
-/** What may be played: id, title, and which shelf it is on. */
-export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2][];
+/** What may be played: id, title, which shelf it is on (together, against each other, between two games, in the dark), what it needs (c: the camera, m: the microphone), and how often it has been played here. */
+export type Jeux = [id: string, titre: string, rayon: 0 | 1 | 2 | 3, sens: "" | "c" | "m", fois: number][];
+/** What you like, as both telephones and the wall remember it. The last one to have changed is right. */
+export interface Armoire { quand: number; mode: Mode; duree: number; epice: boolean; gages: boolean; camp: Camp; lieu: Lieu; sans: string[]; menu: string[]; clips: Clip[] }
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 8;
+export const PAROLE = 9;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
   | { t: "plein"; tetes: (Tete | null)[] }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
-  | { t: "reglages"; mode: Mode; duree: number; epice: boolean; camp?: Camp; lieu?: Lieu; prets: boolean[]; moi: number; clips?: Clip[]; jeux?: Jeux; sans?: string[] }
+  /** `choisi`: the door has been chosen, what is left is what one does behind it. `menu`: what has been ordered, in that order. */
+  | ({ t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; choisi?: boolean; jeux?: Jeux } & Partial<Armoire>)
   | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean; tordu?: string; /** 1: a shrimp may be seen; 0: one has already cried out. */ crevette?: 0 | 1; interdit?: string }
   | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
   | { t: "penche"; cote: "gauche" | "droite" }
@@ -164,7 +167,8 @@ export type Vue =
   /** A knob to turn. */
   | { t: "molette"; dit: string; de?: number }
   /** Held down, it takes three seconds of a voice, and sends them. */
-  | { t: "voix"; dit: string; ton?: string }
+  /** `encore`: how many times nothing could be made of it; `recu`: it is there, whole. */
+  | { t: "voix"; dit: string; ton?: string; encore?: number; recu?: true }
   /** A telephone that hides, and sings: it is found when somebody picks it up. */
   | { t: "cachette"; phase: "cache" | "chante"; mot: string }
   /** A finger that must go as slowly as it can. */
@@ -234,7 +238,10 @@ export type Reponse =
   | { r: "ok"; n: number }
   | { r: "choix"; n: number; i: number }
   | { r: "tete"; n: number; id: Tete }
-  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; camp?: Camp; lieu?: Lieu; pret?: boolean; sans?: string; tout?: 0 | 1 | 2 }
+  /** `jeux`: crossed out, or not, according to `off`; `retour`: back to the doors. */
+  | { r: "regle"; n: number; mode?: Mode; duree?: number; epice?: boolean; gages?: boolean; camp?: Camp; lieu?: Lieu; retour?: true; pret?: boolean; jeux?: string[]; off?: boolean; menu?: string[] }
+  /** What this telephone remembers, and the wall does not. */
+  | { r: "armoire"; n: number; d: Armoire }
   /** It stutters; or it no longer does. */
   | { r: "legere"; n: number; oui: boolean }
   | { r: "penche"; n: number; y: number }
@@ -363,7 +370,7 @@ export type Reponse =
   /** The screen goes dark. */
   | { r: "dort"; n: number };
 /** What must arrive carries a number, in a series that starts again with the page. */
-export type Suivi = { _m?: number; _s?: number };
+export type Suivi = { _m?: number; _s?: number; /** The oldest that is still waiting over there. */ _d?: number };
 /** Never a name that an answer already uses: the bomb once lost its own letter that way, and heard nothing. */
 type Cles<T> = T extends unknown ? keyof T : never;
 type Aucune<T extends never> = T;

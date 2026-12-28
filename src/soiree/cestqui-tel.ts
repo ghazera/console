@@ -62,7 +62,7 @@ export function cestqui(k: Main, v: Dit): Enfants {
     if (x.etape !== avant.etape && (x.etape === "joue" || x.etape === "repond")) k.vibre([40, 60, 40]), k.bip(660, 0.14, "triangle", 990);
     if (change) (montre = false), (sur = -1);
     // The same thing said again does not wipe out what a finger has begun.
-    const pareil = JSON.stringify(x) === JSON.stringify(avant);
+    const pareil = !envoye && JSON.stringify(x) === JSON.stringify(avant);
     (envoye = false), (v = avant = x), pareil || dessine();
   });
   return [boite];

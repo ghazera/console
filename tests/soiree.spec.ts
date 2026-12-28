@@ -4021,6 +4021,8 @@ test.describe("la soirée", () => {
     await tels[0].mouse.move(b.x + b.width / 2, b.y + b.height / 2), await tels[0].mouse.down(), await tels[0].mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2, { steps: 4 });
     await wall.waitForFunction((x) => (window as any).soiree.jeu.temoin().r.gens[0].x < x - 60, x0, { timeout: 8000 });
     await tels[0].mouse.up();
+    // The thumb is up: the wall must know it before anybody is put anywhere.
+    await wall.waitForFunction(() => Math.abs((window as any).soiree.jeu.temoin().r.gens[0].vx) < 4, null, { timeout: 8000 });
     await wall.evaluate(() => { const r = (window as any).soiree.jeu.temoin().r, q = r.poses.find((p: any) => p.la && p.par === null && !p.e && p.k !== "kevin" && p.k !== "mamie"); Object.assign(r.gens[0], { x: q.x, vx: 0, e: 0 }); });
     await tels[0].getByRole("button", { name: "Prendre" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().r.gens[0].charge.length === 1, null, { timeout: 8000 });

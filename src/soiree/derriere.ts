@@ -78,10 +78,13 @@ export const hante: Manche["joue"] = async (j) => {
       const m = g.createLinearGradient(0, y - 300, 0, y + 300); m.addColorStop(0, "#2a2a2c"), m.addColorStop(0.1, "#17171a"), m.addColorStop(1, "#0c0c0e"), pave(g, m as never, x - 360, y - 296, 720, 592, 26), pave(g, "#020302", x - 336, y - 272, 672, 528, 18);
       g.save(), box(g, x - 324, y - 260, 648, 504, 30), g.clip(), g.translate(x, y - 8);
       const saute = (b > 0.02 && random() < 0.1 + 0.3 * b) || t - bruite < 0.5 ? (random() - 0.5) * 60 : 0, d = image(i ? "allee" : "cave-flou");
-      if (d) g.drawImage(d, -448 + saute, -262, 896, 520);
+      if (d) g.drawImage(d, -448 + saute, -262, 896, 520), g.save(), (g.globalCompositeOperation = "lighter"), (g.globalAlpha = 0.6), g.drawImage(d, -448 + saute, -262, 896, 520), g.restore();
       if (f && f.k === 0) { const k = 0.35 + 0.65 * b * b; g.save(), (g.globalAlpha = 0.3 + 0.7 * b), quelquun(g, f.cote * lerp(215, 95, b), 300 + 160 * k, 620 * k, "#020302", "#dfe6d6", 0.1 * sin(t * 0.9)), g.restore(); }
       if (f && f.k === 2) g.save(), (g.globalAlpha = clamp((t - f.de) * 1.6)), quelquun(g, 0, 470, 700, "#010201", "#dfe6d6", 0), g.restore();
-      g.save(), g.translate(q.cap(i) * 70, q.vu(i) ? 0 : 190), (g.fillStyle = "#040504"), (g.shadowColor = "#000"), (g.shadowBlur = 30), g.beginPath(), g.ellipse(0, 150, 74 * (1 - 0.18 * abs(q.cap(i))), 100, 0, 0, 7), g.fill(), g.beginPath(), g.ellipse(0, 350, 210, 130, 0, 0, 7), g.fill(), g.restore();
+      g.save(), g.translate(q.cap(i) * 70, q.vu(i) ? 0 : 190), (g.fillStyle = "#040504");
+      // A soft edge, without asking the projector for a shadow.
+      for (const [e, o] of [[18, 0.25], [9, 0.45], [0, 1]]) (g.globalAlpha = o), g.beginPath(), g.ellipse(0, 150, (74 + e) * (1 - 0.18 * abs(q.cap(i))), 100 + e, 0, 0, 7), g.fill(), g.beginPath(), g.ellipse(0, 350, 210 + e, 130 + e, 0, 0, 7), g.fill();
+      g.restore();
       // She comes from the front, and only wants to be looked at.
       if (f && f.k === 1) g.save(), (g.globalAlpha = 0.35 + 0.65 * b), spectre(g, f.qui, 14 * sin(t * 1.7), -20 + 30 * b, 34 + 190 * b * b, t, 0.5 * b), g.restore();
       if (f && f.k === 3) { const a = sin((t - f.de) * 1.5) * 260, l = g.createRadialGradient(a, 40, 10, a, 40, 330); l.addColorStop(0, `rgba(255,70,50,${0.5 + 0.3 * b})`), l.addColorStop(1, "rgba(120,0,0,0)"), (g.fillStyle = l), g.fillRect(-330, -270, 660, 540); }
@@ -100,7 +103,7 @@ export const hante: Manche["joue"] = async (j) => {
       for (let k = 0; k < VIES; k++) bougie(g, x + 10 + k * 74, 850, 62, t + k, k < vie[i], k === vie[i] ? e : 9);
     }
     if (melange) serif(g, "Les câbles sont mélangés. Prévenez l’autre !", 800, 62, 42, "#e2c07a", 0.8 + 0.2 * sin(t * 5));
-    vignette(g, 0.6), grain(g, 0.06);
+    vignette(g, 0.4), grain(g, 0.06);
   });
   j.seuls = j.sobre = true;
   j.temoin = () => ({ jeu: "hante", va, fini, vie, melange, depuis: va ? j.temps - t0 : 0, la: la.map((f) => f && { ...f }), recus: photo.recus.map((x) => !!x) });

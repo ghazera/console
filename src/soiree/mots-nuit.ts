@@ -57,7 +57,7 @@ export const DIT_NUIT = {
 
   // --- Le noir ---------------------------------------------------------------------------------
   flash: [
-    "Plus de lumière du tout. L'un de vous a un flash. L'autre a les jambes, et une bougie. La flamme fuit la sortie : c'est par là qu'il faut aller. Sauf s'il y est déjà.",
+    "Plus de lumière du tout. L'un de vous a un flash. L'autre a les jambes, et une bougie. La flamme se couche à l'opposé de la sortie. Allez contre elle. Sauf s'il y est déjà.",
     "Il fait noir. Il bouge dans le noir. Écoutez-le, éclairez un coup, et décidez. Chaque éclair lui montre aussi où vous êtes.",
   ],
   flash_oui: ["Dehors. ... Regardez vos photos, demain. Pas ce soir.", "La sortie. ... Il était derrière vous depuis la troisième porte."],

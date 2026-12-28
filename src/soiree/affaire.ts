@@ -1,5 +1,5 @@
 // A case: who emptied it, where, with what. The truth first, then what everybody says about it, and a solver that makes sure there is only one answer. No drawing here.
-import { abs, floor, pick, random, shuffle } from "./pinceau";
+import { abs, floor, pick, random, shuffle } from "./pinceau.ts";
 import type { Mode } from "./textes";
 
 export type Peau = "plume" | "poil" | "lisse";

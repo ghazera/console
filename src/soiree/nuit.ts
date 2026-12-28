@@ -77,7 +77,7 @@ export const dort: Manche["joue"] = async (j) => {
         const v6 = ici === "cle" ? clamp((t - de) / 26) : 0, x = ici === "leurre" ? lerp(l.x, un ? 1290 : 310, loin) : l.x + dx * 0.4 + 190 * v6, k = ici === "marche" ? lerp(1.9, 1, loin) : ici === "leurre" ? 1 + 0.55 * loin : 1 + 0.75 * v6, near = smooth(clamp((tendu - 0.45) * 2.2));
         debout(g, ici === "leurre" && loin > 0.3 ? "aveugle-tend" : "aveugle-debout", x, l.y + (k - 1) * (ici === "cle" ? 420 : 170), l.h * k, 1 - near * 0.55, ici === "cle" ? "rgba(18,8,2,.55)" : undefined);
         // The more he hears, the nearer the face.
-        if (near > 0.02 || flair > 0.2) visage(g, `aveugle-${nom}`, x + dx, 380 - 30 * near, 130 + 210 * near, { a: clamp(near * 1.3 + flair * 0.0), penche: tete * 0.05 });
+        if (near > 0.02 || flair > 0.2) visage(g, `aveugle-${nom}`, x + dx, 380 - 30 * near, 130 + 210 * near, { a: clamp(near * 1.3), penche: tete * 0.05 });
       }
     }
     vignette(g, 0.8, 800, 420, 1040, 330), grain(g, 0.06);
@@ -102,7 +102,7 @@ export const dort: Manche["joue"] = async (j) => {
     }
     for (let k = 0; k < VIES; k++) bougie(g, 740 + k * 60, 96, 46, t + k, k < vies, k === vies ? e : 9);
     const k = clamp((t - de) * 2.4);
-    if (papier) g.save(), g.translate(800, 742 + 26 * (1 - k)), g.rotate(-0.012), (g.globalAlpha = k), (g.shadowColor = "#000"), (g.shadowBlur = 30), pave(g, "#d8ccb0", -430, -54, 860, 108, 2), (g.shadowBlur = 0), (g.font = "italic 400 52px Georgia, serif"), (g.textAlign = "center"), (g.textBaseline = "middle"), (g.fillStyle = "#2a1c12"), g.fillText(papier, 0, 0, 800), g.restore(), DEUX.forEach((i) => fait[i] && rond(g, CAMP[i], i ? 1276 : 324, 742, 10));
+    if (papier) g.save(), g.translate(800, 742 + 26 * (1 - k)), g.rotate(-0.012), (g.globalAlpha = k), pave(g, "rgba(0,0,0,.3)", -440, -50, 880, 122, 10), pave(g, "rgba(0,0,0,.35)", -434, -52, 868, 114, 6), pave(g, "#d8ccb0", -430, -54, 860, 108, 2), (g.font = "italic 400 52px Georgia, serif"), (g.textAlign = "center"), (g.textBaseline = "middle"), (g.fillStyle = "#2a1c12"), g.fillText(papier, 0, 0, 800), g.restore(), DEUX.forEach((i) => fait[i] && rond(g, CAMP[i], i ? 1276 : 324, 742, 10));
     else serif(g, titre, 800, 752, 50, ecoute ? "#e2847a" : "#e9e2d2", k);
     if (!va) (g.fillStyle = `rgba(2,2,4,${1 - smooth(u * 0.5)})`), g.fillRect(0, 0, 1600, 900);
   });

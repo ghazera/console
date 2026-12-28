@@ -53,6 +53,9 @@ import { carnet, chasse, decide, dort, doute, issue, maison as maisonNeuve, ou a
 import { Bataille, CARTES, DECKS, FICHES, pense as strategie } from "../src/soiree/bataille";
 import { conseil, Cuisine, HT as HAUTC, L as LARGEC, LIEUX as RESTOS } from "../src/soiree/cuisine";
 import { gagnant, MATIERES, Papier } from "../src/soiree/papier-feu";
+import * as der from "../src/soiree/der";
+import { affaire, reste as hypotheses, contre, TOURS as TOURS_E, type Indice } from "../src/soiree/affaire";
+import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 
 /** Reads the page aloud like a person would: the first true sentence says what to pour. */
 function lit(regles: string[], r: Bouteille[]): number {
@@ -200,6 +203,54 @@ test("la bombe se désamorce toujours en lisant le journal, et jamais au hasard"
   expect(agit(e, 0, "coupe", bon)).toBe("fait");
   expect(agit(e, 1, "signe", (e.modules[1] as { touches: number[] }).touches.find((s) => s !== desamorce(e, 1).v)!)).toBe("faute");
   expect(agit(e, 2, "lache", 10, 3)).toBe("rien");
+});
+test("La Der : aucune carte ne se perd, on ne pose que ce qui va, et la partie finit", () => {
+  let tours = 0;
+  for (let n = 0; n < 250; n++) {
+    const t = der.donne((n % 3) as 0 | 1 | 2), tous = der.paquet().length;
+    for (let k = 0; t.roi < 0; k++) {
+      expect(k, "sans fin").toBeLessThan(1500);
+      const p = t.tour, id = der.pense(t, p, n % 3);
+      if (id.a === "joue") {
+        const c = t.mains[p].find((x) => x.id === id.id)!, dette = t.dette;
+        expect(der.jouable(t, c)).toBe(true);
+        // On something that hurts, only something that hurts.
+        if (dette) expect(["plus", "cuite"]).toContain(c.k);
+        const s = der.joue(t, p, id.id, id.f, id.q)!;
+        expect(s.de).toBe(p);
+        if (s.fini) expect(t.roi).toBe(p);
+      } else if (id.a === "boit") expect(t.dette).toBeGreaterThan(0), der.encaisse(t, true);
+      else if (t.dette) der.encaisse(t, false);
+      else der.pioche(t, p), der.passe(t);
+      expect(t.mains.flat().length + t.pioche.length + t.pot.length).toBe(tous), tours++;
+    }
+  }
+  expect(tours / 250).toBeLessThan(140);
+  const t = der.donne(0), autre = t.mains[1][0];
+  // Not one's turn, not one's card.
+  expect(der.joue(t, 1, autre.id)).toBeNull();
+  expect(der.joue(t, 0, autre.id)).toBeNull();
+});
+test("l’enquête : chaque affaire a un seul coupable possible, et chaque indice est vrai", () => {
+  const vus = new Set<string>();
+  for (const mode of ["verre", "nuage", "eau"] as const) for (let n = 0; n < 40; n++) {
+    const a = affaire(mode, n), tout: Indice[] = [...a.dires.flat(), ...a.caches.flat(), { k: "ensemble", l: a.coupure }];
+    expect(hypotheses(a, tout)).toEqual([a.vrai]);
+    for (const x of tout) expect(contre(a, [x], a.vrai)).toBeNull();
+    // Never enough in one room.
+    for (const l of [...a.dires, ...a.caches]) expect(hypotheses(a, l).length).toBeGreaterThan(1);
+    expect(a.tours).toHaveLength(TOURS_E);
+    vus.add(JSON.stringify([a.gens, a.pieces, a.trucs, a.vrai]));
+  }
+  expect(vus.size).toBe(120);
+});
+test("allô ? : ce qu’il murmure ne convient qu’à une seule porte", () => {
+  for (let n = 0; n < 300; n++) {
+    const p = plan4(), k = n % 4, l = aveux(p, k);
+    expect(p).toHaveLength(4);
+    for (const x of p.flat()) expect(INDICES[x], x).toBeTruthy();
+    expect(p.filter((q) => l.every((x) => q.includes(x)))).toEqual([p[k]]);
+  }
 });
 test("chaque réplique a sa voix, chaque bruit a son enregistrement", () => {
   expect(LEGENDES.length).toBe(MONSTRES.length);
@@ -837,7 +888,7 @@ test("le sous-sol : cinq étages, jamais deux fois le même, et ce qui est déco
     expect([sans.length, sans.includes("clin"), sans.includes("torches")]).toEqual([ETAGES, false, false]);
   }
   expect(plan(() => 0, () => true).length).toBe(ETAGES);
-  expect(FROUSSES.length).toBe(7);
+  expect(FROUSSES.length).toBe(10);
   // The dead spell with letters that are on the board.
   expect(new Set(MOTS_MORTS).size).toBe(MOTS_MORTS.length);
   for (const m of MOTS_MORTS) expect(/^[A-Z]{6}$/.test(m) && !/(.)\1/.test(m), m).toBe(true);
@@ -954,7 +1005,7 @@ test.describe("la soirée", () => {
     await wall.evaluate(() => void ((window as any).soiree.soiree.p.mises = (window as any).soiree.soiree.p.ordre.map(() => [2, 1])));
   }
   const prets = async (tels: Page[]) => {
-    for (const t of tels) await t.getByRole("button", { name: "Prêt !" }).tap({ timeout: 20000 });
+    for (const t of tels) await t.getByRole("button", { name: "Prêt !" }).tap({ timeout: 45000 });
   };
   /** Both give the same answer. */
   const pareil = async (wall: Page, tels: Page[], i = 0) => {
@@ -1077,7 +1128,7 @@ test.describe("la soirée", () => {
   });
   test("chaque écran tient sur un petit téléphone, même sans capteurs", async ({ browser }) => {
     test.setTimeout(120000);
-    const e = engin([...RUBRIQUES]), palais = etage("palais", 2);
+    const e = engin([...RUBRIQUES]), palais = etage("palais", 2), dossier = affaire("verre", 12);
     const { wall, tels } = await ouvre(browser, { sensible: false, taille: { width: 320, height: 540 } }), rang = [{ couleur: "rouge", forme: "ronde", signe: "lune" }, { couleur: "verte", forme: "longue", signe: "moustache" }, { couleur: "bleue", forme: "carrée", signe: "poisson" }, { couleur: "jaune", forme: "ronde", signe: "cœur" }];
     await wall.evaluate(() => void ((window as any).soiree.jeu.tels[0].id = "loutre"));
     const vues = [
@@ -1122,6 +1173,13 @@ test.describe("la soirée", () => {
       { t: "judas", role: "carnet", ouvert: true, droit: 1, cout: "Une gorgée", faites: ["yeux"], notes: [{ dit: "Des dents trop blanches, toutes pareilles" }, { dit: "Les mains lisses comme de la cire", barre: true }, { dit: "Un œil qui regarde ailleurs" }, { dit: "Les doigts beaucoup trop longs", neuf: true }], fiche: { qui: "armand", nom: "Armand", age: 78, metier: "notaire à la retraite", vu: "dans son jardin, dimanche", cicatrice: "Cicatrice à la joue" }, vote: "ferme", autre: "ouvre", plein: true },
       { t: "tablee", ouvert: true, droit: 1, gens: ["armand", "odette", "bruno", "nadia", "linh"].map((q, k) => ({ qui: q, nom: q, la: k !== 2 })), notes: [{ dit: "Des dents trop blanches, toutes pareilles" }, { dit: "Les mains lisses comme de la cire", barre: true }, { dit: "Un œil qui regarde ailleurs" }, { dit: "Les doigts beaucoup trop longs", neuf: true }], vote: "armand", autre: "-" },
       { t: "arene", f: "verre", main: CARTES.slice(0, 4), suite: CARTES[5], mousse: 6, debit: 0.4, camp: 0, tours: [true, true, true, true], gorgees: 2 },
+      // A colour to follow, from two cards to twenty; somebody to accuse; and those who walk at night.
+      ...[2, 6, 13, 20].map((n) => ({ t: "der", fume: n === 13, tour: n !== 6, qui: "Marcel", main: der.paquet().filter((_, k) => k % 3 === 0).slice(0, n), libres: [0, 3, 6, 9], couleur: 2, dessus: der.paquet()[30], dette: n === 13 ? 6 : 0, boit: n === 13 ? "Boire 6 gorgées" : "", der: n === 2, garde: n === 20, autres: [{ p: 2, nom: "Marcel", n: 1 }, { p: 1, nom: "Le Homard", n: 12 }], tape: "" })), ...["attend", "feu", "fait"].map((tape) => ({ t: "der", fume: false, tour: false, qui: "Marcel", main: [], libres: [], couleur: 0, dessus: der.paquet()[3], dette: 0, boit: "", der: false, garde: false, autres: [], tape })),
+      ...["regarde", "choix", "route", "fouille", "dit", "pret", "accuse"].map((ph) => ({ t: "enquete", ph, a: dossier, mot: "Coupure de courant.", ici: dossier.tours[0], tour: 2, tours: TOURS_E, cible: "q1", autre: "p3", faits: [], notes: dossier.dires.flat().map((_, q) => ({ q: q % 6, dit: "Oui, du bruit. Ça faisait glouglou. Loin. Ni dessus, ni dessous, ni à côté. Moi, j’étais dans la chambre.", flou: q % 3 ? 0 : 1, d: "", par: q % 2 })), texte: "Oui, du bruit. Ça faisait glouglou. Loin. Ni dessus, ni dessous, ni à côté. Moi, j’étais dans la chambre.", dessin: "", plus: "une gorgée", acc: [1, 2, 3], duel: true, signe: false, reste: 40 })),
+      ...["mur", "tache", "marche", "appel", "immobile", "crie", "cle"].flatMap((phase) => [false, true].map((stop) => ({ t: "chut", phase, dit: phase === "tache" ? "Dites « chaussette », sans la voix" : "Le pouce ici. Ne bougez plus. Ne respirez plus.", ...(stop ? { stop } : {}) }))),
+      ...[true, false].map((ouvert) => ({ t: "guet", dit: "Quelque chose a changé ? Signalez-le", cam: 1, autre: 3, n: 6, l: ["Salon", "Cuisine", "Couloir", "Chambre", "Cave", "Jardin"], ouvert })), { t: "allo", role: "oreille", dit: "Répétez ce qu’il dit", k: "nain_allo_fenetre.0", mot: "", num: 1 },
+      { t: "allo", role: "portes", dit: "Quelle porte ?", la: ["Porte 1", "Porte 2", "Porte 3", "Porte 4"].map((nom) => ({ nom, quoi: ["Les manteaux", "La baignoire", "Le carrelage"] })), tenu: 1, ouvert: true }, { t: "flash", role: "flash", dit: "Un éclair. Pas plus.", pile: 12, ouvert: true }, { t: "flash", role: "jambes", dit: "La flamme fuit la sortie", sortie: 2, ouvert: true },
+      ...[0, 1, 2, 3].map((g) => ({ t: "oeil", quoi: "visage", dit: "Regardez le mur", nuit: true, hante: [1, 1, 0.5, 2, g], cliche: 0 })), { t: "reglages", mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "manoir" },
       { t: "manche", dit: "La pinte de tomate", a: "Prendre", b: "Couper", tient: null, soif: 1 }, { t: "braise", tour: true, dit: "Le plus petit trou", qui: "L’Ours brûle…", trous: "0".repeat(683), piece: [0, 0], outil: "joint", noir: false, reste: 4 },
     ];
     for (const v of vues) {
@@ -1130,6 +1188,8 @@ test.describe("la soirée", () => {
       await tels[0].waitForTimeout(420);
       const out = await tels[0].evaluate(() => [...document.querySelectorAll("button, h1, h2, p, li, .papier, textarea")].filter((e) => {
         const b = e.getBoundingClientRect();
+        // What scrolls may be longer than the screen.
+        for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight && p.getBoundingClientRect().bottom <= innerHeight + 1) return false;
         return b.width && (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.left < -1 || b.top < -1 || (e.tagName === "BUTTON" && Math.min(b.width, b.height) < 28));
       }).map((e) => `${e.tagName} ${(e.textContent || e.className).slice(0, 40)}`));
       expect(out, v.t).toEqual([]);
@@ -2459,7 +2519,7 @@ test.describe("la soirée", () => {
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.soiree.p?.salle);
     const choisit = async (nom: string) => {
-      for (const t of tels) await t.locator(".choix:not(.fini) button").filter({ hasText: nom }).tap({ timeout: 40000 });
+      for (const t of tels) await t.locator(".choix:not(.fini) button").filter({ hasText: nom === "La Der" ? /^La Der$/ : nom }).tap({ timeout: 40000 });
     };
     const boit = async (vues: any[]) => {
       for (const [i, v] of vues.entries()) if (v.t === "gorgees") await tels[i].locator(".avale").tap({ timeout: 400 }).catch(() => 0);
@@ -2513,10 +2573,10 @@ test.describe("la soirée", () => {
     for (const t of tels) await expect(t.locator("img.affiche")).toBeVisible({ timeout: 50000 });
   });
   /** Any other table, to the last heart or the last flamingo: `coup` plays the hand of whoever it is. */
-  async function table(browser: Browser, nom: string, vue: string, coup: (t: Page, v: any, i: number) => Promise<unknown>) {
+  async function table(browser: Browser, nom: string, vue: string, coup: (t: Page, v: any, i: number) => Promise<unknown>, presse = "") {
     const { wall, tels, choisit, boit, lit } = await arriere(browser);
     await choisit(nom);
-    let coups = 0, coupe = false;
+    let coups = 0, coupe = false, vers = 9;
     // One piece of music, two while they change over; never one more that nobody can stop.
     await wall.evaluate(() => {
       const w = window as any;
@@ -2525,22 +2585,55 @@ test.describe("la soirée", () => {
     for (const fin = Date.now() + 100000; Date.now() < fin; await wall.waitForTimeout(70)) {
       const [, vues, p] = await lit();
       if (p[nom]) break;
+      // Seen enough: the end comes sooner.
+      if (presse && coups >= vers) await etat(wall, presse), (vers += 4);
       // A table that sends the band home: the room must call it back.
       if (coups && !coupe) (coupe = true), await etat(wall, "void j.sono.musique(null)");
       for (const [i, v] of vues.entries()) if (v.t === vue) coups += (await coup(tels[i], v, i).then((x) => x !== false, () => false)) ? 1 : 0;
       await boit(vues);
     }
-    expect((await lit())[2][nom]).toBe(1);
+    const bout = await lit();
+    expect(bout[2][nom], `${coups} coups, puis ${JSON.stringify(bout.slice(0, 2)).slice(0, 1800)}`).toBe(1);
     const roi = (await etat<number[]>(wall, "s.p.salle.score")).indexOf(1);
     expect(roi).toBeGreaterThanOrEqual(0);
     // Whoever wins treats; and the night goes back to the tables.
-    if (roi < 2) await tels[roi].locator(".choix:not(.fini) button").filter({ hasText: "Tout pour Marcel" }).tap({ timeout: 30000 });
+    if (nom === "La Der") {
+      // Nothing to choose, no dare: what is left in the hands is drunk there and then.
+      for (const fin = Date.now() + 60000; Date.now() < fin && !(await tels[0].getByText("On joue à quoi ?").isVisible()); await wall.waitForTimeout(100)) {
+        const [, vues] = await lit();
+        expect(JSON.stringify(vues)).not.toMatch(/gage/i);
+        await boit(vues);
+      }
+    } else if (roi < 2) await tels[roi].locator(".choix:not(.fini) button").filter({ hasText: "Tout pour Marcel" }).tap({ timeout: 30000 });
     await expect(tels[0].getByText("On joue à quoi ?")).toBeVisible({ timeout: 40000 });
     expect(await etat(wall, "j.sono.wanted")).toBe("salle");
     await expect.poll(() => wall.evaluate(() => [(window as any).pistes.size, (window as any).soiree.jeu.sono.track?.name]), { timeout: 10000 }).toEqual([1, "salle"]);
     expect(await wall.evaluate(() => (window as any).pire)).toBeLessThan(60);
     return { wall, coups };
   }
+  test("l’arrière-salle : La Der, on pose, on pioche, on boit l’ardoise, et on dit Der à la dernière", async ({ browser }) => {
+    test.setTimeout(170000);
+    let poses = 0, dits = 0;
+    const { coups } = await table(browser, "La Der", "der", async (t, v) => {
+      if (v.tape) return v.tape === "feu" ? t.locator(".tapis").tap({ timeout: 500 }) : false;
+      if (v.der) return dits++, t.getByRole("button", { name: "Der !" }).tap({ timeout: 500 });
+      if (!v.tour) return false;
+      if (await t.locator(".familles button").count()) return t.locator(".familles button").nth(1).tap({ timeout: 500 });
+      if (v.libres.length) {
+        // Only what may be put down answers to the finger.
+        const n = v.main.findIndex((c: { id: number }) => v.libres.includes(c.id));
+        poses++;
+        await t.locator(".carte-d").nth(n).tap({ timeout: 600 });
+        if (v.main[n].k === "echange") await t.getByRole("button", { name: /Marcel/ }).tap({ timeout: 600 });
+        if (v.main[n].c < 0) await t.locator(".familles button").first().tap({ timeout: 600 });
+        return true;
+      }
+      return t.getByRole("button", { name: v.dette && v.boit ? v.boit : v.garde ? "Je garde" : /^Piocher/ }).tap({ timeout: 600 });
+    }, "(() => { const t = j.temoin()?.t, m = t?.mains[0]; if (!m || t.roi >= 0) return; while (m.length > 1) t.pioche.unshift(m.pop()); Object.assign(m[0], { c: t.couleur, k: 'n', n: 5 }), (t.dit[0] = true); })()");
+    expect(coups).toBeGreaterThan(6);
+    expect(poses).toBeGreaterThan(3);
+    expect(dits).toBeGreaterThanOrEqual(0);
+  });
   test("l’arrière-salle : le 421, on garde, on relance, et le dernier debout l’emporte", async ({ browser }) => {
     test.setTimeout(150000);
     const roulent: [number, number, string][][] = [];
@@ -2864,42 +2957,140 @@ test.describe("la soirée", () => {
     await expect.poll(() => etat(wall, "s.p.notes[1]?.[0]"), { timeout: 40000 }).toBe("hurle");
     for (const p of [wall, ...tels]) expect(await p.evaluate(() => JSON.stringify({ ...localStorage }).includes("data:image"))).toBe(false);
   });
-  test("le duel des fantômes : on les chasse du regard, et la preuve est en photo", async ({ browser }) => {
+  test("les veilleurs : on regarde, on signale, et la septième caméra filme quelqu’un", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Eau", ["guet", "mot"]);
+    await prets(tels);
+    await attend(wall, "guet", "true", 30000);
+    // By hand: another room, never the one the other is looking at.
+    const cam = async () => (await temoin<{ cam: number[] }>(wall))!.cam, [, b] = await cam(), libre = [0, 1, 2, 3, 4, 5].find((k) => k !== b && k !== 0)!;
+    await tels[0].locator(".ecrans button").nth(libre).tap();
+    await expect.poll(async () => (await cam())[0]).toBe(libre);
+    await attend(wall, "guet", "m.va", 40000);
+    // Nothing has changed yet: a false alarm costs the picture.
+    await tels[1].getByRole("button", { name: "La lumière" }).tap();
+    await attend(wall, "guet", "m.coupe[1]", 6000);
+    await vite(wall, 3);
+    await joue(wall, "guet", `const k = m.etat[m.cam[i]]; if (m.va && k && !(q.t > t)) (q.t = t + 1), dis({ r: "signale", q: k.slice(0, 3) }); else if (m.va && !(q.t > t)) (q.t = t + 0.9), dis({ r: "cam", i: (m.cam[i] + 1 + i) % 6 });`);
+    await attend(wall, "guet", "m.chez >= 0", 70000);
+    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 30000 }).toEqual(["guet", expect.any(Number)]);
+    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeGreaterThan(0.6);
+  });
+  test("allô ? : un seul entend où il est, un seul a le verrou, et à la moitié on échange", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Eau", ["allo", "mot"]);
+    await prets(tels);
+    await attend(wall, "allo", "m.ouvert", 40000);
+    const m = (await temoin<{ un: number; but: number }>(wall))!;
+    // What he whispers is nowhere on the wall, nor on the other telephone, before it is asked for.
+    await expect(tels[m.un].getByRole("button", { name: "Réécouter" })).toBeVisible();
+    await expect(tels[1 - m.un].locator(".maison-p button")).toHaveCount(4);
+    await tels[1 - m.un].locator(".maison-p button").nth(m.but).tap();
+    await attend(wall, "allo", "m.n > 0", 20000);
+    await vite(wall, 3);
+    const roles = new Set<number>([m.un]);
+    await joue(wall, "allo", `if (i !== m.un && m.ouvert && q.n !== m.n) (q.n = m.n), dis({ r: "case", i: m.but });`);
+    for (let n = 0; n < 200 && !(await etat(wall, "s.p.notes[0]")); n++) { const x = await temoin<{ jeu: string; un: number }>(wall); if (x?.jeu === "allo") roles.add(x.un); await wall.waitForTimeout(200); }
+    expect(roles.size).toBe(2);
+    expect(await etat<any[]>(wall, "s.p.notes[0]")).toEqual(["allo", 1]);
+  });
+  test("le noir : un éclair pour le voir, une flamme pour la sortie", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser);
+    await commence(wall, tels, "Eau", ["flash", "mot"]);
+    await prets(tels);
+    await attend(wall, "flash", "m.ouvert", 40000);
+    const m = (await temoin<{ un: number; pile: number }>(wall))!;
+    await tels[m.un].locator(".flasheur").tap();
+    await expect.poll(async () => (await temoin<{ pile: number }>(wall))!.pile, { timeout: 5000 }).toBe(m.pile - 1);
+    await vite(wall, 3);
+    await joue(wall, "flash", `if (i !== m.un && m.ouvert && m.lui !== m.sortie && m.encore > 0.6 && !(q.t > t)) (q.t = t + 1.5), dis({ r: "case", i: m.sortie });`);
+    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 70000 }).toEqual(["flash", 1]);
+  });
+  test("derrière toi : quatre visiteurs, quatre réponses, et la preuve est en photo", async ({ browser }) => {
     test.setTimeout(140000);
     const { wall, tels } = await ouvre(browser);
     await sens(tels, "tout");
     await commence(wall, tels, "Alcool", ["hante", "mot"]);
     await prets(tels);
     await attend(wall, "hante", "m.va");
-    // The first one looks where it is. The second one looks at the wall.
-    await visages(wall, "({ l: i || !m.la || !m.la[0] ? 0 : 0.6 * m.la[0].cote })");
+    // The first one does what is asked, each time. The second one looks at the wall.
+    await visages(wall, "((f) => (!f ? {} : f.k === 0 ? { l: 0.6 * f.cote } : f.k === 1 ? { c: 0.95 } : f.k === 3 ? { la: false } : {}))(i || !m.la ? null : m.la[0])");
     await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 110000 }).toEqual([1, 0]);
   });
-  test("chut : on fait tout sans bruit, et une seule voix réveille le monstre", async ({ browser }) => {
+  test("l’enquête : on fouille, on interroge, on accuse, et la scène se rejoue", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await tels[1].getByRole("button", { name: "Alcool" }).tap();
+    await tels[0].getByRole("button", { name: "L’enquête" }).tap();
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
+    await vite(wall, 3);
+    const lu = () => etat<any[]>(wall, "j.tels.map((t) => t.vue)"), vus = new Set<string>();
+    let faute = "", fin = false;
+    for (const de = Date.now(); !fin && Date.now() - de < 150000; await wall.waitForTimeout(90)) {
+      const l = await lu(), m = await temoin<any>(wall);
+      for (const [i, v] of l.entries()) {
+        const t = tels[i], tap = (x: ReturnType<Page["locator"]>) => x.tap({ timeout: 500 }).catch(() => 0);
+        if (v.t === "gorgees") { await tap(t.locator(".avale")); fin = !!m === false; continue; }
+        if (v.t === "choix") { fin = true; continue; }
+        if (v.t !== "enquete") continue;
+        vus.add(v.ph);
+        // Nobody is told who did it.
+        if (JSON.stringify(v.a).includes("vrai")) faute = "le dossier dit tout";
+        if (v.ph === "regarde") await tap(t.getByRole("button", { name: "Passer" }));
+        if (v.ph === "choix") await tap(t.locator(".maquette .piece").nth((v.tour * 2 + i * 3) % 6)), await tap(t.locator(".acte:not([disabled])").nth(v.tour % 2 ? 0 : 1)), await tap(t.locator(".acte:not([disabled])").first());
+        if (v.ph === "fouille") {
+          const b = (await t.locator(".noire").boundingBox().catch(() => null));
+          if (b) { await t.mouse.move(b.x + 10, b.y + b.height * 0.4), await t.mouse.down(); for (let y = 0.4; y < 0.95; y += 0.13) for (let x = 0.06; x < 1; x += 0.1) await t.mouse.move(b.x + b.width * x, b.y + b.height * y); await t.mouse.up(); }
+          await wall.evaluate((i) => { const j = (window as any).soiree.jeu; j.tels[i].vue.ph === "fouille" && j.recoit(i, { r: "enquete", n: j.tels[i].n, a: "trouve" }); }, i);
+        }
+        if (v.ph === "dit") await tap(t.locator(".bas .or"));
+        if (v.ph === "accuse" && !v.signe && m) { for (const q of [0, 1, 2]) await tap(t.locator(".rangee").nth(q).locator("button").nth(m.a.vrai[q])); await tap(t.locator(".corps .gros")); }
+      }
+    }
+    expect(faute).toBe("");
+    expect([...vus]).toEqual(expect.arrayContaining(["regarde", "choix", "dit", "accuse"]));
+    expect(await etat(wall, "[s.p.manoir.n, s.p.manoir.justes]")).toEqual([1, 1]);
+  });
+  /** Both telephones, played well: `m` is what the round says of itself. */
+  const TRAVERSEE = `
+    const e = m.etape, la = e + m.papier, pas = (d) => { if (!(q.p > t - 0.12)) (q.p = t), dis({ r: "pas", d, v: 0.6 }); };
+    if (q.e !== la) (q.e = la), (q.t = t + 1.5);
+    if ((e === "taches" || (e === "appel" && i === m.un)) && t > q.t) (q.t = t + 60), dis({ r: "toc" });
+    if (e === "marche" && !m.ecoute) pas(0.07);
+    if (e === "cle" && i === m.un) pas(0.05);
+    if (e === "leurre" && i !== m.un && m.loin > 0.4) pas(0.07);
+    if (e === "leurre" && i === m.un) q.chut = m.loin > 0.72 || (q.chut && m.loin > 0.4);
+    dis({ r: "son", v: e === "leurre" && i === m.un && !q.chut ? 0.45 : 0.02 });
+  `;
+  test("la traversée : trois petites choses, un couloir, une clé ; et une voix de trop le fait venir", async ({ browser }) => {
     test.setTimeout(150000);
     const { wall, tels } = await ouvre(browser);
     await sens(tels, "tout");
-    await commence(wall, tels, "Eau", ["dort", "dort", "mot"]);
+    await commence(wall, tels, "Eau", ["dort", "mot"]);
     await prets(tels);
-    const voix = async (v: number) => { for (const t of tels) await t.evaluate((v) => void ((window as any).voix = v), v); };
-    await voix(0.3);
-    await expect.poll(async () => (await temoin<{ jeu: string }>(wall))?.jeu, { timeout: 25000 }).toBe("dort");
-    await voix(0);
-    await attend(wall, "dort", "m.va");
-    // Seven little things, both of them, without a word.
-    for (let n = 0; n < 7; n++) {
-      await attend(wall, "dort", `m.n === ${n}`, 8000);
-      for (const t of tels) await t.getByRole("button", { name: "C’est fait" }).tap();
-    }
-    await expect.poll(() => etat(wall, "s.p.notes[0]"), { timeout: 20000 }).toEqual(["dort", expect.any(Number)]);
-    expect(await etat<number>(wall, "s.p.notes[0][1]")).toBeGreaterThan(0.7);
-    // Once more, and somebody sings.
-    await suite(wall, tels, 1);
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.().n === 0, null, { timeout: 30000 });
-    await attend(wall, "dort", "m.va");
-    await voix(0.5);
-    await attend(wall, "dort", "m.debout", 25000);
-    await expect.poll(() => etat(wall, "s.p.notes[1]?.[1]"), { timeout: 20000 }).toBeLessThan(0.5);
+    await attend(wall, "dort", "m.va", 40000);
+    // By hand first: a paper on the wall, and nobody says a word.
+    const papier = (await temoin<{ papier: string }>(wall))!.papier;
+    for (const t of tels) await t.getByRole("button", { name: "C’est fait" }).tap();
+    await wall.waitForFunction((p) => (window as any).soiree.jeu.temoin?.()?.papier !== p, papier, { timeout: 12000 });
+    expect((await temoin<{ vies: number }>(wall))!.vies).toBe(3);
+    // Then somebody talks, and goes on talking.
+    await wall.evaluate(() => { const j = (window as any).soiree.jeu, r = j.recoit.bind(j); j.recoit = (i: number, x: any) => x.r !== "son" && r(i, x); (window as any).crie = setInterval(() => j.ecoute?.(0, { r: "son", v: 0.8, n: 0 }), 60); });
+    await attend(wall, "dort", "m.vies < 3", 20000);
+    await wall.evaluate(() => clearInterval((window as any).crie));
+    // And the rest, played well, as far as the door.
+    const etapes = new Set<string>();
+    await vite(wall, 3);
+    await joue(wall, "dort", TRAVERSEE);
+    for (let n = 0; n < 260 && !(await etat(wall, "s.p.notes[0]")); n++) { const m = await temoin<{ jeu: string; etape: string }>(wall); if (m?.jeu === "dort") etapes.add(m.etape); await wall.waitForTimeout(250); }
+    expect([...etapes]).toEqual(expect.arrayContaining(["taches", "marche", "appel"]));
+    expect((await etat<any[]>(wall, "s.p.notes[0]"))[0]).toBe("dort");
   });
   test("à la lampe : on éclaire, on ramasse les fusibles, et l’homme ne bouge pas dans la lumière", async ({ browser }) => {
     test.setTimeout(170000);

@@ -7,7 +7,10 @@ export { charge, grain, image } from "./maison-dessin";
 /** Said low, in italics. */
 export function serif(g: G, s: string, x: number, y: number, k: number, c = "#e9e2d2", a = 1, w = 1500, ou: CanvasTextAlign = "center") {
   if (a <= 0 || !s) return;
-  g.save(), (g.globalAlpha *= a), (g.font = `italic 400 ${k}px Georgia, serif`), (g.textAlign = ou), (g.textBaseline = "middle"), (g.shadowColor = "#000"), (g.shadowBlur = k * 0.34), (g.fillStyle = c), g.fillText(s, x, y, w), g.restore();
+  g.save(), (g.globalAlpha *= a), (g.font = `italic 400 ${k}px Georgia, serif`), (g.textAlign = ou), (g.textBaseline = "middle"), (g.fillStyle = "rgba(0,0,0,.5)");
+  // Dark all around it, and no real shadow: those are what a projector is slowest at.
+  for (const [a, b] of [[-0.05, 0.03], [0.05, 0.03], [0, 0.09]]) g.fillText(s, x + a * k, y + b * k, w);
+  (g.fillStyle = c), g.fillText(s, x, y, w), g.restore();
 }
 /** A room, filling the wall; `z`: how near, around a point of it. */
 export function piece(g: G, nom: string, z = 1, x = 800, y = 450, a = 1) {

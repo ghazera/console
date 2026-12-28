@@ -108,6 +108,19 @@ if quoi=='allee':
         cyl((0,y,H),(0,y,20.4),.3,noir); al=y in (68,); boule((0,y,19.9),.6,uni('#ffffff',emis='#ffc27a',force=60 if al else 0.)); al and S.lampe('POINT',(0,y,19),(0,0,0),6400,(1,.68,.38),.7)
     flaque(2,20,4.4,3); flaque(-3,44,3.4,7); flaque(3.4,80,4,9)
     S.fond((.03,.04,.06),.4); S.lampe('AREA',(0,L-3,18),(0,60,4),5200,(.5,.62,1),6); S.lampe('AREA',(0,-8,19),(0,30,2),1500,(.45,.55,.9),5); S.camera((0,0,15.6),(0,60,13.2),24,w=W,h=W*9//16)
+if quoi=='carrefour':
+    # Trois passages dans le noir, pris au flash.
+    H=21; boite((-30,-30,-1),(30,60,0),beton,0,uv=9.); boite((-30,-30,H),(30,60,H+1),beton,0,uv=9.)
+    for s in (-1,1): boite((s*17,-30,0),(s*18,15,H),BR,0,uv=1.)
+    Y=15; L=[(-17,-14.5),(-7,-3.4),(3.4,7),(14.5,17)]
+    for a,b in L: boite((a,Y,0),(b,Y+1.6,H),BR,0,uv=1.)
+    for a,b in ((-14.5,-7),(-3.4,3.4),(7,14.5)):
+        boite((a,Y,16),(b,Y+1.6,H),BR,0,uv=1.); boite((a-.5,Y-.25,15.6),(b+.5,Y+.1,16.4),beton,.1)
+        for x in (a,b): boite((x-.4,Y-.2,0),(x+.4,Y+.1,16),beton,.1)
+    for x in (-10.8,0,10.8):
+        for s in (-1,1): boite((x+s*3.9,Y+1.6,0),(x+s*4.3,60,H),BR,0,uv=1.)
+    tuyau([(-16,-30,19.4),(-16,Y-1,19.4),(16,Y-1,19.4),(16,-30,19.4)],.6,rouille); tuyau([(-16.2,Y-1,18),(16.2,Y-1,18)],.3,fer)
+    flaque(-6,6,3.6,3); flaque(9,1,3,7); S.fond((.02,.025,.04),.3); S.lampe('POINT',(3.4,-24,17),(0,0,0),21000,(1,.97,.92),.35); S.camera((0,-25,14.4),(0,15,9.6),26,w=W,h=W*9//16)
 if quoi.startswith('lit'):
     import corps as C, pose
     from debout import GENS

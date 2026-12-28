@@ -1,9 +1,10 @@
 // Three games to be played with the lights off: six cameras, a voice in the telephone, and a dark crossroads.
+import { aveux, INDICES, NOMS_P, plan4 } from "./portes";
 import { charge, grain, image, piece, serif, vignette, visage, bougie } from "./ombre";
 import { DEUX, type Qui } from "./jeu";
 import { battement, CAMP } from "./joute";
 import { maj, nomDe, son, type Manche } from "./outils";
-import { abs, clamp, exp, floor, lerp, max, min, pick, random, shuffle, sin, smooth, type G } from "./pinceau";
+import { abs, clamp, exp, floor, lerp, max, min, pick, random, sin, smooth, type G } from "./pinceau";
 import { pave, rond, toileDe } from "./traits";
 import { DIT, type Occasion } from "./textes";
 import type { Vue } from "./vues";
@@ -38,7 +39,7 @@ export const guet: Manche["joue"] = async (j) => {
   await charge([...PIECES.flatMap((p) => ["rien", ...p.a].map((a) => `veille-${p.id}-${a}`)), "veille-vous-rien", "veille-vous-un", "veille-vous-deux"]);
   const pas = battement(j), cam = [0, 1], coupe = [-9, -9], bien = [0, 0], saut = [-9, -9], mot = ["", ""], motDe = [-9, -9], vues: Record<string, number> = {}, deja = new Set<string>();
   const etat: ({ a: string; de: number } | null)[] = PIECES.map(() => null);
-  let va = false, de = 0, prochaine = CALME, perdu = false, chez = -1, chezDe = 0, alarme = 0, dernier = "";
+  let va = false, de = 0, prochaine = CALME, perdu = false, chez = -1, chezDe = 0, alarme = 0;
   const heure = () => (va || perdu ? clamp((j.temps - de) / NUIT) : 0), actives = () => etat.filter(Boolean).length;
   const dit = (i: Qui) => (j.temps - coupe[i] < 0 ? "Plus d’image…" : !va ? "Retenez tout" : "Quelque chose a changé ? Signalez-le");
   const vue = (i: Qui): Vue => ({ t: "guet", dit: dit(i), cam: cam[i], autre: cam[1 - i], n: bien[i], l: PIECES.map((p) => p.nom), ouvert: va, coupe: j.temps < coupe[i] || undefined });
@@ -49,7 +50,7 @@ export const guet: Manche["joue"] = async (j) => {
     if (!l.length) return void (prochaine = 1.5);
     const k = l.sort((a, b) => (vues[a] ?? -99) - (vues[b] ?? -99) + (random() - 0.5) * 12)[0], tard = heure() > 0.4, pool = PIECES[k].a.filter((a) => !deja.has(k + a) && (tard || !a.startsWith("qui")));
     const a = pick((tard && random() < 0.55 && pool.filter((x) => x.startsWith("qui")).length ? pool.filter((x) => x.startsWith("qui")) : pool.length ? pool : PIECES[k].a) as string[]);
-    etat[k] = { a, de: j.temps }, deja.add(k + a), (dernier = a), (prochaine = lerp(9.5, 5, heure()) + random() * 2);
+    etat[k] = { a, de: j.temps }, deja.add(k + a), (prochaine = lerp(9.5, 5, heure()) + random() * 2);
     if (a.startsWith("por")) j.sono.jouer("porte", { vol: 0.12, pan: random() - 0.5 });
     else if (a.startsWith("qui")) j.sono.jouer("pas_a", { vol: 0.14, pan: random() - 0.5 });
   };
@@ -114,27 +115,11 @@ export const guet: Manche["joue"] = async (j) => {
   await j.attendre(1.3), (coupe[0] = coupe[1] = -9);
   for (const [n, s, b] of [[0, 3, "camera"], [1, 1.9, "respire"], [2, 1.5, "approche"]] as const) (chez = n), (chezDe = j.temps), (saut[0] = saut[1] = j.temps), j.sono.jouer(b, { vol: 0.6 }), await j.attendre(s);
   j.sono.jouer("surgit", { vol: 0.9 }), (j.scene.secousse = 1), (coupe[0] = coupe[1] = j.temps + 9), DEUX.forEach((i) => j.signe(i, "toc")), await j.attendre(1);
-  void dernier, (j.joie = [1, 1]), await j.dire(j.une("guet_oui"), "calme", undefined, "lent");
+  (j.joie = [1, 1]), await j.dire(j.une("guet_oui"), "calme", undefined, "lent");
   return { ok: true, note: clamp(0.5 + (bien[0] + bien[1]) / 24) };
 };
 
 // --- Hello? --------------------------------------------------------------------------------------------------------
-/** What he sees, hears or smells, where he is; and what is written on the plan. */
-export const INDICES: Record<string, string> = { horloge: "L’horloge", gaz: "La gazinière", bain: "La baignoire", lit: "Le lit", manteaux: "Les manteaux", piano: "Le piano", fenetre: "La fenêtre", miroir: "Le miroir", carrelage: "Le carrelage", frigo: "Le frigo", poupees: "Les poupées", livres: "Les livres", lessive: "La lessive", bougies: "Les bougies", tapis: "Le tapis" };
-export const NOMS_P = ["Porte 1", "Porte 2", "Porte 3", "Porte 4"];
-/** Four rooms, three things in each: every second thing is in two of them. */
-export function plan4(): string[][] {
-  const l = shuffle(Object.keys(INDICES)), p: string[][] = [[], [], [], []];
-  // Two that are shared by two doors, around the house; one that is only there.
-  for (let k = 0; k < 4; k++) p[k].push(l[k]), p[(k + 1) % 4].push(l[k]);
-  for (let k = 0; k < 4; k++) p[k].push(l[4 + k]);
-  return p.map(shuffle);
-}
-/** What he says, before he tries door `k`: first what leaves a doubt, then what does not. */
-export function aveux(p: string[][], k: number, clair = true): string[] {
-  const doubles = p[k].filter((x) => p.filter((q) => q.includes(x)).length > 1), seul = p[k].find((x) => !doubles.includes(x))!;
-  return clair || random() < 0.5 ? [pick(doubles), seul] : shuffle(doubles);
-}
 export const COUPS = 6;
 export const allo: Manche["joue"] = async (j) => {
   await charge(["veille-couloir-yeux", "aveugle-debout", "grand-buste-vrai", "grand-buste-vrai-vide", "noir", "ouvert"]);

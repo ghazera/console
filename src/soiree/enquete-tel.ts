@@ -1,5 +1,5 @@
 // The case, in the hand: a map to choose from, a torch, faces that answer, a notebook, and an accusation.
-import { BETES, PIECES } from "./affaire";
+import { PIECES } from "./affaire";
 import { trouvaille, vignetteNote } from "./conviction";
 import { salle, limier, LH, LW } from "./manoir";
 import type { Main } from "./mallette";
@@ -76,10 +76,10 @@ export function enquete(k: Main, v: E) {
 /** Dark, and a torch that follows the finger. Something shines, somewhere. */
 function fouille(k: Main, v: E) {
   const p = +v.cible[1], ou = { x: 0.1 + random() * 0.8, y: 0.42 + random() * 0.48 };
-  let vx = 0.5, doigt = { x: 0.5, y: 0.5 }, sur = 0, fini = false, avant = performance.now(), large = 1;
+  let vx = 0.5, doigt = { x: 0.5, y: 0.5 }, sur = 0, fini = false, avant = performance.now();
   const c = k.toile((g, w, h, t) => {
     const dt = min(0.05, (performance.now() - avant) / 1000); avant = performance.now();
-    const W = max(w, (h * LW) / LH); large = W / w;
+    const W = max(w, (h * LW) / LH);
     vx = lerp(vx, doigt.x, 1 - exp(-dt * 5));
     const dx = -(W - w) * vx, X = doigt.x * w, Y = doigt.y * h, ox = dx + ou.x * W, oy = ou.y * h, R = min(w, h) * 0.24, pres = hypot(X - ox, Y - oy) < R * 0.62;
     g.drawImage(salle(v.a.pieces[p]), 0, 0, LW * 2, LH * 2, dx, 0, W, h);
@@ -92,6 +92,5 @@ function fouille(k: Main, v: E) {
   }, true, "noire");
   const suit = (e: PointerEvent) => { const b = c.getBoundingClientRect(); doigt = { x: min(1, max(0, (e.clientX - b.left) / b.width)), y: min(1, max(0, (e.clientY - b.top) / b.height)) }; };
   c.addEventListener("pointerdown", (e) => (c.setPointerCapture?.(e.pointerId), suit(e))), c.addEventListener("pointermove", suit);
-  void large, void BETES;
   return [k.el("h2", {}, "Cherchez ce qui brille"), c];
 }

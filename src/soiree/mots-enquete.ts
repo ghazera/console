@@ -73,7 +73,7 @@ export function trouve(a: Affaire, x: Indice): string {
 }
 /** Why it cannot be that, once it has been acted out. */
 export function refus(a: Affaire, x: Indice | null, [c, r, o]: readonly number[]): string {
-  if (!x) return "";
+  if (!x) return "Les témoins ne racontent pas ça";
   switch (x.k) {
     case "trait": return ({ "peau.plume": "Il faut des plumes", "peau.poil": "Il faut des poils", "peau.lisse": "Ni poil ni plume, on a dit", "taille.grand": "Trop court sur pattes", "taille.petit": "Bien trop grand", "porte.haut": "Pas de haut-de-forme", "porte.echarpe": "Pas d’écharpe", "porte.monocle": "Pas de monocle" } as Record<string, string>)[`${x.t}.${x.v}`] ?? "";
     case "sol": return { carrelage: "Il n’y a pas de carrelage ici", parquet: "Il n’y a pas de parquet ici", tapis: "Il n’y a pas de tapis ici" }[x.v];
@@ -124,5 +124,5 @@ export const DIT_ENQUETE = {
   enq_motif: ["J'avais soif.", "Je voulais savoir si elle était pleine. Elle l'était.", "On m'avait dit : fais comme chez toi. J'ai fait comme chez moi.", "Je l'ai fait pour la planète. Le verre, ça se recycle.", "C'était elle ou moi.", "Je croyais que c'était un concours.", "Mon médecin m'a dit de finir ce que je commence.", "Je l'ai regardée. Elle m'a regardé. La suite nous appartient.", "J'ai trébuché. La bouche ouverte. Pendant six minutes.", "Il restait un fond. Un grand fond.", "Je voulais libérer le bouchon.", "Personne ne me parlait, à cette soirée. Elle, si.", "J'ai voulu en sentir une goutte. Mon nez est entré tout entier.", "C'était pour en faire un vase.", "J'ai cru que c'était mon anniversaire. C'est en mars.", "Je remplaçais quelqu'un.", "On m'a dit que ça portait bonheur de la finir. C'est moi qui l'ai dit.", "Je voulais goûter avant les invités. J'étais l'invité.", "J'ai compté jusqu'à trois. À trois, c'était vide.", "J'avais une boule dans la gorge. Il fallait la faire descendre.", "C'est l'objet. Il m'a donné l'idée.", "Je l'ai fait en souvenir de quelqu'un. J'ai oublié qui.", "Je regrette. Je regrette qu'il n'y en ait qu'une.", "Vous ne pouvez pas comprendre. Moi non plus."],
   enq_encore: ["Le téléphone sonne. Une autre bouteille est tombée. On y va ?", "J'ai une autre affaire. Elle est tiède. On la prend ?", "Il se passe toujours quelque chose, dans ce manoir. Une autre ?"],
   enq_fin: ["Bon travail. Je rends l'imperméable.", "L'enquête est finie. Je rentre à pied. Je n'ai pas de voiture. Je n'ai pas de permis. Je suis un oiseau."],
-  enq_paye: ["Il se détend. Il a autre chose à dire.", "Ça délie les langues.", "Voilà. Maintenant, il parle.", "Les frais d'enquête. C'est remboursé en gorgées."],
+  enq_paye: ["Il se détend. Il a autre chose à dire.", "Ça délie les langues.", "Voilà. Maintenant, il parle.", "Les frais d'enquête. Ne gardez pas le reçu."],
 } as const;

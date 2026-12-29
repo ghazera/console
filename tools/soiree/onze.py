@@ -14,6 +14,7 @@ SR = 32000
 FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
 # (durée demandée, force, ce qu'on veut entendre)
 MUSIQUES = {
+    "valse": (45, 0.115, "Macabre cartoon murder waltz: detuned music box, pizzicato strings, bass clarinet, creaking accordion, saw, xylophone like bones, sneaky then suddenly gleeful. 150 bpm in three four, C sharp minor, grotesque and elegant."),
     "sousbock": (32, 0.1, "Late night back room of a bar, two people trying to read each other's mind: brushed drums, walking upright bass, sly vibraphone, muted trumpet far away, finger snaps, long silences between phrases. 84 bpm, C minor, teasing and tense."),
     "sirops": (32, 0.11, "Mischievous 1960s exotica cocktail bar: marimba, bongos, glass percussion, güiro, upright bass, breathy flute, a vibraphone that asks questions. 108 bpm, D minor, playful suspense, somebody is tasting something suspicious."),
     "rayon": (32, 0.125, "Frantic comedic supermarket chase: cheesy bossa nova muzak played far too fast, electric organ, brushed drums, walking bass, clarinet, slide whistle. 150 bpm, D major."),

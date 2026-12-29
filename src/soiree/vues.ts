@@ -14,7 +14,7 @@ import type { Famille } from "./troupes";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
 import type { CarteD, Robe } from "./der";
-import type { Affaire } from "./affaire";
+import type { Affaire, Carte as Preuve, Hyp } from "./affaire";
 import type { Chose } from "./choses";
 import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
@@ -30,9 +30,9 @@ export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
 export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
 /** What everybody knows of a case. */
-export type Dossier = Pick<Affaire, "no" | "mode" | "victime" | "gens" | "pieces" | "trucs" | "flou">;
-/** `q`: who said it, -1 when it was found; `d`: what to draw; `par`: whose notebook it came from. */
-export interface Note { q: number; dit: string; flou: 0 | 1; d: string; par: number }
+export type Dossier = Pick<Affaire, "no" | "mode" | "gens" | "pieces" | "trucs">;
+/** Who asked, what, who had nothing, who showed (-1: nobody), and the card, for those who saw it. */
+export interface Ligne { q: number; h: Hyp; p: number[]; r: number; c: Preuve }
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -135,7 +135,7 @@ export type Vue =
   /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
   | { t: "der"; fume: boolean; tour: boolean; qui: string; main: CarteD[]; libres: number[]; couleur: Robe; dessus: CarteD; dette: number; boit: string; der: boolean; garde: boolean; autres: { p: Place; nom: string; n: number }[]; tape: "" | "attend" | "feu" | "fait" }
   /** The manor. `ph`: looking, choosing, walking, searching, hearing, done, accusing. Places are written p0..p5, people s0..s5. */
-  | { t: "enquete"; ph: "regarde" | "choix" | "route" | "fouille" | "dit" | "pret" | "accuse"; a: Dossier; mot: string; ici: number[]; tour: number; tours: number; cible: string; autre: string; faits: string[]; notes: Note[]; texte: string; dessin: string; plus: string; acc: number[]; duel: boolean; signe: boolean; reste: number; mort: number; manchot: number; /** Somebody came in: 1 on the way, 2 looking, 3 too late. */ ombre: number; mal: number }
+  | { t: "enquete"; ph: "regarde" | "tour" | "ou" | "fouille" | "qui" | "montre" | "carte" | "espion" | "ev" | "accuse"; a: Dossier; moi: number; mot: string; duel: boolean; /** Whose turn: 0, 1, 2 for Marcel, -1 for nobody. */ qui: number; tour: number; tours: number; peut: string[]; /** Where one stands, and where the three of them do. */ ici: number; la: number[]; libres: number[]; fouilles: number[]; dessin: string; main: Preuve[]; /** Not in the envelope, for having seen them. */ sues: Preuve[]; morts: number[]; choix: Preuve[]; carte: Preuve; de: string; h: number[]; acc: number[]; signe: boolean; hors: boolean[]; lignes: Ligne[]; indices: string[]; ev: string; geste: string; sort: number }
   /** Its teeth: true once pressed. `n`: how many are still to be pressed. */
   | { t: "croco"; dents: boolean[]; n: number }
   /** The telephone is a jug: it pours when it is tipped. */
@@ -294,7 +294,7 @@ export type Reponse =
   | { r: "sous"; n: number; a: "n" | "aide" | "vise" | "touche" | "stop"; v?: number }
   | { r: "gout"; n: number; a: "verse" | "vide" | "ok"; e?: number; b?: number }
   | { r: "cestqui"; n: number; a: "choix" | "vise" | "demande" | "accuse" | "repond" | "passe" | "crie"; p?: Place; q?: number; id?: number; v?: boolean }
-  | { r: "enquete"; n: number; a: "va" | "geste" | "trouve" | "paye" | "note" | "choisit" | "accuse" | "passe"; c?: string; h?: number[] }
+  | { r: "enquete"; n: number; a: "des" | "passage" | "reste" | "accuse" | "fin" | "va" | "geste" | "trouve" | "demande" | "montre" | "ev" | "choisit" | "signe" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
   /** How fast it pours, 0..1. */
   | { r: "flot"; n: number; v: number }

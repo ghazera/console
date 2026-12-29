@@ -66,7 +66,7 @@ import * as fl from "../src/soiree/flotte";
 import * as re from "../src/soiree/recre";
 import { ELEVES } from "../src/soiree/recre-eleves";
 import { JEUX_R } from "../src/soiree/mots-recre";
-import { affaire, reste as hypotheses, contre, TOURS as TOURS_E, type Indice } from "../src/soiree/affaire";
+import * as af from "../src/soiree/affaire";
 import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 import * as mi from "../src/soiree/abri";
 import * as mc from "../src/soiree/abri-corps";
@@ -306,18 +306,34 @@ test("C’est qui : vingt-quatre têtes différentes, un mensonge se découvre, 
   t.saute[1] = 1;
   expect(cq.suivant(t)).toEqual([1]), expect(t.tour).toBe(2), cq.suivant(t), cq.suivant(t), expect(t.tour).toBe(1);
 });
-test("l’enquête : chaque affaire a un seul coupable possible, et chaque indice est vrai", () => {
-  const vus = new Set<string>();
+test("l’enquête : trois cartes dans l’enveloppe, les dix-huit autres dehors, et le carnet ne se trompe jamais", () => {
+  const vus = new Set<string>(), recits = new Set<string>();
   for (const mode of ["verre", "nuage", "eau"] as const) for (let n = 0; n < 40; n++) {
-    const a = affaire(mode, n), tout: Indice[] = [...a.dires.flat(), ...a.caches.flat(), { k: "ensemble", l: a.coupure }];
-    expect(hypotheses(a, tout)).toEqual([a.vrai]);
-    for (const x of tout) expect(contre(a, [x], a.vrai)).toBeNull();
-    // Never enough in one room.
-    for (const l of [...a.dires, ...a.caches]) expect(hypotheses(a, l).length).toBeGreaterThan(1);
-    expect(a.tours).toHaveLength(TOURS_E);
-    vus.add(JSON.stringify([a.gens, a.pieces, a.trucs, a.vrai]));
+    const duel = n % 2 === 1, a = af.affaire(mode, n, duel), dehors = [...a.mains.flat(), ...a.cachees.map((c) => c.c)], E = af.cartesDe(a.vrai);
+    // Twenty-one cards, each of them once.
+    expect([...dehors, ...E].sort()).toEqual([...af.TOUTES].sort());
+    expect(a.mains).toHaveLength(duel ? 3 : 4), expect(new Set(a.pieces).size).toBe(9), expect(a.morts).not.toContain(a.vrai[0]);
+    recits.add(a.recit), vus.add(JSON.stringify([a.gens, a.pieces, a.trucs, a.vrai]));
+    // A whole game, everybody thinking: whoever shows a card has it, whoever says nothing has none, and the truth is never crossed out.
+    const K = duel ? [new af.Carnet(a, [0]), new af.Carnet(a, [1]), new af.Carnet(a, [2])] : [new af.Carnet(a, [0, 1]), new af.Carnet(a, [2])], sieges = duel ? [0, 1, 2] : [0, 2];
+    let trouve = false;
+    for (let t = 0; t < 120 && !trouve; t++) {
+      const k = t % K.length, q = sieges[k], { p, h } = af.songe(K[k], [0, 1, 2, 3, 4, 5, 6, 7, 8], new Set(), duel ? [q] : q ? [2] : [0, 1]), H = h(p), r = af.repond(a, q, H), l = af.cartesDe(H);
+      expect(H[1]).toBe(p), expect(r.qui).not.toBe(q);
+      for (const s of r.passes) expect(a.mains[s].some((c) => l.includes(c))).toBe(false);
+      for (const c of r.cartes) expect(l.includes(c) && a.mains[r.qui].includes(c)).toBe(true);
+      K.forEach((x) => x.entend(r, H)); if (r.qui >= 0) K[k].vu(af.montree(r.cartes, []), r.qui);
+      const x = a.cachees[t % a.cachees.length]; if (t % 5 === 4) K[k].vu(x.c, a.mains.length);
+      for (const x of K) for (const [i, l] of af.LISTES.entries()) expect(x.reste(l)).toContain(l + a.vrai[i]);
+      if (K[k].sur) (trouve = true), expect(K[k].sur).toEqual(a.vrai);
+    }
+    expect(trouve).toBe(true);
+    for (const i of [0, 1, 2] as const) { const l = af.parmi(a, i); expect(l).toHaveLength(3), expect(l).toContain(E[i]); }
+    expect(E).not.toContain(af.innocente(a, new Set()));
   }
-  expect(vus.size).toBe(120);
+  expect(vus.size).toBe(120), expect(recits.size).toBe(10);
+  // Two dice, at least the next room, never the other end of the house by foot; and the corners, across.
+  expect([af.portee([1, 1]), af.portee([3, 4]), af.portee([6, 6])]).toEqual([1, 2, 3]), expect(af.atteint(0, 1)).toEqual([1, 3]), expect(af.atteint(0, 3)).not.toContain(8), expect(af.PASSAGE[0]).toBe(8);
 });
 test("la dernière bobine : cinq nuits qui se tiennent à deux, et que personne ne passe les bras croisés", () => {
   const FILS = Object.values(bf.FIL);
@@ -1447,7 +1463,7 @@ test.describe("la soirée", () => {
     }
   });
   test("un téléphone s’éteint, puis le mur : tout attend, et tout reprend", async ({ browser }) => {
-    test.setTimeout(100000);
+    test.setTimeout(140000);
     const { wall, tels, salle } = await ouvre(browser);
     await commence(wall, tels, "À l’eau", ["telepathie", "plateau", "mot"]);
     await prets(tels);
@@ -1462,7 +1478,8 @@ test.describe("la soirée", () => {
     await expect(tels[1].locator(".choix button").first()).toBeVisible();
     expect(await etat(wall, "[j.absent, j.tels[1].id]")).toEqual([false, "ours"]);
     for (let n = 0; n < 3; n++) await pareil(wall, tels, 1);
-    await expect.poll(() => etat(wall, "s.p.n"), { timeout: 20000 }).toBe(1);
+    // What the host says in between is drawn at random: up to twenty seconds of it.
+    await expect.poll(() => etat(wall, "s.p.n"), { timeout: 45000 }).toBe(1);
     await wall.reload();
     await wall.waitForFunction(() => (window as any).soiree);
     await rapide(wall);
@@ -1504,8 +1521,8 @@ test.describe("la soirée", () => {
     await expect(tels[1].getByRole("button", { name: "C’est fait" })).toBeVisible({ timeout: 10000 });
   });
   test("chaque écran tient sur un petit téléphone, même sans capteurs", async ({ browser }) => {
-    test.setTimeout(120000);
-    const e = engin([...RUBRIQUES]), palais = etage("palais", 2), dossier = affaire("verre", 12);
+    test.setTimeout(240000);
+    const e = engin([...RUBRIQUES]), palais = etage("palais", 2), dossier = af.affaire("verre", 12, true), pub = { no: dossier.no, mode: dossier.mode, gens: dossier.gens, pieces: dossier.pieces, trucs: dossier.trucs };
     const { wall, tels } = await ouvre(browser, { sensible: false, taille: { width: 320, height: 540 } }), rang = [{ couleur: "rouge", forme: "ronde", signe: "lune" }, { couleur: "verte", forme: "longue", signe: "moustache" }, { couleur: "bleue", forme: "carrée", signe: "poisson" }, { couleur: "jaune", forme: "ronde", signe: "cœur" }];
     await wall.evaluate(() => void ((window as any).soiree.jeu.tels[0].id = "loutre"));
     const RAYON = [["shaker", "Le shaker piégé", 0, "", 0], ["i:pub", "La page de pub", 2, "", 0]], vues = [
@@ -1565,7 +1582,8 @@ test.describe("la soirée", () => {
       ...[2, 6, 13, 20].map((n) => ({ t: "der", fume: n === 13, tour: n !== 6, qui: "Marcel", main: der.paquet().filter((_, k) => k % 3 === 0).slice(0, n), libres: [0, 3, 6, 9], couleur: 2, dessus: der.paquet()[30], dette: n === 13 ? 6 : 0, boit: n === 13 ? "Boire 6 gorgées" : "", der: n === 2, garde: n === 20, autres: [{ p: 2, nom: "Marcel", n: 1 }, { p: 1, nom: "Le Homard", n: 12 }], tape: "" })), ...["attend", "feu", "fait"].map((tape) => ({ t: "der", fume: false, tour: false, qui: "Marcel", main: [], libres: [], couleur: 0, dessus: der.paquet()[3], dette: 0, boit: "", der: false, garde: false, autres: [], tape })),
       // A face to hide, sixteen things to ask, and up to twenty-four people to point at.
       ...[[24, 24], [12, 7], [3, 1], [1, 1]].flatMap(([x, y]) => ["choix", "attend", "joue", "repond", "apres"].map((etape) => ({ t: "cestqui", mode: "verre", graine: 7, theme: x % 5, etape, moi: 4, offre: [1, 4, 8, 11, 17, 22], reste: x, vu: false, vise: 2, cibles: [{ p: 1, nom: "Le Homard", reste: Array.from({ length: y }, (_, k) => k) }, { p: 2, nom: "Marcel", reste: Array.from({ length: x }, (_, k) => k) }], demande: etape === "repond" ? { q: x % 16, vrai: x > 6, qui: "Le Homard" } : null, ment: x > 6, crie: etape === "apres" || x < 6 ? "Marcel" : "", qui: "Marcel" }))),
-      ...["regarde", "choix", "route", "fouille", "dit", "pret", "accuse"].map((ph) => ({ t: "enquete", ph, mort: 1, manchot: 2, ombre: 0, mal: 0, a: dossier, mot: "Coupure de courant.", ici: dossier.tours[0], tour: 2, tours: TOURS_E, cible: ph === "dit" ? "s3" : "p1", autre: "p3", faits: [], notes: dossier.dires.flat().map((_, q) => ({ q: q % 6, dit: "Oui, du bruit. Un moteur, et des hurlements. Loin. Ni dessus, ni dessous, ni à côté. Moi, j’étais dans la chambre froide.", flou: q % 3 ? 0 : 1, d: "etage.1", par: q % 2 })), texte: "Oui, du bruit. Un moteur, et des hurlements. Loin. Ni dessus, ni dessous, ni à côté. Moi, j’étais dans la chambre froide.", dessin: "acc.foulard", plus: "une gorgée", acc: [1, 2, 3], duel: true, signe: false, reste: 40 })),
+      // A hand, a notebook, a house of nine rooms, and what happens in it.
+      ...["regarde", "tour", "ou", "qui", "montre", "carte", "espion", "accuse"].flatMap((ph) => [6, 5].map((n) => ({ ph, n, ev: "", geste: "" }))).concat(["telephone|choix", "sieste|tiens", "rodeur|fige", "rodeur|pose", "lustre|saute"].map((x) => ({ ph: "ev", n: 6, ev: x.split("|")[0], geste: x.split("|")[1] }))).map(({ ph, n, ev, geste }) => ({ t: "enquete", ph, a: pub, moi: 0, mot: "La Pharmacienne, la salle à manger, la tronçonneuse ?", duel: n === 5, qui: 0, tour: 6, tours: af.TOURS, peut: ["des", "passage", "reste", "accuse", "fin"], ici: 8, la: [8, 1, 2], libres: [5, 7, 4], fouilles: [2, 3], dessin: "", main: af.TOUTES.filter((_, q) => q % 3 === 0).slice(0, n), sues: af.TOUTES.filter((_, q) => q % 2), morts: [3], choix: ["s1", "p4", "o2"], carte: "o4", de: "La Grenouille", h: [2, 6, 4], acc: [1, 7, 5], signe: n === 5, hors: [false, false, false], lignes: Array.from({ length: 12 }, (_, q) => ({ q: q % 3, h: [q % 6, q % 9, (q + 2) % 6], p: [q % 2], r: q % 3 ? 2 : -1, c: q % 3 ? "" : "s2" })), indices: ["Il reste une carte cachée ici : la salle à manger, la chambre froide, la bibliothèque."], ev, geste, sort: 0 })),
       ...["mur", "tache", "marche", "appel", "immobile", "crie", "cle"].flatMap((phase) => [false, true].map((stop) => ({ t: "chut", phase, dit: phase === "tache" ? "Dites « chaussette », sans la voix" : "Le pouce ici. Ne bougez plus. Ne respirez plus.", ...(stop ? { stop } : {}) }))),
       ...[true, false].map((ouvert) => ({ t: "guet", dit: "Quelque chose a changé ? Signalez-le", cam: 1, autre: 3, n: 6, l: ["Salon", "Cuisine", "Couloir", "Chambre", "Cave", "Jardin"], ouvert })), { t: "allo", role: "oreille", dit: "Répétez ce qu’il dit", k: "nain_allo_fenetre.0", mot: "", num: 1 },
       { t: "allo", role: "portes", dit: "Quelle porte ?", la: ["Porte 1", "Porte 2", "Porte 3", "Porte 4"].map((nom) => ({ nom, quoi: ["Les manteaux", "La baignoire", "Le carrelage"] })), tenu: 1, ouvert: true }, { t: "flash", role: "flash", dit: "Un éclair. Pas plus.", pile: 12, ouvert: true }, { t: "flash", role: "jambes", dit: "La flamme fuit la sortie", sortie: 2, ouvert: true },
@@ -3847,34 +3865,23 @@ test.describe("la soirée", () => {
     for (const [k, v] of Object.entries(r)) expect(v, k).toEqual([0, true, true, true, true, true]);
     expect(Object.keys(r)).toHaveLength(12);
   });
-  test("l’enquête : quand quelqu’un entre, on lâche tout, ou ça coûte", async ({ browser }) => {
-    test.setTimeout(120000);
-    const { wall, tels } = await ouvre(browser);
-    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
-    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
-    await porte(tels[0], "L’enquête");
-    await tels[1].getByRole("button", { name: "Alcool" }).tap();
-    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
-    // The first one never lets go; the second one lets go every time.
-    await vite(wall, 6);
-    const r = await wall.evaluate(async () => {
-      const j = (window as any).soiree.jeu;
-      const dit = (i: number, r: object) => j.recoit(i, { r: "enquete", n: j.tels[i].n, ...r }), mal = [0, 0], vu = [0, 0];
-      for (const de = Date.now(); Date.now() - de < 80000 && !(mal[0] && vu[1] > 1); await new Promise((f) => setTimeout(f, 30))) for (const i of [0, 1]) {
-        const v = j.tels[i].vue; if (v.t !== "enquete") continue;
-        (mal[i] = Math.max(mal[i], v.mal)); if (v.ombre === 2) vu[i]++;
-        if (v.ph === "regarde") dit(i, { a: "passe" });
-        if (v.ph === "choix") for (let k = 0; k < 6; k++) dit(i, { a: "va", c: `p${(k + v.tour + i * 3) % 6}` });
-        // In the first round nobody comes, and one only passes through.
-        if (v.ph === "fouille") v.tour < 2 ? dit(i, { a: "trouve" }) : dit(i, { a: "geste", h: [0, 0, 10, 10, v.ombre && i ? 0 : 1, 20, 0] });
-        if (v.ph === "dit") dit(i, { a: "note" });
-      }
-      return { mal, vu, bus: (window as any).soiree.soiree?.p?.nous };
+  test("l’enquête : dix soirs, dix-sept événements, douze armes, et rien ne reste au milieu d’une phrase", async ({ browser }) => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto("/soiree-tel.html");
+    const r = await page.evaluate(async () => {
+      const I = (n: string) => import(/* @vite-ignore */ `/src/soiree/${n}.ts` as string) as any, [A, E, R, M, P, F] = await Promise.all(["affaire", "evenements", "recits", "meurtres", "pantins", "acteurs"].map(I));
+      await (await I("maison-dessin")).charge([...Object.keys(A.ARMES).flatMap((o) => [`crime-p-${o}`, `crime-a-${o}`]), ...Object.keys(A.PIECES).map((p) => `crime-piece-${p}`), "crime-dehors", "crime-f-cloche"]);
+      const c = document.createElement("canvas"); (c.width = 1600), (c.height = 900); const g = c.getContext("2d")!, faux: string[] = [], a = A.affaire("verre", 3, false), noir = () => { const d = g.getImageData(0, 0, 1600, 900).data; let n = 0; const v = new Set<number>(); for (let i = 0; i < d.length; i += 40004) v.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]), n++; return v.size < 6; };
+      const dessine = (nom: string, f: () => void) => { g.save(), g.clearRect(0, 0, 1600, 900); const av = g.getTransform().e; try { f(); } catch (e) { faux.push(`${nom} : ${(e as Error).message}`); } if (g.getTransform().e !== av) faux.push(`${nom} : mal refermé`); g.restore(); if (noir()) faux.push(`${nom} : vide`); };
+      for (const k of E.EVS) for (const e of [0.6, 2.2, 4.6, 6.5]) for (const oui of [false, true]) dessine(`${k} ${e}`, () => E.evenement(g, { a, k, e, t: e + 2, qui: 0, ids: ["loutre", "ours"], piece: 4, cartes: k === "echange" || k === "sieste" || k === "rodeur" ? [] : ["s1", "s2", "s3"], s: 1, sort: oui ? [1, 2] : [0, 0], de: oui ? 3 : 0, tenu: 0.4, oui, ici: [] }));
+      for (const recit of A.RECITS) for (const e of [0.3, 1.2, 4]) dessine(`${recit} ${e}`, () => R.decouverte(g, { ...a, recit }, e, e));
+      const gens = Object.values(P.GENS) as any[]; Object.keys(A.ARMES).forEach((arme, n) => { for (const e of [0.4, 1.6, M.COUP + 0.2, M.COUP + 1.4, M.DUREE - 0.1]) for (const qui of [gens[n], null]) dessine(`${arme} ${e.toFixed(1)}`, () => M.meurtre(g, { qui, victime: F.LECORPS, piece: a.pieces[n % 9], arme, n }, e, e)); });
+      for (const pris of [true, false]) for (const e of [0.4, 2, 5]) dessine(`fin ${pris}`, () => R.adieu(g, a, pris, e, e, false));
+      return { faux, evs: E.EVS.length, noms: E.EVS.every((k: string) => E.NOM_EV[k] && E.TEMPS[k] > 0), recits: A.RECITS.length, titres: A.RECITS.every((k: string) => R.TITRES[k]), bruits: Object.keys(A.ARMES).every((k) => M.BRUITAGE[k]?.length) };
     });
-    expect(r.mal[0]).toBeGreaterThan(0), expect(r.mal[1]).toBe(0), expect(r.vu[1]).toBeGreaterThan(0);
+    expect(r).toEqual({ faux: [], evs: 17, noms: true, recits: 10, titres: true, bruits: true });
   });
-  test("l’enquête : on fouille, on interroge, on accuse, et la scène se rejoue", async ({ browser }) => {
+  test("l’enquête : on lance, on entre, on imagine, on montre une carte, on accuse, et l’enveloppe s’ouvre", async ({ browser }) => {
     test.setTimeout(200000);
     const { wall, tels } = await ouvre(browser);
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
@@ -3883,33 +3890,68 @@ test.describe("la soirée", () => {
     await tels[1].getByRole("button", { name: "Alcool" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
-    await vite(wall, 3);
-    const lu = () => etat<any[]>(wall, "j.tels.map((t) => t.vue)"), vus = new Set<string>();
-    let faute = "", fin = false;
-    for (const de = Date.now(); !fin && Date.now() - de < 150000; await wall.waitForTimeout(90)) {
-      const l = await lu(), m = await temoin<any>(wall);
+    await vite(wall, 4);
+    const vus = new Set<string>(); let faute = "", fin = false;
+    for (const de = Date.now(); !fin && Date.now() - de < 160000; await wall.waitForTimeout(70)) {
+      const l = await etat<any[]>(wall, "j.tels.map((t) => t.vue)"), m = await temoin<any>(wall);
       for (const [i, v] of l.entries()) {
-        const t = tels[i], tap = (x: ReturnType<Page["locator"]>) => x.tap({ timeout: 500 }).catch(() => 0);
-        if (v.t === "gorgees") { await tap(t.locator(".avale")); fin = !!m === false; continue; }
+        const t = tels[i], tap = (x: ReturnType<Page["locator"]>) => x.tap({ timeout: 600 }).catch(() => 0), dit = (r: object) => wall.evaluate(([i, r]) => { const j = (window as any).soiree.jeu; j.recoit(i, { r: "enquete", n: j.tels[i as number].n, ...(r as object) }); }, [i, r] as const);
+        if (v.t === "gorgees") { await tap(t.locator(".avale")); continue; }
         if (v.t === "choix") { fin = true; continue; }
-        if (v.t !== "enquete") continue;
+        if (v.t !== "enquete" || !m) continue;
         vus.add(v.ph);
-        // Nobody is told who did it.
-        if (JSON.stringify(v.a).includes("vrai")) faute = "le dossier dit tout";
+        // Nobody is told, and nobody is told that they were.
+        if (JSON.stringify(v).includes("vrai")) faute = "le dossier dit tout";
+        if (m.a.vrai.some((x: number, q: number) => v.sues.includes("spo"[q] + x))) faute = "une carte de l’enveloppe passe pour innocente";
         if (v.ph === "regarde") await tap(t.getByRole("button", { name: "Passer" }));
-        if (v.ph === "choix") await tap(t.locator(".maquette .piece").nth((v.tour * 2 + i * 3) % 6)), await tap(t.locator(".acte:not([disabled])").nth(v.tour % 2 ? 0 : 1)), await tap(t.locator(".acte:not([disabled])").first());
-        if (v.ph === "fouille") {
-          const b = (await t.locator(".fouille").boundingBox().catch(() => null));
-          if (b) { await t.mouse.move(b.x + 10, b.y + b.height * 0.4), await t.mouse.down(); for (let y = 0.4; y < 0.7; y += 0.13) for (let x = 0.06; x < 1; x += 0.2) await t.mouse.move(b.x + b.width * x, b.y + b.height * y); await t.mouse.up(); }
-          await wall.evaluate((i) => { const j = (window as any).soiree.jeu; j.tels[i].vue.ph === "fouille" && j.recoit(i, { r: "enquete", n: j.tels[i].n, a: "trouve" }); }, i);
-        }
-        if (v.ph === "dit") await tap(t.locator(".bas .or"));
-        if (v.ph === "accuse" && !v.signe && m) { for (const q of [0, 1, 2]) await tap(t.locator(".rangee").nth(q).locator("button").nth(m.a.vrai[q])); await tap(t.locator(".corps .gros")); }
+        if (v.ph === "tour") await tap(t.getByRole("button", { name: v.tour > 1 && m.lignes.length > 1 ? "J’accuse !" : "Lancer les dés" }));
+        if (v.ph === "ou") await tap(t.locator(".maquette .piece").nth(v.libres[0])), await tap(t.locator(".gros.or"));
+        if (v.ph === "fouille") await dit({ a: "trouve" });
+        if (v.ph === "qui") await tap(t.locator(".rangee").nth(0).locator("button").nth(0)), await tap(t.locator(".rangee").nth(1).locator("button").nth(1)), await tap(t.getByRole("button", { name: "Voyons ça" }));
+        if (v.ph === "montre") await tap(t.locator(".choisir").first());
+        if (v.ph === "ev") await dit({ a: "ev", c: "1" });
+        if (v.ph === "accuse" && !v.signe) { for (const q of [0, 1, 2]) if (v.acc[q] !== m.a.vrai[q]) await tap(t.locator(".rangee").nth(q).locator("button").nth(m.a.vrai[q])); await tap(t.locator(".corps .gros")); }
       }
     }
     expect(faute).toBe("");
-    expect([...vus]).toEqual(expect.arrayContaining(["regarde", "choix", "dit", "accuse"]));
+    expect([...vus]).toEqual(expect.arrayContaining(["regarde", "tour", "ou", "qui", "accuse"]));
     expect(await etat(wall, "[s.p.manoir.n, s.p.manoir.justes]")).toEqual([1, 1]);
+  });
+  test("l’enquête : chacun la sienne : ce qu’on montre ne regarde que l’autre, on ne triche pas, et qui se trompe sort", async ({ browser }) => {
+    test.setTimeout(160000);
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "L’enquête");
+    await tels[1].getByRole("button", { name: "Alcool" }).tap(), await tels[0].getByRole("button", { name: /Chacun/ }).tap();
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
+    await vite(wall, 8);
+    const r = await wall.evaluate(async () => {
+      const S = (window as any).soiree, j = S.jeu, faux = new Set<string>(), vus = new Set<string>(); let montrees = 0, sorti = false, a: any = null;
+      const dit = (i: number, x: object) => j.recoit(i, { r: "enquete", n: j.tels[i].n, ...x });
+      for (const de = Date.now(); Date.now() - de < 110000; await new Promise((f) => setTimeout(f, 25))) {
+        const m = j.temoin?.(); if (m?.jeu === "enquete") a = m.a; if (m?.hors?.[0]) sorti = true; if (j.tels[0].vue.t === "choix") break;
+        for (const i of [0, 1]) {
+          const v = j.tels[i].vue; if (v.t === "gorgees") j.recoit(i, { r: "fait", n: j.tels[i].n }); if (v.t !== "enquete" || !m) continue; vus.add(v.ph);
+          if (JSON.stringify([...v.main].sort()) !== JSON.stringify([...a.mains[i]].sort())) faux.add("la main d’un autre");
+          for (const l of v.lignes) if (l.c && l.q !== i) faux.add("la carte montrée à l’autre");
+          if (v.ph === "regarde") dit(i, { a: "passe" });
+          // The first one accuses at once, and wrongly; the second one waits, and is right.
+          if (v.ph === "tour") !i && m.lignes.length > 2 ? dit(i, { a: "accuse" }) : i && sorti ? dit(i, { a: "accuse" }) : dit(i, { a: v.peut.includes("fin") ? "fin" : "des" });
+          if (v.ph === "ou") dit(i, { a: "va", c: "4" }), dit(i, { a: "va", c: String(v.libres[0]) });
+          if (v.ph === "fouille") dit(i, { a: "trouve" });
+          if (v.ph === "qui") dit(i, { a: "demande", h: [m.tour % 6, 0, (m.tour + i) % 6] });
+          // A card one does not have is not shown.
+          if (v.ph === "montre") { const non = ["s0", "s1", "p0", "o0", "o1", "o2"].find((c) => !v.choix.includes(c))!; dit(i, { a: "montre", c: non }); if (j.tels[i].vue.ph !== "montre") faux.add("une carte qu’on n’a pas"); montrees++, dit(i, { a: "montre", c: v.choix[0] }); }
+          if (v.ph === "ev") dit(i, { a: "ev", c: "1" });
+          if (v.ph === "accuse" && !v.signe) { [0, 1, 2].forEach((q) => dit(i, { a: "choisit", h: [q, i ? a.vrai[q] : (a.vrai[q] + 1) % 6] })); dit(i, { a: "signe" }); }
+        }
+      }
+      return { faux: [...faux], vus: [...vus], montrees, sorti, p: S.soiree.p.manoir };
+    });
+    expect(r.faux).toEqual([]), expect(r.sorti).toBe(true), expect(r.vus).toEqual(expect.arrayContaining(["tour", "ou", "qui", "accuse", "carte"]));
+    expect([r.p.n, r.p.justes]).toEqual([1, 1]);
   });
   test("la dernière bobine : l’un voit, l’autre ferme, on gomme à deux, on ne bouge plus, et on se fait prendre", async ({ browser }) => {
     test.setTimeout(200000);

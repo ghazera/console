@@ -1,8 +1,6 @@
-// What is said at the manor: names, statements built from a case, and what Inspector Marcel and the others say out loud. Told straight, whatever is on the plate.
-import { ARMES, SUSPECTS, type Affaire, type Arme, type Indice, type Piece, type Suspect } from "./affaire.ts";
-import type { Mode } from "./textes.ts";
+// What is said at the manor: names, and what Inspector Marcel and the others say out loud. Told straight, whatever is on the plate.
+import type { Affaire, Arme, Carte, Piece, Suspect } from "./affaire.ts";
 
-const F = new Set<Suspect>(["veuve", "pharmacienne", "comtesse", "violoniste", "cuisiniere", "medium"]);
 export const GENS_M: Record<Suspect, [nom: string, metier: string]> = {
   veuve: ["la Veuve", "trois fois, déjà"], chirurgien: ["le Chirurgien", "suspendu depuis mars"], pharmacienne: ["la Pharmacienne", "goûte tout avant de vendre"], boucher: ["le Boucher", "livre à domicile"],
   comtesse: ["la Comtesse", "chez elle partout"], violoniste: ["la Violoniste", "change ses cordes elle-même"], heritier: ["l’Héritier", "pressé"], garde: ["le Garde-chasse", "tire d’abord"],
@@ -17,111 +15,48 @@ export const ARMES_M: Record<Arme, [le: string, un: string]> = {
   perceuse: ["la perceuse", "une perceuse"], cloueuse: ["la cloueuse", "une cloueuse"], masse: ["la masse", "une masse"], fer: ["le fer à repasser", "un fer à repasser"], broyeur: ["le broyeur à branches", "un broyeur à branches"], moulin: ["le moulin à viande", "un moulin à viande"],
 };
 export const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
-export const nomS = (a: Affaire, s: number) => GENS_M[a.gens[s]][0];
-export const nomP = (a: Affaire, p: number) => PIECES_M[a.pieces[p]][0];
-const dans = (a: Affaire, p: number) => PIECES_M[a.pieces[p]][1];
-export const nomT = (a: Affaire, o: number) => ARMES_M[a.trucs[o]][0];
-const un = (a: Affaire, o: number) => ARMES_M[a.trucs[o]][1];
-const cri = "Un moteur, et des hurlements", OU = { haut: "juste au-dessus", bas: "juste en dessous", cote: "dans la pièce d’à côté", loin: "loin. Ni dessus, ni dessous, ni à côté" };
-const et = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} et ${l[l.length - 1]}`);
-/** What that witness answers. The one who has had too much says it backwards, or an hour late: it is for you to put it right. */
-export function dit(a: Affaire, x: Indice): string {
-  if (!("s" in x)) return trouve(a, x);
-  const f = F.has(a.gens[x.s]), seul = f ? "seule" : "seul", v = (x.s + a.no) % 3, ivre = a.flou === x.s && a.mode !== "nuage", lent = a.flou === x.s && a.mode === "nuage", autreP = (p: number) => (p + 2 + (a.no % 3)) % 6, autreO = (o: number) => (o + 1 + (a.no % 4)) % 6;
-  if (x.k === "alibi") {
-    const p = dans(a, x.p), q = et(x.avec.map((s) => nomS(a, s)));
-    if (ivre) return q ? `J’étais partout, sauf ${p}. Et surtout pas avec ${q}.` : `J’étais partout, sauf ${p}. Et surtout pas ${seul}.`;
-    if (lent) return `À 22 h, j’étais ${p}, ${q ? `avec ${q}` : seul}. À 23 h, ${dans(a, autreP(x.p))}. Je crois.`;
-    return q ? [`À 23 h ? ${maj(p)}, avec ${q}. On ne se parlait pas.`, `${maj(p)}. ${maj(q)} ${x.avec.length > 1 ? "peuvent" : "peut"} vous le dire.`, `J’étais ${p} avec ${q}. C’était long.`][v] : [`À 23 h ? ${maj(p)}. ${maj(seul)}. Ça m’arrive souvent.`, `J’étais ${p}. Personne d’autre. Je sais ce que vous pensez.`, `${maj(p)}, ${seul}. J’avais besoin de réfléchir.`][v];
-  }
-  if (x.k === "bruit") {
-    if (ivre) return `Je n’étais pas ${dans(a, x.p)}. Et ${{ haut: "juste au-dessus, un silence total", bas: "juste en dessous, un silence total", cote: "dans la pièce d’à côté, un silence total", loin: "le bruit, c’était tout près" }[x.ou]}.`;
-    if (lent) return `À 22 h, j’étais ${dans(a, x.p)}. ${cri}, ${OU[x.ou]}. À 23 h, plus rien.`;
-    return [`J’étais ${dans(a, x.p)}, et j’ai entendu. ${cri}, ${OU[x.ou]}.`, `Oui, du bruit. ${cri}. ${maj(OU[x.ou])}. Moi, j’étais ${dans(a, x.p)}.`, `${cri}, ${OU[x.ou]}. J’étais ${dans(a, x.p)}, j’ai monté le son.`][v];
-  }
-  if (x.k === "moi") {
-    if (ivre) return `${maj(nomT(a, x.o))} ? Jamais eu ça entre les mains. Jamais de la vie.`;
-    if (lent) return `À 22 h, j’avais ${nomT(a, x.o)}. À 23 h, ${nomT(a, autreO(x.o))}. On s’attache.`;
-    return [`${maj(nomT(a, x.o))}, c’est moi qui l’avais. Toute la soirée. Ne demandez pas pourquoi.`, `À 23 h, je tenais ${nomT(a, x.o)}. Il fallait bien que quelqu’un le fasse.`, `J’avais ${nomT(a, x.o)} sur moi. C’est un cadeau.`][v];
-  }
-  if (x.k === "lui") {
-    const q = nomS(a, x.q);
-    if (ivre) return `${maj(q)} avec ${un(a, x.o)} ? Ah non. Ça, je ne l’ai pas vu.`;
-    if (lent) return `À 22 h, ${q} avait ${un(a, x.o)}. À 23 h, ${un(a, autreO(x.o))}. Je crois.`;
-    return [`À 23 h, ${q} se promenait avec ${un(a, x.o)}. J’ai rien dit.`, `J’ai vu ${q} avec ${un(a, x.o)}. Chacun ses soirées.`, `${maj(q)} avait ${un(a, x.o)} à la main. Très à l’aise.`][v];
-  }
-  return "";
-}
-const TRAITS: Record<string, string> = {
-  "poil.noir": "Des cheveux noirs, arrachés par poignées. La victime s’est défendue.", "poil.roux": "Des cheveux roux, arrachés par poignées. La victime s’est défendue.", "poil.gris": "Des cheveux gris, arrachés par poignées. La victime s’est défendue.",
-  "taille.grand": "Le pied est à la victime. La chaussure, non : du 46. L’assassin est grand.", "taille.petit": "Le pied est à la victime. La chaussure, non : du 37. L’assassin est petit.",
-  "acc.lunettes": "Un éclat de verre et de monture, planté dans l’œil. L’assassin porte des lunettes.", "acc.gants": "La victime a mordu très fort. C’est un bout de gant. L’assassin porte des gants.", "acc.foulard": "De la laine rouge sous les ongles. L’assassin porte un foulard.",
-};
-/** What was got out of somebody. Always true. */
-export function trouve(a: Affaire, x: Indice): string {
-  switch (x.k) {
-    case "trait": return TRAITS[`${x.t}.${x.v}`];
-    case "sol": return { carrelage: "Des éclats de carrelage dans le pied. Ça s’est passé sur du carrelage.", parquet: "Des échardes plein le pied. Ça s’est passé sur du parquet.", pierre: "Des cailloux dans le pied. Ça s’est passé sur de la pierre." }[x.v];
-    case "etage": return x.v ? "La victime a avalé une clé. Étiquette : « En bas ». Ça s’est passé en bas." : "La victime a avalé une clé. Étiquette : « Étage ». Ça s’est passé à l’étage.";
-    case "plaie": return { tranche: "C’est net, jusqu’à l’os. Une arme qui coupe.", perce: "Des trous. On voit la table à travers. Une arme qui perce.", ecrase: "Rien n’est coupé, tout a éclaté. Une arme qui écrase." }[x.v];
-    case "vacarme": return x.v ? "Sur la bande : un moteur, puis un cri. L’arme a un moteur." : "Sur la bande : un cri, et c’est tout. L’arme n’a pas de moteur.";
-    case "intact": return `${maj(nomT(a, x.o))} : pas une goutte de sang. Ça n’a pas servi.`;
-    case "ensemble": return `Dans le noir, la maison a perdu ${nomS(a, x.l[0])}, et un bras de ${nomS(a, x.l[1]).replace(/^le /, "@")}. Aucun des deux n’est l’assassin.`.replace("de @", "du ");
-    default: return "";
-  }
-}
-/** Why it cannot be that, once it has been acted out. */
-export function refus(a: Affaire, x: Indice | null, [c, , o]: readonly number[]): string {
-  if (!x) return "Les témoins ne racontent pas ça";
-  switch (x.k) {
-    case "trait": return ({ "poil.noir": "Il faut des cheveux noirs", "poil.roux": "Il faut des cheveux roux", "poil.gris": "Il faut des cheveux gris", "taille.grand": "Trop court sur pattes", "taille.petit": "Bien trop grand", "acc.lunettes": "Il faut des lunettes", "acc.gants": "Il faut des gants", "acc.foulard": "Il faut un foulard" } as Record<string, string>)[`${x.t}.${x.v}`] ?? "";
-    case "sol": return { carrelage: "Il n’y a pas de carrelage ici", parquet: "Il n’y a pas de parquet ici", pierre: "Il n’y a pas de pierre ici" }[x.v];
-    case "etage": return x.v ? "C’était en bas" : "C’était à l’étage";
-    case "plaie": return { tranche: "Ça ne coupe pas", perce: "Ça ne perce pas", ecrase: "Ça n’écrase pas" }[x.v];
-    case "vacarme": return x.v ? "Il faut un moteur" : "On aurait entendu le moteur";
-    case "intact": return "Il n’y a pas une goutte de sang dessus";
-    case "ensemble": return a.coupure[0] === c ? "L’assassin est encore en vie" : "Il lui manque un bras";
-    case "alibi": return x.avec.includes(c) || x.s === c ? `${maj(nomS(a, c))} n’était pas là` : `${maj(nomS(a, x.s))} y était, et n’a rien vu`;
-    case "bruit": return `${maj(nomS(a, x.s))} aurait entendu autre chose`;
-    default: return `${maj(nomT(a, o))} : quelqu’un d’autre l’avait`;
-  }
-}
-export const matiere = (t: Arme) => `${{ tranche: "coupe", perce: "perce", ecrase: "écrase" }[ARMES[t].m]}, ${ARMES[t].bruit ? "avec moteur" : "sans moteur"}`;
-export const allure = (a: Affaire, s: number) => { const q = SUSPECTS[a.gens[s]]; return `cheveux ${{ noir: "noirs", roux: "roux", gris: "gris" }[q.poil]}, ${q.grand ? "grand" : "petit"}${F.has(a.gens[s]) ? "e" : ""}, ${{ lunettes: "lunettes", gants: "gants", foulard: "foulard" }[q.acc]}`; };
-export const FLOU: Record<Mode, [mot: string, regle: string]> = { verre: ["ivre", "Dit tout à l’envers."], eau: ["ivre", "Dit tout à l’envers."], nuage: ["défoncé", "Une heure de retard : son 22 h, c’est 23 h."] };
-/** « ivre », « défoncée »… */
-export const flou = (a: Affaire, s: number) => FLOU[a.mode][0] + (a.mode === "nuage" && F.has(a.gens[s]) ? "e" : "");
-/** In the order of `enq_mort`. */
-export const MORTS = Object.keys(SUSPECTS) as Suspect[];
+export const nomS = (a: Pick<Affaire, "gens">, s: number) => GENS_M[a.gens[s]][0];
+export const nomP = (a: Pick<Affaire, "pieces">, p: number) => PIECES_M[a.pieces[p]][0];
+export const dansP = (a: Pick<Affaire, "pieces">, p: number) => PIECES_M[a.pieces[p]][1];
+export const nomT = (a: Pick<Affaire, "trucs">, o: number) => ARMES_M[a.trucs[o]][0];
+/** The name on a card. */
+export const nomC = (a: Pick<Affaire, "gens" | "pieces" | "trucs">, c: Carte) => (c[0] === "s" ? nomS(a, +c[1]) : c[0] === "p" ? nomP(a, +c[1]) : nomT(a, +c[1]));
+const ELLES = new Set<Suspect>(["veuve", "pharmacienne", "comtesse", "violoniste", "cuisiniere", "medium"]);
+/** « innocent » or « innocente ». */
+export const accord = (a: Pick<Affaire, "gens">, c: Carte, mot = "innocent") => mot + ((c[0] === "s" ? ELLES.has(a.gens[+c[1]]) : c[0] === "p" ? /^la |^l’/.test(nomP(a as Affaire, +c[1])) : /^la /.test(nomT(a as Affaire, +c[1]))) ? "e" : "");
 
 export const DIT_ENQUETE = {
-  enq_debut: ["Inspecteur Marcel. J'ai reçu un appel. Et un doigt.", "Bonsoir. Personne ne sort. Ceux qui sont entiers, levez la main.", "Beau manoir. Ça sent le fer. Et le gratin.", "On m'a dit : venez vite, c'est un carnage. J'ai mangé avant.", "Inspecteur Marcel. Brigade des Morceaux. Où est le reste ?", "Il pleut, il est tard, et quelqu'un a repeint la salle à manger en rouge.", "Je suis l'inspecteur. L'imperméable est loué. S'il y a des taches, on partage les frais."],
-  enq_mort: ["Le dîner est servi. C'est la Veuve. Elle a rejoint ses maris. Une partie d'elle, en tout cas.", "Le dîner est servi. C'est le Chirurgien. Il opérait à cœur ouvert. Ce soir, c'était le sien.", "Le dîner est servi. C'est la Pharmacienne. À prendre en trois fois, pendant les repas.", "Le dîner est servi. C'est le Boucher. Coupé dans l'épaisseur. Il aurait trouvé ça mal fait.", "Le dîner est servi. C'est la Comtesse. Elle a perdu la tête. C'est la seule chose qu'on ait retrouvée.", "Le dîner est servi. C'est la Violoniste. Elle jouait à deux mains. On cherche les deux.", "Le dîner est servi. C'est l'Héritier. Il voulait sa part. On lui a laissé la tête.", "Le dîner est servi. C'est le Garde-chasse. Vingt ans à viser des sangliers, et c'est lui qui a la pomme dans la bouche.", "Le dîner est servi. C'est la Cuisinière. Dans ce plat, elle a mis tout ce qu'elle avait.", "Le dîner est servi. C'est le Notaire. Il partageait les biens des autres. On l'a partagé aussi.", "Le dîner est servi. C'est le Jardinier. Le reste a été semé un peu partout.", "Le dîner est servi. C'est la Médium. Elle n'a rien vu venir. C'est marqué dans le rapport."],
-  enq_regle: ["Il manque des morceaux. Ils sont dans la maison. Chaque morceau dit quelque chose. Trouvez qui, où, et avec quoi.", "Fouillez les pièces, rassemblez le corps, faites parler les vivants. Un seul ment. Celui qui a découpé."],
-  enq_rang: ["Les voilà. Regardez les cheveux, les tailles, les mains. Tout servira.", "En ligne. De face. Et on arrête de goutter.", "Six têtes de coupable. Encore attachées.", "Observez bien. Il y en a un qui a du sang jusque dans les oreilles."],
-  enq_ivre: ["Attention. Ce témoin-là est ivre. Il dit tout à l'envers. Il dit non, c'est oui.", "Celui-là a goûté au punch. Retournez chaque phrase avant de la noter."],
-  enq_lent: ["Attention. Ce témoin-là est défoncé. Il a une heure de retard. Quand il dit vingt-deux heures, c'est vingt-trois.", "Celui-là vit dans le passé. Une heure en arrière. Corrigez en l'écoutant."],
-  enq_tour: ["Au travail. Une pièce chacun.", "Séparez-vous. Dans les films, c'est là que ça tourne mal.", "Allez-y. Je surveille le buffet. Il bouge encore.", "Fouillez. Et lavez-vous les mains après. Avant aussi.", "Encore un effort. Il manque de quoi remplir une valise.", "Posez les bonnes questions. Ou les mauvaises, mais longtemps.", "Si c'est mou, c'est un indice.", "Continuez. Je prends des notes. Je dessine un cheval.", "Ne mettez pas les morceaux dans vos poches. On m'a déjà fait le coup.", "On avance. Dans quoi, je préfère ne pas savoir."],
-  enq_trouve: ["Beau morceau.", "C'est encore tiède.", "Posez ça avec les autres.", "Pas sur la table. J'ai dit pas sur la table.", "Ça se mange, dans certaines régions.", "On sent que c'était quelqu'un.", "Ne le secouez pas, il en reste.", "Vous avez quelque chose sur le menton. C'est à lui.", "Emballez-le. Pour emporter.", "Il en manque encore. On dirait un meuble."],
-  enq_ombre: ["Quelqu'un vient d'entrer. On ne bouge plus.", "On lâche tout. C'est derrière.", "Plus un geste. J'entends des pas mouillés.", "Chut. Ça respire, et ce n'est pas nous.", "La porte. Regardez la porte. Non, ne regardez pas."],
-  enq_touche: ["Raté. Appuyez fort, ça va s'arrêter.", "C'est superficiel. Enfin, je crois que c'est l'os.", "Il a pris un souvenir.", "Ça pique un peu. C'est la lame."],
+  enq_debut: ["Inspecteur Marcel. J'ai reçu un appel. Et un doigt.", "Bonsoir. Personne ne sort. Ceux qui sont entiers, levez la main.", "Beau manoir. Ça sent le fer. Et le gratin.", "On m'a dit : venez vite, c'est un carnage. J'ai mangé avant.", "Inspecteur Marcel. Brigade des Morceaux. Où est le reste ?", "Je suis l'inspecteur. L'imperméable est loué. S'il y a des taches, on partage les frais.", "Edmond Lecorps donnait un dîner. Il l'a eu.", "On m'a appelé pour monsieur Lecorps. On m'a dit de venir avec un seau.", "Monsieur Lecorps ne pourra pas nous recevoir. Pas en une fois."],
+  // One for each evening, in order.
+  enq_recit: ["Monsieur Lecorps faisait chanter tout le monde. Quelqu'un a trouvé qu'il prenait trop de place. Alors on l'a plié.", "Il allait lire son testament ce soir. Tout le monde y était. Personne n'a aimé la page douze.", "Un bal masqué. Au moment de tomber les masques, il est tombé un peu plus.", "Il se fiançait ce soir. Il devait sortir du gâteau. Il est bien dans le gâteau.", "On chassait le cerf. On a trouvé mieux. Quinze ans d'attente, pour ce trophée.", "On appelait un mort. Il a répondu tout de suite. Il était dans la pièce.", "Une vente aux enchères. Monsieur Lecorps, en trois lots. Le deuxième cligne encore.", "Le piano sonnait faux, depuis le dessert. On a regardé dedans.", "Il a soixante ans aujourd'hui. On a voulu lui faire une surprise. Bravo. Je suis surpris.", "Monsieur Lecorps est sur le toit. Il indique le nord."],
+  enq_regle: ["Trois cartes dans l'enveloppe. Un nom, une pièce, une arme. Les autres sont dans vos mains, dans les miennes, et sous les meubles.", "Entrez quelque part, accusez quelqu'un. Si j'ai la carte, je vous la montre. Si personne ne dit rien, commencez à courir."],
+  enq_rang: ["Les voilà. Six têtes de coupable. Encore attachées.", "En ligne. De face. Et on arrête de goutter.", "Observez bien. Il y en a un qui a du sang jusque dans les oreilles.", "Personne n'a rien vu. Ils l'ont dit tous ensemble. En rythme.", "Ils étaient tous aux toilettes. Il n'y a qu'une toilette."],
+  enq_tour: ["À moi. Je réfléchis. Ne me regardez pas les genoux.", "Laissez faire un professionnel. J'ai lu la moitié d'un livre.", "J'ai un pressentiment. Ou c'est le gratin.", "Je note tout. Là, j'ai dessiné un cheval.", "Je vais interroger le buffet.", "Mon carnet est plein. J'ai commencé la nappe.", "Je soupçonne tout le monde. Surtout la lampe.", "On avance. Dans quoi, je préfère ne pas savoir."],
+  enq_hyp: ["J'ai une théorie. Elle est sale.", "Je le vois comme si j'y étais. Vous allez voir aussi.", "Suivez-moi bien. Éloignez les enfants.", "Voilà comment je l'aurais fait. Enfin. Comment on l'a fait.", "Je propose ceci. Mettez une serviette.", "Imaginons. J'imagine très bien.", "C'est une simple supposition. Avec beaucoup de sauce.", "Fermez les yeux. Non, ouvrez. C'est mieux ouvert."],
+  enq_doit: ["Montrez-moi une carte. Je ne dirai rien. Je le dessinerai.", "Vous avez quelque chose pour moi. Je le vois à votre nez.", "Une carte. Doucement. Gardez vos mains visibles.", "Allez. Entre collègues."],
+  enq_refute: ["Non. J'ai la preuve ici. Elle colle.", "Ça ne tient pas. C'était pourtant joli.", "Raté. Mais on a bien vu les détails. Merci.", "Non. Présentez vos excuses. Et rendez-lui son oreille.", "J'ai accusé une chaise, un jour. J'étais plus près que vous.", "Non. Et quelqu'un va devoir passer la serpillière pour rien.", "Bien tenté. La victime n'est pas d'accord non plus.", "C'est non. Rangez ça. Avec le manche vers le haut."],
+  enq_passe: ["Personne ne dit rien. J'adore quand personne ne dit rien.", "Tiens. Tout le monde regarde ses chaussures.", "Ah. Là, on brûle. Quelqu'un, en tout cas.", "Aucune carte. Je note. Je souligne. Je perce le papier."],
+  enq_trouve: ["Beau morceau.", "C'est encore tiède.", "Pas sur la table. J'ai dit pas sur la table.", "Ça se mange, dans certaines régions.", "On sent que c'était quelqu'un.", "Ne le secouez pas, il en reste.", "Vous avez quelque chose sur le menton. C'est à lui.", "Une carte. Entre deux côtes. C'est bien rangé, ici."],
+  // One for each thing that happens, in order.
+  enq_ev: ["Le majordome est tombé. Ne regardez pas mes cartes. Trop tard. Vous les avez vues.", "Le téléphone. À cette heure-ci, c'est soit un indice, soit une mutuelle.", "Une lettre anonyme. Les lettres viennent du programme télé. Je reconnais le mardi.", "N'ouvrez pas ce placard. Voilà. On l'a ouvert.", "Bon chien. Qu'est-ce que tu as dans la gueule ? Lâche. Lâche la main.", "Là. À la fenêtre. Quelqu'un regarde. Et il ne pleut que sur lui.", "La table se lève. Monsieur Lecorps veut nous dire quelque chose. Il articule moins bien qu'avant.", "On a écrit sur le miroir. C'est du rouge. Ce n'est pas du rouge à lèvres.", "Chacun fait passer une carte à son voisin. C'est la tradition. Je viens de l'inventer.", "Je ferme les yeux deux minutes. Je dors d'un œil. L'autre aussi.", "Ne vous retournez pas. Il est très près. Il sent la menthe.", "Quelqu'un entend grincer ? Moi, j'entends grincer.", "Un petit punch, pour se remettre. Il est vert. C'est frais, le vert.", "La police. Enfin des gens sérieux. Il va tout prendre en main. Tant qu'il en a.", "Il avoue. Il pleure. Il n'a rien fait. Il voulait juste qu'on le regarde.", "Le monte-plats. Je n'ai rien commandé. Ça me parle.", "Ce portrait vous suit des yeux. Il vous suit aussi des mains."],
   enq_ouf: ["Parti. On respire.", "Il renifle, et il s'en va. Il reviendra.", "Bien. J'ai fait dans l'imperméable. Il est loué."],
+  enq_touche: ["Raté. Appuyez fort, ça va s'arrêter.", "C'est superficiel. Enfin, je crois que c'est l'os.", "Il a pris un souvenir.", "Ça pique un peu. C'est la lame."],
   enq_coupure: ["Plus de lumière. Comptez-vous.", "Ah. Le noir. Quelqu'un va y laisser quelque chose."],
-  enq_deux: ["Un mort, et un bras en moins. Ces deux-là, on peut les rayer. L'un des deux l'est déjà.", "Ça fait un innocent et demi. Au moins, on sait que ce n'est pas eux."],
-  enq_dernier: ["Dernier tour. Après, il faudra accuser quelqu'un. Un vivant, de préférence.", "Une dernière question chacun. Choisissez bien."],
-  enq_accuse: ["C'est l'heure. Qui, où, avec quoi. Mettez-vous d'accord.", "Tout le monde au salon. C'est là qu'on accuse. J'ai lu ça quelque part."],
-  enq_accuse_duel: ["C'est l'heure. Chacun son coupable. En secret.", "Accusez. Sans regarder le téléphone d'à côté."],
-  enq_reco: ["Reconstitution. J'ai demandé de fausses lames. Il n'y en avait plus.", "On refait la scène. Les premiers rangs seront mouillés.", "Voyons si ça tient debout. La victime, non.", "Montrez-moi. Je prends du pop-corn."],
-  enq_faux: ["Non. Ça ne tient pas.", "Stop. C'est impossible. Rangez ça.", "Non. Présentez vos excuses. Et rendez-lui son oreille.", "J'ai accusé une chaise, un jour. J'étais plus près que vous.", "Non. Mais c'était joliment découpé."],
+  enq_second: ["Un de moins. Au moins, on sait que ce n'est pas lui. Rayez.", "Je raye son nom. Je raye aussi son dessert.", "Voilà un innocent. Il l'est à plusieurs endroits."],
+  enq_dernier: ["Dernier tour. À minuit, il faudra accuser quelqu'un. Un vivant, de préférence.", "Bientôt minuit. Après, je suis payé double, et je n'ai pas le droit."],
+  enq_accuse: ["Minuit. Qui, où, avec quoi. Mettez-vous d'accord.", "Tout le monde au salon. C'est là qu'on accuse. J'ai lu ça quelque part."],
+  enq_accuse_duel: ["Minuit. Chacun son coupable. En secret.", "Accusez. Sans regarder le téléphone d'à côté."],
+  enq_enveloppe: ["L'enveloppe. Elle est tiède. J'étais assis dessus.", "On ouvre. Reculez un peu. Des fois, ça gicle.", "Voyons ça. Si c'est bon, vous partez. Si c'est faux, vous restez aussi, mais triste."],
+  enq_elimine: ["Faux. Vous venez d'envoyer quelqu'un en prison. Il avait une belle voix.", "Non. L'accusé demande des excuses, et un sandwich.", "C'est faux. Rendez l'imperméable.", "Mauvaise réponse. Je remets les cartes dedans, et vous, vous sortez."],
+  enq_marcel_tort: ["Ah. J'étais sûr de moi. C'est souvent comme ça que ça commence.", "Faux. On n'en parle pas dans le rapport. Je bois, et je me tais.", "Bon. J'ai accusé quelqu'un de très bien. Je lui enverrai des fleurs."],
+  enq_marcel_gagne: ["Et voilà. Trouvé par un oiseau. Réfléchissez à ça, cette nuit.", "Affaire résolue. Par moi. Je vais l'encadrer.", "J'ai trouvé avant vous. Avec un cerveau gros comme une noix."],
   enq_vrai: ["Voilà ce qui s'est vraiment passé. Éloignez le dessert.", "La vérité, maintenant. Elle tache.", "Je vais vous montrer. Asseyez-vous. Pas là, c'est mouillé."],
   enq_juste: ["C'est exactement ça. Emmenez-moi ça. Avec un seau.", "Parfait. Je n'aurais pas fait mieux. J'aurais fait moins bien, même.", "Affaire classée. Je mets mon nom sur le rapport.", "Tout est bon. Je suis ému. Personne n'en parle."],
-  enq_presque: ["Le coupable est bon. Le reste, on dira que c'est l'émotion.", "Vous y étiez presque. Au tribunal, presque, c'est dommage."],
   enq_rate: ["Le vrai coupable vous a tenu la porte. Il avait un sac. Le sac gouttait.", "Un innocent va en prison. Le coupable passe l'aspirateur.", "On ne le dira à personne. La victime non plus."],
   enq_gagne_duel: ["Un seul de vous deux est inspecteur. L'autre paie.", "Il y a un cerveau dans cette pièce. Je parle du vôtre, pas de celui qui est par terre."],
-  enq_egal_duel: ["Aussi forts l'un que l'autre. Ou aussi mauvais.", "Égalité. Personne ne se vante."],
+  enq_egal_duel: ["Aussi forts l'un que l'autre. C'est louche.", "Égalité. Personne ne se vante."],
   enq_encore: ["Le téléphone sonne. On a trouvé une jambe. Elle n'est à personne d'ici. On y va ?", "J'ai une autre affaire. Elle est encore tiède. On la prend ?", "Il se passe toujours quelque chose, dans ce manoir. Une autre ?"],
   enq_fin: ["Bon travail. Je rends l'imperméable. Ils ne vont pas être contents.", "L'enquête est finie. Je rentre à pied. J'ai le choix, on en a retrouvé trois."],
-  enq_paye: ["La langue se délie. Elle est encore attachée, c'est bien.", "Voilà. Maintenant, on parle.", "Les frais d'enquête. Ne gardez pas le reçu.", "Ça aide. Je ne sais pas à quoi, mais ça aide."],
   // Those who are asked, in their own voices.
   enq_x_veuve: ["Encore un enterrement. J'ai déjà la robe.", "Mon troisième mari aussi est tombé en morceaux. On s'habitue.", "Je ne pleure pas. J'ai un rhume.", "Attention. Vous marchez dans quelqu'un."],
   enq_x_chirurgien: ["Très belle coupe. Je parle en professionnel.", "J'ai voulu recoudre. Il manquait des pièces.", "Ce sang n'est pas à moi. C'est déjà ça.", "Je n'ai perdu personne, ce soir. Enfin, si."],

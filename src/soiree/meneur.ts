@@ -329,6 +329,8 @@ export class Soiree {
           // Better a round lost than an evening.
           console.error(e);
           if (this.p) this.p.n++, this.garde();
+          // Whatever fails at once must not fail a thousand times a second.
+          await new Promise((r) => setTimeout(r, 1500));
         }
       }
       this.j.remet();

@@ -1,8 +1,9 @@
 // One search, start to end: open the thing, then get the clue out of what is inside. The telephone plays it, the wall shows the same.
 import type { Affaire, Arme, Piece, Plaie, Sol } from "./affaire";
+import { LECORPS } from "./acteurs";
 import { bouche, chaussure, luminol, magneto, oeil, ongles, pied, poing, torse, tripes, Voile, POILS } from "./macabre";
 import { image } from "./maison-dessin";
-import { cou_, ENCRE, eclab, fil, GENS, mare, patte, plein, SANG, SANG2, tube } from "./pantins";
+import { cou_, ENCRE, eclab, fil, mare, patte, plein, SANG, SANG2, tube } from "./pantins";
 import { abs, atan2, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, sin, smooth, TAU, type G } from "./pinceau";
 import type { Dossier } from "./vues";
 
@@ -96,7 +97,7 @@ export class Fouille {
   }
   // --- The picture --------------------------------------------------------------------------------
   private piece2(g: G, t: number) {
-    const V = GENS[this.aff.victime], v = this.val, d = this.d;
+    const V = LECORPS, v = this.val, d = this.d;
     switch (this.genre) {
       case "poil": return poing(g, V, d, v as keyof typeof POILS, t);
       case "lunettes": return oeil(g, d[0] ?? 0, this.b ? this.x : 90 * sin(t * 0.9), this.b ? this.y : 60 * cos(t * 0.7), t);
@@ -179,7 +180,7 @@ export const imagesDe = (a: Pick<Affaire, "pieces" | "trucs">) => [...a.pieces.m
 const TROUVES = new Map<string, Fouille>();
 /** A finished piece of evidence, small. */
 export function vignette(g: G, aff: Dossier, cle: string, x: number, y: number, r: number, t = 0.4) {
-  const id = `${aff.no}.${aff.victime}.${cle}`; let q = TROUVES.get(id);
+  const id = `${aff.no}.${cle}`; let q = TROUVES.get(id);
   if (!q) (q = new Fouille(aff, 0, cle)), q.recoit([1, 1, 0, 0, 0, 100, 0]), (q.quand = -1e4), TROUVES.size > 40 && TROUVES.clear(), TROUVES.set(id, q);
   g.save(), g.translate(x, y), g.scale(r / 240, r / 240), box(g, -238, -238, 476, 476, 60), plein(g, "#5a3f9a", 14), g.save(), box(g, -238, -238, 476, 476, 60), g.clip(), g.scale(0.9, 0.9), q.petit(g, t), g.restore(), g.restore();
 }

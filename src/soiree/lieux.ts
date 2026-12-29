@@ -9,7 +9,7 @@ import type { Lieu } from "./vues";
 export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
-  { id: "horreurs", nom: "La salle des horreurs", dit: "Quatorze portes. Derrière chacune, quelqu’un." },
+  { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
@@ -54,7 +54,7 @@ export function flamant(g: G, x: number, y: number, k: number, t: number) {
   g.restore();
 }
 /** Four of the doors of the house of horrors have a poster of their own. */
-export type Affiche = Lieu | "vice" | "bobine" | "cave" | "maison";
+export type Affiche = Lieu | "pension" | "vice" | "bobine" | "cave" | "maison";
 const SCENES: Record<Affiche, Dessin> = {
   horreurs: (g, t, L) => {
     pave(g, haut(g, [[0, "#1a0508"], [0.5, "#6a0f1c"], [1, "#16060a"]]), -L, -100, 2 * L, 200);
@@ -64,6 +64,13 @@ const SCENES: Record<Affiche, Dessin> = {
     const u = 0.5 + 0.5 * sin(t * 0.6), w = 7 + 15 * u; pave(g, "#0a0203", -26, -34, 52, 82), rond(g, lueur(g, 0, 8, 70, `rgba(255,60,40,${0.3 + 0.4 * u})`, "rgba(255,40,30,0)"), 0, 8, 70), pave(g, "#ff5a3c", -24, -32, w * 2, 78), pave(g, "#2a080d", -24 + w * 2, -32, 48 - w * 2, 78);
     quelquun(g, -24 + w, 46, 62 * (0.6 + 0.4 * u), "#070102", "rgba(255,230,200,.95)");
     for (let i = 0; i < 11; i++) { const x = -L + (i + 0.5) * ((2 * L) / 11), h = 10 + 26 * Math.abs(sin(i * 3.1)) + 3 * sin(t + i); pave(g, "#a50f22", x - 13, -108, 27, 20, 6), pave(g, "#a50f22", x - 5, -98, 10, h, 5); }
+  },
+  pension: (g, t, L) => {
+    // Drawn as that console would have: big squares, few colours, and a corridor that is too long.
+    const P = 5, sq = (c: string, x: number, y: number, w: number, h: number) => { (g.fillStyle = c), g.fillRect(Math.round(x / P) * P, Math.round(y / P) * P, Math.max(P, Math.round(w / P) * P), Math.max(P, Math.round(h / P) * P)); }, u = (t * 0.5) % 1; sq("#050304", -L, -100, 2 * L, 200);
+    for (let i = 0; i < 9; i++) { const z = 9 - i - u, k = 1 / Math.max(0.42, z * 0.52), w = 74 * k, h = 62 * k, c = Math.min(1, 0.12 + 0.75 * k), rg = (a: number, b: number, d: number) => `rgb(${Math.round(a * c)},${Math.round(b * c)},${Math.round(d * c)})`; if (z < 0.6) continue; sq(rg(96, 58, 40), -w, -h, 2 * w, 2 * h), sq(rg(150, 30, 34), -w * 0.42, h * 0.62, w * 0.84, h * 0.4), sq(rg(62, 40, 30), -w, h * 0.3, 2 * w, 6 * k); for (const s of [-1, 1]) sq(rg(58, 28, 18), s * w * 0.8 - w * 0.13, -h * 0.5, w * 0.26, h * 1.42), sq(rg(255, 190, 90), s * w * 0.55 - 4 * k, -h * 0.4, 8 * k, 10 * k); sq("#050304", -w * 0.62, -h * 0.72, w * 1.24, h * 1.5); }
+    const f = Math.floor(t * 3) % 7 === 0 ? 3 : 0, r = 0.5 + 0.5 * sin(t * 0.8); sq("#9b1f1c", -14, -22, 28, 14), sq("#d9bfa4", -11, -10, 22, 18), sq("#0a0405", -7, -6 + f, 5, 7), sq("#0a0405", 3, -6 + f, 5, 7), sq("#0a0405", -8, 2, 16, 4 + 5 * r), sq("#7c1a19", -18, 8, 36, 40), sq("#d7a83c", -2, 12, 4, 28), sq("#1b0c0c", -14, 46, 11, 16), sq("#1b0c0c", 4, 46, 11, 16);
+    (g.fillStyle = "rgba(0,0,0,.3)"); for (let y = -100; y < 100; y += 5) g.fillRect(-L, y, 2 * L, 2); sq("#c79a3c", -L + 14, -90, 46, 26), sq("#2a1705", -L + 22, -84, 12, 14), sq("#2a1705", -L + 40, -84, 12, 14), sq("#c79a3c", -L + 25, -80, 6, 6), sq("#c79a3c", -L + 43, -80, 6, 6);
   },
   vice: (g, t, L) => {
     const e = sin(t * 0.41) > 0.985 ? 1 : 0; pave(g, haut(g, e ? [[0, "#8fa3bd"], [1, "#dfe8f0"]] : [[0, "#060a12"], [0.7, "#1a2838"], [1, "#0a0e14"]]), -L, -100, 2 * L, 200), rond(g, "rgba(208,218,230,.75)", -L * 0.62, -66, 13);

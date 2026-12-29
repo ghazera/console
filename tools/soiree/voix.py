@@ -28,6 +28,8 @@ ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie"
         "speaker": "7Gu278zktYNzrFnqF99x", "sourire": "JhezBuWqeJ7YAifxL2VT",
         # « Vice caché » : celle qui est restée, celui qui est resté, et la voix devant le fourgon. Prêtées par ceux de la route.
         "defunte": "QhLnYnbZWKCT0S50qGsN", "defunt": "F9vrTFofk0RxMX7T6t6Z", "autre": "1MvyXcoc749d8Ox0Obwe",
+        # « Pension complète » : le concierge, le groom, le chef de rang, et celui qui est de trop.
+        "tenancier": "HQUr9jkvOdWJIBtgdrZ4", "groom": "pZhYA75gxBE4DxAZrwG3", "rang": "M2K2zkvzV3sWPjjDS7BO", "double": "1MvyXcoc749d8Ox0Obwe",
         # La Récré : le soleil en carton.
         "soleil": "vo2941DHa6wfHVnAjn6G",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.

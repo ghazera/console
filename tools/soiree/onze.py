@@ -14,6 +14,12 @@ SR = 32000
 FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
 # (durée demandée, force, ce qu'on veut entendre)
 MUSIQUES = {
+    "ptitre": (45, 0.085, "Title screen music of a forgotten 1996 survival horror game about a hotel, low bitrate console synthesizer: lonely detuned music box waltz, soft choir pad, slow harpsichord, tape hiss, sad and wrong. 76 bpm in three four, C sharp minor."),
+    "pension": (60, 0.07, "Hotel lobby ambience from a 1996 game console: a ballroom foxtrot heard from three rooms away, slowed down, warped and out of tune, long reverb, low synth drone underneath, lonely. No drums."),
+    "pchambres": (60, 0.065, "1990s survival horror ambience for hotel bedrooms: low bitrate synth pad breathing in and out, distant detuned piano notes, ticking clock, long silences, dread. No drums."),
+    "pbains": (60, 0.065, "1990s survival horror ambience for flooded public baths: glassy bell tones, dripping, underwater choir pad, sub drone, cold and green. No drums."),
+    "pferme": (60, 0.075, "1990s survival horror ambience for a floor that burnt down and is made of flesh: slow wet heartbeat, reversed voices without words, industrial scraping, distorted low organ, sick. No melody."),
+    "pcombles": (60, 0.07, "1990s survival horror ambience for a hotel attic full of mannequins: broken music box, bowed saw, wooden creaks, faint fairground organ, tense low strings. No drums."),
     "veillee": (45, 0.075, "Very quiet haunted house investigation ambience: deep sub drone, bowed cymbal, distant detuned upright piano notes with long silences, faint tape hiss, a music box playing two wrong notes. No beat, cold and patient, D minor."),
     "traque": (30, 0.13, "Horror chase: pounding irregular heart-like drums, scraping cello col legno, distorted low brass swells, breathless panic, no melody, relentless. 140 bpm."),
     "agence": (32, 0.1, "Cheap estate agency hold music from the nineties: cheesy bossa nova electric piano, soft drum machine, slightly warped tape that goes out of tune, polite and unsettling. 104 bpm, F major."),
@@ -174,7 +180,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous", "veillee", "traque", "agence", "rituel") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous", "veillee", "traque", "agence", "rituel", "ptitre", "pension", "pchambres", "pbains", "pferme", "pcombles") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

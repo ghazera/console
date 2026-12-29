@@ -1174,3 +1174,56 @@ header.tete:has(+ .v-recre) { position: relative; z-index: 2; }
 .cintres.selfie .milieu { display: grid; place-items: center; }
 .cintres.selfie .rang-petits { width: 100%; justify-content: space-evenly; gap: 10px; flex: none; }
 .cintres.selfie .rang-petits .petit { flex: 0 1 auto; width: auto; margin: 0; padding: 6px 0; min-height: 34px; white-space: nowrap; }
+
+/* --- « Pension complète » : une vieille manette grise, un petit écran vert. --- */
+header.tete:has(+ .v-pension) { position: relative; z-index: 2; }
+.v-pension { gap: 12px; position: relative; color: #e9e0d2; }
+.v-pension::before { content: ""; position: absolute; inset: -120px -40px; z-index: -1; pointer-events: none; background: radial-gradient(120% 70% at 50% 24%, #2c2625, #0b0909 74%); }
+.v-pension .ressort { flex: 1; min-height: 0; }
+.v-pension .bas { flex: none; display: flex; justify-content: center; }
+.v-pension [hidden] { display: none !important; }
+.v-pension .gros { background: #b9402f; color: #fff2dd; box-shadow: 0 7px 0 #5e1a12; }
+.v-pension .gros.attend { opacity: .6; }
+.v-pension .doit { background: #d8433a; color: #fff; }
+.v-pension h2 { text-align: center; color: #e9e0d2; }
+.pe-lcd { display: block; width: 100%; border-radius: 8px; image-rendering: pixelated; box-shadow: 0 0 0 5px #171413, 0 0 0 7px #4a4442, inset 0 0 20px rgba(0, 0, 0, .3); }
+.pe-lcd.pe-seul { flex: 0 1 300px; min-height: 170px; }
+.pe-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 14px 12px 12px; border-radius: 26px; background: linear-gradient(#a39c92, #7d766e); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), inset 0 -5px 0 rgba(0, 0, 0, .25); }
+.pe-pad > .pe-lcd { flex: 1; min-height: 120px; height: 0; }
+.pe-pad button { touch-action: none; color: #f0e9dc; }
+.pe-pad button > * { pointer-events: none; }
+.pe-pad.peur { animation: pe-tremble .16s steps(2) infinite; }
+@keyframes pe-tremble { from { transform: translate(-1px, 0); } to { transform: translate(1px, 1px); } }
+.pe-rang { flex: none; display: grid; grid-template-columns: repeat(3, 1fr) 1.25fr; gap: 8px; }
+.pe-sac { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; background: #4a4543; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14), 0 3px 0 #2b2826; }
+.pe-sac i, .pe-sac svg { display: block; width: 25px; height: 25px; }
+.pe-sac b { font: 400 21px/1 Shrikhand, serif; }
+.pe-sac.vide { opacity: .42; }
+.pe-b { display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 14px; font-weight: 750; font-size: 16px; line-height: 1.1; background: #4a4543; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14), 0 4px 0 #2b2826; padding: 4px 6px; }
+.pe-bas { flex: none; display: flex; gap: 12px; align-items: stretch; height: clamp(206px, 32dvh, 262px); }
+.pe-manche { flex: 1.12; min-width: 0; height: 100%; touch-action: none; }
+.pe-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+.pe-pad .pe-act { flex: 1.5; border-radius: 20px; background: #b9402f; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .22), 0 6px 0 #5e1a12; font: 400 clamp(21px, 6.2vw, 27px)/1.05 Shrikhand, serif; }
+.pe-pad .pe-act.rien { background: #6d5550; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .1), 0 4px 0 #3f302d; opacity: .75; }
+.pe-pad .pe-act.fort { background: #f0c24a; color: #2a1a08; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .4), 0 6px 0 #8a661a; animation: pe-appel .45s ease-in-out infinite alternate; }
+@keyframes pe-appel { to { filter: brightness(1.18); } }
+.pe-yeux { flex: 1; }
+.pe-pad .pe-yeux.oui { background: #171413; color: #8d8579; }
+.pe-deux { flex: .9; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.pe-deux .pe-b { font-size: clamp(12px, 4vw, 15px); min-width: 0; padding: 4px 2px; }
+.pe-pad .pe-lampe.oui { background: #f3dc9a; color: #33260c; box-shadow: 0 4px 0 #9d8340, 0 0 22px rgba(255, 226, 150, .55); }
+.pe-pad.esprit { background: linear-gradient(#5f6a72, #353d44); }
+.pe-pad.esprit .pe-bas, .pe-pad.esprit .pe-sac { opacity: .22; pointer-events: none; }
+.pe-pad.esprit .pe-bas { height: 76px; overflow: hidden; }
+.pe-volet { position: absolute; inset: 0; z-index: 2; border-radius: 26px; background: linear-gradient(#8d867d, #6a645d); padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.pe-volet .pe-code { flex: 1; min-height: 80px; height: 0; }
+.pe-clavier { flex: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pe-pad .pe-chiffre { font: 400 30px/1 Shrikhand, serif; }
+.pe-achat { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 11px 14px; border-radius: 14px; background: #4a4543; box-shadow: 0 4px 0 #2b2826; }
+.pe-achat b { display: block; font: 400 21px/1.1 Shrikhand, serif; }
+.pe-achat em { display: block; font-style: normal; font-size: 15px; font-weight: 600; opacity: .85; line-height: 1.2; }
+.pe-achat small { opacity: 1; font: 400 25px/1 Shrikhand, serif; color: #f3d27a; }
+.pe-achat.cher, .pe-achat.eu { opacity: .5; }
+.pe-long { min-height: 62px; font-size: 20px; }
+.pe-pad .pe-rend { background: #7a2f28; }
+@media (max-height: 640px) { .pe-pad { gap: 8px; padding: 10px; } .pe-pad > .pe-lcd { min-height: 92px; } .pe-bas { height: 186px; } .pe-col { gap: 8px; } .pe-sac { min-height: 40px; } }

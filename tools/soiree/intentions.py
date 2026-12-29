@@ -53,7 +53,10 @@ FAMILLES = {
     "[deadpan estate agent, dry, quiet]": "vice_entre vice_revient vice_pavillon vice_appartement vice_ferme vice_clinique vice_manoir vice_encore vice_boutique vice_dehors vice_sauve vice_avale",
     "[over a walkie-talkie, hushed, deadpan]": "vice_regle vice_signes vice_porte vice_froid vice_champ vice_traces vice_photo vice_ecrit vice_preuve vice_relique vice_nerfs vice_pret vice_aide vice_fourgon vice_ouvert vice_plomb vice_calme vice_perdue vice_releve vice_rite vice_refuse vice_rompt vice_perdu vice_fin",
     "[whispering, urgent]": "vice_chasse vice_fuite", "[very quiet, resigned]": "vice_pris",
-    "[whispering very close, slow, cold, breathy]": "defunte_ici defunt_ici defunte_non defunt_non defunte_nom defunt_nom", "[whispering, menacing, slow]": "defunte_chasse defunt_chasse", "[calm, flat, through a door]": "autre_fourgon",
+    "[whispering very close, slow, cold, breathy]": "defunte_ici defunt_ici defunte_non defunt_non defunte_nom defunt_nom", "[whispering, menacing, slow]": "defunte_chasse defunt_chasse", "[calm, flat, through a door]": "autre_fourgon", "[calm, flat, slow, polite, tired]": "tenancier_bonsoir tenancier_palier tenancier_vendu tenancier_pauvre tenancier_fin", "[flat, breathy, too close]": "groom_bagages double_viens", "[slow, sniffing, menacing, polite]": "rang_bruit",
+    # « Pension complète » : Marcel regarde la partie depuis le canapé.
+    "[deadpan, dry, low voice, watching a scary game]": "pen_entre pen_revient pen_regle pen_depart pen_dame pen_petit pen_double pen_eau pen_yeux pen_mains pen_mannequins pen_renverse pen_diner pen_bassin pen_separes pen_fausse pen_armoire pen_mort pen_retour pen_ouf pen_dix pen_vingt pen_trente pen_quarante pen_note pen_rend",
+    "[hushed, urgent, deadpan]": "pen_groom pen_epoux pen_lessive pen_fin", "[quiet, cold, slow]": "pen_tousmorts pen_seul pen_ascenseur pen_salon pen_fini",
     # « La dernière bobine » : Marcel au téléphone, l'annonceur, et l'autre.
     "[on the phone, hushed, deadpan]": "bob_nuit0 bob_nuit1 bob_nuit2 bob_nuit3 bob_sourire bob_cocotte bob_asticots bob_brouillon bob_hector bob_boniface bob_lits bob_nourrice bob_fin bob_noir bob_bas",
     "[cold, quiet, serious]": "bob_nuit4 bob_nuit5 bob_cinq bob_six4 bob_dehors",

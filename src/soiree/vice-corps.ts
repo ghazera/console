@@ -6,7 +6,7 @@ import { PI, TAU, abs, clamp, cos, exp, floor, lerp, max, min, sin, smooth, sqrt
 type A3 = readonly [number, number, number];
 const NOMS = ["racine", "ventre", "torse", "cou", "tete", "machoire", "claviculeL", "brasL", "avantL", "mainL", "doigtsL", "claviculeR", "brasR", "avantR", "mainR", "doigtsR", "cuisseL", "tibiaL", "piedL", "cuisseR", "tibiaR", "piedR"] as const;
 type Nom = (typeof NOMS)[number];
-type Pose = Partial<Record<Nom, A3>> & { /** Hips: aside, up, forward. */ h?: A3 };
+export type Pose = Partial<Record<Nom, A3>> & { /** Hips: aside, up, forward. */ h?: A3 };
 export type Allure = "debout" | "marche" | "attaque" | "fige" | "rite" | "couche" | "fini";
 export interface Etat { t: number; dt: number; /** Metres a second. */ v: number; allure: Allure; /** 0..1 in what it is doing; or which pose. */ u?: number; n?: number; /** Where one is, seen from it: left or right, up. */ regard?: readonly [number, number] }
 const D = PI / 180, bruit = (t: number, g: number) => sin(t * 1.3 + g * 7.1) * 0.5 + sin(t * 2.9 + g * 3.3) * 0.3 + sin(t * 7.1 + g) * 0.2, hache = (n: number) => { const x = sin(n * 127.1) * 43758.5453; return x - floor(x); };
@@ -24,16 +24,17 @@ const POSES: Pose[] = [
   { cou: [0, 0, 40], tete: [4, 0, 52], brasL: [4, 0, 4], brasR: [4, 0, -4], machoire: [8, 0, 0], torse: [0, 0, -8] },
 ];
 export class Corps {
-  readonly m = new Float32Array(NOMS.length * 12); private r = new Float32Array(NOMS.length * 3); private but = new Float32Array(NOMS.length * 3); private h = [0, 0, 0]; private hb = [0, 0, 0]; private g: Float32Array[] = NOMS.map(() => new Float32Array(12)); private phase = 0; private t0 = -1; private neuf = true; private readonly l1: number; private readonly l2: number; readonly e: Espece; private os: Os[];
-  constructor(e: Espece, os: Os[]) { (this.e = e), (this.os = os); const c = os[16], t = os[17], p = os[18]; (this.l1 = Math.hypot(c.y - t.y, c.z - t.z)), (this.l2 = Math.hypot(t.y - p.y, t.z - p.z)), this.anime({ t: 0, dt: 0, v: 0, allure: "debout" }); }
+  readonly m = new Float32Array(NOMS.length * 12); protected r = new Float32Array(NOMS.length * 3); protected but = new Float32Array(NOMS.length * 3); protected h = [0, 0, 0]; protected hb = [0, 0, 0]; protected g: Float32Array[] = NOMS.map(() => new Float32Array(12)); protected phase = 0; protected t0 = -1; protected neuf = true; protected readonly l1: number; protected readonly l2: number; readonly e: Espece; protected os: Os[];
+  protected al: { pas: number; haut: number; saccade: number; mou: number };
+  constructor(e: Espece, os: Os[]) { (this.e = e), (this.os = os), (this.al = ALLURES[e]); const c = os[16], t = os[17], p = os[18]; (this.l1 = Math.hypot(c.y - t.y, c.z - t.z)), (this.l2 = Math.hypot(t.y - p.y, t.z - p.z)), this.anime({ t: 0, dt: 0, v: 0, allure: "debout" }); }
   /** Where its eyes are, once it has moved: in its own axes. */
   get tete(): A3 { const g = this.g[4], o = this.os[4], x = o.x, y = o.y + 0.1, z = o.z + 0.08; return [g[0] * x + g[1] * y + g[2] * z + g[3], g[4] * x + g[5] * y + g[6] * z + g[7], g[8] * x + g[9] * y + g[10] * z + g[11]]; }
   /** The foot goes there; the knee follows. */
-  private jambe(q: Pose, s: "L" | "R", z: number, y: number, pointe = 0, ecart = 0) { const { l1, l2 } = this, H = l1 + l2, dy = H - y, d = clamp(sqrt(z * z + dy * dy), 0.2, H * 0.998), a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1)), th = Math.atan2(z, dy) + a; (q[`cuisse${s}`] = [-th / D, 0, s === "L" ? ecart : -ecart]), (q[`tibia${s}`] = [k / D, 0, 0]), (q[`pied${s}`] = [(th - k) / D + pointe, 0, 0]); }
+  protected jambe(q: Pose, s: "L" | "R", z: number, y: number, pointe = 0, ecart = 0) { const { l1, l2 } = this, H = l1 + l2, dy = H - y, d = clamp(sqrt(z * z + dy * dy), 0.2, H * 0.998), a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1)), th = Math.atan2(z, dy) + a; (q[`cuisse${s}`] = [-th / D, 0, s === "L" ? ecart : -ecart]), (q[`tibia${s}`] = [k / D, 0, 0]), (q[`pied${s}`] = [(th - k) / D + pointe, 0, 0]); }
   /** Two feet on the floor, and the hips above them. */
-  private marche(q: Pose, pas: number, haut: number, boite = 0) { const p = this.phase, bas = 0.035 + 0.05 * pas; for (const s of ["L", "R"] as const) { const u = (p + (s === "L" ? 0 : 0.5)) % 1, tr = s === "L" ? boite : 0; let z: number, y = 0, po = 0; if (u < 0.6) { const w = u / 0.6; (z = lerp(pas * 0.55, -pas * 0.55, w)), (po = w < 0.15 ? -18 * (1 - w / 0.15) : w > 0.7 ? 30 * ((w - 0.7) / 0.3) : 0), (y = w > 0.7 ? 0.07 * ((w - 0.7) / 0.3) : 0); } else { const w = (u - 0.6) / 0.4; (z = lerp(-pas * 0.55, pas * 0.55, smooth(w))), (y = 0.07 * (1 - w) + haut * (1 - tr) * sin(w * PI)), (po = lerp(30, -18, w)); } this.jambe(q, s, z, y - bas * 0 + (q.h ? -q.h[1] : 0), po, 2); } }
-  private choix(s: Etat): Pose {
-    const { e } = this, al = ALLURES[e], t = al.saccade ? floor(s.t * al.saccade) / al.saccade : s.t, m = clamp(s.v / 0.7), b = (g: number, k = 1) => bruit(t, g) * k, p = this.phase * TAU, [rx = 0, ry = 0] = s.regard ?? [];
+  protected marche(q: Pose, pas: number, haut: number, boite = 0) { const p = this.phase, bas = 0.035 + 0.05 * pas; for (const s of ["L", "R"] as const) { const u = (p + (s === "L" ? 0 : 0.5)) % 1, tr = s === "L" ? boite : 0; let z: number, y = 0, po = 0; if (u < 0.6) { const w = u / 0.6; (z = lerp(pas * 0.55, -pas * 0.55, w)), (po = w < 0.15 ? -18 * (1 - w / 0.15) : w > 0.7 ? 30 * ((w - 0.7) / 0.3) : 0), (y = w > 0.7 ? 0.07 * ((w - 0.7) / 0.3) : 0); } else { const w = (u - 0.6) / 0.4; (z = lerp(-pas * 0.55, pas * 0.55, smooth(w))), (y = 0.07 * (1 - w) + haut * (1 - tr) * sin(w * PI)), (po = lerp(30, -18, w)); } this.jambe(q, s, z, y - bas * 0 + (q.h ? -q.h[1] : 0), po, 2); } }
+  protected choix(s: Etat): Pose {
+    const { e } = this, al = this.al, t = al.saccade ? floor(s.t * al.saccade) / al.saccade : s.t, m = clamp(s.v / 0.7), b = (g: number, k = 1) => bruit(t, g) * k, p = this.phase * TAU, [rx = 0, ry = 0] = s.regard ?? [];
     if (s.allure === "attaque") {
       // First that face, alone; then a hand on each side of the lens. Never in front of the eyes.
       const u = s.u ?? 0, k = smooth(u * 6), w = smooth((u - 0.16) * 3.2), tr = (g: number) => (hache(floor(s.t * 24) + g) - 0.5) * 16 * (0.4 + u), q: Pose = { ventre: [14 * k, 0, tr(1) * 0.3], torse: [10 * k, 0, 0], cou: [-12 * k, tr(2) * 0.6, 0], tete: [-10 * k + tr(3) * 0.5, tr(4), tr(5) * 0.9 + (e === "semblable" ? 0 : 12 * sin(s.t * 31))], machoire: [(e === "couturiere" ? 26 : e === "visiteur" ? 30 : 46) * k, 0, 0], brasL: [-30 * k - 58 * w, 13 * w, 30 * k - 24 * w + tr(6) * 0.4], avantL: [-40 * k + 16 * w, 4 * w, 0], mainL: [-24 * k + 30 * w, 0, 0], doigtsL: [-20 * k + tr(7), 0, 0], brasR: [-30 * k - 58 * w, -13 * w, -30 * k + 24 * w + tr(8) * 0.4], avantR: [-40 * k + 16 * w, -4 * w, 0], mainR: [-24 * k + 30 * w, 0, 0], doigtsR: [-20 * k + tr(9), 0, 0], h: [0, -0.02 * k, 0] };
@@ -58,12 +59,12 @@ export class Corps {
     const tour = s.n ?? 0; return { ...q, racine: [3 * m, 6 * sw * m, 0], ventre: [3, -4 * sw * m, 0], torse: [4 + 1.2 * sin(t * 1.5), -6 * sw * m, 0], cou: [2, rx * 12 + tour * 70, 0], tete: [2 - ry * 10, rx * 16 + tour * 95, tour * 8], brasL: [20 * sw * m, 0, 7], avantL: [-18, 0, 0], brasR: [-34, 0, -8], avantR: [-52 + 3 * sin(p * 2), 0, 12], doigtsR: [-62, 0, 0], doigtsL: [-22, 0, 0] };
   }
   anime(s: Etat) {
-    const al = ALLURES[this.e]; if (s.allure === "fige" && !this.neuf) return; if (s.allure !== "fige") this.phase = (this.phase + (s.v * s.dt) / max(0.3, al.pas * 2 * 0.92 * (this.e === "plafond" ? 0.8 : 1))) % 1; const q = this.choix(s), pas = al.saccade ? floor(s.t * al.saccade) : 0; if (al.saccade && s.allure !== "attaque" && pas === this.t0 && !this.neuf) return; this.t0 = pas;
+    const al = this.al; if (s.allure === "fige" && !this.neuf) return; if (s.allure !== "fige") this.phase = (this.phase + (s.v * s.dt) / max(0.3, al.pas * 2 * 0.92 * (this.e === "plafond" ? 0.8 : 1))) % 1; const q = this.choix(s), pas = al.saccade ? floor(s.t * al.saccade) : 0; if (al.saccade && s.allure !== "attaque" && pas === this.t0 && !this.neuf) return; this.t0 = pas;
     NOMS.forEach((n, i) => { const a = q[n]; for (let c = 0; c < 3; c++) this.but[i * 3 + c] = (a?.[c] ?? 0) * D; }); for (let c = 0; c < 3; c++) this.hb[c] = q.h?.[c] ?? 0;
     const k = this.neuf || this.e === "veilleuse" || al.saccade ? 1 : 1 - exp(-s.dt * (s.allure === "attaque" ? 34 : al.mou)); for (let i = 0; i < this.r.length; i++) { const pied = i >= 48; this.r[i] += (this.but[i] - this.r[i]) * (pied && !this.neuf ? min(1, k + 0.6) : k); } for (let c = 0; c < 3; c++) this.h[c] += (this.hb[c] - this.h[c]) * k; this.neuf = false; this.monte();
   }
   /** Bone after bone, from the hips out. */
-  private monte() {
+  protected monte() {
     const { os, g, r, m } = this;
     for (let i = 0; i < NOMS.length; i++) {
       const o = os[i], a = r[i * 3], b = r[i * 3 + 1], c = r[i * 3 + 2], sa = sin(a), ca = cos(a), sb = sin(b), cb = cos(b), sc = sin(c), cc = cos(c);

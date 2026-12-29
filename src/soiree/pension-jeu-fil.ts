@@ -1,0 +1,2 @@
+/** Where everything is in what is sent to each telephone, eight times a second. */
+export const FILP = { t: 0, no: 1, vies: 2, esprit: 3, retour: 4, pile: 5, lampe: 6, yeux: 7, sous: 8, clef: 9, sPile: 10, sPancarte: 11, sFiole: 12, geste: 13, cache: 14, peur: 15, sens: 16, fleche: 17, pris: 18, tremble: 19, x: 20, z: 21, a: 22, x2: 23, z2: 24, a2: 25, vies2: 26, renverse: 27, dangers: 28 } as const;

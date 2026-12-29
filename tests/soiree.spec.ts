@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { execSync, spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
@@ -63,6 +63,10 @@ import * as bf from "../src/soiree/bobine-jeu-fil";
 import * as bo from "../src/soiree/bobine";
 import * as vi from "../src/soiree/vice";
 import * as vp from "../src/soiree/vice-plan";
+import * as pe from "../src/soiree/pension";
+import { FILP } from "../src/soiree/pension-jeu-fil";
+import * as pp from "../src/soiree/pension-plan";
+import { BILLETS, LECONS, REGLES } from "../src/soiree/mots-pension";
 import * as vj from "../src/soiree/vice-jeu-fil";
 import * as der from "../src/soiree/der";
 import * as fl from "../src/soiree/flotte";
@@ -337,6 +341,35 @@ test("l’enquête : trois cartes dans l’enveloppe, les dix-huit autres dehors
   expect(vus.size).toBe(120), expect(recits.size).toBe(10);
   // Two dice, at least the next room, never the other end of the house by foot; and the corners, across.
   expect([af.portee([1, 1]), af.portee([3, 4]), af.portee([6, 6])]).toEqual([1, 2, 3]), expect(af.atteint(0, 1)).toEqual([1, 3]), expect(af.atteint(0, 3)).not.toContain(8), expect(af.PASSAGE[0]).toBe(8);
+});
+test("la pension : cinquante portes par nuit, chacune s’ouvre, tout s’atteint, et chaque chose qui rôde dit comment on s’en sort", () => {
+  expect(Object.values(FILP)).toEqual(Object.values(FILP).map((_, k) => k)), expect(BILLETS.length).toBeGreaterThan(20);
+  for (let g = 1; g <= 6; g++) {
+    const f = pp.programme(g * 13); expect(f).toHaveLength(51); let av = { x: 0, z: 0, a: 0 }, prec: pp.Piece | null = null;
+    // Nothing is met for the first time without its one line, and nothing kills without its lesson.
+    for (const q of f) for (const e of q.evts) if (e !== "palier" && e !== "renverse") expect(REGLES[e], e).toBeTruthy(); for (const l of Object.values(LECONS)) expect(l.length).toBeGreaterThan(10);
+    for (let i = 0; i <= 50; i++) {
+      const p: pp.Piece = pp.dessine(g * 13, i, f[i], av, prec?.cases ?? [], f[i + 1]), ou = `${g * 13}, porte ${i}, ${p.genre}`, s = p.sorties[0], sol = new pp.Sol([p], 0.28), d = sol.depuis(pp.devant(p.entree, 0.8)), la = (q: { x: number; z: number }, r: number) => { for (let x = -r; x <= r; x += 0.1) for (let z = -r; z <= r; z += 0.1) if (x * x + z * z <= r * r && d[sol.i(q.x + x, q.z + z)] < 1e8) return true; return false; };
+      expect(la(pp.devant(s, -0.7), 0.4), `${ou}, la sortie`).toBe(true), expect(s.vraie, ou).toBe(true); for (const t of p.tiroirs) expect(la(t, 0.7), `${ou}, un tiroir`).toBe(true);
+      if (p.fiche.clef) expect(p.tiroirs.some((t) => t.butin === "clef"), `${ou}, la clef`).toBe(true); if (p.fiche.evts.includes("groom")) expect(p.caches.length, `${ou}, où se cacher`).toBeGreaterThan(1);
+      expect(!!prec && p.cases.some((c) => prec!.cases.some((b) => c.x0 < b.x1 - 0.06 && c.x1 > b.x0 + 0.06 && c.z0 < b.z1 - 0.06 && c.z1 > b.z0 + 0.06)), `${ou}, dans la précédente`).toBe(false); (prec = p), (av = { x: s.x, z: s.z, a: s.a });
+    }
+  }
+});
+test("la pension : une porte s’ouvre à deux, trois coups et l’on passe au plafond, deux portes et l’on revient, plus personne et l’on repart de la carte", () => {
+  const rien = { avant: 0, tour: 0, court: false }, neuf = (no: number) => { const m = pe.Sejour.neuve(8); m.no = no; const s = new pe.Sejour(m); s.pas(0.02, [rien, rien]); return s; }, mis = (s: pe.Sejour, i: pe.Joueur, q: { x: number; z: number }, a: number) => Object.assign(s.moi[i], { x: q.x, z: q.z, a }), dure = (s: pe.Sejour, t: number) => { for (let k = 0; k < t * 50; k++) s.pas(0.02, [rien, rien]); };
+  const s = neuf(1), passe = () => { const d = s.piece.sorties[0], no = s.no; d.clef = false; for (const i of s.vivants) mis(s, i, pp.devant(d, -0.8), d.a); s.gens.length = 0; for (const i of s.vivants) s.agit(i); dure(s, 0.7); for (const i of s.vivants) mis(s, i, pp.devant(d, 1.1), d.a); dure(s, 0.3); return s.no - no; };
+  const d = s.piece.sorties[0]; d.clef = false; mis(s, 0, pp.devant(d, -0.8), d.a), mis(s, 1, pp.devant(s.piece.entree, 0.8), 0); s.agit(0), dure(s, 0.7), expect(d.veut).toBe(1); mis(s, 0, pp.devant(d, 1.1), d.a), dure(s, 0.3), expect(s.no, "l’un sans l’autre, on n’avance pas").toBe(1); mis(s, 1, pp.devant(d, 1.1), d.a), dure(s, 0.3), expect(s.no).toBe(2); expect(passe()).toBe(1);
+  // Three hits, a spirit, and two doors later, somebody again.
+  for (let k = 0; k < 3; k++) expect(s.moi[0].esprit).toBe(false), (s.moi[0].coups = -9), s.frappe(0, "petit"); expect(s.moi[0].esprit).toBe(true), expect(s.vivants).toEqual([1]); expect(s.toque(s.moi[1].x, s.moi[1].z)).toBe(true); passe(), expect(s.moi[0].esprit).toBe(true), passe(), expect(s.moi[0].esprit).toBe(false);
+  // Both: back to the last card, which is never more than five doors behind.
+  const no = s.no; for (const i of [0, 1] as const) (s.moi[i].vies = 1), (s.moi[i].coups = -9), s.frappe(i, "dame"); expect(s.plein).toBe(true), s.recommence(), expect(s.plein).toBe(false), expect(s.no).toBeLessThanOrEqual(no), expect(no - s.no).toBeLessThan(6), expect(s.vivants).toHaveLength(2);
+  // The sign on the handle keeps the Groom out, once.
+  s.moi[0].sac.pancarte = 1; (s.moi[0].coups = -9), s.frappe(0, "groom"), expect(s.moi[0].vies).toBe(3), expect(s.moi[0].sac.pancarte).toBe(0);
+  // Five floors, each with what it is known for: none of them can be stood in for ever.
+  for (const [n, ce] of [[10, "chef"], [20, "linge"], [30, "baigneuse"], [40, "stations"], [50, "leviers"]] as const) { const q = neuf(n); expect(q[ce], `${n}`).toBeTruthy(); }
+  // The boiler room: valves, and the pool is empty.
+  const b = neuf(30); for (const v of b.vannes) for (let k = 0; k < 4; k++) { mis(b, 0, { x: v.x, z: v.z }, 0), mis(b, 1, pp.devant(b.piece.entree, 0.8), 0), (b.baigneuse!.x = -900); expect(b.geste(0)).toBe(8), b.agit(0); } b.pas(0.02, [rien, rien]), expect(b.piece.sorties[0].clef).toBe(false), expect(b.baigneuse).toBe(null);
 });
 test("vice caché : cinq maisons où tout s’atteint, huit occupants que trois signes départagent, et un seul nom possible", () => {
   expect(Object.values(vj.FILV)).toEqual(Object.values(vj.FILV).map((_, k) => k));
@@ -4102,6 +4135,54 @@ test.describe("la soirée", () => {
       const out = await tels[0].evaluate(() => [...document.querySelectorAll("button, h1, h2, p, canvas")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.left < -1 || b.top < -1 || (e.tagName === "BUTTON" && Math.min(b.width, b.height) < 38)); }).map((e) => `${e.tagName} ${(e.textContent || e.className).slice(0, 40)} ${JSON.stringify(e.getBoundingClientRect())}`));
       expect(out, `nuit ${nuit + 1}, rôle ${role}, ${ph}`).toEqual([]);
     }
+  });
+  /** « Pension complète », from the corridor to the first door. */
+  const pensionne = async (browser: Browser) => {
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[1].getByRole("button", { name: "L'Ours" }).tap(), await porte(tels[0], "La salle des horreurs"), await tels[1].getByRole("button", { name: "Alcool" }).tap(); for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await rapide(wall), await pousse(tels, "Pension complète");
+    const v = <T>(f: string) => wall.evaluate((f) => { const m = (window as any).soiree.jeu.temoin(); return new Function("m", "s", `return ${f}`)(m, m.s); }, f) as Promise<T>, fais = (f: string) => wall.evaluate((f) => { const m = (window as any).soiree.jeu.temoin(); new Function("m", "s", "j", f)(m, m.s, (window as any).soiree.jeu); }, f);
+    const jusque = async (plan: string, long = 60000) => { for (const de = Date.now(); ; await wall.waitForTimeout(80)) { if (await wall.evaluate((p) => { const m = (window as any).soiree.jeu.temoin?.(); return m?.jeu === "pension" && m.plan === p; }, plan)) return; expect(Date.now() - de, plan).toBeLessThan(long); const vues = await etat<any[]>(wall, "j.tels.map((t) => t.vue)"); for (const [i, t] of tels.entries()) if (vues[i]?.t === "pension" && vues[i].passe && !vues[i].pret) await t.locator(".v-pension button").last().tap({ timeout: 400, force: true }).catch(() => 0); } };
+    return { wall, tels, v, fais, jusque };
+  };
+  test("la pension : la vieille console s’allume, une porte s’ouvre à deux pouces, on se cache, l’un passe au plafond et frappe au mur", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels, v, fais, jusque } = await pensionne(browser);
+    await jusque("jeu"), await fais("m.finesse(2)"); for (const t of tels) await expect(t.locator(".pe-manche")).toBeVisible(), await expect(t.getByRole("button", { name: "Fermer les yeux" })).toBeVisible();
+    // A thumb: one walks, and stops when it is lifted. « Derrière »: half a turn.
+    const b = (await tels[0].locator(".pe-manche").boundingBox())!, de = await v<number>("s.moi[0].fait"), tire = async (l: Locator, type: string, x: number, y: number) => l.dispatchEvent(type, { pointerId: 7, isPrimary: true, bubbles: true, clientX: x, clientY: y, pointerType: "touch" });
+    const st = tels[0].locator(".pe-manche"), cx = b.x + b.width / 2, cy = b.y + b.height / 2; await tire(st, "pointerdown", cx, cy - 8), await tire(st, "pointermove", cx, cy - b.height * 0.42), await attend(wall, "pension", `m.s.moi[0].fait > ${de} + 0.8`, 9000), await tire(st, "pointerup", cx, cy), await attend(wall, "pension", "m.s.moi[0].v < 0.05", 5000);
+    const a0 = await v<number>("s.moi[0].a"); await tels[0].getByRole("button", { name: "Derrière" }).tap(), await attend(wall, "pension", `Math.abs(Math.cos(m.s.moi[0].a - ${a0}) + 1) < 0.08`, 5000);
+    // The door wants both of them; the telephones follow.
+    await fais("const d = s.piece.sorties[0], q = m.outils.devant(d, -0.8), n = [Math.cos(d.a) * 0.42, -Math.sin(d.a) * 0.42]; [0, 1].forEach((i) => Object.assign(s.moi[i], { x: q.x + n[0] * (i ? 1 : -1), z: q.z + n[1] * (i ? 1 : -1), a: d.a }))"); await tels[1].getByRole("button", { name: "Ouvrir" }).tap(), await attend(wall, "pension", "m.s.piece.sorties[0].veut > 0.5", 6000);
+    await fais("const d = s.piece.sorties[0], q = m.outils.devant(d, 1.3); [0, 1].forEach((i) => Object.assign(s.moi[i], { x: q.x, z: q.z, a: d.a }))"), await attend(wall, "pension", "m.s.no === 1", 8000);
+    // Lamps tremble: into the wardrobe, and out again.
+    await fais("m.va(4, 8)"), await attend(wall, "pension", "m.s.no === 4 && m.s.piece.caches.length > 1", 5000), await fais('const c = s.piece.caches, d = m.outils.devant; [0, 1].forEach((i) => { const q = c[i].sous ? c[i] : d(c[i], 0.7); Object.assign(s.moi[i], { x: q.x, z: q.z, a: c[i].a + Math.PI }); })');
+    for (const t of tels) await t.getByRole("button", { name: "Se cacher" }).tap({ timeout: 9000 }); await attend(wall, "pension", "m.s.moi.every((q) => q.cache)", 6000); await attend(wall, "pension", 'm.s.groom?.ph !== "attend" && m.s.groom !== null || m.s.eteint.size > 0', 40000), await fais("s.groom = null"); for (const t of tels) await t.getByRole("button", { name: "Sortir" }).tap(); await attend(wall, "pension", "m.s.moi.every((q) => !q.cache)", 6000);
+    // Three hits: sips, the lesson, the ceiling; and whoever is up there can still knock.
+    await fais('s.moi[0].vies = 1, s.moi[0].coups = -9, s.frappe(0, "groom")'), await attend(wall, "pension", 'm.peur[0]?.par === "groom" && m.peur[0].mort', 5000), await expect(tels[0].locator(".v-pension .doit")).toContainText("2 gorgées"), await attend(wall, "pension", "m.film[0][2] === 0 && m.phs[0].salle", 6000);
+    const carte = tels[0].locator("canvas.pe-lcd, .pe-lcd").first(); await tels[0].waitForTimeout(300); for (let k = 0; k < 12 && !(await v<boolean>("!!s.lueur")); k++) { const q = (await carte.boundingBox())!; await tels[0].touchscreen.tap(q.x + q.width / 2 + (k % 4) * 8 - 12, q.y + q.height * 0.55 + Math.floor(k / 4) * 10 - 10), await tels[0].waitForTimeout(250); } expect(await v<boolean>("!!s.lueur")).toBe(true);
+  });
+  test("la pension : la boutique, le menu en quatre chiffres, la pause à deux et la clef rendue ; la nuit d’après reprend à la même porte", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels, v, fais, jusque } = await pensionne(browser);
+    await jusque("jeu"), await fais("m.finesse(2)"), await fais("m.va(11, 8)"), await attend(wall, "pension", "m.s.no === 11 && m.s.piece.lieux.concierge", 6000);
+    // The desk: what it costs, and what is too dear.
+    await fais("const c = s.piece.lieux.concierge[0], q = m.outils.devant(c, 1.15); s.moi.forEach((o, i) => Object.assign(o, { x: q.x, z: q.z, a: c.a + Math.PI, sous: i ? 0 : 30 }))"); for (const t of tels) await t.getByRole("button", { name: "Sonner", exact: true }).tap({ timeout: 8000 }), await expect(t.locator(".pe-achat").first()).toBeVisible();
+    await tels[0].locator(".pe-achat").filter({ hasText: "Une pile" }).or(tels[0].locator(".pe-achat").first()).first().tap(), await attend(wall, "pension", "m.s.moi[0].sous < 30", 6000), await tels[1].locator(".pe-achat").first().tap(), await tels[1].waitForTimeout(400), expect(await v<number>("s.moi[1].sous")).toBe(0);
+    // Four plates, four figures, in the order of the menu.
+    await fais("m.va(10, 8)"), await attend(wall, "pension", "m.s.no === 10 && m.s.piece.lieux.cadran", 6000), await fais("s.chef = null; const c = s.piece.lieux.cadran[0], q = m.outils.devant(c, 1); s.moi.forEach((o, i) => Object.assign(o, { x: q.x, z: q.z, a: c.a + Math.PI }))"); const code = await v<number[]>("s.code"); await tels[0].getByRole("button", { name: "Composer" }).tap({ timeout: 8000 }); for (const n of code) await tels[0].locator(".pe-chiffre").getByText(`${n}`, { exact: true }).tap(); await attend(wall, "pension", "!m.s.piece.sorties[0].clef", 8000);
+    // Paused for both; the key is only given back by both.
+    await tels[1].getByRole("button", { name: "Pause" }).tap(); for (const t of tels) await expect(t.getByRole("button", { name: "Reprendre" })).toBeVisible(); await tels[0].getByRole("button", { name: "Reprendre" }).tap(), await attend(wall, "pension", "!m.pausee", 5000), await tels[0].getByRole("button", { name: "Pause" }).tap(); await tels[0].getByRole("button", { name: "Rendre la clef" }).tap(), await tels[0].waitForTimeout(500), expect(await v<string>("m.etape")).toBe("nuit");
+    await fais('m.note.m = { ...s.memoire, no: 10 }, localStorage.setItem("soiree.pension", JSON.stringify(m.note))'), await tels[1].getByRole("button", { name: "Rendre la clef" }).tap(), await pousse(tels, "Pension complète"); await expect(tels[0].getByRole("button", { name: "Continuer" })).toBeVisible({ timeout: 60000 }); for (const t of tels) await t.getByRole("button", { name: "Continuer" }).tap(); await jusque("jeu"), expect(await v<number>("s.no")).toBe(10);
+  });
+  test("la pension : plus personne, on repart de la carte ; la cinquantième porte, l’ascenseur, et deux personnes sur un canapé", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels, v, fais, jusque } = await pensionne(browser);
+    await jusque("jeu"), await fais("m.finesse(2)"), await fais("m.va(16, 8)"), await attend(wall, "pension", "m.s.no === 16", 5000), await fais('[0, 1].forEach((i) => (s.moi[i].vies = 1, s.moi[i].coups = -9, s.frappe(i, "petit")))'), await jusque("morts"); for (const t of tels) await expect(t.getByRole("button", { name: /^Porte 1\d/ })).toBeVisible({ timeout: 40000 }); for (const t of tels) await t.getByRole("button", { name: /^Porte 1\d/ }).tap(); await jusque("jeu"), expect(await v<number>("s.vivants.length")).toBe(2);
+    await fais("m.va(50, 8)"), await attend(wall, "pension", "m.s.leviers.length === 2", 5000); for (let n = 0; n < 3; n++) await fais("s.chef.ph = 'pause'; s.chef.de = 1e9; s.groom = null; s.leviers.forEach((l, i) => (Object.assign(s.moi[i], { x: l.x, z: l.z }), (l.de = -9))); s.agit(0), s.agit(1)"), await wall.waitForTimeout(300);
+    // The Groom comes up between two pulls; then the gate opens for whoever is left.
+    expect(await v<number>("s.descente")).toBe(3); await fais("const d = s.piece.sorties[0], q = m.outils.devant(d, -0.8); s.groom = null; s.moi.forEach((o) => Object.assign(o, { x: q.x, z: q.z, a: d.a })); s.agit(0)"); await jusque("lift"), await jusque("salon", 60000), await jusque("fin", 60000); expect(await v<number>("m.note.fini")).toBe(1), expect(await v<unknown>("m.note.m")).toBe(null); await expect(tels[0].getByRole("button", { name: "Vice caché" })).toBeVisible({ timeout: 60000 });
   });
   /** « Vice caché », from the corridor to the first door: what the wall knows, how to change it, and how to get past whatever is to be skipped. */
   const vice = async (browser: Browser) => {

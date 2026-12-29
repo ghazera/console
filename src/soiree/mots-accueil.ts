@@ -3,7 +3,7 @@ export const DIT_ACCUEIL = {
   ou_va: ["Alors, on va où, ce soir ?", "Choisissez une porte. La plupart ne mordent pas.", "On a de la place. C'est tout ce qu'on a.", "Prenez votre temps. Je suis payé à l'heure. Enfin, je suis payé en crevettes."],
   lieu_soiree: ["La soirée ! Le grand classique. J'ai mis du déodorant.", "La grande soirée ! Prévenez les voisins, ou invitez-les."],
   lieu_salle: ["L'arrière-salle. Essuyez vos pieds. Non, l'inverse, en fait.", "L'arrière-salle. Ce qui s'y passe y reste, surtout les taches."],
-  lieu_horreurs: ["La salle des horreurs. Je vous attends dehors. J’ai déjà mon manteau.", "La salle des horreurs. Quatorze portes. On m’a dit qu’il y en avait treize."],
+  lieu_horreurs: ["La salle des horreurs. Je vous attends dehors. J’ai déjà mon manteau.", "La salle des horreurs. Quinze portes. On m’a dit qu’il y en avait quatorze."],
   hor_choix: ["Je suis à l’entrée. Je garde vos verres. Choisissez une porte.", "Les portes sont numérotées. Enfin, elles l’étaient. Avec les ongles."],
   hor_encore: ["Vous êtes encore là. Je dis « vous ». J’en compte trois.", "Une autre porte ? Elles vous ont entendus passer.", "Celle du fond a changé de place. Ne lui en parlez pas."],
   hor_salue: ["Vous sortez. Comptez-vous. Deux ? Bon. Recomptez.", "C’est fini. Gardez la lumière allumée. Pas pour vous. Pour voir qui l’éteint."],

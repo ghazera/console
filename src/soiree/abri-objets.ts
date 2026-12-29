@@ -1,8 +1,8 @@
 // What there is to save, in ink: things on shelves, and people who would rather stay on the sofa.
 import type { Hote, Truc } from "./abri";
+import { assis, chute, CHUTE, corps, course, glissade, main, porter, repos, type Os } from "./abri-corps";
 import { cou_, ENCRE, fil, pantin, plein, tube, type Pantin, type Pose } from "./pantins";
-import { abs, box, clamp, cos, disc, max, PI, sin, TAU, type G } from "./pinceau";
-import { tete as visage } from "./tetes";
+import { abs, box, clamp, cos, disc, PI, sin, TAU, type G } from "./pinceau";
 import type { Tete } from "./textes";
 import { toileDe } from "./traits";
 
@@ -71,10 +71,7 @@ export function hote(g: G, k: Hote, x: number, y: number, z: number, t: number, 
   if (k === "marcel") return marcel(g, x, y, z * 1.5, t, { vers: o.vers });
   if (k === "chat") return chat(g, x, y, z * 1.8, t, o.vers, o.marche);
   pantin(g, k === "mamie" ? MAMIE : KEVIN, x, y, z * (k === "mamie" ? 0.9 : 0.86), t, o);
-  if (k === "kevin") {
-    // He has not heard a word since his birthday.
-    const h = 292 * 0.86 * z; g.save(), g.translate(x, y - h), g.scale(z, z), (g.strokeStyle = ENCRE), (g.lineWidth = 13), g.beginPath(), g.arc(0, 8, 42, PI * 1.08, PI * 1.92), g.stroke(), (g.strokeStyle = "#e2394a"), (g.lineWidth = 7), g.beginPath(), g.arc(0, 8, 42, PI * 1.08, PI * 1.92), g.stroke(); for (const s of [-1, 1]) carre(g, "#e2394a", s * 40 - 9, -4, 18, 30, 8); g.restore();
-  }
+  if (k === "kevin") g.save(), g.translate(x, y), casque(g, 292 * 0.86 * z, z), g.restore();
 }
 /** Marcel at home: the same one, without the jacket. */
 export function marcel(g: G, x: number, y: number, k: number, t: number, { vers = 1, verre = true, content = 0.5, sale = 0, marche = 0 }: { vers?: number; verre?: boolean; content?: number; sale?: number; marche?: number } = {}) {
@@ -103,33 +100,28 @@ export function chat(g: G, x: number, y: number, k: number, t: number, vers = 1,
   for (const s of [-1, 1]) fil(g, "#fff", 1.2, 18 + s * 6, -26, 18 + s * 19, -28), fil(g, "#fff", 1.2, 18 + s * 6, -24, 18 + s * 18, -22);
   g.restore();
 }
-/** You, as the siren found you: a dressing gown, slippers, and no plan. */
-export interface Allure { vers?: number; marche?: number; joie?: number; porte?: Truc[]; tombe?: number; masque?: boolean; mal?: boolean; bras?: "repos" | "haut" | "porte" | "assis" | "tient"; sale?: number; baisse?: number; yeux?: number }
-export function reveille(g: G, id: Tete, i: number, x: number, y: number, k: number, t: number, o: Allure = {}) {
-  const { vers = 1, marche = 0, porte = [], tombe = 0, baisse = 0 } = o, u = t * marche * PI, p = marche ? sin(u) : 0, saut = marche ? -abs(cos(u)) * 9 : sin(t * 2 + i) * 1.4, C = i ? "#4fb3ea" : "#ff7aa8", D = i ? "#2f86c0" : "#d94a80", P = "#ffd9b0";
-  g.save(), g.translate(x, y), g.scale(k * vers, k), (g.lineJoin = g.lineCap = "round"), tache(g, "rgba(20,8,40,.3)", 0, 0, 48, 9);
-  if (tombe) { const f = clamp(tombe * 3); g.translate(0, -26 * f), g.rotate(-1.45 * f * (tombe > 0.1 ? 1 : tombe * 10)); }
-  if (baisse) g.translate(0, 0), g.scale(1.12, 1 - 0.42 * clamp(baisse * 6));
-  const assis = o.bras === "assis";
-  for (const s of [-1, 1]) {
-    const f = p * s, X = assis ? 34 + s * 9 : s * 13 + f * 32, Y = assis ? -4 : -5 - (marche ? max(0, cos(u) * s) * 20 : 0);
-    assis ? tube(g, "#fff1d6", 13, s * 11, -52, 40 + s * 9, -56, X, Y - 4) : tube(g, "#fff1d6", 13, s * 11, -76 + saut, s * 13 + f * 12, -40, X, Y - 4);
-    // Rabbit slippers: they were on offer.
-    cou_(g, () => g.ellipse(X + 5, Y, 17, 9, 0, 0, TAU), "#fffdf6", 3), cou_(g, () => { g.ellipse(X + 1, Y - 14, 4, 9, -0.3, 0, TAU); }, "#fffdf6", 2.4), cou_(g, () => { g.ellipse(X + 9, Y - 14, 4, 9, 0.25, 0, TAU); }, "#fffdf6", 2.4), tache(g, ENCRE, X + 14, Y - 2, 1.8);
+/** What is held in both arms, drawn from the hips. The pile is late on whoever carries it; people kick. `n`: how many are really there yet. */
+export function brassee(g: G, porte: readonly Truc[], t: number, balance = 0, cache = 0, r = 0) {
+  let h = -8; const der = porte.length - 1;
+  for (const [n, q] of porte.entries()) {
+    const gens = q === "mamie" || q === "kevin", dx = balance * (n + 1) * 9, a = balance * 0.13 * (n + 1) + 0.03 * sin(t * 9 + n * 2); if (n === der && cache) break;
+    if (gens) g.save(), g.translate(10 + dx, h - 22), g.rotate(-r * 0.7 + 1.36 + 0.07 * sin(t * 13)), g.translate(0, q === "mamie" ? 62 : 72), pantin(g, q === "mamie" ? MAMIE : KEVIN, 0, 0, q === "mamie" ? 0.56 : 0.5, t, { marche: q === "mamie" ? 5.5 : 0, bras: q === "mamie" ? "peur" : "repos", humeur: q === "mamie" ? -0.9 : 0.6, regard: [0.6, -0.4] }), q === "kevin" && casque(g, 292 * 0.5, 0.5), g.restore(), (h -= 60);
+    else if (q === "marcel") g.save(), g.translate(38 + dx, h + 30), g.rotate(-r * 0.6 + a), marcel(g, 0, 0, 0.72, t, { marche: 4.4, content: 0.1 }), g.restore(), (h -= 74);
+    else if (q === "chat") g.save(), g.translate(56 + dx, h - 2), g.rotate(-1.05 + a), chat(g, 0, 26, 0.92, t * 1.6, 1, 3.4), g.restore(), (h -= 52);
+    else g.save(), g.translate(43 + dx, h + 2), g.rotate(-r * 0.75), truc(g, q, 0, 0, 0.92, a, t), g.restore(), (h -= 42);
   }
-  const A = (assis ? -108 : -132) + saut, pr = porte.length > 0 || o.bras === "porte", dos = pr ? [40, A + 40, 44, A + 34] : o.bras === "haut" ? [44, A - 26, 40 + 5 * sin(t * 13), A - 62] : assis ? [34, A + 34, 32, A + 58] : [-34, A + 32, -26 + p * 30, A + 60];
-  tube(g, D, 14, -20, A + 2, dos[0] - (pr ? 6 : 0), dos[1], dos[2], dos[3]), cou_(g, () => g.arc(dos[2], dos[3], 8, 0, TAU), P, 3);
-  // The gown flies behind when one runs.
-  const v = marche ? 13 + 5 * sin(u * 2) : 0; cou_(g, () => { g.moveTo(-23, A - 6), g.quadraticCurveTo(-30, A + 44, -40 - v, A + 92 - v * 0.4), g.quadraticCurveTo(-8, A + 102 + 3 * sin(u * 2), 36, A + 90), g.quadraticCurveTo(29, A + 44, 23, A - 6), g.quadraticCurveTo(0, A - 18, -23, A - 6); }, C);
-  cou_(g, () => { g.moveTo(-10, A - 10), g.lineTo(6, A + 40), g.lineTo(18, A - 9), g.closePath(); }, "#fff1d6", 2.6), fil(g, D, 9, -31, A + 46, 0, A + 52, 31, A + 45), fil(g, D, 7, 8, A + 50, 14, A + 72 + 4 * sin(u + 1));
-  g.save(), g.translate(2, A - 50), g.rotate(0.05 * p), visage(g, id, 0, 0, 46, { t, joie: o.mal ? -0.7 : (o.joie ?? 0.2), rond: false, oeil: o.yeux ?? 0.3 });
-  if (o.mal) g.globalAlpha = 0.34, tache(g, "#ff5dc8", 0, 6, 44, 42), (g.globalAlpha = 1), tache(g, "#ff9fe0", -22, 12, 5), tache(g, "#ff9fe0", 26, -4, 4), tache(g, "#ff9fe0", 8, 24, 3.5);
-  if (o.masque) carre(g, "#ff8a3f", -30, -20, 66, 40, 17, 3.4), (g.globalAlpha = 0.72), carre(g, "#a9e4ff", -22, -13, 50, 25, 10, 2.6), (g.globalAlpha = 1), fil(g, ENCRE, 13, 40, 8, 54, -20, 48, -52), fil(g, "#ff8a3f", 7, 40, 8, 54, -20, 48, -52);
-  g.restore();
-  if (o.sale) for (let i = 0; i < 6; i++) tache(g, "#ff9fe0", -26 + ((i * 23) % 54), A + 8 + ((i * 31) % 76), 3 + (i % 3) * 2);
-  // What is carried hides half the way.
-  if (porte.length) { let h = A + 46; for (const [n, q] of porte.entries()) { const gros = q === "mamie" || q === "kevin", w = gros ? 0.95 : q === "marcel" ? 1 : 0.92; gros ? (g.save(), g.translate(12, h - 4), g.rotate(-PI / 2 + 0.12), g.translate(-60, 34), truc(g, q, 0, 0, w, 0, t), g.restore()) : truc(g, q, 40 + 3 * sin(n * 3 + u), h + 4, w, 0.06 * sin(u + n), t), (h -= gros ? 62 : q === "marcel" ? 70 : 42); } }
-  const av = pr ? [44, A + 44, 56, A + 48] : o.bras === "haut" ? [-40, A - 26, -38 + 5 * sin(t * 13 + 1), A - 62] : o.bras === "tient" ? [38, A + 20, 58, A + 8] : assis ? [30, A + 40, 44, A + 56] : [40, A + 32, 30 - p * 30, A + 60];
-  tube(g, C, 14, o.bras === "haut" ? -18 : 20, A + 2, av[0], av[1], av[2], av[3]), cou_(g, () => g.arc(av[2], av[3], 8, 0, TAU), P, 3);
-  g.restore();
+}
+/** He has not heard a word since his birthday. */
+export function casque(g: G, h: number, z: number) { g.save(), g.translate(0, -h), g.scale(z, z), (g.strokeStyle = ENCRE), (g.lineWidth = 13), g.beginPath(), g.arc(0, 8, 42, PI * 1.08, PI * 1.92), g.stroke(), (g.strokeStyle = "#e2394a"), (g.lineWidth = 7), g.beginPath(), g.arc(0, 8, 42, PI * 1.08, PI * 1.92), g.stroke(); for (const s of [-1, 1]) carre(g, "#e2394a", s * 40 - 9, -4, 18, 30, 8); g.restore(); }
+/** You, as the siren found you: a dressing gown, slippers, and no plan. */
+export interface Allure { vers?: number; marche?: number; joie?: number; porte?: Truc[]; tombe?: number; masque?: boolean; mal?: boolean; bras?: "repos" | "haut" | "porte" | "assis" | "tient"; sale?: number; baisse?: number; yeux?: number; dort?: boolean; os?: Os; z?: number; mange?: number }
+export function reveille(g: G, id: Tete, i: number, x: number, y: number, k: number, t: number, o: Allure = {}) {
+  const { vers = 1, marche = 0, porte = [], tombe = 0, baisse = 0 } = o; let z = o.z ?? 0, s = o.os;
+  if (!s) {
+    if (tombe) [s, z] = chute(tombe > CHUTE ? 0.7 : CHUTE - tombe, t); else if (baisse > 0) s = glissade(t); else if (marche) s = course(t * marche * 0.5 + i * 0.37, clamp((marche - 1) / 2.4, 0.15, 1), porte.length); else s = o.bras === "assis" ? assis(t, i) : repos(t, i);
+    if (o.bras === "haut") { const b = 0.16 * sin(t * 12 + i), [mx, my] = main(-2.45 + b, -0.3, -1), [nx, ny] = main(2.45 + b, 0.3, 1); (s = { ...s, mx, my, nx, ny }), marche || z || ((z = 9 * abs(sin(t * 6 + i))), (s.e = -0.05 * cos(t * 12 + 2 * i))); }
+    else if (o.bras === "tient") { const m = o.mange ?? 0; s = { ...assis(t, i), nx: 30, ny: -76 + 4 * sin(t * 11), mx: 20, my: -62, th: 0.05 + 0.06 * sin(t * 11) * (m ? 1 : 0.4) }; }
+  }
+  if (porte.length || o.bras === "porte") s = porter(s, t, porte.length, porte.some((q) => q === "mamie" || q === "kevin"));
+  corps(g, id, i, x, y, k, t, s, { joie: o.joie, yeux: o.yeux, mal: o.mal, masque: o.masque, sale: o.sale, dort: o.dort, face: vers, z: z * k, charge: porte.length ? (c) => brassee(c, porte, t, 0, 0, s!.r) : undefined });
 }

@@ -5,7 +5,7 @@ import { KEVIN, MAMIE, marcel, pose, chat, reveille } from "./abri-objets";
 import type { Main } from "./mallette";
 import { baton } from "./manette";
 import { buste, plein } from "./pantins";
-import { box, clamp, disc, floor, lerp, max, min, PI, sin, TAU, write, type G } from "./pinceau";
+import { box, clamp, disc, floor, lerp, max, min, PI, sin, TAU, TEXTE, write, type G } from "./pinceau";
 import { toileDe } from "./traits";
 import type { Vue } from "./vues";
 
@@ -25,7 +25,7 @@ export function minuteTel(k: Main, v: V): (Node | string)[] {
   const suis = (f: (q: V) => void) => k.suivre((q) => { if (q.t === "minute") (v = q), cout(q), f(q); }); if (v.doit && (v.doitDe ?? 0) > 0 && v.ph !== "regarde") doit = v.doitDe!;
   switch (v.ph) {
     case "course": {
-      let mot = "", de = 0; const z = baton(k, (g, w, h, t) => { if (v.mot && v.mot !== mot) (mot = v.mot), (de = t); if (mot && t - de < 1.1) write(g, mot, w / 2, h * 0.14, { size: 26, color: "#ffcf3f" }); if (v.dedans) write(g, "À l’abri.", w / 2, h * 0.14, { size: 30 }); }), bouton = (i: 0 | 1, c: string) => { const b = el("button", { class: "commande", style: `--c:${c}` }); let bas = false; const va = (oui: boolean) => (e: Event) => { e.preventDefault(); if (bas === oui) return; (bas = oui), b.classList.toggle("bas", oui), oui && k.vibre(16), oui && dis({ r: "touche", i, b: true }); }; b.addEventListener("pointerdown", (e) => { va(true)(e); try { b.setPointerCapture(e.pointerId); } catch { /* Already gone. */ } }); for (const q of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(q, va(false)); return b; };
+      let mot = "", de = 0, nee = 0; const z = baton(k, (g, w, h, t) => { nee ||= t; if (t - nee < 14 && !v.dedans) write(g, "D’un coup vers le haut, on saute.", w / 2, h - 26, { size: 17, w: w - 20, rows: 2, color: "rgba(255,255,255,.62)", family: TEXTE }); if (v.mot && v.mot !== mot) (mot = v.mot), (de = t); if (mot && t - de < 1.1) write(g, mot, w / 2, h * 0.14, { size: 26, color: "#ffcf3f" }); if (v.dedans) write(g, "À l’abri.", w / 2, h * 0.14, { size: 30 }); }), bouton = (i: 0 | 1, c: string) => { const b = el("button", { class: "commande", style: `--c:${c}` }); let bas = false; const va = (oui: boolean) => (e: Event) => { e.preventDefault(); if (bas === oui) return; (bas = oui), b.classList.toggle("bas", oui), oui && k.vibre(16), oui && dis({ r: "touche", i, b: true }); }; b.addEventListener("pointerdown", (e) => { va(true)(e); try { b.setPointerCapture(e.pointerId); } catch { /* Already gone. */ } }); for (const q of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(q, va(false)); return b; };
       const A = bouton(0, "#2ec4a6"), B = bouton(1, "#ff8a1f"), peins = () => { (A.textContent = v.a || "Prendre"), A.classList.toggle("eteint", !v.a), A.classList.toggle("urge", v.rond === 2), (B.textContent = v.b || "Lancer"), B.classList.toggle("eteint", !v.b); }; peins(), suis(peins); return [note, el("div", { class: "pad" }, z, el("div", { class: "pad-boutons" }, A, B))];
     }
     case "ration": {

@@ -242,5 +242,14 @@
   "bock_pose": [0.5, "Cardboard beer mat slapped flat on a wooden bar counter, dry, close, single"],
   "glacon": [0.6, "Single ice cube dropped into a tall glass, bright clink, close and dry"],
   "cerise": [0.5, "Small wet cherry dropped on the rim of a glass, tiny plop then a delicate bell-like ting"],
-  "sirop": [1, "Thick syrup poured from a bottle into a tall glass, short glug, pitch rising, close"]
+  "sirop": [1, "Thick syrup poured from a bottle into a tall glass, short glug, pitch rising, close"],
+  "pantoufle_a": [0.5, "One single soft slipper footstep landing on an old wooden floor, running pace, dry, close, no reverb"],
+  "pantoufle_b": [0.5, "One single padded slipper step on creaky parquet, quick light tap, dry, close"],
+  "parquet_patine": [0.7, "Soft slippers skidding to a stop on a waxed wooden floor, short friction squeak, cartoon but realistic"],
+  "corps_tombe": [0.9, "Somebody in a dressing gown falls flat on their back on a wooden floor, heavy thud, short slide, rattling furniture"],
+  "barre_glisse": [0.7, "Hands and cloth sliding quickly down a brass fire pole, short descending squeal then soft landing"],
+  "maison_tremble": [2.2, "Wooden house shaken by a distant explosion: deep low rumble, plates rattling on shelves, plaster dust falling"],
+  "mamie_hop": [0.8, "Elderly lady startled yelp as somebody lifts her off the ground, comic, short, one voice"],
+  "chat_hop": [0.7, "Annoyed cat being picked up, short offended meow, close"],
+  "trou_choc": [0.7, "Tin can thrown down a deep concrete shaft, hollow clang and one bounce, distant bottom"]
 }

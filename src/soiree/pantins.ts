@@ -30,7 +30,7 @@ export interface Pose {
   vers?: number; marche?: number; parle?: number;
   /** -1: terrified; 0: bored; 1: far too pleased. */
   humeur?: number; regard?: [number, number]; bras?: "repos" | "leve" | "abat" | "peur" | "tient" | "accuse"; sang?: number; noir?: string | null; ivre?: "verre" | "nuage" | null;
-  mort?: boolean; main?: (g: G) => void; force?: number; sans?: ("tete" | "bras" | "main" | "jambe")[];
+  mort?: boolean; dort?: boolean; main?: (g: G) => void; force?: number; sans?: ("tete" | "bras" | "main" | "jambe")[];
   /** Somebody else draws the mouth. */
   gueule?: (x: number, y: number, w: number) => void;
 }
@@ -98,7 +98,7 @@ export function tete(g: G, p: Pantin, t: number, o: Pose = {}) {
   g.restore();
   if (p.vieux) { const k = p.vieux; for (let i = 0; i < 2 + k; i++) fil(g, "rgba(40,15,50,.45)", 2, -l * 0.42, -h * 0.6 + i * 6, 0, -h * 0.64 + i * 6, l * 0.42, -h * 0.6 + i * 6); }
   // Eyes: two big balls that nearly touch, and very little in them.
-  const R = 15.5, ex = R * 0.98, ey = -h * 0.08, ferme = o.mort ? 0 : (t * 0.31 + l * 0.17) % 1 > 0.965 ? 1 : ivre === "nuage" ? 0.55 : hu < -0.5 ? 0 : 0.2 - 0.12 * hu, rP = hu < -0.5 ? 2.4 : 3.6;
+  const R = 15.5, ex = R * 0.98, ey = -h * 0.08, ferme = o.mort ? 0 : o.dort ? 1 : (t * 0.31 + l * 0.17) % 1 > 0.965 ? 1 : ivre === "nuage" ? 0.55 : hu < -0.5 ? 0 : 0.2 - 0.12 * hu, rP = hu < -0.5 ? 2.4 : 3.6;
   for (const s of [-1, 1]) {
     const x = s * ex + d * 0.6, big = hu < -0.5 ? 1.16 : s < 0 && hu > 0.5 ? 1.08 : 1;
     disc(g, x, ey, R * big), plein(g, ivre === "nuage" ? "#ffc2bd" : "#fffdf6", 2.8);

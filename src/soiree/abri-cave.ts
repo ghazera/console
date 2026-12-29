@@ -1,8 +1,10 @@
 // The cellar, cut in two: the pink desert on top, with whoever knocks; and below, two people, some tins, and the ones that were saved.
 import { ALLURE, CHEMIN, PORTIONS, type Abri, type Hote, type Id, type Marche, type Outil, type Rencontre } from "./abri";
-import { hote, KEVIN, MAMIE, marcel, reveille, truc, type Allure } from "./abri-objets";
+import { chute, Corps, corps, course, derape, enlair, glissade, plonge, repos, type Os } from "./abri-corps";
+import type { Bipede } from "./abri-gens";
+import { hote, marcel, reveille, truc, type Allure } from "./abri-objets";
 import { cou_, ENCRE, fil, GENS, pantin, plein, teinte, tube, type Pantin, type Pose } from "./pantins";
-import { abs, back, box, clamp, cos, disc, floor, lerp, max, min, PI, sin, smooth, TAU, write, type G } from "./pinceau";
+import { abs, back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
 import type { Tete } from "./textes";
 import { toileDe } from "./traits";
 
@@ -106,36 +108,44 @@ export function dehors(g: G, cam: number, y: number, t: number, w = 1600) {
 export interface VueC {
   ids: [Tete, Tete]; t: number; a: Abri; /** 0..1: the lid. */ lid?: number; visite?: { q: Passant; x: number; marche: boolean; vers?: number } | null;
   /** Who is talking; and who has just been given something. */
-  parle?: Id | null; bouche?: Partial<Record<Id, number>>; nuit?: number; tremble?: number; fuite?: boolean; poulain?: boolean; coin?: boolean; telephone?: boolean; bar?: boolean; crevettes?: { x: number; y: number }[];
+  parle?: Id | null; bouche?: Partial<Record<Id, { de: number; quoi: "eau" | "vivres" }>>; /** Where everybody is. */ eux: Map<Id, Bipede>; dt: number; dort?: boolean; leve?: [boolean, boolean]; /** When something banged. */ sursaut?: number; pousse?: number; nuit?: number; tremble?: number; fuite?: boolean; poulain?: boolean; coin?: boolean; telephone?: boolean; bar?: boolean; crevettes?: { x: number; y: number }[];
 }
 const cadre = (g: G, x: number, y: number, dessine: () => void) => { carre(g, "#ffcf3f", x - 40, y - 50, 80, 94, 5, 4), carre(g, "#4a2f7a", x - 31, y - 41, 62, 76, 2, 3), g.save(), box(g, x - 30, y - 40, 60, 74, 2), g.clip(), dessine(), g.restore(), fil(g, ENCRE, 15, x + 44, y - 60, x - 44, y + 54 - 100); };
-/** The whole of it. */
-export function cave(g: G, v: VueC) {
-  const { t, a } = v; dehors(g, 260, SOL, t);
-  // What is left of the house.
-  poly(g, "#d9b0b8", 520, SOL + 2, 520, 150, 566, 172, 590, 120, 640, 158, 690, 96, 742, 170, 790, 140, 812, SOL + 2), poly(g, "#8a2f5a", 560, SOL, 560, 196, 618, 196, 618, SOL), poly(g, "#ff9ac0", 668, 232, 668, 184, 726, 184, 726, 232);
-  if (v.visite) passant(g, v.visite.q, v.visite.x, SOL + 4, t, { marche: v.visite.marche ? 1.6 : 0, vers: v.visite.vers ?? (v.visite.x > TROU ? -1 : 1), parle: v.parle ? 0 : 0.6 });
-  g.drawImage(fond(), 0, 0);
-  // The lid.
-  g.save(), g.translate(TROU + 60, SOL + 2), g.rotate(1.9 * (v.lid ?? 0) + (v.tremble ? 0.05 * sin(t * 40) * v.tremble : 0)), carre(g, "#8f94aa", -124, -14, 128, 16, 5, 4), carre(g, "#5a5f78", -76, -24, 28, 11, 4, 3), g.restore(); if ((v.lid ?? 0) > 0.05) lueur(g, "#ff9fd0", 0.35 * v.lid!, TROU - 54, SOL + 10, TROU + 54, SOL + 10, TROU + 116, FOND - 18, TROU - 114, FOND - 18);
+let loin: HTMLCanvasElement | null = null, loinDe = -1;
+/** The sky, and what is left of the house. */
+function lointain(g: G, t: number) { dehors(g, 260, SOL, t), poly(g, "#d9b0b8", 520, SOL + 2, 520, 150, 566, 172, 590, 120, 640, 158, 690, 96, 742, 170, 790, 140, 812, SOL + 2), poly(g, "#8a2f5a", 560, SOL, 560, 196, 618, 196, 618, SOL), poly(g, "#ff9ac0", 668, 232, 668, 184, 726, 184, 726, 232); }
+/** What hangs on the walls: painted again when there is less of it. */
+let murs_: HTMLCanvasElement | null = null, mursCle = "";
+function accroche(g: G, a: Abri, t: number) {
   // Days, in fives.
   for (let i = 0; i < a.jour; i++) { const X = 1080 + (i % 5) * 11 + floor(i / 5) * 72 - (floor(i / 15) * 216), Y = 396 + floor(i / 15) * 40; i % 5 === 4 ? fil(g, "#fff1d6", 4, X - 50, Y + 22, X - 4, Y - 2) : fil(g, "#fff1d6", 4, X, Y - 4, X + 2, Y + 24); }
   for (const k of a.outils) { const [x, y] = CLOUS[k], bas = k === "radio"; bas || (fil(g, ENCRE, 3, x, y - 46, x, y - 34)); g.save(), a.casses.includes(k) && (g.globalAlpha = 0.45); k === "radio" ? truc(g, k, 1226, 546, 1.1, 0, t) : truc(g, k, x, y + 22 + 0 * sin(t), 0.92, 0.04 * sin(t * 1.3 + x), t); g.restore(), a.casses.includes(k) && (fil(g, "#e2394a", 7, x - 20, y - 26, x + 20, y + 14), fil(g, "#e2394a", 7, x + 20, y - 26, x - 20, y + 14)); }
   // What is left: one can count it from the sofa.
   const reste = (n: number, k: "eau" | "conserve", r0: number) => { const b = Math.ceil(n / PORTIONS); for (let i = 0; i < min(16, b); i++) { const X = 1178 + (i % 8) * 25.5, Y = 621 + (r0 + floor(i / 8)) * 60; g.save(), i === b - 1 && n % PORTIONS && (g.globalAlpha = 0.45 + 0.2 * (n % PORTIONS)), truc(g, k, X, Y, k === "eau" ? 0.66 : 0.72), g.restore(); } }; reste(a.vivres, "conserve", 0), reste(a.eau, "eau", 2);
+}
+/** The whole of it. */
+export function cave(g: G, v: VueC) {
+  // Outside goes by at its own pace: twelve pictures a second are enough for clouds.
+  const { t, a } = v; if (!loin || t - loinDe > 0.084 || t < loinDe) (loin ??= toileDe(1600, SOL + 6, () => 0)), (loinDe = t), lointain(loin.getContext("2d")!, t); g.drawImage(loin, 0, 0);
+  if (v.visite) passant(g, v.visite.q, v.visite.x, SOL + 4, t, { marche: v.visite.marche ? 1.6 : 0, vers: v.visite.vers ?? (v.visite.x > TROU ? -1 : 1), parle: v.parle ? 0 : 0.6 });
+  g.drawImage(fond(), 0, 0);
+  // The lid.
+  g.save(), g.translate(TROU + 60, SOL + 2), g.rotate(1.9 * (v.lid ?? 0) + (v.tremble ? 0.05 * sin(t * 40) * v.tremble : 0)), carre(g, "#8f94aa", -124, -14, 128, 16, 5, 4), carre(g, "#5a5f78", -76, -24, 28, 11, 4, 3), g.restore(); if ((v.lid ?? 0) > 0.05) lueur(g, "#ff9fd0", 0.35 * v.lid!, TROU - 54, SOL + 10, TROU + 54, SOL + 10, TROU + 116, FOND - 18, TROU - 114, FOND - 18);
+  { const cle = [a.jour, a.outils, a.casses, a.eau, a.vivres].join("|"); if (cle !== mursCle || !murs_) (mursCle = cle), (murs_ ??= toileDe(1600, 900, () => 0)), murs_.getContext("2d")!.clearRect(0, 0, 1600, 900), accroche(murs_.getContext("2d")!, a, t); g.drawImage(murs_, 0, 0); }
   if (v.fuite) for (let i = 0; i < 4; i++) { const u = (t * 0.8 + i * 0.27) % 1; tache(g, "#ff7fc4", 900 + (i % 2) * 34, HAUT + 6 + u * u * (FOND - HAUT - 30), 6, 11); } if (v.fuite) tache(g, "#ff7fc4", 916, HAUT + 4, 60, 9), tache(g, "#ff7fc4", 916, FOND - 14, 74, 8);
   if (v.telephone) { carre(g, "#8a5a3a", 1046, FOND - 88, 74, 74, 4), g.save(), g.translate(1083, FOND - 90), g.rotate(0.12 * sin(t * 44) * (sin(t * 3) > 0 ? 1 : 0)), carre(g, "#e2394a", -30, -34, 60, 34, 9), rond(g, "#fffdf6", 0, -15, 11), fil(g, ENCRE, 19, -34, -42, 0, -56, 34, -42), fil(g, "#e2394a", 12, -34, -42, 0, -56, 34, -42), g.restore(); }
   // Those who are there, or what is left of them.
-  for (const p of a.gens) {
-    const x = SIEGE[p.id], y = FOND - 12, i = (p.id === "a" ? 0 : p.id === "b" ? 1 : -1) as number, mange = (v.bouche?.[p.id] ?? -9) + 1.1 > t, mal = p.mal > 0, bas = p.soif >= 3 || p.faim >= 5;
-    if (p.fin) { if (p.fin === "crevette" || p.fin === "parti") continue; cadre(g, x, 720, () => (i >= 0 ? reveille(g, v.ids[i as 0], i, x, 850, 0.62, 0) : p.id === "marcel" ? marcel(g, x - 8, 800, 0.62, 0) : hote(g, p.id as Hote, x, p.id === "chat" ? 744 : 850, p.id === "chat" ? 0.7 : 0.5, 0))); tube(g, "#fffdf6", 9, x, FOND - 16, x, FOND - 40), (g.fillStyle = "#ffcf3f"), disc(g, x, FOND - 52, 5, 9 + 2 * sin(t * 11)), g.fill(); continue; }
-    if (p.dehors) { g.save(), g.setLineDash([9, 9]), (g.strokeStyle = "rgba(255,241,214,.8)"), (g.lineWidth = 4), disc(g, x, y - 84, 38, 66), g.stroke(), g.restore(); continue; }
-    if (i >= 0) { const o: Allure = { bras: mange ? "tient" : "assis", joie: mange ? 1 : mal ? -0.6 : bas ? -0.7 : 0.35 - 0.24 * p.blues, mal, vers: i ? -1 : 1, yeux: v.visite ? -0.4 : 0.3 }; reveille(g, v.ids[i as 0], i, x, y - 24, 0.98, t + i * 1.7, o); }
-    else if (p.id === "marcel") { carre(g, "#8a5a3a", x - 34, y - 46, 68, 48, 5), marcel(g, x, y - 46, 1.16, t, { vers: -1, sale: mal ? 1 : 0, content: 1 - p.blues / 5 }); if (v.bar) carre(g, "#c25a5a", x - 96, y - 74, 58, 76, 6), write(g, "BAR", x - 67, y - 38, { size: 25 }); }
-    else if (p.id === "chat") hote(g, "chat", x, y, 0.74, t, { vers: v.coin ? -1 : 1 });
-    else { const m = p.id === "mamie", o: Pose = { vers: -1, humeur: mal || bas ? -0.8 : 0.4 - 0.25 * p.blues, bras: mange ? "tient" : "repos", parle: v.parle === p.id ? 1 : 0 }; pantin(g, m ? MAMIE : KEVIN, x, y, m ? 0.78 : 0.7, t + x, o); if (!m) g.save(), g.translate(x, y - 292 * 0.7 - 2), (g.strokeStyle = ENCRE), (g.lineWidth = 10), g.beginPath(), g.arc(0, 8, 32, PI * 1.08, PI * 1.92), g.stroke(), (g.strokeStyle = "#e2394a"), (g.lineWidth = 5), g.beginPath(), g.arc(0, 8, 32, PI * 1.08, PI * 1.92), g.stroke(), carre(g, "#e2394a", -37, -2, 13, 22, 6, 3), carre(g, "#e2394a", 24, -2, 13, 22, 6, 3), g.restore(); if (mal) (g.globalAlpha = 0.3), tache(g, "#ff5dc8", x, y - 190, 34, 38), (g.globalAlpha = 1); }
+  for (const p of [...a.gens.slice(2), ...a.gens.slice(0, 2)]) {
+    const e = v.eux.get(p.id); if (!e) continue; const x = SIEGE[p.id], i = (p.id === "a" ? 0 : p.id === "b" ? 1 : -1) as number, mal = p.mal > 0, bas = p.soif >= 3 || p.faim >= 5, chez = e.la && !(e.ou === "assis" && (p.fin || p.dehors)), m = v.bouche?.[p.id], mange = m && m.de + 1.5 > t ? m.quoi : null;
+    if (!chez) {
+      if (p.dehors) { g.save(), g.setLineDash([9, 9]), (g.strokeStyle = "rgba(255,241,214,.8)"), (g.lineWidth = 4), disc(g, x, FOND - 96, 38, 66), g.stroke(), g.restore(); continue; }
+      if (p.fin === "crevette" || p.fin === "parti" || !p.fin) continue;
+      cadre(g, x, 720, () => (i >= 0 ? reveille(g, v.ids[i as 0], i, x, 850, 0.62, 0) : p.id === "marcel" ? marcel(g, x - 8, 800, 0.62, 0) : hote(g, p.id as Hote, x, p.id === "chat" ? 744 : 850, p.id === "chat" ? 0.7 : 0.5, 0))); tube(g, "#fffdf6", 9, x, FOND - 16, x, FOND - 40), (g.fillStyle = "#ffcf3f"), disc(g, x, FOND - 52, 5, 9 + 2 * sin(t * 11)), g.fill(); continue;
+    }
+    if (p.id === "marcel") carre(g, "#8a5a3a", x - 34, FOND - 58, 68, 48, 5), v.bar && (carre(g, "#c25a5a", x - 96, FOND - 86, 58, 76, 6), write(g, "BAR", x - 67, FOND - 50, { size: 25 }));
+    g.save(), p.id === "marcel" && e.ou === "assis" && g.translate(0, -46); e.dessine(g, { t, dt: v.dt, tete: i >= 0 ? v.ids[i as 0] : undefined, mal, bas, blues: p.blues, dort: !!v.dort && e.ou === "assis", mange, parle: v.parle === p.id, regarde: !!v.visite, leve: !!v.leve?.[i], sursaut: v.sursaut ? clamp(1 - (t - v.sursaut - 0.05 * (x / 200)) * 2.6) * (t > v.sursaut + 0.05 * (x / 200) ? 1 : 0) : 0, pousse: i >= 0 ? v.pousse : undefined, vers: p.id === "chat" && v.coin ? -1 : undefined }), g.restore();
     // What is wrong shows above the head, and nothing when all is well.
-    const l: ("eau" | "conserve" | "trousse" | "blues")[] = []; p.soif >= 3 && l.push("eau"), p.faim >= 4 && l.push("conserve"), mal && l.push("trousse"), p.blues >= 3 && l.push("blues"); if (l.length && !mange) { const h = p.id === "chat" ? 92 : p.id === "kevin" ? 268 : p.id === "marcel" ? 270 : p.id === "mamie" ? 246 : 252, W = 20 + l.length * 40; g.save(), g.translate(x, y - h + 3 * sin(t * 3 + x)), carre(g, "#fffdf6", -W / 2, -46, W, 48, 15, 3.4), poly(g, "#fffdf6", -8, 0, 8, 0, 0, 13), plat(g, "#fffdf6", -9, -5, 18, 6); l.forEach((k, n) => { const X = (n - (l.length - 1) / 2) * 40; k === "blues" ? (tache(g, "#6a7ab0", X - 7, -26, 10, 8), tache(g, "#6a7ab0", X + 6, -28, 12, 10), fil(g, "#5cb0ff", 3, X - 5, -14, X - 8, -6), fil(g, "#5cb0ff", 3, X + 6, -14, X + 3, -6)) : truc(g, k, X, -6, 0.58); }); g.restore(); }
+    const l: ("eau" | "conserve" | "trousse" | "blues")[] = []; p.soif >= 3 && l.push("eau"), p.faim >= 4 && l.push("conserve"), mal && l.push("trousse"), p.blues >= 3 && l.push("blues"); if (l.length && !mange && !v.dort && e.ou === "assis") { const h = p.id === "chat" ? 92 : p.id === "kevin" ? 268 : p.id === "marcel" ? 270 : p.id === "mamie" ? 246 : 252, W = 20 + l.length * 40; g.save(), g.translate(x, FOND - 12 - h + 3 * sin(t * 3 + x)), carre(g, "#fffdf6", -W / 2, -46, W, 48, 15, 3.4), poly(g, "#fffdf6", -8, 0, 8, 0, 0, 13), plat(g, "#fffdf6", -9, -5, 18, 6); l.forEach((k, n) => { const X = (n - (l.length - 1) / 2) * 40; k === "blues" ? (tache(g, "#6a7ab0", X - 7, -26, 10, 8), tache(g, "#6a7ab0", X + 6, -28, 12, 10), fil(g, "#5cb0ff", 3, X - 5, -14, X - 8, -6), fil(g, "#5cb0ff", 3, X + 6, -14, X + 3, -6)) : truc(g, k, X, -6, 0.58); }); g.restore(); }
   }
   for (const c of v.crevettes ?? []) crevette(g, c.x, c.y, 0.4, t + c.x, { marche: 2, vers: 1 });
   // Next door, there is a life too.
@@ -156,15 +166,40 @@ export function rencontre(g: G, k: Rencontre["k"], x: number, y: number, z: numb
   else tache(g, "rgba(255,255,220,.6)", 0, -28, 42 + 4 * sin(t * 6)), truc(g, k === "outil" ? outil : k, 0, 0, 1.15, 0.08 * sin(t * 4));
   g.restore();
 }
-export interface VueD { id: Tete; i: number; t: number; m: Marche; l: Rencontre[]; masque: boolean; /** How far one sees. */ vue: number; outil: Outil; crie?: { mot: string; de: number } | null }
+export interface VueD { id: Tete; i: number; t: number; dt: number; /** Seconds out here. */ u: number; m: Marche; l: Rencontre[]; masque: boolean; /** How far one sees. */ vue: number; outil: Outil; crie?: { mot: string; de: number } | null }
 export const COUREUR = 400, TERRE = 742;
+interface Trace { c: Corps; grains: { x: number; y: number; vx: number; vy: number; de: number; r: number; c: string }[]; pris: Map<Rencontre, number>; fini: number; mal: number; air: boolean }
+const traces = new WeakMap<Marche, Trace>();
+/** The feet that have come down out there. */
+export const pasDehors = { n: 0 };
 export function sortie(g: G, v: VueD) {
-  const { m, t } = v, cam = m.d; dehors(g, cam, TERRE, t);
+  const { m, t, dt } = v, cam = m.d, T: Trace = traces.get(m) ?? { c: new Corps(), grains: [], pris: new Map(), fini: 0, mal: 0, air: false }; traces.set(m, T); dehors(g, cam, TERRE, t);
+  const poudre = (x: number, y: number, n: number, dx: number, r = 9, c = "#ffc0e4") => { for (let k = 0; k < n && T.grains.length < 60; k++) T.grains.push({ x: x + 20 * (random() - 0.5) + cam, y, vx: dx * (0.4 + 0.6 * random()) + 60 * (random() - 0.5), vy: -30 - 90 * random(), de: t, r: r * (0.6 + 0.6 * random()), c }); };
   plat(g, "#a83a7a", 0, TERRE, 1600, 160), plat(g, "#c9508f", 0, TERRE, 1600, 26), plat(g, ENCRE, 0, TERRE - 2, 1600, 5); for (let i = floor(cam / 130); i * 130 - cam < 1700; i++) { const x = i * 130 - cam; tache(g, "#7a2560", x, TERRE + 60 + 50 * h1(i), 26, 9), h1(i * 5) > 0.55 && (fil(g, ENCRE, 7, x + 40, TERRE + 8, x + 34 + 5 * sin(t + i), TERRE - 26), fil(g, "#5fd0a0", 3, x + 40, TERRE + 8, x + 34 + 5 * sin(t + i), TERRE - 26)); }
   // The way home, at both ends.
   for (const x of [COUREUR - cam, COUREUR + ALLURE * CHEMIN - cam]) if (x > -200 && x < 1800) carre(g, "#8f94aa", x - 66, TERRE - 14, 132, 16, 5), g.save(), g.translate(x + 62, TERRE - 8), g.rotate(1.9), carre(g, "#8f94aa", -124, -13, 124, 14, 4), g.restore();
-  for (const r of v.l) { const x = r.x - cam + COUREUR; if (!r.pris && x > -200 && x < 1750) { const bon = r.k === "eau" || r.k === "conserve" || r.k === "outil" || r.k === "glace"; rencontre(g, r.k, x, TERRE + 4 - (bon && r.h ? 138 : 0), 1.12, t, v.outil); } }
-  if (m.touche <= 0 || floor(t * 14) % 2) reveille(g, v.id, v.i, COUREUR, TERRE + 8 - m.y, 1.02, t, { marche: m.fini ? 0 : m.y > 0 ? 0 : 3.3, masque: v.masque, baisse: m.y <= 0 ? m.baisse : 0, joie: m.touche > 0 ? -1 : 0.2, porte: [], bras: m.y > 0 ? "haut" : "repos", sale: 3 - m.coeurs });
+  for (const r of v.l) {
+    const x = r.x - cam + COUREUR, bon = r.k === "eau" || r.k === "conserve" || r.k === "outil" || r.k === "glace", y = TERRE + 4 - (bon && r.h ? 138 : 0); if (x < -400 || x > 1750) continue;
+    if (!r.pris) { rencontre(g, r.k, x, y, 1.12, t, v.outil); continue; }
+    // What was hit flies; what was taken goes to the bag, which is not far.
+    if (!T.pris.has(r)) T.pris.set(r, t); const e = t - T.pris.get(r)!;
+    if (bon) { if (e < 0.4) { const k = smooth(e / 0.4); g.save(), (g.globalAlpha = 1 - 0.4 * k), rencontre(g, r.k, lerp(x + ALLURE * e, 60, k), lerp(y, 856, k) - 90 * sin(PI * k), lerp(1.12, 0.7, k), t, v.outil), g.restore(); } }
+    else if (r.k === "flaque" || r.k === "branche") rencontre(g, r.k, x, y, r.k === "flaque" ? 1.12 + 0.3 * max(0, 1 - e * 3) : 1.12, t);
+    else if (e < 1.2) g.save(), g.translate(x + 760 * e, y - 60 - 620 * e + 1100 * e * e), g.rotate(e * 11), rencontre(g, r.k, 0, r.k === "mouette" ? 150 : 60, 1.12, t), g.restore();
+  }
+  // Out of the hole, along the road, over things, under others, and back in the hole.
+  const vif = m.d > 0 && !m.fini, allure = m.touche > 0.6 ? 0.45 : 1; T.fini = m.fini ? T.fini + dt : 0; let etat = "debout", o: Os = repos(t, v.i), z = m.y, y = TERRE + 8, coupe = false;
+  if (T.c.avance(dt, vif && m.y <= 0 && m.baisse <= 0 ? (ALLURE * allure) / 1.02 : 0, 1, 0, 1.1) && vif) poudre(COUREUR - 14, TERRE + 6, 3, -160), pasDehors.n++;
+  if (T.air && m.y <= 0) (T.c.ecr.v = -4.6), poudre(COUREUR, TERRE + 6, 8, -120, 11), pasDehors.n++; T.air = m.y > 0; if (m.touche > T.mal + 0.3) (T.c.ecr.v = 3), poudre(COUREUR + 30, TERRE - 90, 9, 220, 9, "#fff6b0"); T.mal = m.touche;
+  if (m.fini && m.coeurs > 0) { (etat = "plonge"), (o = plonge(clamp(T.fini / 0.5))), (z = 240 * T.fini - 760 * T.fini * T.fini), (coupe = true); if (T.fini > 0.62) z = -900; }
+  else if (m.fini) { const [a, b] = chute(min(0.72, T.fini), t); (etat = "chute"), (o = a), (z = b); }
+  else if (!vif) { const k = smooth(v.u / 0.5); if (k < 1) (etat = "sort"), (o = enlair(1 - k, t)), (z = lerp(-240, 0, k) + 70 * sin(PI * k)), (coupe = true); }
+  else if (m.touche > 0.75) (etat = "mal"), (o = { ...derape(t), r: -0.3 + 0.2 * sin(t * 30) }), (z += 20 * abs(sin((m.touche - 0.75) * 9)));
+  else if (m.y > 0) (etat = "air"), (o = enlair(m.vy / 760, t)); else if (m.baisse > 0) (etat = "glisse"), (o = glissade(t)), random() < dt * 40 && poudre(COUREUR + 40, TERRE + 6, 1, 60, 10);
+  else (etat = "court"), (o = course(T.c.ph, 1.1));
+  o = T.c.pose(etat, o, dt); if (vif && allure === 1 && m.y <= 0) { g.globalAlpha = 0.4; for (let n = 0; n < 3; n++) fil(g, "#fffdf6", 5, COUREUR - 78 - n * 12, y - 40 - n * 56, COUREUR - 130 - 34 * abs(sin(t * 15 + n * 2)), y - 40 - n * 56); g.globalAlpha = 1; }
+  if (m.touche <= 0 || m.fini || floor(t * 14) % 3) { g.save(); if (coupe) g.beginPath(), g.rect(0, 0, 1600, TERRE - 4), g.clip(); corps(g, v.id, v.i, COUREUR, y, 1.02, t, o, { masque: v.masque, joie: m.touche > 0 || (m.fini && !m.coeurs) ? -1 : m.y > 0 ? 0.8 : 0.2, sale: 3 - m.coeurs, z, ombre: !coupe, sueur: vif ? 0.6 : 0 }), g.restore(); }
+  T.grains = T.grains.filter((p) => t - p.de < 0.5); for (const p of T.grains) { const e = t - p.de; tache(g, p.c, p.x + p.vx * e - cam, p.y + p.vy * e + 160 * e * e, p.r * (1 - e * 1.5)); }
   // The cloud: one sees one's feet, and not much else.
   const x = COUREUR + v.vue, q = g.createLinearGradient(x - 130, 0, x + 230, 0); q.addColorStop(0, "rgba(255,150,205,0)"), q.addColorStop(0.55, "rgba(255,150,205,.9)"), q.addColorStop(1, "#ff96cd"), plat(g, q, x - 130, 0, 360, 900), plat(g, "#ff96cd", x + 229, 0, 1600 - x - 229 + 2, 900);
   for (let i = 0; i < 9; i++) { const y = 60 + i * 100; tache(g, i % 2 ? "rgba(255,190,225,.5)" : "rgba(240,110,180,.35)", x + 130 + 46 * sin(t * 0.8 + i * 2), y, 110 + 30 * sin(i * 3), 66); }

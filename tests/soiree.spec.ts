@@ -69,6 +69,7 @@ import { JEUX_R } from "../src/soiree/mots-recre";
 import { affaire, reste as hypotheses, contre, TOURS as TOURS_E, type Indice } from "../src/soiree/affaire";
 import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 import * as mi from "../src/soiree/abri";
+import * as mc from "../src/soiree/abri-corps";
 import { applique, FAITS, possible, tireFait } from "../src/soiree/abri-faits";
 import * as lo from "../src/soiree/logis";
 import * as lr from "../src/soiree/logis-regles";
@@ -495,6 +496,21 @@ test("la dernière minute : la maison se vide à deux, et chaque journée laisse
   for (let n = 0; n < 60; n++) { const c = mi.toque(4 + (n % 3)); expect(mi.pareil(c.map((x) => x * 1.12), c)).toBe(true); }
   expect(mi.pareil([0, 0.2, 0.4, 0.6], [0, 0.9, 1.1, 2.4])).toBe(false);
 });
+test("la dernière minute : on prend de l’élan, on dérape, on saute, et une pantoufle posée ne glisse pas", () => {
+  const r = new mi.Rafle(() => 0.5), m = r.gens[0], va = (s: number, x: number, y = 0) => { (m.mx = x), (m.my = y); for (let t = 0; t < s; t += 1 / 60) r.pas(1 / 60); };
+  (r.pieges.length = 0), (m.x = 300), va(0.05, 1), expect(m.vx).toBeLessThan(140), va(0.4, 1), expect(m.vx).toBeGreaterThan(300);
+  // Turning back at full speed: the heels first.
+  va(0.05, -1), expect(m.derape).toBe(1), expect(m.vers).toBe(1), va(0.5, -1), expect(m.vers).toBe(-1), expect(m.vx).toBeLessThan(-300);
+  // The same skateboard, with and without a jump.
+  for (const haut of [true, false]) { Object.assign(m, { x: 300, vx: 0, e: 0, tombe: 0, haut: false, z: 0, vz: 0 }), r.pieges.splice(0, 9, { x: 520, e: 0, k: "skate", pris: 0 }); let tombe = false; for (let t = 0; t < 1.2; t += 1 / 60) (m.mx = 1), (m.my = haut && m.x > 455 ? -1 : 0), r.pas(1 / 60), (tombe ||= m.tombe > 0); expect(tombe).toBe(!haut); }
+  // Up the stairs, down the pole; and nobody stays between two floors.
+  (r.pieges.length = 0), Object.assign(m, { x: mi.ESC, vx: 0, e: 0, tombe: 0 }), va(0.1, 0, -1), expect(m.monte).toBeGreaterThan(0), va(1.2, 0), expect(m.e).toBe(1);
+  Object.assign(m, { x: mi.TRAPPE, vx: 0 }), va(0.1, 0, 1), expect(m.glisse).toBe(true), va(0.6, 0), expect([m.e, m.glisse]).toEqual([0, false]), expect(r.auTrou(0)).toBe(true);
+  // They walk about, and stay in the room.
+  for (let t = 0; t < 58; t += 1 / 30) { r.pas(1 / 30); for (const p of r.poses) if (p.ancre !== undefined && p.la) expect(p.x, p.k).toBeGreaterThan(p.ancre + 20), expect(p.x, p.k).toBeLessThan(p.ancre + mi.LARGEUR - 20); }
+  // A foot on the ground goes back exactly as fast as the body goes on.
+  for (const w of [0.2, 0.6, 1]) for (const q of [0, 2]) { const L = mc.foulee(w, q); let n = 0; for (let u = 0; u < 1; u += 0.01) { const a = mc.course(u, w, q), b = mc.course(u + 0.005, w, q); if (a.bx > b.bx && b.bx > -L * 0.17 && a.bx < L * 0.17 && a.by > -9) n++, expect(a.bx - b.bx).toBeCloseTo(L * 0.005, 1); } expect(n).toBeGreaterThan(12); }
+});
 test("allô ? : ce qu’il murmure ne convient qu’à une seule porte", () => {
   for (let n = 0; n < 300; n++) {
     const p = plan4(), k = n % 4, l = aveux(p, k);
@@ -508,10 +524,7 @@ test("chaque réplique a sa voix, chaque bruit a son enregistrement", () => {
   const lis = (n: string) => Object.keys(JSON.parse(readFileSync(`src/soiree/${n}.json`, "utf8")));
   // What was said first, and what has been said since: nothing without a voice, nothing for nobody.
   const dites = new Set([...lis("voix"), ...lis("suite")]), toutes = repliques();
-  // Written after the month's credits ran out: read in his bubble until they are recorded. To be emptied, never lengthened.
-  const attend = Object.keys(toutes).filter((k) => /^gout_(peu\.2|(mieux|presque|mal|trouve|duel_trouve|moi|ivre|moi_trouve|sec)\.\d)$/.test(k));
-  expect(attend).toHaveLength(23);
-  expect(Object.keys(toutes).filter((k) => !dites.has(k))).toEqual(attend);
+  expect(Object.keys(toutes).filter((k) => !dites.has(k))).toEqual([]);
   expect(lis("suite").filter((k) => !(k in toutes))).toEqual([]);
   for (const name of ["voix", "suite", "sons", "monde"]) {
     const table: Record<string, number[]> = JSON.parse(readFileSync(`src/soiree/${name}.json`, "utf8")), pack = readFileSync(`src/soiree/${name}.bin`);
@@ -1403,7 +1416,8 @@ test.describe("la soirée", () => {
     // The same two, another night.
     await tels[1].getByRole("button", { name: "Une autre partie" }).tap();
     await expect(tels[0].getByRole("heading", { name: "On va où ?" })).toBeVisible();
-    expect(await etat(wall, "[j.marcel.occupe, j.scene.bu, j.niveau]")).toEqual([null, 0, 0]);
+    // He is back on his feet, sober; he may already be pointing at the doors.
+    expect(await etat(wall, "[j.marcel.occupe === \"tombe\", j.scene.bu, j.niveau]")).toEqual([false, 0, 0]);
   });
   test("raté : on trinque en cognant les téléphones, ou on préfère un gage", async ({ browser }) => {
     test.setTimeout(100000);
@@ -3617,8 +3631,12 @@ test.describe("la soirée", () => {
     let e = (await temoin<E>(wall))!, puni = 0, k = 0;
     expect(e.plein).toEqual([0, 0]);
     // The first one stops when she looks. The second one never does.
-    for (let n = 0; n < 700 && e && e.roi < 0; n++, k = 1 - k) {
-      for (const i of [0, 1]) {
+    for (const t0 = Date.now(); e && e.roi < 0 && Date.now() - t0 < 70000; k = 1 - k) {
+      // When she looks is drawn at random: nobody fills a bucket before she has looked once.
+      if (!puni && e.etat !== "regarde") await wall.waitForTimeout(40);
+      else for (const i of [0, 1]) {
+        // Half as fast, but without ever stopping.
+        if (i && e.etat !== "regarde" && k) continue;
         if (!i && !/ailleurs|raconte/.test(e.etat)) continue;
         const x = k ? 0.75 : 0.25;
         await doigt(tels[i], "pointerdown", x, 0.45), await doigt(tels[i], "pointermove", x, 0.8), await doigt(tels[i], "pointerup", x, 0.8);

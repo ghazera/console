@@ -4,10 +4,12 @@ import { cire, soleil } from "./recre-gens";
 import { teteSourire } from "./bobine-gens";
 import { quelquun } from "./ombre";
 import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
+import { TEINTES, tete } from "./tetes";
 import type { Lieu } from "./vues";
 
 export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
+  { id: "bande", nom: "En bande", dit: "De trois à douze. Chacun son téléphone." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. De deux à six." },
@@ -186,6 +188,16 @@ const SCENES: Record<Affiche, Dessin> = {
     trait(g, "#23102a", 11, -54, 72, -50, 50 + 2 * sin(t * 6)), trait(g, "#ffcfa8", 7, -54, 72, -50, 50 + 2 * sin(t * 6)), rond(g, "#ffcfa8", -49, 46 + 2 * sin(t * 6), 7);
     crevette(g, 52 + 5 * sin(t * 1.4), 92, 0.42, t, { marche: 1, habit: "cravate", vers: -1 });
     g.save(), g.translate(-74, -58), g.rotate(-0.07), pave(g, "#23102a", -43, -25, 86, 50, 11), pave(g, "#3a1220", -38, -20, 76, 40, 7), (g.fillStyle = floor(t * 2) % 2 ? "#ff4a5e" : "#ff8a94"), (g.font = "800 32px Outfit, sans-serif"), (g.textAlign = "center"), (g.textBaseline = "middle"), g.fillText(`0:${String(59 - (floor(t) % 60)).padStart(2, "0")}`, 0, 2), g.restore();
+  },
+  bande: (g, t, L) => {
+    pave(g, haut(g, [[0, "#241a5e"], [0.6, "#6a2a8c"], [1, "#c23a78"]]), -L, -100, 2 * L, 200), rond(g, lueur(g, 0, -10, 150, "rgba(255,214,120,.5)", "rgba(255,200,110,0)"), 0, -10, 150);
+    // Little lamps, from one end to the other.
+    for (const [y, h] of [[-92, 26], [-98, 12]]) { trait(g, "#1a1040", 2, ...Array.from({ length: 13 }, (_, i) => [-L + (i * L) / 6, y + h * sin(((i % 6) / 6) * PI)]).flat()); for (let i = 0; i < 12; i++) rond(g, (i + floor(t * 3)) % 3 ? "#ffe9a8" : "#ff8a5c", -L + ((i + 0.5) * L) / 6, y + 5 + h * sin((((i + 0.5) % 6) / 6) * PI), 4.6); }
+    // Everybody, and nobody is listening to anybody.
+    const gens = ["renard", "cochon", "manchot", "loutre", "lama", "ours", "panda"] as const;
+    gens.forEach((id, i) => { const x = (i - 3) * 43, h = Math.abs(sin(t * 2.6 + i * 1.9)) * 7; rond(g, TEINTES[id][2], x, 52 - h * 0.3, 27, 24), tete(g, id, x, 12 - h + (i % 2) * 7, 27, { t: t + i, joie: 0.9, rond: false, oeil: sin(t + i) }); });
+    pave(g, "#fff6e2", -L, 48, 2 * L, 60), pave(g, "#e4456f", -L, 48, 2 * L, 6); for (let x = -L; x < L; x += 18) rond(g, "#e4456f", x + 9, 54, 7);
+    for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 44, y = 42 - 5 * Math.abs(sin(t * 2.6 + i)); g.save(), g.translate(x, y), g.rotate(0.16 * sin(t * 2.6 + i * 2)), pave(g, "rgba(255,255,255,.4)", -8, -12, 16, 25, 3), pave(g, ["#ffb347", "#ff5d8f", "#8fdcff"][i % 3], -7, -5, 14, 17, 2), g.restore(); }
   },
   carte: (g, t, L) => {
     pave(g, haut(g, [[0, "#ff9f3f"], [1, "#ff5f57"]]), -L, -100, 2 * L, 200);

@@ -63,9 +63,11 @@ export function lines(g: G, text: string, w: number): string[] {
   for (const word of text.split(" ")) {
     // French keeps its question marks with the word before.
     const next = line ? `${line} ${word}` : word;
-    if (line && g.measureText(next).width > w && !/^[?!:;»]$/.test(word)) {
-      out.push(line);
-      line = word;
+    if (line && g.measureText(next).width > w && !/^[?!:;»]+\.?$/.test(word)) {
+      // An opening quote goes along with what it opens.
+      const seul = / «$/.test(line);
+      out.push(seul ? line.slice(0, -2) : line);
+      line = seul ? `« ${word}` : word;
     } else line = next;
   }
   out.push(line);

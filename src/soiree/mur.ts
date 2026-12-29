@@ -33,7 +33,7 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
   else {
     refused = code;
     // While the thread is cut, nobody is there: the show waits.
-    jeu.tels.forEach((t) => (t.la = false));
+    jeu.gens.forEach((t) => (t.la = false));
     if (code === 4403) keep("soiree.salle", null);
     // The evening goes on in another window: two of them would sing at the same time.
     if (code === 4409) jeu.sono.dort(true);
@@ -95,7 +95,7 @@ soiree.image = {
     cadence = new Cadence(legere ? 3 : 0, false);
     keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: false, le: Date.now() }));
     regle();
-    ([0, 1] as const).forEach((i) => jeu.renvoie(i));
+    jeu.gens.forEach((t) => jeu.envoieA(t));
   },
 };
 let last = performance.now(), impaire = false;

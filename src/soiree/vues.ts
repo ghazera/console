@@ -29,7 +29,7 @@ import type { Mode, Ronde, Tete } from "./textes";
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
+export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -44,11 +44,11 @@ export interface Armoire { quand: number; mode: Mode; duree: number; epice: bool
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 9;
+export const PAROLE = 10;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
-  | { t: "plein"; tetes: (Tete | null)[] }
+  | { t: "plein"; tetes: (Tete | null)[]; /** There may be more than two of you tonight. */ plus?: true }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
   /** `choisi`: the door has been chosen, what is left is what one does behind it. `menu`: what has been ordered, in that order. */
   | ({ t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; choisi?: boolean; jeux?: Jeux } & Partial<Armoire>)
@@ -160,6 +160,21 @@ export type Vue =
   /** Fifty doors, on an old console: a grey pad with a small green screen. `salle`: what whoever died sees from above. */
   | { t: "pension"; ph: "mur" | "manette" | "comptoir"; mot: string; dit?: string; passe?: boolean; pret?: boolean; ici?: 0 | 1; msg?: string; msgDe?: number; plats?: [number, number][]; salle?: { c: [number, number, number, number][]; p: [number, number, 0 | 1, 0 | 1][]; a: [number, number][] }; sous?: number; sac?: [number, number, number]; patins?: boolean; doit?: string; doitDe?: number }
   | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
+  /** More than two: one telephone each, and everybody at the same table. `gens`: who, and what they are called. */
+  | { t: "bande"; ph: "salle"; gens: [Tete, string][]; hote: boolean; mode: Mode; duree: number; epice: boolean; gages: boolean; min: number; /** It has begun: one comes in with the next round. */ attend?: true }
+  /** Heads to touch: one, or as many as there are sips to give. `pris`: already chosen. */
+  | { t: "bande"; ph: "vote"; dit: string; gens: [number, Tete, string][]; pris?: number; reste?: number; moi?: number }
+  | { t: "bande"; ph: "donne"; dit: string; gens: [number, Tete, string][]; n: number; mode: Mode; reste: number }
+  | { t: "bande"; ph: "nombre"; dit: string; sous?: string; de: number; a: number; pris?: number; reste?: number }
+  /** Those who watch: they bet first, then they throw things. */
+  | { t: "bande"; ph: "gradin"; dit: string; deux: [Tete, string][]; paris: [string, string] | null; pris?: number; ouvert: boolean; reste?: number }
+  /** The pressure cooker: closed first, `n` turns of the lid, then somebody else gets it. */
+  | { t: "bande"; ph: "cocotte"; moi: boolean; tours: number; gens: [number, Tete, string][]; mort?: true }
+  /** Two feet and a jump. */
+  | { t: "bande"; ph: "court"; mot?: string; fini?: string }
+  | { t: "bande"; ph: "hisse"; camp: 0 | 1; dit: string }
+  /** One word, for one pair of eyes; and whether it is one's turn to talk. */
+  | { t: "bande"; ph: "mot"; mot: string; dit: string; parle?: true }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
   | { t: "minute"; ph: "course" | "ration" | "vote" | "guide" | "ecoute" | "toque" | "antenne" | "radio" | "tiens" | "crevettes" | "mort" | "regarde" | "volant"; mot: string; ici?: 0 | 1; /** In the house: what is in front of whoever holds this, and what they carry. */ vise?: "" | "case" | "objet" | "hote" | "trappe" | "prise" | "fige"; geste?: string; quoi?: string; dur?: boolean; charge?: string[]; tient2?: string; lampe?: boolean; peur?: boolean; /** The house from above, for whoever guides. */ carte3?: { s: [number, number, number, number, number, string][]; p: [number, number, number, number][]; t: [number, number]; esc: number[] }; obj?: [number, number, number, string][]; jour?: number; jours?: number; a?: string; b?: string; rond?: 0 | 1 | 2; dedans?: boolean; gens?: { id: Survivant; nom: string; faim: number; soif: number; mal: boolean; blues: number; loin: boolean }[]; eau?: number; vivres?: number; tient?: ("eau" | "vivres")[]; troc?: string; pret?: boolean; indice?: string; choix?: { d: string; o?: Outil2; non?: boolean }[]; moi?: number; autre?: number; seul?: boolean; presse?: boolean; code?: number[]; n?: number; essai?: number; l?: [number, number, number][]; doit?: string; doitDe?: number; tetes?: [Tete, Tete] }
   | { t: "manche"; dit: string; a: string; b: string; tient: Objet | null; soif: 0 | 1 }
@@ -248,7 +263,7 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; looks?: [Tete, Look][]; /** How many pictures of the real face; below zero, the animal is worn. */ vrai?: number; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; /** More than two tonight. 1: the one who can stop everything; 2: a guest, who can only leave. */ bande?: 1 | 2; looks?: [Tete, Look][]; /** How many pictures of the real face; below zero, the animal is worn. */ vrai?: number; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
   /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */
@@ -379,6 +394,9 @@ export type Reponse =
   | { r: "oeil360"; n: number; c: number; p: number; b: boolean }
   | { r: "recre"; n: number; a: string; v?: number; x?: number; y?: number; s?: string }
   | { r: "logis"; n: number; a: string; c?: number; p?: number }
+  /** From somebody among many. `l`: whom one gives to; `s`: what they want to be called. */
+  | { r: "salle"; n: number; mode?: Mode; duree?: number; epice?: boolean; gages?: boolean; part?: true; deux?: true }
+  | { r: "bande"; n: number; a: "vote" | "donne" | "nombre" | "pari" | "jette" | "tour" | "passe" | "pas" | "saute" | "tire" | "dit" | "nom"; v?: number; l?: number[]; s?: string }
   /** A picture of the room, in pieces: which one, how the telephone was held (nine numbers), how wide its lens is. */
   | { r: "vue360"; n: number; g: "coin" | "tour" | "bas"; i: number; k: number; sur: number; d: string; m: number[] }
   | { r: "torche"; n: number; x: number; y: number; b: boolean }

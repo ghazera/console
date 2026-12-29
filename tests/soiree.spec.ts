@@ -28,9 +28,10 @@ import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
 import { FLAN, LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
+import { COMBIEN, DESIGNE, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
 import { MORCEAU } from "../src/soiree/couteau";
 import { Morceaux } from "../src/soiree/morceaux";
-import type { Bouteille } from "../src/soiree/vues";
+import { PAROLE, type Bouteille } from "../src/soiree/vues";
 import { attendu, chanson } from "../src/soiree/gammes";
 import { change, dessous, NIVEAUX as FOULES, place, tenue, type Motif } from "../src/soiree/foule";
 import { ALLURES, JOUES, YEUX } from "../src/soiree/fard";
@@ -1600,6 +1601,8 @@ test.describe("la soirée", () => {
     await t.locator(".porte").filter({ hasText: nom }).tap({ timeout: 30000 });
     await expect(t.locator(".bandeau")).toContainText(nom, { timeout: 15000 });
   };
+  /** The poster of the larger table. */
+  const porteBande = (t: Page) => t.locator(".porte").filter({ hasText: "En bande" }).tap({ timeout: 30000 });
   /** One of the thirteen doors, the two of them together. */
   const pousse = async (tels: Page[], nom: string) => {
     for (const t of tels) await t.locator(".choix button").filter({ hasText: nom }).tap({ timeout: 45000 });
@@ -5150,5 +5153,168 @@ test.describe("la soirée", () => {
     const [host, port] = base.split(":"), code = await new Promise((yes) => request({ host, port, path: `/soiree/ws?salle=Salon12345&cle=${cle}`, headers: { Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", Origin: "https://ailleurs.example" } }, (r) => yes(r.statusCode)).on("upgrade", () => yes(101)).end());
     expect(code).toBe(403);
     for (const path of ["/soiree/../package.json", "/soiree/%2e%2e/package.json", "/../deploy/soiree.sh"]) expect((await page.request.get(`http://${base}${path}`)).status(), path).toBe(404);
+  });
+  // --- More than two ------------------------------------------------------------------------------------------------
+  /** A guest who plays alone: a raw thread, that answers what it is asked. */
+  class Convive {
+    ws!: WebSocket;
+    v: any = null;
+    n = -1;
+    m = 0;
+    vus: string[] = [];
+    images = 0;
+    bat?: ReturnType<typeof setInterval>;
+    constructor(readonly salle: string, readonly id: string, readonly nom: string, readonly fait: (v: any, c: Convive) => object | null = () => null) {
+      this.lie();
+    }
+    lie() {
+      this.ws = new WebSocket(`ws://${base}/soiree/ws?salle=${this.salle}&jeton=${`Convive${this.id}${"x".repeat(24)}`.slice(0, 24)}`);
+      this.ws.onmessage = (e) => this.lit(String(e.data));
+      clearInterval(this.bat);
+      this.bat = setInterval(() => this.ws.readyState === 1 && this.ws.send(JSON.stringify({ r: "bat", n: this.n })), 1500);
+    }
+    dis(r: object) {
+      const m = ++this.m;
+      if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ ...r, n: this.n, _m: m, _s: this.id.length * 7 + 3, _d: m }));
+    }
+    part() {
+      clearInterval(this.bat), this.ws.close();
+    }
+    lit(m: string) {
+      if (m === "!+") return this.ws.send(JSON.stringify({ r: "moi", qui: `Convive${this.id}`.slice(0, 12), v: PAROLE, look: null, n: -1 }));
+      const o = m[0] === "!" ? {} : JSON.parse(m);
+      if (o.image) this.images++;
+      if (!o.v) return;
+      const neuf = o.n !== this.n || o.v.t !== this.v?.t;
+      (this.n = o.n), (this.v = o.v), this.vus.push(o.v.t + (o.v.ph ? `:${o.v.ph}` : ""));
+      const v = o.v, r = this.fait(v, this) ?? (v.t === "plein" ? { r: "place", i: -1 } : v.t === "tete" ? { r: "tete", id: this.id } : v.t === "gorgees" && v.bu < v.n ? { r: "gorgee" } : !neuf ? null : v.t === "pret" || (v.t === "mur" && v.ok) ? { r: "ok" } : v.t === "stop" ? { r: "stop" } : v.t === "choix" ? { r: "choix", i: 0 }
+        : v.ph === "salle" && !v.gens.some((g: [string, string]) => g[1] === this.nom) ? { r: "bande", a: "nom", s: this.nom } : v.ph === "vote" ? { r: "bande", a: "vote", v: v.gens[0][0] } : v.ph === "nombre" ? { r: "bande", a: "nombre", v: v.de } : v.ph === "donne" ? { r: "bande", a: "donne", l: Array(v.n).fill(v.gens[0][0]) } : null);
+      if (r) setTimeout(() => this.dis(r), 450);
+    }
+  }
+  const NOMS_B: [string, string][] = [["loutre", "Zoé"], ["ours", "Karim"], ["renard", "Léa"], ["manchot", "Jean-Mi"], ["cochon", "Inès"], ["lama", "Bob"], ["panda", "Maëlle"], ["chevre", "Théo"], ["paresseux", "Sacha"], ["homard", "Yasmine"], ["hibou", "Momo"], ["requin", "Lou"]];
+  /** A wall, and as many guests as asked, already at the table. */
+  async function tablee(browser: Browser, n: number, fait?: (v: any, c: Convive) => object | null) {
+    const wall = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage();
+    watch(wall);
+    await wall.goto(`http://${base}/soiree/`);
+    await wall.waitForFunction(() => (window as any).soiree);
+    await rapide(wall);
+    const salle = await wall.evaluate(() => (window as any).soiree.salle as string);
+    await etat(wall, "void s.elargis()");
+    const l = NOMS_B.slice(0, n).map(([id, nom]) => new Convive(salle, id, nom, fait));
+    await expect.poll(() => etat(wall, "j.gens.filter((t) => t.id && t.vue.t === 'bande').length"), { timeout: 20000 }).toBe(n);
+    return { wall, salle, l };
+  }
+  const programmeB = (wall: Page, l: string[]) => wall.evaluate((o) => void ((window as any).soiree.soiree.p.fete.ordre = o), l);
+
+  test("en bande : ce qui se demande tient debout", () => {
+    for (const [l, k] of [[MOUTONS.map((x) => x.join()), 50], [DESIGNE.map((x) => x.dit), 50], [COMBIEN.map((x) => x.dit), 40], [GAGES_B.map((x) => x.dit), 60], [LOIS.map((x) => x.dit), 20], [QUIZ.map((x) => x[0]), 50]] as [string[], number][]) {
+      expect(new Set(l).size).toBe(l.length);
+      expect(l.length).toBeGreaterThanOrEqual(k);
+    }
+    for (const q of QUIZ) expect([q.length, new Set(q.slice(1)).size], q[0]).toEqual([5, 4]);
+    for (const g of GAGES_B) expect(g.dit.length, g.dit).toBeLessThan(120);
+  });
+  test("en bande : on est plus de deux, chacun son prénom, et l’on revient à deux", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels, salle } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await expect(tels[0].locator(".porte").first()).toBeVisible({ timeout: 20000 });
+    // The third to knock is not sent away any more.
+    const lea = await (await browser.newContext({ viewport: { width: 393, height: 700 }, hasTouch: true, isMobile: true })).newPage();
+    watch(lea);
+    await lea.addInitScript(() => void (location.protocol === "http:" && localStorage.setItem("soiree.miroir", "1")));
+    await lea.goto(`http://${base}/soiree/t#${salle}`);
+    await lea.getByRole("button", { name: "On est plus de deux" }).tap({ timeout: 15000 });
+    await expect(lea.getByRole("button", { name: "La Loutre" })).toBeDisabled({ timeout: 20000 });
+    await expect(tels[0].getByRole("button", { name: "Il manque 1 personne" })).toBeDisabled();
+    await lea.getByRole("button", { name: "Le Renard" }).tap();
+    const trois = [...tels, lea];
+    for (const [i, t] of trois.entries()) await t.getByLabel("Votre prénom").fill(["Zoé", "Karim", "Léa"][i]), await t.getByLabel("Votre prénom").press("Enter");
+    for (const t of trois) for (const nom of ["Zoé", "Karim", "Léa"]) await expect(t.locator(".b-gens").getByText(nom, { exact: true })).toBeVisible({ timeout: 15000 });
+    // Only the one who invites has the buttons.
+    await expect(lea.getByRole("button", { name: /On commence/ })).toBeHidden();
+    await tels[0].getByRole("button", { name: "Joint" }).tap();
+    await expect.poll(() => etat(wall, "j.mode")).toBe("nuage");
+    // No: two, after all.
+    await tels[0].getByRole("button", { name: "Finalement, on est deux" }).tap();
+    for (const t of tels) await expect(t.locator(".porte").first()).toBeVisible({ timeout: 20000 });
+    expect(await etat(wall, "[j.bande, j.tels.map((t) => t.id)]")).toEqual([false, ["loutre", "ours"]]);
+    await expect(lea.getByRole("button", { name: "On est plus de deux" })).toBeVisible({ timeout: 15000 });
+    // By the poster, this time; and it starts.
+    await porteBande(tels[1]);
+    await lea.getByRole("button", { name: "On est plus de deux" }).or(lea.getByRole("button", { name: "Le Renard" })).first().tap({ timeout: 15000 });
+    await lea.getByRole("button", { name: "Le Renard" }).tap({ timeout: 5000 }).catch(() => 0);
+    await tels[0].getByRole("button", { name: "On commence à 3" }).tap({ timeout: 20000 });
+    await programmeB(wall, ["moutons", "designe"]);
+    // One is alone on their side of the meadow.
+    for (const [i, t] of trois.entries()) await t.locator(".choix button").nth(i === 2 ? 1 : 0).tap({ timeout: 30000 });
+    await expect.poll(() => etat(wall, "s.p.fete.gens.map((c) => c.scene !== undefined)")).toEqual([true, true, true]);
+    await expect(lea.getByText("Vous pariez ?")).toBeHidden();
+  });
+  test("en bande : une soirée entière à cinq, du premier vote à l’affiche", async ({ browser }) => {
+    test.setTimeout(170000);
+    const { wall, l } = await tablee(browser, 5);
+    await etat(wall, "void j.entend(j.hote, { r: 'salle', duree: 5 })");
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["designe", "vestiaire"]);
+    await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 60000 }).toBe(1);
+    // The wall goes dark in the middle, and comes back: same people, same round.
+    await wall.reload();
+    await wall.waitForFunction(() => (window as any).soiree);
+    await rapide(wall);
+    await expect.poll(() => etat(wall, "j.gens.filter((t) => t.la).map((t) => t.id)"), { timeout: 20000 }).toEqual(NOMS_B.slice(0, 5).map((x) => x[0]));
+    expect(await etat(wall, "[s.p.fete.n, s.p.fete.ordre.length, s.p.fete.gens.map((c) => c.prenom)]")).toEqual([1, 2, ["Zoé", "Karim", "Léa", "Jean-Mi", "Inès"]]);
+    await expect.poll(() => l.every((c) => c.images > 0), { timeout: 100000 }).toBe(true);
+    l.forEach((c) => c.part());
+  });
+  test("en bande : un duel, des paris, des tomates ; l’un s’en va, un autre arrive", async ({ browser }) => {
+    test.setTimeout(170000);
+    // The first one lifts a thumb as soon as it can, the other never does.
+    const { wall, l, salle } = await tablee(browser, 6, (v, c) => {
+      if (v.t === "bande" && v.ph === "gradin") return v.paris && v.ouvert && v.pris === undefined ? { r: "bande", a: "pari", v: 0 } : null;
+      if (v.t === "degaine") {
+        if (v.dit === "Pouce sur l’étui") return { r: "pouce", bas: true };
+        if (c === l[0] || c.id === "loutre") return { r: "pouce", bas: false };
+      }
+      return null;
+    });
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    // Everybody has been up there already, but the first two.
+    await etat(wall, "void (s.p.fete.ordre = ['western', 'moutons', 'designe'], s.p.fete.gens.forEach((c, i) => (c.scene = i < 2 ? 0 : 5)))");
+    await expect.poll(() => etat(wall, "[!!j.tablee, j.tels.map((t) => t.id).sort()]"), { timeout: 60000 }).toEqual([false, ["loutre", "ours"]]);
+    await expect.poll(() => l.slice(2).map((c) => [c.v.ph, c.v.pris]), { timeout: 20000 }).toEqual(Array(4).fill(["gradin", 0]));
+    const jets = await etat<number>(wall, "s.p.fete.gens.reduce((a, c) => a + c.jets, 0)");
+    for (let i = 0; i < 5; i++) l[2].dis({ r: "bande", a: "jette", v: i }), await wall.waitForTimeout(1000);
+    expect(await etat<number>(wall, "s.p.fete.gens.reduce((a, c) => a + c.jets, 0)") - jets).toBeGreaterThanOrEqual(4);
+    // Somebody rings at the door: in with the next round.
+    const lou = new Convive(salle, "requin", "Lou");
+    await expect.poll(() => [lou.v?.ph, lou.v?.attend ?? lou.v?.ouvert], { timeout: 15000 }).not.toEqual([undefined, undefined]);
+    // The one on stage walks out: nobody is stuck.
+    l[1].dis({ r: "quitte" }), l[1].part();
+    await expect.poll(() => etat(wall, "[s.p.fete.n, !!j.tablee]"), { timeout: 60000 }).toEqual([1, true]);
+    await expect.poll(() => lou.vus.includes("choix"), { timeout: 40000 }).toBe(true);
+    [...l, lou].forEach((c) => c.part());
+  });
+  test("en bande : les jeux qui n’existent qu’à plusieurs vont tous au bout, à douze", async ({ browser }) => {
+    test.setTimeout(240000);
+    const { wall, l } = await tablee(browser, 12, (v) => (v.ph === "mot" && v.mot ? { r: "bande", a: "dit" } : null));
+    const cours = setInterval(() => l.forEach((c) => {
+      const ph = c.v?.ph;
+      if (ph === "court" && !c.v.fini) c.dis({ r: "bande", a: "pas", v: ((c as any).pas = ((c as any).pas ?? 0) + 5) });
+      if (ph === "hisse") c.dis({ r: "bande", a: "tire" });
+      if (ph === "cocotte" && c.v.moi) c.dis({ r: "bande", a: "tour" }), setTimeout(() => c.dis({ r: "bande", a: "passe", v: c.v.gens?.[0]?.[0] }), 250);
+    }), 700);
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["cocotte", "metro", "hisse"]);
+    await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 210000 }).toBe(3);
+    clearInterval(cours);
+    for (const ph of ["cocotte", "court", "hisse"]) expect(l.every((c) => c.vus.includes(`bande:${ph}`)), ph).toBe(true);
+    l.forEach((c) => c.part());
   });
 });

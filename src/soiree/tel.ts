@@ -40,6 +40,7 @@ import { viceTel } from "./vice-tel";
 import { logisTel } from "./logis-tel";
 import { recreTel } from "./recre-tel";
 import { bandesTel, footTel } from "./trombines-tel";
+import { bandeTel } from "./bande/bande-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
@@ -226,7 +227,8 @@ let rhabille: (() => void) | null = null;
 /** What was on the screen when the mirror was taken out; and whether one has just chosen who one is. */
 let devant = "", arrive = false;
 /** Nothing presses: there is time to look at oneself. */
-const calme = (v: Vue) => ["attente", "reglages", "pret", "mur", "fin", "choix"].includes(v.t) && !("reste" in v && v.reste > 0);
+const calme = (v: Vue) => ["attente", "reglages", "pret", "mur", "fin", "choix"].includes(v.t) && !(reste(v) > 0);
+const reste = (v: Vue) => ("reste" in v ? v.reste ?? 0 : 0);
 /** A brush, on the corner of one's own face: it can be touched. */
 const pinceau = () => toile((g, w) => {
   const r = w / 2;
@@ -270,7 +272,7 @@ function recois(o: Ordre) {
     return;
   }
   document.body.dataset.ton = o.ton;
-  legere = !!o.leger;
+  legere = !!o.leger, (invite = o.bande === 2);
   moi = o.qui ?? moi;
   face = o.face ?? null, (vrai = o.vrai ?? 0);
   const p = JSON.stringify(o.looks ?? []), neuf = p !== portes;
@@ -279,7 +281,7 @@ function recois(o: Ordre) {
   if (mien) keep("soiree.look", JSON.stringify(mien));
   const same = o.n === n && vue?.t === o.v.t;
   n = o.n;
-  if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + o.v.reste * 1000;
+  if ((!same || SUIVIES.has(o.v.t)) && "reste" in o.v) fin = performance.now() + reste(o.v) * 1000;
   // The same thing said twice changes nothing: neither what is written, nor what has just been pressed.
   if (same && vue && dit(vue) === dit(o.v)) return void (vue = o.v);
   // Something said again after a broken thread must not wipe out a drawing.
@@ -297,7 +299,7 @@ const relache = () => {
 };
 addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
 for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
-const GARDE = new Set<Vue["t"]>(["pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["bande", "pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -344,8 +346,10 @@ const partage = () => toile((g, w, h) => {
 }, false, "partage");
 /** Whether the wall is drawn lightly. */
 let legere = false;
+/** One of many, tonight: one leaves, the evening does not. */
+let invite = false;
 function menu() {
-  const v = el("div", { class: "voile" }, el("h2", {}, "Arrêter la soirée ?"), el("p", {}, "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, "On continue"), moi && el("button", { class: "petit", onclick: () => (v.remove(), miroir()) }, "Changer de look"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
+  const v = el("div", { class: "voile" }, el("h2", {}, invite ? "Vous partez ?" : "Arrêter la soirée ?"), el("p", {}, invite ? "La soirée continue sans vous." : "La partie en cours sera oubliée."), el("button", { class: "gros", onclick: () => v.remove() }, invite ? "Je reste" : "On continue"), moi && el("button", { class: "petit", onclick: () => (v.remove(), miroir()) }, "Changer de look"), el("button", { class: "petit", onclick: () => (dis({ r: "quitte" }), v.remove()) }, invite ? "Je pars" : "Tout arrêter"), el("button", { class: "petit", onclick: () => (dis({ r: "legere", oui: !legere }), v.remove()) }, legere ? "Le mur : image fine" : "Le mur saccade ? Image légère"), !posee && el("button", { class: "petit", onclick: () => (v.remove(), pose()) }, "Installer l’appli"));
   document.body.append(v);
 }
 function montre(v: Vue) {
@@ -357,7 +361,7 @@ function montre(v: Vue) {
   suite = cine = null;
   sens.choc = sens.secoue = null;
   const temps = el("span", { class: "temps" });
-  if ("reste" in v && v.reste > 0) {
+  if (reste(v) > 0) {
     const tick = () => {
       const s = Math.max(0, Math.ceil((fin - performance.now()) / 1000));
       temps.textContent = String(s);
@@ -386,6 +390,7 @@ const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () =>
 
 // --- One screen for each request ---------------------------------------------------------------
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
+  bande: (v) => bandeTel(main, v),
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
   cestqui: (v) => cestqui(main, v),
@@ -462,7 +467,8 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   micro: (v) => ecoute(main, v),
   attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w * 0.57, w * 0.42, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot)), moi && gros("Mon look", miroir, "rose")],
   plein: (v) => [
-    milieu(el("h1", {}, "Vous êtes déjà deux"), el("p", {}, "Une autre page ouverte ? Reprenez votre place ici.")),
+    milieu(el("h1", {}, v.tetes.length > 2 ? "C’est complet" : "Vous êtes déjà deux"), el("p", {}, "Une autre page ouverte ? Reprenez votre place ici.")),
+    v.plus && gros("On est plus de deux", () => dis({ r: "place", i: -1 }), "vert"),
     ...v.tetes.map((id, i) => gros(id ? `Je suis ${TETES.find((t) => t.id === id)!.nom}` : `Place ${i + 1}`, () => dis({ r: "place", i }), i ? "" : "rose")),
   ],
   tete: (v) => [

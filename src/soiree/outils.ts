@@ -25,7 +25,7 @@ export interface Manche {
   joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1; dette?: [number, number] }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
-export const nomDe = (j: Jeu, i: Qui) => LOOKS[j.nom(i)]?.nom ?? TETES.find((t) => t.id === j.nom(i))!.nom;
+export const nomDe = (j: Jeu, i: Qui) => (j.bande && j.tels[i].prenom) || (LOOKS[j.nom(i)]?.nom ?? TETES.find((t) => t.id === j.nom(i))!.nom);
 export const deNom = (j: Jeu, i: Qui) => avecDe(nomDe(j, i));
 export const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const son = (i: Qui) => ({ pan: i ? 0.35 : -0.35, rate: i ? 1.12 : 1 });

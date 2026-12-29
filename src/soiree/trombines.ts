@@ -21,21 +21,25 @@ export const POSES = {
 export type PoseT = keyof typeof POSES;
 /** Those of tonight: one of each, by head; they go with the page. */
 const SOIR = new Map<string, Trombine>();
-const cle = (j: Jeu, i: Qui, p: PoseT) => `${i}:${j.nom(i)}:${p}`;
+const cleT = (who: Tete, p: PoseT) => `${who}:${p}`, cle = (j: Jeu, i: Qui, p: PoseT) => cleT(j.nom(i), p);
 /** The one asked for; failing that, any other of the same person. */
-export function trombineDe(j: Jeu, i: Qui, p: PoseT = "normale"): Trombine | null {
-  const la = SOIR.get(cle(j, i, p));
+export const trombineDe = (j: Jeu, i: Qui, p: PoseT = "normale") => trombineT(j.nom(i), p);
+function trombineT(who: Tete, p: PoseT): Trombine | null {
+  const la = SOIR.get(cleT(who, p));
   if (la) return la;
-  for (const q of Object.keys(POSES) as PoseT[]) { const t = SOIR.get(cle(j, i, q)); if (t) return t; }
+  for (const q of Object.keys(POSES) as PoseT[]) { const t = SOIR.get(cleT(who, q)); if (t) return t; }
   return null;
 }
 export const oublieTrombines = () => (SOIR.clear(), (Object.keys(VRAIES) as Tete[]).forEach((k) => delete VRAIES[k]));
+/** Somebody else puts this head on: the photographs were not of them. */
+export const oublieTete = (who: Tete) => { delete VRAIES[who]; for (const p of Object.keys(POSES) as PoseT[]) SOIR.delete(cleT(who, p)); };
 /** The animal steps aside, or comes back. */
-export function vraieTete(j: Jeu, i: Qui, on: boolean, neuve = false) {
-  const who = j.nom(i), n = (VRAIES[who]?.n ?? 0) + (neuve ? 1 : 0);
+export const vraieTete = (j: Jeu, i: Qui, on: boolean, neuve = false) => vraieT(j.nom(i), on, neuve);
+function vraieT(who: Tete, on: boolean, neuve = false) {
+  const i = who.length % 2, n = (VRAIES[who]?.n ?? 0) + (neuve ? 1 : 0);
   if (!n) return;
   VRAIES[who] = { on, n, peins: (g, x, y, r, m) => {
-    const joie = m.joie ?? 0.4, T = trombineDe(j, i, joie > 0.8 ? "joie" : joie < -0.3 ? "peine" : "normale");
+    const joie = m.joie ?? 0.4, T = trombineT(who, joie > 0.8 ? "joie" : joie < -0.3 ? "peine" : "normale");
     if (!T) return (VRAIES[who]!.on = false), tete(g, who, x, y, r, m);
     if (m.rond !== false) (g.fillStyle = TEINTES[who][2]), disc(g, x, y, r), g.fill();
     trombine(g, T, who, x, y + r * 0.03, r * 1.04, { penche: 0.05 * sin(m.t * 1.7 + i), sy: 1 + 0.012 * sin(m.t * 2.2), bouche: joie > 0.85 ? 0.22 + 0.2 * sin(m.t * 9 + i) : 0 });
@@ -45,20 +49,20 @@ export function vraieTete(j: Jeu, i: Qui, on: boolean, neuve = false) {
   } };
 }
 /** A picture arrives in pieces, from a telephone that has time. */
-const MORCEAUX: [string[], string[]] = [[], []], TRAITS: [number[] | undefined, number[] | undefined] = [undefined, undefined];
-export function tronche(j: Jeu, i: Qui, r: { a: "photo" | "mine" | "oui" | "non"; d?: string; k?: number; sur?: number; o?: number[] }, fini: () => void) {
-  if (r.a === "oui" || r.a === "non") return vraieTete(j, i, r.a === "oui"), fini();
-  if (r.a === "mine") return void (TRAITS[i] = Array.isArray(r.o) && r.o.length === 6 ? r.o.map(Number) : undefined);
+const MORCEAUX: Partial<Record<Tete, string[]>> = {}, TRAITS: Partial<Record<Tete, number[]>> = {};
+export function tronche(who: Tete, r: { a: "photo" | "mine" | "oui" | "non"; d?: string; k?: number; sur?: number; o?: number[] }, fini: () => void) {
+  if (r.a === "oui" || r.a === "non") return vraieT(who, r.a === "oui"), fini();
+  if (r.a === "mine") return void (TRAITS[who] = Array.isArray(r.o) && r.o.length === 6 ? r.o.map(Number) : undefined);
   const { d, k = -1, sur = 0 } = r;
   if (typeof d !== "string" || !(sur >= 1 && sur <= 8) || !(k >= 0 && k < sur) || d.length > 50000) return;
-  if (!k) MORCEAUX[i] = [];
-  MORCEAUX[i][k] = d;
-  if (MORCEAUX[i].filter((x) => x !== undefined).length < sur) return;
-  const url = MORCEAUX[i].join(""), img = new Image(), o = TRAITS[i];
-  (MORCEAUX[i] = []), (TRAITS[i] = undefined);
+  const l = k ? (MORCEAUX[who] ??= []) : (MORCEAUX[who] = []);
+  l[k] = d;
+  if (l.filter((x) => x !== undefined).length < sur) return;
+  const url = l.join(""), img = new Image(), o = TRAITS[who];
+  delete MORCEAUX[who], delete TRAITS[who];
   if (!jpeg.test(url)) return;
   // The others were of somebody who looked different.
-  (img.onload = () => { for (const p of Object.keys(POSES) as PoseT[]) SOIR.delete(cle(j, i, p)); SOIR.set(cle(j, i, "normale"), decoupe(img, o)), vraieTete(j, i, true, true), fini(); }), (img.src = url);
+  (img.onload = () => { for (const p of Object.keys(POSES) as PoseT[]) SOIR.delete(cleT(who, p)); SOIR.set(cleT(who, "normale"), decoupe(img, o)), vraieT(who, true, true), fini(); }), (img.src = url);
 }
 /** The edge the scissors leave: nearly an egg, with flat bits. */
 function bord(g: G, k = 1) {

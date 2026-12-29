@@ -3,10 +3,12 @@ import type { Musique } from "./sono";
 import { back, box, disc, max, min, PI, pick, random, shuffle, sin, smooth, TEXTE, write, type G } from "./pinceau";
 import { keep, kept } from "./fil";
 import { crier } from "./bruits";
-import { carte, DEUX, Fini, type Jeu, type Qui, type Tel } from "./jeu";
+import { carte, DEUX, Fini, PLACES_MAX, type Jeu, type Qui, type Tel } from "./jeu";
+import { fete } from "./bande/fete";
 import { gardeClips, lisLien, MAX_CLIPS, mesClips } from "./clips";
 import { HT, L } from "./corps";
 import { arriere, type Compte } from "./arriere";
+import { convive, propreNom, type Fete } from "./bande/table";
 import { echange, podium, sort, type Colis } from "./envoi";
 import { DUELS, estDuel, MANCHES, SOIREES } from "./manches";
 import { affiche, NUMEROS, numero } from "./numeros";
@@ -32,8 +34,8 @@ import { Poussin, type Espece } from "./poussin";
 import { arrose } from "./plante";
 import { qr } from "./qr";
 import { quitte } from "./quitte";
-import { ETAT, tete, VRAIES } from "./tetes";
-import { tronche } from "./trombines";
+import { ETAT, tete } from "./tetes";
+import { oublieTete, tronche } from "./trombines";
 import { bande, denonce, tord } from "./tordus";
 import { TORDUS } from "./mots-tordus";
 import { version, vue } from "./versions";
@@ -51,7 +53,7 @@ import { palier } from "./horreurs";
 import { logis } from "./logis-jeu";
 import { programmeR } from "./recre";
 import { recre, type SuiteR } from "./recre-jeu";
-import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
+import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi, type Vue } from "./vues";
 
 const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
 const SAGE: Record<Mode, string> = { verre: "Entre adultes. De petites gorgées, et de l’eau.", nuage: "Entre adultes. Jamais les deux le même soir.", eau: "Pour ceux qui conduisent, ou pas." };
@@ -126,6 +128,8 @@ interface Partie {
   manoir?: boolean;
   /** Somewhere else altogether: which place, how many times, and how it went. */
   ailleurs?: { l: "abri" | "horreurs" | "chezvous" | "recre"; n: number; fini?: true; recre?: SuiteR } | null;
+  /** More than two of you: everything is kept in there. */
+  fete?: Fete;
   /** What comes back all evening long. */
   gags?: Trame;
   vu: number;
@@ -174,9 +178,10 @@ export class Soiree {
     // The seats are given back before anybody knocks: the first to answer is not always the first who sat.
     this.p = this.relis();
     this.p?.quis?.forEach((q, i) => (j.tels[i].qui = q));
+    if (this.p?.fete) this.attable(this.p.fete);
   }
   private garde() {
-    if (this.p) (this.p.vu = Date.now()), (this.p.quis = this.j.tels.map((t) => t.qui)), keep("soiree.partie", JSON.stringify(this.p, (k, v) => (k === "photo" ? undefined : v)));
+    if (this.p) (this.p.vu = Date.now()), (this.p.quis = this.j.gens.slice(0, 2).map((t) => t.qui)), this.p.fete && this.j.gens.forEach((t, k) => Object.assign((this.p!.fete!.gens[k] ??= convive()), { qui: t.qui, id: t.id, prenom: t.prenom, parti: t.parti })), keep("soiree.partie", JSON.stringify(this.p, (k, v) => (k === "photo" ? undefined : v)));
   }
   private oublie() {
     this.p = null;
@@ -188,7 +193,7 @@ export class Soiree {
   /** The page of the wall is older than that of a telephone. */
   vieux = false;
   arrive(lettre: string) {
-    const i = this.j.tels.findIndex((t) => t.lettre === lettre), l = this.lus.get(lettre);
+    const i = this.j.gens.findIndex((t) => t.lettre === lettre), l = this.lus.get(lettre);
     // What it said last is remembered: it may say it again.
     if (l) (l.vu = Date.now()), (l.bat = false);
     if (i >= 0) this.assied(lettre, i);
@@ -197,29 +202,32 @@ export class Soiree {
   }
   /** The seat that is his; or a free one; or that of somebody who has left. */
   private place(lettre: string, qui: string | null) {
-    const { tels } = this.j, libre = (f: (t: Tel) => boolean) => tels.findIndex(f);
+    const { gens } = this.j, libre = (f: (t: Tel) => boolean) => gens.findIndex(f);
     let i = qui ? libre((t) => t.qui === qui) : -1;
     if (i < 0) i = libre((t) => t.lettre === lettre && (!t.qui || !qui));
     if (i < 0) i = libre((t) => !t.lettre && !t.qui);
+    // More than two of you: one more chair.
+    if (i < 0 && this.j.bande && gens.length < PLACES_MAX) i = gens.push(this.j.vide()) - 1;
     if (i < 0) i = libre((t) => !t.la && !(t.lettre && Date.now() - (this.lus.get(t.lettre)?.vu ?? 0) < 4000));
     if (i >= 0) return this.assied(lettre, i, qui);
-    tels.forEach((t) => t.lettre === lettre && ((t.lettre = null), (t.la = false)));
+    gens.forEach((t) => t.lettre === lettre && ((t.lettre = null), (t.la = false)));
     if (!this.debout.has(lettre)) this.debout.set(lettre, Date.now());
-    this.j.plein(lettre);
+    this.j.plein(lettre, !this.p);
   }
   private assied(lettre: string, i: number, qui?: string | null) {
-    const { tels } = this.j, t = tels[i], avant = t.lettre;
-    tels.forEach((x, k) => k !== i && x.lettre === lettre && ((x.lettre = null), (x.la = false)));
+    const { gens } = this.j, t = gens[i], avant = t.lettre;
+    gens.forEach((x, k) => k !== i && x.lettre === lettre && ((x.lettre = null), (x.la = false)));
     this.debout.delete(lettre);
-    if (avant && avant !== lettre) this.debout.set(avant, Date.now()), t.la && this.j.plein(avant);
+    if (avant && avant !== lettre) this.debout.set(avant, Date.now()), t.la && this.j.plein(avant, !this.p);
     t.lettre = lettre;
     if (qui !== undefined) t.qui = qui;
     if (this.lus.has(lettre)) t.look = this.lus.get(lettre)!.look;
     t.la = true;
     if (this.p) this.garde();
-    this.j.renvoie(i as Qui);
-    this.prepare(i as Qui);
-    if (this.affiche && tels[i].vue.t === "fin") this.j.image(i as Qui, this.affiche);
+    if (this.j.bande) this.chaise(i);
+    this.j.envoieA(t);
+    if (!this.j.bande) this.prepare(i as Qui);
+    if (this.affiche && t.vue.t === "fin") this.j.imageA(t, this.affiche);
   }
   /** What is needed to recognise a face weighs a few megabytes: it comes while they play something else. */
   private prepare(i: Qui) {
@@ -227,7 +235,7 @@ export class Soiree {
     if (p && !this.refus.has("camera")) this.j.prepare(i, [...new Set(p.ordre.slice(p.n).flatMap((r) => MODELES[r] ?? []))]);
   }
   part(lettre: string) {
-    const t = this.j.tels.find((x) => x.lettre === lettre);
+    const t = this.j.gens.find((x) => x.lettre === lettre);
     if (t) t.la = false;
     this.debout.delete(lettre);
     const l = this.lus.get(lettre);
@@ -236,12 +244,12 @@ export class Soiree {
   /** Every second: a telephone that has gone quiet is not there, whatever its thread says; and whoever stands may sit. */
   veille() {
     const now = Date.now();
-    for (const t of this.j.tels) {
+    for (const t of this.j.gens) {
       const l = t.lettre && this.lus.get(t.lettre);
       if (t.la && l && l.bat && now - l.vu > 9000) t.la = false;
     }
     for (const [lettre, depuis] of this.debout) {
-      const i = this.j.tels.findIndex((t) => !t.la && now - (this.lus.get(t.lettre ?? "")?.vu ?? 0) > 6000);
+      const i = this.j.bande ? -1 : this.j.gens.findIndex((t) => !t.la && now - (this.lus.get(t.lettre ?? "")?.vu ?? 0) > 6000);
       if (i >= 0 && now - depuis > 6000 && this.lus.get(lettre)?.bat) return this.assied(lettre, i, this.lus.get(lettre)!.qui);
     }
   }
@@ -263,9 +271,9 @@ export class Soiree {
       const qui = typeof r.qui === "string" ? r.qui.slice(0, 16) : null;
       l.qui = qui;
       // The same person from the home screen: another memory, but the same clothes.
-      l.look = propre(r.look) ?? (qui ? j.tels.find((t) => t.qui === qui)?.look : null) ?? null;
-      j.tels.forEach((t) => t.lettre === lettre && (t.look = l!.look));
-      return void (j.tels.some((t) => t.lettre === lettre && t.la && t.qui === qui) || this.place(lettre, qui));
+      l.look = propre(r.look) ?? (qui ? j.gens.find((t) => t.qui === qui)?.look : null) ?? null;
+      j.gens.forEach((t) => t.lettre === lettre && (t.look = l!.look));
+      return void (j.gens.some((t) => t.lettre === lettre && t.la && t.qui === qui) || this.place(lettre, qui));
     }
     // Said twice because the thread broke in between: heard once.
     if (typeof r._m === "number") {
@@ -278,40 +286,98 @@ export class Soiree {
       // Already heard; or something before it has been lost, and will be said again.
       if (!suivant) return;
     }
-    if (r.r === "place") return void (j.tels[r.i] && this.debout.has(lettre) && this.assied(lettre, r.i, l.qui));
-    const i = j.tels.findIndex((t) => t.lettre === lettre);
+    // One finger too many: there are more than two of you.
+    if (r.r === "place" && r.i < 0) return void (!this.p && this.debout.has(lettre) && this.elargis());
+    if (r.r === "place") return void (j.gens[r.i] && this.debout.has(lettre) && this.assied(lettre, r.i, l.qui));
+    const i = j.gens.findIndex((t) => t.lettre === lettre);
     if (r.r === "bat") {
       l.bat = true;
       j.accuse(lettre, l.m);
-      if (i < 0) return void (this.debout.has(lettre) && j.plein(lettre));
+      if (i < 0) return void (this.debout.has(lettre) && j.plein(lettre, !this.p));
       // It came back without a word, or it is looking at something that is over.
-      if (!j.tels[i].la) this.assied(lettre, i);
-      else if (r.n !== j.tels[i].n) j.renvoie(i as Qui);
+      if (!j.gens[i].la) this.assied(lettre, i);
+      else if (r.n !== j.gens[i].n) j.envoieA(j.gens[i]);
       return;
     }
     if (i < 0) return;
-    if (r.r === "look") return this.robe(i as Qui, l, r);
-    if (r.r === "tronche") return tronche(j, i as Qui, r, () => (r.a === "photo" && j.sono.jouer("photo", { vol: 0.6 }), j.renvoie(i as Qui)));
+    if (r.r === "look") return this.robe(i, l, r);
+    if (r.r === "tronche") return void (j.gens[i].id && tronche(j.gens[i].id!, r, () => (r.a === "photo" && j.sono.jouer("photo", { vol: 0.6 }), j.envoieA(j.gens[i]))));
     if (r.r === "legere") return void (r.oui !== this.image.legere && this.image.change(!!r.oui));
-    if (r.r === "dort") return void (j.tels[i].la = false);
-    if (!j.tels[i].la) j.tels[i].la = true;
-    j.recoit(i as Qui, r);
+    if (r.r === "dort") return void (j.gens[i].la = false);
+    if (!j.gens[i].la) j.gens[i].la = true;
+    if (j.bande && this.convie(i, r)) return;
+    j.recoitDe(i, r);
   }
   /** What was worn before going to the mirror: he only talks about what has changed. */
-  private avant: [string, string] = ["", ""];
+  private avant: string[] = ["", ""];
   /** Things to say to those who are still arriving. */
   private hello: string[] = [];
-  private robe(i: Qui, l: { look: Look | null }, r: Extract<Reponse, { r: "look" }>) {
-    const { j } = this, t = j.tels[i], look = propre(r.look);
+  // --- More than two of you ----------------------------------------------------------------------
+  /** Asked for by a third telephone, or by the poster: the wall starts again, with more chairs. */
+  private large = false;
+  private elargis() {
+    this.large = true, this.j.arrete();
+  }
+  private attable(f: Fete) {
+    const { j } = this;
+    j.bande = true;
+    while (j.gens.length < f.gens.length) j.gens.push(j.vide());
+    f.gens.forEach((c, k) => Object.assign(j.gens[k], { qui: c.qui, id: c.id, prenom: c.prenom, parti: c.parti }));
+    j.monte(0, 1);
+  }
+  /** Those who were standing at the door, not knowing whether there was a chair: there is one. Not the second page of somebody already here. */
+  private leve() {
+    for (const lettre of [...this.debout.keys()]) {
+      const qui = this.lus.get(lettre)?.qui ?? null;
+      if (!qui || !this.j.gens.some((t) => t.la && t.qui === qui)) this.place(lettre, qui);
+    }
+  }
+  /** Somebody sits down among the others: who are they, and what are they looking at? */
+  private chaise(k: number) {
+    const { j } = this, t = j.gens[k];
+    delete t.parti;
+    if (!t.id) t.vue = { t: "tete", prises: j.gens.flatMap((x) => (x.id ? [x.id] : [])) }, t.n++;
+    else if (t.vue.t === "attente" || t.vue.t === "tete" || t.vue.t === "mur") this.p?.fete?.vue?.(k);
+  }
+  /** What any of them may say at any time. True: heard. */
+  private convie(k: number, r: Reponse): boolean {
+    const { j } = this, t = j.gens[k], f = this.p?.fete;
+    if (r.r === "quitte") {
+      if (k === j.hote) return false;
+      t.parti = true, j.montreA(t, { t: "mur", mot: "Bonne nuit !", ok: "Je reviens" }), j.sono.jouer("porte", { vol: 0.5 }), this.garde();
+      return true;
+    }
+    if (t.parti) {
+      if (r.r === "ok") this.chaise(k), j.envoieA(t);
+      return true;
+    }
+    if (r.r === "tete" && !t.id) {
+      if (r.n !== t.n || !TETES.some((x) => x.id === r.id)) return true;
+      if (j.gens.some((x) => x.id === r.id)) return j.montreA(t, { t: "tete", prises: j.gens.flatMap((x) => (x.id ? [x.id] : [])) }), true;
+      // The head of somebody who had photographs, in another evening.
+      oublieTete(r.id), (t.id = r.id), (t.vue = { t: "attente", mot: "" }), j.sono.jouer("carte"), this.garde();
+      f?.vue?.(k), f?.entre?.(k);
+      const prises = j.gens.flatMap((x) => (x.id ? [x.id] : []));
+      j.gens.forEach((x) => !x.id && x.vue.t === "tete" && j.changeA(x, { prises } as Partial<Vue>));
+      return true;
+    }
+    if (r.r === "bande" && r.a === "nom") {
+      t.prenom = propreNom(r.s), this.garde(), f?.change?.();
+      return true;
+    }
+    return !t.id;
+  }
+  private robe(i: number, l: { look: Look | null }, r: Extract<Reponse, { r: "look" }>) {
+    const { j } = this, t = j.gens[i], look = propre(r.look);
     if (!look) return;
-    const tout = (x: Look | null | undefined) => [...(x?.l ?? Array<number>(6).fill(0)), ...(x?.p ?? [0, 0, 0])], porte = tout(t.look), libre = r.id && t.id && r.id !== t.id && TETES.some((x) => x.id === r.id) && !j.tels.some((x) => x.id === r.id);
+    const tout = (x: Look | null | undefined) => [...(x?.l ?? Array<number>(6).fill(0)), ...(x?.p ?? [0, 0, 0])], porte = tout(t.look), libre = r.id && t.id && r.id !== t.id && TETES.some((x) => x.id === r.id) && !j.gens.some((x) => x.id === r.id);
     this.avant[i] ||= porte.join();
     if (JSON.stringify(look) !== JSON.stringify(t.look)) j.sono.jouer("pop", { vol: 0.5, rate: i ? 1.12 : 1 });
     t.look = l.look = look;
     if (libre) {
-      delete VRAIES[t.id!], delete VRAIES[r.id!];
+      oublieTete(t.id!), oublieTete(r.id!);
       t.id = r.id!;
-      if (this.p) (this.p.tetes[i] = t.id), this.garde(), this.score();
+      if (this.p) i < 2 && (this.p.tetes[i] = t.id), this.garde(), this.score();
       this.hello.splice(0, 9, j.une(`tete_${t.id}`));
     }
     if (r.f) {
@@ -319,7 +385,7 @@ export class Soiree {
       this.avant[i] = "";
       if (neuf !== undefined) this.hello.splice(0, 9, `look_${neuf}.${porte[neuf] - 1}`);
     }
-    DEUX.forEach((k) => j.renvoie(k));
+    j.gens.forEach((x) => j.envoieA(x)), this.p?.fete?.change?.();
   }
   // --- The night -------------------------------------------------------------------------------
   async vit() {
@@ -330,7 +396,7 @@ export class Soiree {
         if (!(e instanceof Fini)) {
           // Better a round lost than an evening.
           console.error(e);
-          if (this.p) this.p.n++, this.garde();
+          if (this.p) this.p.fete ? this.p.fete.n++ : this.p.n++, this.garde();
           // Whatever fails at once must not fail a thousand times a second.
           await new Promise((r) => setTimeout(r, 1500));
         }
@@ -341,7 +407,7 @@ export class Soiree {
   private relis(): Partie | null {
     try {
       const p: Partie = JSON.parse(kept("soiree.partie") ?? "null");
-      if (!p || p.manoir || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.ailleurs || p.ailleurs.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
+      if (!p || p.manoir || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.ailleurs || p.ailleurs.fini) && (!p.fete || p.fete.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
       // Faces are never written down: after a reload they are gone.
       return { ...p, ailleurs: p.ailleurs ?? (p.cave || p.maison ? { l: "horreurs", n: 1 } : null), camp: p.camp ?? "marcel", duels: p.duels ?? [0, 0], fils: p.fils ?? "", force: !!p.force, farces: p.farces ?? [], souvenirs: p.souvenirs.filter((s) => s.haut || s.tout || !("photo" in s)) };
     } catch {
@@ -358,6 +424,8 @@ export class Soiree {
   }
   private async nuit() {
     const { j } = this;
+    if (this.large) this.large = false, this.p = this.neuve(), this.attable(this.p.fete!), this.leve(), this.garde();
+    if (this.p?.fete) return this.banquet(this.p, this.p.fete);
     this.p ??= this.relis();
     if (this.p) {
       j.tels.forEach((t, i) => (t.id = this.p!.tetes[i]));
@@ -400,6 +468,35 @@ export class Soiree {
       this.garde();
     }
     await this.finale(p);
+  }
+  /** An evening with nothing in it yet but chairs. */
+  private neuve(): Partie {
+    const { j } = this, duree = DUREES.find((d) => d >= Number(kept("soiree.duree"))) ?? 10;
+    j.epice = kept("soiree.epice") === "1", (j.gages = kept("soiree.gages") !== "0"), (j.ambiance = MODES.find((m) => m === kept("soiree.mode")) ?? j.mode);
+    return { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre: [], n: 0, mises: [], marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: ["loutre", "ours"], camp: "melange", duels: [0, 0], vu: Date.now(), fete: { gens: j.gens.map(({ qui, id, prenom }) => ({ ...convive(), qui, id, prenom })), lance: false, n: 0, duree, ordre: [] } };
+  }
+  private async banquet(p: Partie, f: Fete) {
+    const { j } = this;
+    this.attable(f), (j.ambiance = p.mode), (j.epice = p.epice), (j.gages = p.gages !== false), this.score();
+    await fete(j, f, {
+      code: this.code,
+      garde: () => ((p.mode = j.mode), (p.epice = j.epice), (p.gages = j.gages), (p.duree = f.duree), this.score(), this.garde()),
+      note: () => (this.quand = Date.now(), ([["quand", String(this.quand)], ["mode", j.mode], ["duree", String(f.duree)], ["epice", j.epice ? "1" : "0"], ["gages", j.gages ? "1" : "0"]] as const).forEach(([k, x]) => keep(`soiree.${k}`, x))),
+      fond: (n) => this.fond(n),
+      sans: this.sans,
+      jouees: () => this.jouees(),
+      joue: (r) => { const l = this.jouees(); keep("soiree.jouees", JSON.stringify({ ...l, [r]: (l[r] ?? 0) + 1 })); },
+      affiche: (url) => (this.affiche = url),
+      deux: () => this.resserre(),
+    });
+    this.oublie();
+    this.resserre();
+  }
+  /** Back to two chairs: the first two, or those who are still there. */
+  private resserre() {
+    const { j } = this, la = [...j.gens.filter((t) => t.la && t.id && !t.parti), ...j.gens].filter((t, i, l) => l.indexOf(t) === i), reste = la.slice(0, 2), sortis = la.slice(2);
+    this.oublie(), (j.bande = false), (j.gens = [reste[0] ?? j.vide(), reste[1] ?? j.vide()]), j.gens.forEach((t) => delete t.parti), j.monte(0, 1);
+    sortis.forEach((t) => t.lettre && (this.debout.set(t.lettre, Date.now()), j.plein(t.lettre, true)));
   }
   private coupe = (g: Gag) => this.sans.has(`g:${g}`);
   /** What comes back, before a round. True: it took its time. */
@@ -594,11 +691,12 @@ export class Soiree {
     const { j, p } = this;
     ETAT.fume = j.mode === "nuage";
     ETAT.n = {};
-    if (p && j.mode !== "eau") DEUX.forEach((i) => (ETAT.n[j.nom(i)] = min(1, p.nous[i] / 14)));
+    if (p?.fete && j.mode !== "eau") p.fete.gens.forEach((c) => c.id && (ETAT.n[c.id] = min(1, c.bu / 14)));
+    else if (p && j.mode !== "eau") DEUX.forEach((i) => (ETAT.n[j.nom(i)] = min(1, p.nous[i] / 14)));
     j.scene.bu = p?.marcel ?? 0;
     j.scene.but = p ? this.but(p) : 0;
     // When he only keeps the score, he helps himself behind your back.
-    j.niveau = !p ? 0 : p.ailleurs ? min(1, p.ailleurs.n * 0.22 + p.marcel / 20) : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
+    j.niveau = !p ? 0 : p.fete ? (p.fete.lance ? min(0.85, (p.fete.n / max(1, p.fete.ordre.length)) * 0.85) : 0) : p.ailleurs ? min(1, p.ailleurs.n * 0.22 + p.marcel / 20) : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
   }
   // --- Come in -----------------------------------------------------------------------------------
   private async accueil() {
@@ -614,6 +712,7 @@ export class Soiree {
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code[y][x]) g.fillRect(-q / 2 + x * c, -q / 2 + y * c, c + 0.6, c + 0.6);
       });
       write(g, "Visez avec l’appareil photo", 900, 744, { size: 36, family: TEXTE, weight: 650, color: j.tons.texte });
+      if (!resume) write(g, "À deux, ou jusqu’à douze", 900, 796, { size: 34, color: j.tons.frais });
       DEUX.forEach((i) => {
         const t = j.tels[i], x = 1340, y = 345 + i * 250, k = back(u * 2 - 0.4 - i * 0.2);
         g.globalAlpha = t.la ? 1 : 0.5;
@@ -700,12 +799,12 @@ export class Soiree {
       if (q >= 0) murs[q].c.getContext("2d")!.clearRect(0, 0, 468, 354), poster(murs[q].c.getContext("2d")!, PLACES[q].id, 468, 354, j.scene.t);
       if (!choisi) {
         write(g, "On va où ?", 1064, 84, { size: 92, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
-        const L = PLACES.length > 6 ? 4 : 3, W = L > 3 ? 232 : 296, pas = L > 3 ? 256 : 334, cx = L > 3 ? 1040 : 1064;
+        const L = PLACES.length > 8 ? 5 : 4, W = L > 4 ? 192 : 232, pas = L > 4 ? 212 : 256, cx = 1040;
         PLACES.forEach((p, i) => {
           // The last row, when it is short, sits in the middle.
-          const r = Math.floor(i / L), n = min(L, PLACES.length - r * L), x = cx + ((i % L) - (n - 1) / 2) * pas, y = 274 + r * 316;
+          const r = Math.floor(i / L), n = min(L, PLACES.length - r * L), x = cx + ((i % L) - (n - 1) / 2) * pas, y = (L > 4 ? 262 : 274) + r * (L > 4 ? 270 : 316);
           cadre(g, i, x, y, W, back(v * 2.2 - i * 0.13), false, u);
-          if (v > 0.3 + i * 0.06) write(g, p.nom, x, y + W * (L > 3 ? 0.56 : 0.49), { size: L > 3 ? 31 : 38, w: pas - 8, rows: 1, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
+          if (v > 0.3 + i * 0.06) write(g, p.nom, x, y + W * (L > 4 ? 0.58 : 0.56), { size: L > 4 ? 28 : 31, w: pas - 8, rows: 1, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
         });
       } else {
         const p = PLACES[n], N = lieu === "carte" ? menu.length : 0;
@@ -783,6 +882,7 @@ export class Soiree {
       if (r.epice !== undefined) j.epice = !!r.epice;
       if (r.gages !== undefined) j.gages = !!r.gages;
       if (r.camp && r.camp in CAMPS) camp = r.camp;
+      if (r.lieu === "bande") return this.elargis();
       if (r.lieu && LIEUX.includes(r.lieu)) (lieu = r.lieu), (choisi = true), (change = j.temps), j.sono.jouer("revele", { vol: 0.5 }), this.hello.splice(0, 9, j.une(`lieu_${lieu}`));
       if (r.retour && choisi) (choisi = false), (change = j.temps), j.sono.jouer("glisse"), this.hello.splice(0, 9);
       // Whoever said yes said yes to something else.

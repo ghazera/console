@@ -23,6 +23,7 @@ import { DIT_CESTQUI } from "./mots-cestqui.ts";
 import { DIT_SOUS } from "./mots-sous.ts";
 import { LIGNES_ABRI } from "./mots-abri.ts";
 import { LIGNES_BOBINE } from "./mots-bobine.ts";
+import { LIGNES_VICE } from "./mots-vice.ts";
 import { LIGNES_LOGIS } from "./mots-logis.ts";
 import { LIGNES_RECRE } from "./mots-recre.ts";
 import { DIT_ACCUEIL } from "./mots-accueil.ts";
@@ -72,6 +73,7 @@ export const DIT = {
   ...DIT_ACCUEIL,
   ...LIGNES_ABRI,
   ...LIGNES_BOBINE,
+  ...LIGNES_VICE,
   ...LIGNES_LOGIS,
   ...LIGNES_RECRE,
   ...DIT_DER,
@@ -670,7 +672,7 @@ export const estMino = (id: string) => id.startsWith("mino_");
 /** So has the colonel. */
 export const estColonel = (id: string) => id.startsWith("col_");
 /** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
-const INVITES = new RegExp(`^(voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|speaker|sourire|soleil|comm|broy|affiche|${GENS.join("|")})_(?!table$)`);
+const INVITES = new RegExp(`^(voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|speaker|sourire|soleil|defunte|defunt|autre|comm|broy|affiche|${GENS.join("|")})_(?!table$)`);
 export const estInvite = (id: string) => INVITES.test(id) || /^enq_[xm]_/.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {

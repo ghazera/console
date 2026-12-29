@@ -324,6 +324,10 @@ def finish(model, samples=48):
         uv = np.where(ax[:, None] == 0, pos[:, [1, 2]], np.where(ax[:, None] == 1, pos[:, [0, 2]], pos[:, [0, 1]]))
         if "uvs" in p:  # a grain that follows the shape, given point by point
             uv = p["uvs"][v]
+        if p.get("unfolded"):  # a real unwrap, with its seams
+            uv = np.empty(len(me.loops) * 2)
+            me.uv_layers.active.data.foreach_get("uv", uv)
+            uv = uv.reshape(-1, 2)[tris]
         shade = ao[first:first + nv]
         tint = p["paint"].copy() if "paint" in p and len(p["paint"]) == nv else np.repeat(p["tint"][None], nv, 0)
         grime = np.array([noise.noise(Vector(c) * 2.3) * 0.5 + noise.noise(Vector(c) * 7.1) * 0.3 for c in co])
@@ -352,6 +356,11 @@ def finish(model, samples=48):
             w = np.zeros((nv, len(bones)))
             if p["bone"]:
                 w[:, bones.index(p["bone"])] = 1
+            elif p.get("groups"):  # weights that went through the modifiers
+                names = [bones.index(g.name) for g in p["o"].vertex_groups]
+                for i, vert in enumerate(me.vertices):
+                    for g in vert.groups:
+                        w[i, names[g.group]] = g.weight
             else:
                 w = p["weights"]
             if w.shape[1] < 4:

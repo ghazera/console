@@ -45,6 +45,7 @@ import { GENS, THEMES, type Gens, type Theme } from "./mots-maison";
 import { onFrappe } from "./on-frappe";
 import { minute } from "./abri-jeu";
 import { bobine } from "./bobine-jeu";
+import { vice } from "./vice-jeu";
 import { palier } from "./horreurs";
 import { logis } from "./logis-jeu";
 import { programmeR } from "./recre";
@@ -483,8 +484,8 @@ export class Soiree {
         const x = await palier(j, petites, !m.n);
         if (!x) break;
         m.n++;
-        if (x === "bobine") {
-          const v = await bobine(j, { bu: (i, n) => ((p.nous[i] += n), this.score()), fond: (q) => j.sono.musique(q) });
+        if (x === "bobine" || x === "vice") {
+          const v = await (x === "vice" ? vice : bobine)(j, { bu: (i, n) => ((p.nous[i] += n), this.score()), fond: (q) => j.sono.musique(q) });
           this.retour(), v.marcel && (await this.lots(p, [{ k: "marcel", n: min(v.marcel, PLAFOND[p.mode]) }]));
         } else if (x === "maison") (p.maison = this.batit()), this.garde(), await this.isolee(p, p.maison, true);
         else if (x === "cave") { const deja = this.jouees(); (p.cave = { bougies: BOUGIES }), (p.ordre = plan((r) => deja[r] ?? 0, (r) => this.sans.has(r))), (p.mises = tireMises(j.mode, p.ordre.length)), (p.n = 0), this.garde(), await this.dessous(p, p.cave), await this.cliches(); }

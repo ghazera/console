@@ -26,6 +26,8 @@ HORS_LIGNE = {"mino": (9, 1.02, 0.9), "voisin": (6, 1.0, 0.94), "livreur": (5, 1
 ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie": "CPWiUqGoikryBNk6tdXJ", "gps": "qWlC17LTDoOJA9alrR2H", "vache": "3660ZJapsiEesh3uPKn9", "nain": "c4gXAy2od1VDiKekhOBI", "fantome": "PAsaTvnbqpYPI4rPwIE5",
         # Le cinéma Rigolo : l'annonceur de 1932, et celui qui chuchote.
         "speaker": "7Gu278zktYNzrFnqF99x", "sourire": "JhezBuWqeJ7YAifxL2VT",
+        # « Vice caché » : celle qui est restée, celui qui est resté, et la voix devant le fourgon. Prêtées par ceux de la route.
+        "defunte": "QhLnYnbZWKCT0S50qGsN", "defunt": "F9vrTFofk0RxMX7T6t6Z", "autre": "1MvyXcoc749d8Ox0Obwe",
         # La Récré : le soleil en carton.
         "soleil": "vo2941DHa6wfHVnAjn6G",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.

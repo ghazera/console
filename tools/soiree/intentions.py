@@ -49,6 +49,11 @@ FAMILLES = {
     "[mock solemn, relieved]": "log_syndic_mort log_propre log_peint",
     "[theatrical, warm game show host, dry]": "log_ravale log_cadre log_cache log_piege log_cherche log_trouve log_cache_fin",
     "[whispering, serious, tense]": "log_nuit log_nuit2 log_nuit3 log_part log_pres log_pris log_nuit_fin",
+    # « Vice caché » : l'agence, la radio, et ceux qui sont restés.
+    "[deadpan estate agent, dry, quiet]": "vice_entre vice_revient vice_pavillon vice_appartement vice_ferme vice_clinique vice_manoir vice_encore vice_boutique vice_dehors vice_sauve vice_avale",
+    "[over a walkie-talkie, hushed, deadpan]": "vice_regle vice_signes vice_porte vice_froid vice_champ vice_traces vice_photo vice_ecrit vice_preuve vice_relique vice_nerfs vice_pret vice_aide vice_fourgon vice_ouvert vice_plomb vice_calme vice_perdue vice_releve vice_rite vice_refuse vice_rompt vice_perdu vice_fin",
+    "[whispering, urgent]": "vice_chasse vice_fuite", "[very quiet, resigned]": "vice_pris",
+    "[whispering very close, slow, cold, breathy]": "defunte_ici defunt_ici defunte_non defunt_non defunte_nom defunt_nom", "[whispering, menacing, slow]": "defunte_chasse defunt_chasse", "[calm, flat, through a door]": "autre_fourgon",
     # « La dernière bobine » : Marcel au téléphone, l'annonceur, et l'autre.
     "[on the phone, hushed, deadpan]": "bob_nuit0 bob_nuit1 bob_nuit2 bob_nuit3 bob_sourire bob_cocotte bob_asticots bob_brouillon bob_hector bob_boniface bob_lits bob_nourrice bob_fin bob_noir bob_bas",
     "[cold, quiet, serious]": "bob_nuit4 bob_nuit5 bob_cinq bob_six4 bob_dehors",

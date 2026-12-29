@@ -14,6 +14,10 @@ SR = 32000
 FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
 # (durée demandée, force, ce qu'on veut entendre)
 MUSIQUES = {
+    "veillee": (45, 0.075, "Very quiet haunted house investigation ambience: deep sub drone, bowed cymbal, distant detuned upright piano notes with long silences, faint tape hiss, a music box playing two wrong notes. No beat, cold and patient, D minor."),
+    "traque": (30, 0.13, "Horror chase: pounding irregular heart-like drums, scraping cello col legno, distorted low brass swells, breathless panic, no melody, relentless. 140 bpm."),
+    "agence": (32, 0.1, "Cheap estate agency hold music from the nineties: cheesy bossa nova electric piano, soft drum machine, slightly warped tape that goes out of tune, polite and unsettling. 104 bpm, F major."),
+    "rituel": (32, 0.1, "Seance: single low drum beat, low male choir humming one note, glass harmonica shimmer, tension rising slowly, candles, sacred and frightening. 57 bpm, C minor."),
     "valse": (45, 0.115, "Macabre cartoon murder waltz: detuned music box, pizzicato strings, bass clarinet, creaking accordion, saw, xylophone like bones, sneaky then suddenly gleeful. 150 bpm in three four, C sharp minor, grotesque and elegant."),
     "sousbock": (32, 0.1, "Late night back room of a bar, two people trying to read each other's mind: brushed drums, walking upright bass, sly vibraphone, muted trumpet far away, finger snaps, long silences between phrases. 84 bpm, C minor, teasing and tense."),
     "sirops": (32, 0.11, "Mischievous 1960s exotica cocktail bar: marimba, bongos, glass percussion, güiro, upright bass, breathy flute, a vibraphone that asks questions. 108 bpm, D minor, playful suspense, somebody is tasting something suspicious."),
@@ -170,7 +174,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous", "veillee", "traque", "agence", "rituel") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

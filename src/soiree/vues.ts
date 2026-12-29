@@ -1,4 +1,6 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
+import type { Occupant } from "./vice";
+import type { Maison } from "./vice-plan";
 import type { Coup, Outil, Place } from "./cartouches";
 import type { Plan2 } from "./bobine";
 import type { Monstre } from "./bobine-gens";
@@ -159,6 +161,8 @@ export type Vue =
   /** Their own living room, through the telephone. `coins`: what is known of it so far; `ou`, `leurre`: where to look, from the middle of the room (turn, tilt). */
   | { t: "recre"; ph: "cire" | "regarde" | "soleil" | "echange" | "biscuit" | "corde" | "plan" | "marelle" | "chaises" | "saut" | "ferme" | "parie" | "manche" | "crie" | "craie"; mot: string; dit?: string; nom?: string; no?: number; pret?: boolean; face?: boolean; la?: boolean; mort?: boolean; canard?: number; forme?: FormeR; secoue?: boolean; tenez?: boolean; plan?: (0 | 1 | null)[]; rang?: number; moi?: boolean; apres?: number; casse?: number[]; chaises?: number[]; stop?: boolean; max?: number }
   | { t: "logis"; ph: "mire" | "coins" | "plafond" | "tour" | "bas" | "tire" | "bouche" | "peint" | "cache" | "cherche" | "lampe"; mot: string; coins?: [number, number][]; piece?: Piece; teinte?: string; objet?: Cachable; ou?: [number, number]; leurre?: [number, number]; pose?: 0 | 1; fini?: boolean; demi?: number }
+  /** A house for sale, and who never left it. `role` 0: inside, with a torch; 1: in the van, with the plan. `lettres`: the name, in four beats. */
+  | { t: "vice"; ph: "mur" | "service" | "dedans" | "fourgon" | "noms" | "rite" | "boutique"; mot: string; dit?: string; passe?: boolean; pret?: boolean; ici?: 0 | 1; role?: 0 | 1; no?: number; maison?: Maison; graine?: number; gens?: Occupant[]; lumieres?: number; coches?: number[]; soupcon?: number; lettres?: string[]; argent?: number; achats?: Record<string, number>; doit?: string; doitDe?: number }
   | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
   | { t: "minute"; ph: "course" | "ration" | "vote" | "saute" | "guide" | "ecoute" | "toque" | "antenne" | "radio" | "tiens" | "crevettes" | "mort" | "regarde"; mot: string; ici?: 0 | 1; jour?: number; jours?: number; a?: string; b?: string; rond?: 0 | 1 | 2; dedans?: boolean; gens?: { id: Survivant; nom: string; faim: number; soif: number; mal: boolean; blues: number; loin: boolean }[]; eau?: number; vivres?: number; tient?: ("eau" | "vivres")[]; troc?: string; pret?: boolean; indice?: string; choix?: { d: string; o?: Outil2; non?: boolean }[]; moi?: number; autre?: number; seul?: boolean; presse?: boolean; route?: [number, string, 0 | 1][]; code?: number[]; n?: number; essai?: number; l?: [number, number, number][]; doit?: string; doitDe?: number; tetes?: [Tete, Tete] }
@@ -310,6 +314,7 @@ export type Reponse =
   | { r: "levier"; n: number }
   | { r: "molette"; n: number; v: number }
   | { r: "bobine"; n: number; a: string; x?: number; y?: number; q?: string }
+  | { r: "vice"; n: number; a: string; x?: number; y?: number; q?: string }
   | { r: "minute"; n: number; a: string; x?: number; q?: string; l?: number[] }
   | { r: "manche"; n: number; x: number; y: number }
   | { r: "arene"; n: number; c: number; x: number; y: number }

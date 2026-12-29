@@ -9,7 +9,7 @@ import type { Lieu } from "./vues";
 export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
-  { id: "horreurs", nom: "La salle des horreurs", dit: "Treize portes. Derrière chacune, quelqu’un." },
+  { id: "horreurs", nom: "La salle des horreurs", dit: "Quatorze portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
@@ -53,8 +53,8 @@ export function flamant(g: G, x: number, y: number, k: number, t: number) {
   trait(g, "#ff6f96", 6, 8, 8, 40, 2 + 3 * sin(t * 4)), trait(g, "#ffe9a8", 2.5, 46, 14, 46, 2), poly(g, "#ffe9a8", 36, -14, 56, -14, 46, 3), poly(g, "#ffc531", 39, -9, 53, -9, 46, 2);
   g.restore();
 }
-/** Three of the doors of the house of horrors have a poster of their own. */
-export type Affiche = Lieu | "bobine" | "cave" | "maison";
+/** Four of the doors of the house of horrors have a poster of their own. */
+export type Affiche = Lieu | "vice" | "bobine" | "cave" | "maison";
 const SCENES: Record<Affiche, Dessin> = {
   horreurs: (g, t, L) => {
     pave(g, haut(g, [[0, "#1a0508"], [0.5, "#6a0f1c"], [1, "#16060a"]]), -L, -100, 2 * L, 200);
@@ -64,6 +64,14 @@ const SCENES: Record<Affiche, Dessin> = {
     const u = 0.5 + 0.5 * sin(t * 0.6), w = 7 + 15 * u; pave(g, "#0a0203", -26, -34, 52, 82), rond(g, lueur(g, 0, 8, 70, `rgba(255,60,40,${0.3 + 0.4 * u})`, "rgba(255,40,30,0)"), 0, 8, 70), pave(g, "#ff5a3c", -24, -32, w * 2, 78), pave(g, "#2a080d", -24 + w * 2, -32, 48 - w * 2, 78);
     quelquun(g, -24 + w, 46, 62 * (0.6 + 0.4 * u), "#070102", "rgba(255,230,200,.95)");
     for (let i = 0; i < 11; i++) { const x = -L + (i + 0.5) * ((2 * L) / 11), h = 10 + 26 * Math.abs(sin(i * 3.1)) + 3 * sin(t + i); pave(g, "#a50f22", x - 13, -108, 27, 20, 6), pave(g, "#a50f22", x - 5, -98, 10, h, 5); }
+  },
+  vice: (g, t, L) => {
+    const e = sin(t * 0.41) > 0.985 ? 1 : 0; pave(g, haut(g, e ? [[0, "#8fa3bd"], [1, "#dfe8f0"]] : [[0, "#060a12"], [0.7, "#1a2838"], [1, "#0a0e14"]]), -L, -100, 2 * L, 200), rond(g, "rgba(208,218,230,.75)", -L * 0.62, -66, 13);
+    // One window is lit. She was not in the advertisement.
+    poly(g, "#05070b", -86, 62, -86, -26, -100, -26, -60, -78, 66, -78, 104, -26, 88, -26, 88, 62), pave(g, "#05070b", 36, -98, 16, 34); poly(g, "#090d13", -L, 58, L, 54, L, 100, -L, 100); const k = sin(t * 9) > -0.93 ? 1 : 0.35; for (const [x, y] of [[-66, -12], [36, -12], [-14, -60]]) pave(g, "#101822", x, y, 32, 36);
+    (g.globalAlpha = k), rond(g, lueur(g, 52, 6, 74, "rgba(255,176,84,.55)", "rgba(255,160,70,0)"), 52, 6, 74), pave(g, "#ffb648", 34, -16, 36, 42), (g.globalAlpha = 1); g.save(), g.beginPath(), g.rect(34, -16, 36, 42), g.clip(), quelquun(g, 52 + 3 * sin(t * 0.5), 30, 44, "#0a0503", "rgba(255,240,210,.95)"), g.restore(), pave(g, "#05070b", 51, -16, 2.4, 42), pave(g, "#05070b", 34, 3, 36, 2.4), pave(g, "#020304", -22, 16, 28, 46), rond(g, "#8a6a30", 1, 40, 1.8);
+    g.save(), g.translate(-L * 0.56, 74), g.rotate(0.06 * sin(t * 1.4) - 0.05), pave(g, "#05070b", -2, -58, 4, 60), pave(g, "#d8d0bb", -29, -62, 58, 30, 2), pave(g, "#c8364f", -29, -62, 58, 11, 2); for (let i = 0; i < 3; i++) pave(g, "#4b3f30", -21, -46 + i * 4.6, 42 - i * 9, 2.2); g.restore();
+    (g.strokeStyle = "rgba(190,208,226,.32)"), (g.lineWidth = 1.2), g.beginPath(); for (let i = 0; i < 60; i++) { const x = ((i * 47.3) % (2 * L)) - L, y = ((t * 260 + i * 61) % 220) - 110; g.moveTo(x, y), g.lineTo(x - 2, y + 13); } g.stroke();
   },
   bobine: (g, t, L) => {
     pave(g, haut(g, [[0, "#1a1717"], [0.55, "#8a8276"], [1, "#2a2725"]]), -L, -100, 2 * L, 200), rond(g, lueur(g, 0, 0, 120, "rgba(255,250,235,.75)", "rgba(255,250,235,0)"), 0, 0, 120);

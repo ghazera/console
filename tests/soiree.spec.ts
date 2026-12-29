@@ -61,6 +61,9 @@ import { LOUCHES } from "../src/soiree/mots-sous";
 import * as sx from "../src/soiree/sous";
 import * as bf from "../src/soiree/bobine-jeu-fil";
 import * as bo from "../src/soiree/bobine";
+import * as vi from "../src/soiree/vice";
+import * as vp from "../src/soiree/vice-plan";
+import * as vj from "../src/soiree/vice-jeu-fil";
 import * as der from "../src/soiree/der";
 import * as fl from "../src/soiree/flotte";
 import * as re from "../src/soiree/recre";
@@ -334,6 +337,44 @@ test("l’enquête : trois cartes dans l’enveloppe, les dix-huit autres dehors
   expect(vus.size).toBe(120), expect(recits.size).toBe(10);
   // Two dice, at least the next room, never the other end of the house by foot; and the corners, across.
   expect([af.portee([1, 1]), af.portee([3, 4]), af.portee([6, 6])]).toEqual([1, 2, 3]), expect(af.atteint(0, 1)).toEqual([1, 3]), expect(af.atteint(0, 3)).not.toContain(8), expect(af.PASSAGE[0]).toBe(8);
+});
+test("vice caché : cinq maisons où tout s’atteint, huit occupants que trois signes départagent, et un seul nom possible", () => {
+  expect(Object.values(vj.FILV)).toEqual(Object.values(vj.FILV).map((_, k) => k));
+  // Three signs say who it is, and nobody else; each wants a thing of its own.
+  for (const e of vi.ESPECES) expect(vi.restent(Object.fromEntries(vi.SIGNES.map((s) => [s, vi.FICHES[e].signes.includes(s) ? 1 : 0])))).toEqual([e]);
+  expect(new Set(vi.ESPECES.map((e) => vi.FICHES[e].veut)).size).toBe(vi.ESPECES.length);
+  for (const maison of vp.MAISONS) for (let graine = 1; graine < 15; graine++) {
+    const v = new vi.Visite(maison, graine, 0), ou = `${maison} ${graine}`, d = vp.inonde(v.g, v.plan.entree, () => true), la = (p: { x: number; z: number }) => d[v.g.i(p.x, p.z)] < 1e9;
+    // Every room can be walked into, and everything there is to take can be reached with a hand.
+    for (const s of v.plan.salles) expect(la(v.sol(s.id)), `${ou}, salle ${s.id}`).toBe(true);
+    expect(v.choses.map((c) => c.q).sort()).toEqual(expect.arrayContaining(["date", "lettre", "outil", v.fiche.veut])), expect(v.choses).toHaveLength(6);
+    for (const c of v.choses) { const p = v.approche(c)!; expect(p, `${ou}, ${c.q}`).toBeTruthy(), (v.moi.x = p.x), (v.moi.z = p.z), (v.moi.a = Math.atan2(c.x - p.x, c.z - p.z)); expect(v.aPortee(), `${ou}, ${c.q}`).toMatchObject({ k: "chose" }); }
+    expect(v.plan.salles[v.chambre].k).not.toMatch(/hall|couloir/), expect(v.plan.poses.some((o) => vp.CACHETTES.includes(o.m))).toBe(true);
+    // An initial, a trade, a year: one of the four has all three, and no two of them suffice every time.
+    const o = v.occupants, x = v.occupant, vont = (k: number) => o.filter((q) => (k === 0 || q.prenom[0] === x.prenom[0]) && (k === 1 || q.metier === x.metier) && (k === 2 || q.annee === x.annee));
+    expect(o.filter((q) => q.prenom[0] === x.prenom[0] && q.metier === x.metier && q.annee === x.annee)).toEqual([x]);
+    for (const k of [0, 1, 2]) expect(vont(k).length, ou).toBeGreaterThan(1);
+    expect(new Set(o.map((q) => q.nom)).size).toBe(4), expect(new Set(o.map((q) => q.mort)).size).toBe(4);
+  }
+  expect(["Marchand", "Ozanne", "Yvonne", "Zéphyrin", "Sabatier", "Fabre"].map((n) => vi.syllabes(n).join("-"))).toEqual(["Mar-chand", "O-zanne", "Y-vonne", "Zé-phy-rin", "Sa-ba-tier", "Fabre"]);
+});
+test("vice caché : on chasse, on se cache, on dit le bon nom, on court, et on ne se fait pas prendre trois fois", () => {
+  const rien = { avant: 0, tour: 0 }, mis = (v: vi.Visite, p: { x: number; z: number }) => ((v.moi.x = p.x), (v.moi.z = p.z)), chambre = (v: vi.Visite) => ((v.relique = v.fiche.veut), mis(v, v.sol(v.chambre)));
+  const syl = (v: vi.Visite) => { for (let i = 0; i < 4000 && v.phase === "rite"; i++) { v.pas(0.02, rien); const b = v.battue; if (v.rite.bat > 0.6 * b && ((v.rite.bat - 0.1) / b) % 1 < 0.03 && v.t - v.rite.dernier > 0.6 * b) v.dit(); } };
+  for (const espece of vi.ESPECES) for (let graine = 1; graine < 4; graine++) {
+    // Nothing hunts before one has had the time to look around.
+    const v = new vi.Visite("ferme", graine, 0, { espece }); for (let t = 0; t < 69; t += 0.05) v.pas(0.05, rien), expect(v.elle.chasse).toBe(false);
+    // Whoever stands still, in the middle of the passage, is found by those who see.
+    if (["locataire", "visiteur", "noyee"].includes(espece)) { let pris = 0; for (let g = 1; g < 9; g++) { const w = new vi.Visite("pavillon", g * graine, 0, { espece }), c = vp.voisines(w.plan, w.chambre)[0]; mis(w, w.sol(c)), w.plan.portes.forEach((p) => p.b >= 0 && (p.ouverte = p.veut = 1)), w.allume(c), w.chasse(); for (let t = 0; t < 40 && !w.prises; t += 0.05) w.pas(0.05, rien); pris += w.prises; } expect(pris, espece).toBeGreaterThan(4); }
+    // Its name, its thing, its room: then the dark, and the street.
+    const b = new vi.Visite("pavillon", graine, 0, { espece }); expect(b.commence(b.vrai)).toBe(false), chambre(b), expect(b.commence(b.vrai)).toBe(true), syl(b), expect(b.phase).toBe("fuite");
+    expect(b.lum.some(Boolean)).toBe(false), mis(b, { x: b.plan.entree.x, z: b.plan.entree.z }), (b.moi.a = b.plan.entree.a + Math.PI), expect(b.agit()).toMatchObject({ k: "sortie" }), expect([b.phase, b.fin]).toEqual(["fini", "ok"]);
+    // Somebody else's name: it does not like that at all.
+    const f = new vi.Visite("pavillon", graine, 0, { espece }); chambre(f), f.commence((f.vrai + 1) % 4), syl(f), expect([f.phase, f.elle.chasse]).toEqual(["visite", true]), expect(f.faits.some((x) => x.k === "refuse")).toBe(true);
+    // Whoever does not run is caught by the dark; twice one is fetched from a wardrobe, the third time nobody comes back.
+    const n = new vi.Visite("pavillon", graine, 0, { espece }); chambre(n), n.commence(n.vrai), syl(n); for (let t = 0; t < 60 && !n.prises; t += 0.05) n.pas(0.05, rien); expect(n.prises).toBe(1);
+    const r = new vi.Visite("manoir", graine, 0, { espece }); r.prend(), expect(r.releve()).toBe(true), expect(r.captif!.reste).toBe(80); const a = r.plan.poses[r.captif!.o]; mis(r, { x: a.x + Math.sin(a.a) * 0.8, z: a.z + Math.cos(a.a) * 0.8 }), (r.moi.a = a.a + Math.PI), expect(r.agit()).toMatchObject({ k: "delivre" }), expect(r.captif).toBeNull(), r.prend(), expect(r.releve()).toBe(true), (r.captif = null), r.prend(), expect(r.releve()).toBe(false), expect(r.fin).toBe("perdu");
+  }
 });
 test("la dernière bobine : cinq nuits qui se tiennent à deux, et que personne ne passe les bras croisés", () => {
   const FILS = Object.values(bf.FIL);
@@ -4060,6 +4101,113 @@ test.describe("la soirée", () => {
       await tels[0].waitForTimeout(260);
       const out = await tels[0].evaluate(() => [...document.querySelectorAll("button, h1, h2, p, canvas")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.left < -1 || b.top < -1 || (e.tagName === "BUTTON" && Math.min(b.width, b.height) < 38)); }).map((e) => `${e.tagName} ${(e.textContent || e.className).slice(0, 40)} ${JSON.stringify(e.getBoundingClientRect())}`));
       expect(out, `nuit ${nuit + 1}, rôle ${role}, ${ph}`).toEqual([]);
+    }
+  });
+  /** « Vice caché », from the corridor to the first door: what the wall knows, how to change it, and how to get past whatever is to be skipped. */
+  const vice = async (browser: Browser) => {
+    const { wall, tels } = await ouvre(browser);
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
+    await porte(tels[0], "La salle des horreurs");
+    await tels[1].getByRole("button", { name: "Alcool" }).tap();
+    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await rapide(wall);
+    await pousse(tels, "Vice caché");
+    const v = <T>(f: string) => wall.evaluate((f) => { const m = (window as any).soiree.jeu.temoin(); return new Function("m", "v", `return ${f}`)(m, m.v); }, f) as Promise<T>, fais = (f: string) => wall.evaluate((f) => { const m = (window as any).soiree.jeu.temoin(); new Function("m", "v", f)(m, m.v); }, f);
+    /** Whatever there is to skip or to be ready for, until that. */
+    const jusque = async (etape: string, long = 80000) => {
+      for (const de = Date.now(); ; await wall.waitForTimeout(80)) {
+        const vues = await etat<any[]>(wall, "j.tels.map((t) => t.vue)");
+        if (await wall.evaluate((e) => { const m = (window as any).soiree.jeu.temoin?.(); return m?.jeu === "vice" && m.etape === e; }, etape)) return;
+        expect(Date.now() - de, `${etape}, ${JSON.stringify(vues).slice(0, 300)}`).toBeLessThan(long);
+        for (const [i, t] of tels.entries()) if (vues[i]?.t === "vice" && !vues[i].pret && (vues[i].passe || ["service", "boutique"].includes(vues[i].ph))) await t.getByRole("button", { name: vues[i].ph === "mur" ? "Passer" : "Prêt" }).tap({ timeout: 400, force: true }).catch(() => 0);
+      }
+    };
+    return { wall, tels, v, fais, jusque };
+  };
+  test("vice caché : l’un marche dans le noir, l’autre tient le plan, on se fait prendre, on se relève, et la maison est vendue", async ({ browser }) => {
+    test.setTimeout(220000);
+    const { wall, tels, v, fais, jusque } = await vice(browser);
+    await jusque("visite"), await fais("m.finesse(3)");
+    let d = await v<0 | 1>("m.dedans"), dedans = tels[d], fourgon = tels[1 - d];
+    await expect(dedans.locator(".vi-stick")).toBeVisible(), await expect(fourgon.locator(".vi-carte")).toBeVisible(), await expect(fourgon.locator(".vi-stick")).toHaveCount(0);
+    // The thumb: forward, the other way round, and it stops when it is lifted.
+    await dedans.getByRole("button", { name: "Derrière" }).tap(), await dedans.waitForTimeout(700), await fais("m.v.moi.a = m.v.plan.entree.a");
+    const b = (await dedans.locator(".vi-stick").boundingBox())!, de = await v<number>("v.moi.fait");
+    await dedans.mouse.move(b.x + b.width / 2, b.y + b.height / 2), await dedans.mouse.down(), await dedans.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 34, { steps: 3 });
+    await wall.waitForFunction((x) => (window as any).soiree.jeu.temoin().v.moi.fait > x + 0.6, de, { timeout: 9000 });
+    await dedans.mouse.up(), await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().v.moi.v < 0.1, null, { timeout: 6000 });
+    // The van lights a room, ticks a sign, and has four names; the thermometer is inside.
+    const c = (await fourgon.locator(".vi-carte").boundingBox())!;
+    for (const [x, y] of [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7]]) if (!(await v<boolean>("v.lum.some(Boolean)"))) await fourgon.touchscreen.tap(c.x + c.width * x, c.y + c.height * y), await wall.waitForTimeout(350);
+    expect(await v<boolean>("v.lum.some(Boolean)")).toBe(true);
+    await fourgon.getByRole("button", { name: "Registre" }).tap(), await fourgon.locator(".vi-signe").first().tap(), await attend(wall, "vice", "m.coches[0] === 1", 6000);
+    await expect(fourgon.locator(".vi-qui.exclu")).toHaveCount(vi.ESPECES.filter((e) => !vi.FICHES[e].signes.includes("froid")).length);
+    await fourgon.getByRole("button", { name: "Occupants" }).tap(), await expect(fourgon.locator(".vi-mort")).toHaveCount(4), await fourgon.getByRole("button", { name: "Plan" }).tap();
+    await dedans.getByRole("button", { name: "Thermomètre" }).tap(), await attend(wall, "vice", 'm.v.outil === "froid"', 6000);
+    // What lies on a table goes into the pocket.
+    const la = (q: string) => fais(`const c = v.choses.find((c) => c.q === ${q}), p = v.approche(c); v.moi.x = p.x, v.moi.z = p.z, v.moi.a = Math.atan2(c.x - p.x, c.z - p.z)`);
+    await la('"lettre"'), await dedans.getByRole("button", { name: "Prendre" }).tap({ timeout: 8000 }), await attend(wall, "vice", 'm.v.preuves.has("lettre")', 6000);
+    // Caught: two sips, and it is the other one who goes in, to fetch whoever is in the wardrobe.
+    await fais("v.prend()"), await attend(wall, "vice", 'm.etape === "pris"', 9000), await attend(wall, "vice", 'm.etape === "service"', 30000);
+    expect(await etat<number[]>(wall, "s.p.nous")).toEqual(d ? [0, 2] : [2, 0]);
+    await jusque("visite"), expect(await v<number>("m.dedans")).toBe(1 - d), (d = (1 - d) as 0 | 1), (dedans = tels[d]), (fourgon = tels[1 - d]);
+    await fais("const o = v.plan.poses[v.captif.o]; v.moi.x = o.x + Math.sin(o.a) * 0.8, v.moi.z = o.z + Math.cos(o.a) * 0.8, v.moi.a = o.a + Math.PI");
+    await dedans.getByRole("button", { name: "Délivrer" }).tap({ timeout: 8000 }), await attend(wall, "vice", "!m.v.captif", 6000);
+    // Its thing, its room: the van says who.
+    await fais('["lettre", "outil", "date"].forEach((x) => v.preuves.add(x)), v.choses.forEach((c) => (c.pris = true)), v.relique = v.fiche.veut; const p = v.sol(v.chambre); v.moi.x = p.x, v.moi.z = p.z');
+    // Whatever is within reach there comes first: one turns round until it is that.
+    for (let k = 0; k < 24 && !(await dedans.getByRole("button", { name: "Dire son nom" }).isVisible()); k++) await fais("v.moi.a += 0.5"), await dedans.waitForTimeout(320);
+    await dedans.getByRole("button", { name: "Dire son nom" }).tap({ timeout: 8000 }), await attend(wall, "vice", 'm.etape === "noms"', 6000);
+    const o = await v<{ prenom: string; nom: string }>("v.occupant"); await fourgon.getByRole("button", { name: `${o.prenom} ${o.nom}` }).tap(), await attend(wall, "vice", 'm.etape === "rite"', 9000);
+    const pad = (await dedans.locator(".vi-pad").boundingBox())!; await dedans.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2), await dedans.mouse.down(), await attend(wall, "vice", "m.v.rite.tenu", 6000);
+    await wall.evaluate((i) => { const j = (window as any).soiree.jeu, h = setInterval(() => { const m = j.temoin?.(), v = m?.v; if (!v || v.phase !== "rite") return void (v && clearInterval(h)); const b = v.battue; if (v.rite.bat > b * 0.6 && ((v.rite.bat - 0.1) / b) % 1 < 0.14 && v.t - v.rite.dernier > b * 0.6) j.recoit(i, { r: "vice", a: "dit", n: j.tels[i].n }); }, 25); }, 1 - d);
+    await attend(wall, "vice", 'm.etape === "fuite"', 40000), await dedans.mouse.up();
+    // The street.
+    await fais("const e = v.plan.entree; v.moi.x = e.x, v.moi.z = e.z, v.moi.a = e.a + Math.PI"), await dedans.getByRole("button", { name: "Partir" }).tap({ timeout: 8000 });
+    await jusque("boutique", 60000);
+    const argent = await v<number>("m.phs[0].argent"); expect(argent).toBeGreaterThan(2);
+    await tels[0].getByRole("button", { name: "Paquet de sel" }).tap(), await expect.poll(() => v<number>("m.phs[1].argent")).toBe(argent - 2);
+    await jusque("encore"); expect(await wall.evaluate(() => JSON.parse(localStorage.getItem("soiree.vice")!))).toMatchObject({ no: 1, achats: { sel: 1 }, total: 1 });
+    for (const t of tels) await t.locator(".choix button").filter({ hasText: "On rentre" }).tap({ timeout: 20000 });
+    await expect.poll(async () => (await paie(wall, tels, await etat<string[]>(wall, "j.tels.map((t) => t.vue?.t)")), etat<string>(wall, "j.tels[0].vue.dit")), { timeout: 60000 }).toBe("Quelle porte ?");
+    expect(await etat<number>(wall, "s.p.marcel")).toBeGreaterThan(0);
+  });
+  test("vice caché : un faux nom, trois captures, et la maison garde quelqu’un", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, tels, v, fais, jusque } = await vice(browser);
+    await jusque("visite"), await fais("m.finesse(3)");
+    const d = await v<0 | 1>("m.dedans"), dits = () => wall.evaluate(() => { const w = window as any, j = w.soiree.jeu; if (w.dits) return w.dits as string[]; const dire = j.dire.bind(j); w.dits = []; j.dire = (q: string, ...p: unknown[]) => (w.dits.push(String(q)), dire(q, ...p)); return w.dits as string[]; });
+    await dits();
+    // Its thing, its room, and somebody else's name: it says so, and whoever is in the van drinks.
+    await fais("v.relique = v.fiche.veut; const p = v.sol(v.chambre); v.moi.x = p.x, v.moi.z = p.z, v.commence((v.vrai + 1) % 4)"), await attend(wall, "vice", 'm.v.phase === "rite"', 9000);
+    await wall.evaluate(() => { const j = (window as any).soiree.jeu, h = setInterval(() => { const v = j.temoin?.()?.v; if (!v || v.phase !== "rite") return void clearInterval(h); (v.rite.tenu = true), (v.rite.rage = 0); const b = v.battue; if (v.rite.bat > b * 0.6 && ((v.rite.bat - 0.1) / b) % 1 < 0.14 && v.t - v.rite.dernier > b * 0.6) v.dit(); }, 25); });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().v.elle.chasse, null, { timeout: 40000 });
+    expect((await dits()).filter((x) => /^defunte?_non/.test(x)).map((x) => x.slice(-1))).toEqual(["0", "1"]), expect((await dits()).filter((x) => /^defunte?_nom/.test(x))).toEqual([]);
+    await expect.poll(() => etat<number[]>(wall, "s.p.nous")).toEqual(d ? [2, 0] : [0, 2]);
+    // Three times.
+    for (let k = 0; k < 3; k++) {
+      await fais("v.prend()"), await attend(wall, "vice", 'm.etape === "pris"', 9000);
+      if (k < 2) await attend(wall, "vice", 'm.etape === "service"', 30000), await jusque("visite"), expect(await v<number>("m.dedans")).toBe(k % 2 ? d : 1 - d), await fais("v.captif = null");
+    }
+    await jusque("encore", 40000), expect(await v<string>("v.fin")).toBe("perdu"), expect(await etat<number[]>(wall, "s.p.nous")).toEqual(d ? [6, 4] : [4, 6]);
+    // The same address, for those who insist.
+    for (const t of tels) await t.locator(".choix button").filter({ hasText: "Même adresse" }).tap({ timeout: 20000 });
+    await attend(wall, "vice", 'm.etape === "annonce"', 20000), expect(await etat<string>(wall, "JSON.parse(localStorage.getItem('soiree.vice') || '{}').no ?? 0")).toBe(0);
+  });
+  test("vice caché : tous ses écrans tiennent sur un petit téléphone, et tout se touche", async ({ browser }) => {
+    test.setTimeout(120000);
+    const { wall, tels } = await ouvre(browser, { taille: { width: 320, height: 540 } });
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
+    const hors = (ou: string) => tels[0].evaluate(() => [...document.querySelectorAll("button, h1, h2, p, canvas")].filter((e) => { const b = e.getBoundingClientRect(), s = e.closest(".vi-page.defile, .vi-achats"); return b.width && (b.right > innerWidth + 1 || b.left < -1 || (!s && (b.bottom > innerHeight + 1 || b.top < -1)) || (e.tagName === "BUTTON" && Math.min(b.width, b.height) < 38)); }).map((e) => `${e.tagName} ${(e.textContent || e.className).slice(0, 40)} ${JSON.stringify(e.getBoundingClientRect())}`)).then((out) => expect(out, ou).toEqual([]));
+    for (const [no, maison] of vp.MAISONS.entries()) {
+      const v = new vi.Visite(maison, 7, no), base = { t: "vice", mot: "La relève", no, maison, graine: 7, gens: v.occupants, lumieres: 3, coches: vi.SIGNES.map(() => 0), soupcon: -1, ici: 0, argent: 4, achats: {}, lettres: ["Mon", "sieur", " Yves", " Fabre"] };
+      for (const [ph, role] of [["service", 0], ["service", 1], ["dedans", 0], ["fourgon", 1], ["noms", 1], ["rite", 0], ["rite", 1], ["boutique", 0], ["mur", 0]] as const) {
+        if (no && !["fourgon", "noms"].includes(ph)) continue;
+        await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, v), { ...base, ph, role, dit: ph === "service" ? "Quatre-vingts secondes pour ouvrir l’armoire." : "" });
+        await expect(tels[0].locator(".v-vice")).toBeVisible(), await tels[0].waitForTimeout(260), await hors(`${maison}, ${ph} ${role}`);
+        if (ph === "fourgon") for (const o of ["Registre", "Occupants"]) await tels[0].getByRole("button", { name: o }).tap(), await tels[0].waitForTimeout(120), await hors(`${maison}, ${o}`);
+      }
     }
   });
   test("la dernière minute : on ramasse, on descend, on partage, on vote, et ça finit", async ({ browser }) => {

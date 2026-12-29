@@ -965,6 +965,96 @@ header.tete:has(+ .v-bobine) { position: relative; z-index: 2; }
 .b-ronde p { position: absolute; inset: auto 0 max(28px, env(safe-area-inset-bottom)); font: 400 30px/1.1 Shrikhand, serif; pointer-events: none; }
 @media (max-height: 640px) { .v-bobine { gap: 7px; } .v-bobine h1 { font-size: 30px; line-height: 1.05; } .b-role { min-height: 62px; } .v-bobine .aide { font-size: 15px; } .b-cam { min-height: 46px; } .b-lampe { min-height: 50px; } .b-lit { height: 50px; } .b-gaine { height: 50px; } .b-gout { height: 70px; } .b-gout span { font-size: 12px; } .b-gout canvas { height: 44px; } .b-manivelle { width: 118px; height: 106px; } .b-poste { gap: 7px; } .b-notes p { padding: 8px 12px; } .b-volet { min-height: 76px; } }
 
+/* --- Vice caché : dedans, ou au fourgon ----------------------------------------------------------- */
+header.tete:has(+ .v-vice) { position: relative; z-index: 2; }
+.v-vice { gap: 10px; position: relative; color: #e9e1cd; }
+.v-vice::before { content: ""; position: absolute; inset: -120px -40px; z-index: -1; pointer-events: none; background: radial-gradient(120% 70% at 50% 24%, #22303d, #070a0f 74%); }
+.v-vice h1, .v-vice h2, .v-vice p { text-align: center; margin: 0; }
+.v-vice h1 { font-size: clamp(30px, 9.5vw, 46px); }
+.v-vice .aide { flex: none; text-align: center; font-size: 16.5px; font-weight: 620; color: #a9b8c6; }
+.v-vice .ressort { flex: 1; min-height: 0; }
+.v-vice .bas { flex: none; display: flex; justify-content: center; }
+.v-vice .gros { background: #ffb648; color: #0a0e14; box-shadow: 0 7px 0 #8a5a16; }
+.v-vice .gros.sombre { background: #22303d; color: #e9e1cd; box-shadow: 0 7px 0 #0e151c; }
+.v-vice .gros.attend { opacity: .6; }
+.v-vice [hidden] { display: none !important; }
+.v-vice .doit { background: #ffb648; color: #0a0e14; }
+.vi-grand { flex: 0 1 260px; min-height: 110px; width: 100%; }
+.vi-role { flex: 0 1 170px; min-height: 80px; width: 100%; }
+.vi-notes { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.vi-notes p { padding: 11px 14px; border-radius: 14px; background: rgba(143, 163, 181, .14); font-size: clamp(16px, 4.6vw, 19px); font-weight: 620; line-height: 1.25; }
+.vi-pic { display: block; width: 26px; height: 26px; flex: none; }
+.vi-pic svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vi-poste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.vi-poste button { color: #e9e1cd; touch-action: none; }
+.vi-poste button > * { pointer-events: none; }
+.vi-poste.chasse::after { content: ""; position: absolute; inset: -14px; border-radius: 26px; pointer-events: none; box-shadow: inset 0 0 44px rgba(255, 60, 60, .75); animation: vi-peur .5s ease-in-out infinite alternate; }
+@keyframes vi-peur { from { opacity: .35; } }
+.vi-ecran { flex: 1; min-height: 118px; position: relative; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 3px #2c3b49; }
+.vi-cadran { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vi-verbe { position: absolute; left: 0; right: 0; bottom: 9px; margin: 0 auto; width: max-content; max-width: 92%; padding: 6px 16px 7px; border-radius: 99px; background: #ffb648; color: #0a0e14; font: 400 18px/1.1 Shrikhand, serif; }
+.vi-outils { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.vi-outil { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px; background: #17212b; box-shadow: inset 0 0 0 2px #2c3b49; }
+.vi-outil small { font-size: 12.5px; font-weight: 700; opacity: 1; line-height: 1; }
+.vi-poste .vi-outil.oui { background: #e9e1cd; color: #0a0e14; }
+.vi-bas { flex: none; display: flex; gap: 12px; align-items: stretch; height: clamp(168px, 27dvh, 214px); }
+.vi-stick { flex: none; width: clamp(168px, 27dvh, 214px); height: 100%; touch-action: none; }
+.vi-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.vi-agit { flex: 1; border-radius: 22px; background: #2c3b49; font: 400 clamp(20px, 6.2vw, 27px)/1.05 Shrikhand, serif; padding: 4px 8px; box-shadow: 0 6px 0 #101820; }
+.vi-agit.rien { opacity: .4; }
+.vi-poste .vi-agit.fort { background: #ffb648; color: #0a0e14; box-shadow: 0 6px 0 #8a5a16; }
+.vi-dos { flex: none; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 18px; background: #17212b; box-shadow: inset 0 0 0 2px #2c3b49; }
+.vi-dos small { font-size: 16px; font-weight: 700; opacity: 1; }
+.vi-onglets { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.vi-onglet { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #17212b; font-size: 14.5px; font-weight: 700; }
+.vi-onglet .vi-pic { width: 21px; height: 21px; }
+.vi-poste .vi-onglet.oui { background: #e9e1cd; color: #0a0e14; }
+.vi-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.vi-page.defile { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.vi-page.defile button { touch-action: pan-y; }
+.vi-carte { flex: 1; min-height: 0; width: 100%; touch-action: none; }
+.vi-cmds { flex: none; display: grid; grid-template-columns: .7fr 1fr 1fr; gap: 8px; }
+.vi-cmd { min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 16px; background: #17212b; box-shadow: inset 0 0 0 2px #2c3b49; }
+.vi-cmd small { font-size: 14px; font-weight: 700; opacity: 1; }
+.vi-cmd .vi-compte { font: 800 17px/1 "Archivo Variable", sans-serif; }
+.vi-cmd.lit { color: #ffb648; box-shadow: none; background: none; }
+.vi-poste .vi-cmd.oui { background: #7fd4ff; color: #0a0e14; }
+.vi-cmd.eteint { opacity: .5; }
+.vi-signes { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.vi-signe { min-height: 54px; display: flex; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 14px; background: #17212b; text-align: left; }
+.vi-signe span { display: flex; flex-direction: column; min-width: 0; }
+.vi-signe b { font: 400 19px/1.1 Shrikhand, serif; }
+.vi-signe small { font-size: 12.5px; line-height: 1.15; opacity: .75; }
+.vi-poste .vi-signe.oui { background: #ffb648; color: #0a0e14; }
+.vi-signe.non { opacity: .42; } .vi-signe.non b { text-decoration: line-through; text-decoration-thickness: 3px; }
+.vi-gens { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vi-qui { min-height: 44px; border-radius: 12px; background: rgba(143, 163, 181, .16); font: 400 17px/1.05 Shrikhand, serif; }
+.vi-qui.exclu { opacity: .28; text-decoration: line-through; }
+.vi-poste .vi-qui.oui { background: #e9e1cd; color: #0a0e14; }
+.vi-fiche { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: #e9e1cd; color: #1d140f; }
+.vi-fiche p { font-size: 17px; font-weight: 620; line-height: 1.25; }
+.vi-fiche .sauve { color: #9a1c30; font-weight: 800; }
+.vi-fiche .veut { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vi-siens { display: flex; justify-content: center; gap: 6px; } .vi-siens span { padding: 3px 11px 4px; border-radius: 99px; background: #1d140f; color: #e9e1cd; font-size: 14px; font-weight: 700; }
+.vi-mort { flex: none; min-height: 84px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 9px 16px; border-radius: 12px; background: #e9e1cd; text-align: left; box-shadow: 0 4px 0 #8d877a; }
+.vi-poste .vi-mort { color: #1d140f; }
+.vi-mort b { font: 400 23px/1.1 Shrikhand, serif; } .vi-mort span { font-size: 16px; font-weight: 700; } .vi-mort em { font-size: 14.5px; font-weight: 520; opacity: .72; }
+.vi-mort.barre { opacity: .4; } .vi-mort.barre b { text-decoration: line-through; text-decoration-thickness: 3px; }
+.vi-frappe { position: absolute; inset: -6px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px; border-radius: 20px; background: #0a0e14; animation: vi-cogne .28s ease-in-out 4 alternate; }
+@keyframes vi-cogne { from { transform: translate(-7px, 3px); } to { transform: translate(7px, -3px); } }
+.vi-frappe .vi-grand { flex: 1 1 200px; }
+.vi-noms { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 10px; }
+.vi-noms button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 18px; background: #e9e1cd; color: #1d140f; box-shadow: 0 6px 0 #8d877a; }
+.vi-noms b { font: 400 clamp(24px, 7.4vw, 33px)/1.05 Shrikhand, serif; } .vi-noms span { font-size: 16px; font-weight: 700; opacity: .75; }
+.vi-pad { flex: 1; min-height: 180px; width: 100%; touch-action: none; }
+.vi-trois { flex: none; display: flex; justify-content: center; gap: 16px; padding-bottom: 8px; } .vi-trois i { width: 20px; height: 20px; border-radius: 50%; background: #22303d; } .vi-trois i.oui { background: #ffb648; box-shadow: 0 0 18px #ffb648; }
+.vi-argent { color: #ffb648; font-size: clamp(24px, 7vw, 32px); }
+.vi-achats { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.vi-achat { flex: 1 0 58px; display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 16px; background: #e9e1cd; color: #1d140f; text-align: left; }
+.vi-achat span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .vi-achat b { font: 400 20px/1.1 Shrikhand, serif; } .vi-achat em { font-style: normal; font-size: 14.5px; font-weight: 600; opacity: .75; } .vi-achat small { flex: none; min-width: 42px; text-align: center; padding: 5px 10px 6px; border-radius: 99px; background: #ffb648; font-size: 17px; font-weight: 800; opacity: 1; }
+.vi-achat.eu small { background: #1f7a4e; color: #fff; } .vi-achat.cher { opacity: .5; }
+@media (max-height: 640px) { .v-vice { gap: 7px; } .vi-onglet { font-size: 13px; gap: 4px; } .vi-dos small { font-size: 14px; } .v-vice h1 { font-size: 28px; } .v-vice .aide { font-size: 15px; } .vi-poste { gap: 7px; } .vi-outil { min-height: 46px; } .vi-outil .vi-pic { width: 22px; height: 22px; } .vi-ecran { min-height: 96px; } .vi-onglet { min-height: 44px; } .vi-cmd { min-height: 50px; } .vi-role { min-height: 60px; } .vi-notes p { padding: 8px 12px; } .vi-agit { font-size: 20px; } .vi-dos { min-height: 44px; } }
+
 /* --- Chez vous : la pièce, à travers le téléphone ------------------------------------------------ */
 .logis-verre { position: absolute; inset: -120px -40px; z-index: -1; overflow: hidden; background: #140d1c; touch-action: none; }
 .logis-verre video, .logis-verre .verre { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -32,6 +32,8 @@ ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie"
         "tenancier": "HQUr9jkvOdWJIBtgdrZ4", "groom": "pZhYA75gxBE4DxAZrwG3", "rang": "M2K2zkvzV3sWPjjDS7BO", "double": "1MvyXcoc749d8Ox0Obwe",
         # La Récré : le soleil en carton.
         "soleil": "vo2941DHa6wfHVnAjn6G",
+        # La dernière minute : celle qui vient pour du sel, celui qui a son casque, et celui qui était déjà dans l'armoire.
+        "voisine": "5HqvuX4D0bePcwjUpWHu", "kevin": "zODtRxEH7txU3Drclrii", "pyjama": "F9vrTFofk0RxMX7T6t6Z",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.
         "radio": "KDYDdzksiMtPBiMd8T0r", "nadia": "qslaD3vXnzHOVf5kGRKC", "moussa": "bqfOaWEOySWu1773zNTg", "armand": "M2K2zkvzV3sWPjjDS7BO", "solene": "QhLnYnbZWKCT0S50qGsN", "linh": "1MvyXcoc749d8Ox0Obwe", "yvon": "F9vrTFofk0RxMX7T6t6Z", "odette": "5joNNJStdJX4OPKDo7KM", "ferrand": "HQUr9jkvOdWJIBtgdrZ4", "ingrid": "e8H7CUrcAV0K5JFXRb5G", "bruno": "pZhYA75gxBE4DxAZrwG3"}
 MODELE = "eleven_v4"

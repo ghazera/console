@@ -14,6 +14,9 @@ SR = 32000
 FIN = " Instrumental only, no vocals. Starts immediately at full energy on the first beat, perfectly steady tempo, no intro, no breakdown, no fade out, seamless loop."
 # (durée demandée, force, ce qu'on veut entendre)
 MUSIQUES = {
+    "cavale": (64, 0.12, "Sixty seconds before the end of the world, macabre cartoon chase that gets worse and worse: ticking clock and pizzicato strings at first, then bass clarinet, snare, stabbing brass, screaming violins, detuned accordion, frantic xylophone. Starts at 120 bpm and never stops accelerating, C minor, frightening and grotesque."),
+    "abri3": (60, 0.07, "Life in a concrete bunker, uneasy and quietly funny: lonely detuned upright piano, plucked double bass, dripping water rhythm, bowed saw, long silences, something humming far above. 70 bpm, D minor, macabre cartoon."),
+    "calme_soir": (30, 0.075, "Sunday evening at home in an old cartoon, slightly wrong: warm vinyl lounge tune with brushed drums, clarinet and vibraphone, the record wobbles and slows down now and then, a low note underneath that should not be there. 88 bpm, F major."),
     "ptitre": (45, 0.085, "Title screen music of a forgotten 1996 survival horror game about a hotel, low bitrate console synthesizer: lonely detuned music box waltz, soft choir pad, slow harpsichord, tape hiss, sad and wrong. 76 bpm in three four, C sharp minor."),
     "pension": (60, 0.07, "Hotel lobby ambience from a 1996 game console: a ballroom foxtrot heard from three rooms away, slowed down, warped and out of tune, long reverb, low synth drone underneath, lonely. No drums."),
     "pchambres": (60, 0.065, "1990s survival horror ambience for hotel bedrooms: low bitrate synth pad breathing in and out, distant detuned piano notes, ticking clock, long silences, dread. No drums."),
@@ -180,7 +183,7 @@ if __name__ == "__main__":
     if "bruits" in quoi:
         taches += [({"text": t, "duration_seconds": max(0.5, s), "prompt_influence": 0.5}, "sound-generation", d / f"{n}.mp3") for n, (s, t) in BRUITS.items()]
     if "musiques" in quoi:
-        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous", "veillee", "traque", "agence", "rituel", "ptitre", "pension", "pchambres", "pbains", "pferme", "pcombles") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
+        taches += [({"prompt": t + ("" if n in ("soussol", "maison", "visite", "matin", "sortie", "guet", "sourd", "bobine", "garde", "foire", "berceaux", "projo", "aube", "chezvous", "veillee", "traque", "agence", "rituel", "ptitre", "pension", "pchambres", "pbains", "pferme", "pcombles", "cavale", "abri3", "calme_soir") else FIN), "music_length_ms": s * 1000, "force_instrumental": True}, "music", d / f"{n}.mp3") for n, (s, _, t) in MUSIQUES.items()]
     taches = [t for t in taches if not t[2].exists()]
     with ThreadPoolExecutor(2) as e:
         for t, ok in zip(taches, e.map(lambda t: curl(*t), taches)):

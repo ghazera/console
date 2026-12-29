@@ -77,6 +77,8 @@ import * as af from "../src/soiree/affaire";
 import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 import * as mi from "../src/soiree/abri";
 import * as mc from "../src/soiree/abri-corps";
+import * as mf from "../src/soiree/abri-fouille";
+import * as mh from "../src/soiree/abri-plan";
 import { applique, FAITS, possible, tireFait } from "../src/soiree/abri-faits";
 import * as lo from "../src/soiree/logis";
 import * as lr from "../src/soiree/logis-regles";
@@ -541,29 +543,36 @@ test("chez vous : les murs se défendent à deux, les nuits aussi, et la peintur
   for (let i = 0; i < 400; i++) f.jette(lo.vers(Math.random() * 6.3, Math.random() * 1.6 - 0.9), 0.2, 1);
   expect(f.parts()[1]).toBeGreaterThan(f.parts()[0]), expect(f.parts()[0]).toBeLessThan(moi);
 });
-test("la dernière minute : la maison se vide à deux, et chaque journée laisse un choix", () => {
-  const issues: Record<string, number> = {}, faits = new Set<string>();
-  let trop = 0, pris = 0;
+/** Somebody who knows how to rob their own house: goes, turns to the thing, pulls, takes, runs back to the hole. */
+function pille(j: mf.Fouille, dt = 1 / 30) {
+  const tour = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), b = j.gens.map(() => ({ c: -2, x: 0, z: 0, e: 0 as 0 | 1, fl: null as Int16Array | null, att: 0, tir: 0 })), T = j.plan.trappe;
+  return () => j.gens.forEach((g, i) => {
+    const B = b[i], v = g.vise, R = j.reste; if (g.dedans) return; B.att -= dt; if (g.prise > 0) { if (B.att <= 0) j.secoue(i), (B.att = 0.18); return; } g.mx = g.my = 0; if (B.att > 0) return;
+    const doit = j.poids(g) >= 3 || g.tient >= 0 || R < 9 || (R < 15 && g.charge.length > 0) || (!j.retour && j.phase === "ferme");
+    if (v?.t === "trappe" && (g.charge.length || g.tient >= 0 || R < 7)) return j.agit(i), (B.att = 0.3), void (B.c = -2);
+    if (j.t > 0 && !doit && (v?.t === "objet" || (v?.t === "hote" && !g.charge.length))) return j.agit(i), void (B.att = 0.4);
+    if (j.t > 0 && !doit && v?.t === "case" && v.c === B.c) { const q = j.plan.contenants[v.c].cases[v.k]; (B.tir += dt), j.tire(i, q.dur > 0 ? +(B.tir % 0.42 < 0.28) : Math.min(1, B.tir * 3)); if (q.o >= 0.99 || g.colle) (B.tir = 0), (B.att = 0.3), j.tire(i, -1); return; }
+    j.tire(i, -1), (B.tir = 0);
+    if (doit) { if (B.c !== -1) Object.assign(B, { c: -1, x: T.x, z: T.z, e: 0, fl: mh.flot(j.plan, T.x + 1.15 * j.plan.cote, T.z, 0) }); }
+    else if (B.c < 0 || j.plan.contenants[B.c].cases.every((q) => q.vu)) { const d = mh.flot(j.plan, g.x, g.z, g.e), l = j.plan.contenants.filter((c) => c.cases.some((k) => !k.vu) && !b.some((o, k) => k !== i && o.c === c.i) && d[mh.cellule(c.px, c.pz, c.e)] >= 0).sort((p, q) => d[mh.cellule(p.px, p.pz, p.e)] - d[mh.cellule(q.px, q.pz, q.e)] - 4 * (p.cases.length - q.cases.length)); if (!l.length) return; Object.assign(B, { c: l[0].i, x: l[0].px, z: l[0].pz, e: l[0].e, fl: mh.flot(j.plan, l[0].px, l[0].pz, l[0].e) }); }
+    const d = Math.hypot(B.x - g.x, B.z - g.z); if (B.c >= 0 && d < 0.5 && g.e === B.e) { const c = j.plan.contenants[B.c]; (g.mx = Math.max(-1, Math.min(1, -tour(Math.atan2(c.x - g.x, c.z - g.z) - g.a) * 1.6))), (g.my = d > 0.3 ? -0.3 : 0); return; }
+    const [dx, dz] = B.c < 0 && d < 1.6 && g.e === 0 ? [B.x - g.x, B.z - g.z] : mh.pente(j.plan, B.fl!, g.x, g.z, g.e), e = tour((dx || dz ? Math.atan2(dx, dz) : g.a) - g.a), my = Math.abs(e) > 1 ? 0 : Math.abs(e) > 0.5 ? -0.6 : -1, mx = Math.max(-1, Math.min(1, -e * 1.8)), l = Math.max(1, Math.hypot(mx, my)); (g.mx = mx / l), (g.my = my / l);
+  });
+}
+const dé = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+test("la dernière minute : la maison se fouille à deux comme à quatre, et chaque journée laisse un choix", () => {
+  const issues: Record<string, number> = {}, faits = new Set<string>(), pris: Record<number, number> = { 2: 0, 4: 0 }; let sauves: mi.Truc[] = [], dehors = 0;
   for (let n = 0; n < 150; n++) {
-    // One minute, two pairs of arms, and nobody carries more than they can.
-    const r = new mi.Rafle();
-    expect(r.poses.length).toBeGreaterThan(24);
-    for (let t = 60; t > 0; t -= 0.05) {
-      for (const i of [0, 1] as const) {
-        const m = r.gens[i];
-        if (m.dedans) continue;
-        const plein = r.poids(i) >= 3 || t < 9, q = plein ? null : r.poses.filter((p, k) => p.la && p.par === null && p.vole === undefined && k % 2 === i && r.poids(i) + mi.POIDS[p.k] <= mi.LOURD).sort((a, b) => Math.abs(a.x - m.x) + (a.e !== m.e ? 900 : 0) - Math.abs(b.x - m.x) - (b.e !== m.e ? 900 : 0))[0], x = q ? q.x : mi.TRAPPE, e = q ? q.e : 0;
-        if (e !== m.e) (m.mx = Math.abs(mi.ESC - m.x) < 40 ? 0 : Math.sign(mi.ESC - m.x)), (m.my = Math.abs(mi.ESC - m.x) < 40 ? (e ? -1 : 1) : 0);
-        else if (Math.abs(x - m.x) > 40) (m.mx = Math.sign(x - m.x)), (m.my = 0);
-        else (m.mx = 0), !q && !m.charge.length && t < 9 ? r.saute(i) : r.prend(i);
-      }
-      r.pas(0.05);
-      for (const i of [0, 1]) trop = Math.max(trop, r.poids(i));
+    // One minute, two pairs of arms or four, and nobody carries more than they can.
+    if (n < 10) {
+      const m = n % 2 ? 4 : 2, r = new mf.Fouille(m, dé(7919 * (n + 1))), va = pille(r); let trop = 0, perdu = 0; expect(r.plan.contenants.length).toBeGreaterThan(20), expect(r.objets.length).toBeGreaterThan(24);
+      for (let k = 0; k < 6000 && !r.fini; k++) va(), r.pas(1 / 30), (r.faits.length = 0), r.gens.forEach((g) => ((trop = Math.max(trop, r.poids(g))), (perdu += +!Number.isFinite(g.x + g.z + g.a))));
+      expect(perdu).toBe(0);
+      expect(r.fini).toBe(true), expect(r.gens.every((g) => g.dedans)).toBe(true), expect(trop).toBeLessThanOrEqual(mf.CHARGE), expect(r.sauves.length).toBeLessThanOrEqual(r.objets.filter((o) => o.sauve).length + r.hotes.filter((o) => o.sauve).length);
+      (pris[m] += r.sauves.length / 5), (dehors += r.gens.filter((g) => g.retard).length); if (m === 2) sauves = r.sauves;
     }
-    expect(r.gens.every((m) => m.dedans)).toBe(true);
-    pris += r.sauves.length;
     // Then the days: there is always something one can answer, and it always ends.
-    const a = mi.abri(r.sauves.slice(0, 6 + (n % 14)), [n % 7 === 0, n % 5 === 0]);
+    const a = mi.abri([...sauves, ...(["mamie", "kevin", "marcel", "chat", "radio", "lampe"] as mi.Truc[]).slice(n % 5)].slice(n % 4), [n % 7 === 0, n % 5 === 0]);
     while (!a.issue) {
       mi.nuit(a, Math.random, 12);
       if (a.issue) break;
@@ -578,26 +587,31 @@ test("la dernière minute : la maison se vide à deux, et chaque journée laisse
     }
     issues[a.issue] = (issues[a.issue] ?? 0) + 1;
   }
-  expect(trop).toBe(mi.LOURD), expect(pris / 150).toBeGreaterThan(8);
+  // Four take more than two; and hardly anybody misses the lid.
+  expect(pris[2]).toBeGreaterThan(5), expect(pris[4]).toBeGreaterThan(pris[2] * 1.3), expect(dehors).toBeLessThan(6);
   expect(Object.keys(issues).length).toBeGreaterThan(3);
-  expect(faits.size).toBeGreaterThan(20);
-  expect(FAITS.length).toBeGreaterThan(24);
+  expect(faits.size).toBeGreaterThan(30);
+  expect(FAITS.length).toBeGreaterThan(38), expect(new Set(FAITS.map((f) => f.id)).size).toBe(FAITS.length);
+  for (const f of FAITS) for (const c of f.choix) { const q = c.fait(mi.abri(["mamie", "kevin", "marcel", "chat"], [false, false]), () => 0.1, true).plus; if (q) expect(FAITS.some((x) => x.id === q.id), q.id).toBe(true); }
   // What is tapped back is recognised, and nonsense is not.
   for (let n = 0; n < 60; n++) { const c = mi.toque(4 + (n % 3)); expect(mi.pareil(c.map((x) => x * 1.12), c)).toBe(true); }
   expect(mi.pareil([0, 0.2, 0.4, 0.6], [0, 0.9, 1.1, 2.4])).toBe(false);
 });
-test("la dernière minute : on prend de l’élan, on dérape, on saute, et une pantoufle posée ne glisse pas", () => {
-  const r = new mi.Rafle(() => 0.5), m = r.gens[0], va = (s: number, x: number, y = 0) => { (m.mx = x), (m.my = y); for (let t = 0; t < s; t += 1 / 60) r.pas(1 / 60); };
-  (r.pieges.length = 0), (m.x = 300), va(0.05, 1), expect(m.vx).toBeLessThan(140), va(0.4, 1), expect(m.vx).toBeGreaterThan(300);
-  // Turning back at full speed: the heels first.
-  va(0.05, -1), expect(m.derape).toBe(1), expect(m.vers).toBe(1), va(0.5, -1), expect(m.vers).toBe(-1), expect(m.vx).toBeLessThan(-300);
-  // The same skateboard, with and without a jump.
-  for (const haut of [true, false]) { Object.assign(m, { x: 300, vx: 0, e: 0, tombe: 0, haut: false, z: 0, vz: 0 }), r.pieges.splice(0, 9, { x: 520, e: 0, k: "skate", pris: 0 }); let tombe = false; for (let t = 0; t < 1.2; t += 1 / 60) (m.mx = 1), (m.my = haut && m.x > 455 ? -1 : 0), r.pas(1 / 60), (tombe ||= m.tombe > 0); expect(tombe).toBe(!haut); }
-  // Up the stairs, down the pole; and nobody stays between two floors.
-  (r.pieges.length = 0), Object.assign(m, { x: mi.ESC, vx: 0, e: 0, tombe: 0 }), va(0.1, 0, -1), expect(m.monte).toBeGreaterThan(0), va(1.2, 0), expect(m.e).toBe(1);
-  Object.assign(m, { x: mi.TRAPPE, vx: 0 }), va(0.1, 0, 1), expect(m.glisse).toBe(true), va(0.6, 0), expect([m.e, m.glisse]).toEqual([0, false]), expect(r.auTrou(0)).toBe(true);
-  // They walk about, and stay in the room.
-  for (let t = 0; t < 58; t += 1 / 30) { r.pas(1 / 30); for (const p of r.poses) if (p.ancre !== undefined && p.la) expect(p.x, p.k).toBeGreaterThan(p.ancre + 20), expect(p.x, p.k).toBeLessThan(p.ancre + mi.LARGEUR - 20); }
+test("la dernière minute : un tiroir se tire, un tiroir coincé s’arrache, la trappe se ferme, et la voisine reste", () => {
+  const r = new mf.Fouille(2, dé(42)), p = r.plan, g = r.gens[0], face = (c: number) => { const q = p.contenants[c]; Object.assign(g, { x: q.px, z: q.pz, e: q.e, a: Math.atan2(q.x - q.px, q.z - q.pz), mx: 0, my: 0, v: 0, vx: 0, vz: 0 }); }, va = (s: number, f = () => {}) => { for (let t = 0; t < s; t += 1 / 60) f(), r.pas(1 / 60); };
+  // Every thing in the house can be reached, from the hole and back.
+  const d = mh.flot(p, p.trappe.x + 1.15 * p.cote, p.trappe.z, 0); for (const c of p.contenants) expect(d[mh.cellule(c.px, c.pz, c.e)], c.m).toBeGreaterThanOrEqual(0);
+  const c = p.contenants.find((q) => q.cases.length > 2 && q.e === 0)!, k = c.cases[0]; (r.t = 1), r.surprises.clear(), c.cases.forEach((q) => ((q.dur = 0), (q.o = 0))); face(c.i), va(0.1); expect(g.vise?.t).toBe("case"); const v = g.vise as { k: number }, q = c.cases[v.k]; void k;
+  // As far as the thumb goes, and no further; let go, and it stays.
+  va(0.4, () => r.tire(0, 0.5)), expect(q.o).toBeGreaterThan(0.35), expect(q.o).toBeLessThan(0.65), expect(q.vu).toBe(false); va(0.5, () => r.tire(0, 1)), expect(q.o).toBeGreaterThan(0.95), expect(q.vu).toBe(true); r.tire(0, -1), va(0.1);
+  // Stuck: pulling is not enough, one has to let go and pull again.
+  const w = g.vise as { t: string; k: number }; if (w?.t === "case") { const s = c.cases[w.k]; (s.dur = 2), va(0.8, () => r.tire(0, 1)), expect(s.o).toBeLessThan(0.5); for (let i = 0; i < 4 && s.dur > 0; i++) r.tire(0, 0), va(0.2, () => r.tire(0, 0)), va(0.3, () => r.tire(0, 1)); expect(s.dur).toBe(0), va(0.5, () => r.tire(0, 1)), expect(s.o).toBeGreaterThan(0.95); r.tire(0, -1); }
+  // Whoever is not in the hole when it shuts goes in anyway, late.
+  (r.t = 59.9), va(12); expect(r.fini).toBe(true), expect(r.trappe).toBe(0), expect(r.gens.every((m) => m.retard && m.dedans)).toBe(true);
+  // Two hands on the same tin: one of them has it.
+  { const s = new mf.Fouille(2, dé(5)), o = s.objets.findIndex((x) => x.k === "conserve"); s.t = 5; for (const m of s.gens) m.vise = { t: "objet", o }; s.agit(0), s.agit(1); expect(s.gens.map((m) => m.charge.length)).toEqual([1, 0]); }
+  // Days later: only what was left, one of them alone, and she is at home.
+  const reste = r.objets.filter((o) => !o.sauve).length; r.remonte(1, 20, ["eau", "conserve", "hache"]); expect(r.objets.filter((o) => !o.sauve).length).toBe(reste + 3), expect(r.gens.map((m) => m.dedans)).toEqual([true, false]), expect(r.voisine).toBeTruthy(), expect(r.reste).toBe(20); va(21); expect(r.fini).toBe(true), expect(r.retour!.rate).toBe(true), expect(r.sauves).toEqual([]);
   // A foot on the ground goes back exactly as fast as the body goes on.
   for (const w of [0.2, 0.6, 1]) for (const q of [0, 2]) { const L = mc.foulee(w, q); let n = 0; for (let u = 0; u < 1; u += 0.01) { const a = mc.course(u, w, q), b = mc.course(u + 0.005, w, q); if (a.bx > b.bx && b.bx > -L * 0.17 && a.bx < L * 0.17 && a.by > -9) n++, expect(a.bx - b.bx).toBeCloseTo(L * 0.005, 1); } expect(n).toBeGreaterThan(12); }
 });
@@ -4304,24 +4318,32 @@ test.describe("la soirée", () => {
     await tels[1].getByRole("button", { name: "Alcool" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
     await rapide(wall);
-    await attend(wall, "minute", 'm.etape === "course" && m.reste < 59.5', 40000);
-    // By hand: the thumb walks, the hand takes, and it falls down the hole.
-    const b = (await tels[0].locator(".stick").boundingBox())!, x0 = (await temoin<any>(wall)).r.gens[0].x;
-    await tels[0].mouse.move(b.x + b.width / 2, b.y + b.height / 2), await tels[0].mouse.down(), await tels[0].mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2, { steps: 4 });
-    await wall.waitForFunction((x) => (window as any).soiree.jeu.temoin().r.gens[0].x < x - 60, x0, { timeout: 8000 });
+    // Before anything explodes, one may walk about; and the minute has not started.
+    await attend(wall, "minute", 'm.etape === "course" && m.plan === "maison" && m.f.t < 0', 60000);
+    expect(await etat(wall, "j.tels.map((t) => t.vue.ph)")).toEqual(["course", "course"]);
+    // By hand: the left thumb walks, the right one pulls a drawer, takes what is in it, and drops it down the hole.
+    const b = (await tels[0].locator(".stick").boundingBox())!, ou = () => wall.evaluate(() => { const g = (window as any).soiree.jeu.temoin().f.gens[0]; return [g.x, g.z]; }), [x0, z0] = await ou();
+    await tels[0].mouse.move(b.x + b.width / 2, b.y + b.height / 2), await tels[0].mouse.down(), await tels[0].mouse.move(b.x + b.width / 2 - 20, b.y + b.height / 2 - 55, { steps: 4 });
+    await wall.waitForFunction(([x, z]) => { const g = (window as any).soiree.jeu.temoin().f.gens[0]; return Math.hypot(g.x - x, g.z - z) > 0.4; }, [x0, z0], { timeout: 12000 });
     await tels[0].mouse.up();
-    // The thumb is up: the wall must know it before anybody is put anywhere.
-    await wall.waitForFunction(() => Math.abs((window as any).soiree.jeu.temoin().r.gens[0].vx) < 4, null, { timeout: 8000 });
-    await wall.evaluate(() => { const r = (window as any).soiree.jeu.temoin().r, q = r.poses.find((p: any) => p.la && p.par === null && !p.e && p.k !== "kevin" && p.k !== "mamie"); Object.assign(r.gens[0], { x: q.x, vx: 0, e: 0 }); });
-    await tels[0].getByRole("button", { name: "Prendre" }).tap();
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().r.gens[0].charge.length === 1, null, { timeout: 8000 });
-    await wall.evaluate(() => Object.assign((window as any).soiree.jeu.temoin().r.gens[0], { x: 868, vx: 0 }));
-    // (It throbs: never still, which is the point.)
-    await tels[0].getByRole("button", { name: "Vider" }).tap({ force: true });
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().r.sauves.length === 1, null, { timeout: 8000 });
-    // The rest falls by itself, and the minute is over.
-    await wall.evaluate(() => { const m = (window as any).soiree.jeu.temoin(); m.r.sauves.push("eau", "eau", "eau", "conserve", "conserve", "conserve", "radio", "hache", "marcel", "mamie"); for (const g of m.r.gens) g.dedans = true; });
-    await attend(wall, "minute", 'm.etape === "ration" && m.a.jour === 1', 60000);
+    // In front of a drawer that opens towards us, with a tin in it.
+    await wall.evaluate(() => { const f = (window as any).soiree.jeu.temoin().f, c = f.plan.contenants.find((q: any) => q.cases.some((k: any) => k.geste === "tiroir")), k = c.cases.findIndex((q: any) => q.geste === "tiroir"), o = f.objets.find((q: any) => q.k === "conserve"); f.surprises.clear(), c.cases.forEach((q: any, n: number) => Object.assign(q, { dur: 0, o: n === k ? 0 : 1, vu: n !== k })); for (const q of f.objets) if (q.dans && q.dans[0] === c.i) (q.sauve = true), (q.par = -1); Object.assign(o, { sauve: false, dans: [c.i, k], x: c.cases[k].x, y: c.cases[k].y, z: c.cases[k].z, e: c.e }), (f.t = Math.max(f.t, 1)), Object.assign(f.gens[0], { x: c.px, z: c.pz, e: c.e, a: Math.atan2(c.x - c.px, c.z - c.pz), v: 0, vx: 0, vz: 0, mx: 0, my: 0 }); });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.tels[0].vue.vise === "case", null, { timeout: 8000 });
+    const zone = (await tels[0].locator(".ab-zone").boundingBox())!, [zx, zy] = [zone.x + zone.width / 2, zone.y + zone.height * 0.4];
+    await tels[0].mouse.move(zx, zy), await tels[0].mouse.down(), await tels[0].mouse.move(zx, zy + zone.height * 0.5, { steps: 12 });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.tels[0].vue.vise === "objet", null, { timeout: 12000 });
+    await tels[0].mouse.up(), await tels[0].locator(".ab-zone").tap();
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().f.gens[0].charge.length === 1, null, { timeout: 8000 });
+    await wall.evaluate(() => { const f = (window as any).soiree.jeu.temoin().f, T = f.plan.trappe, x = T.x + 1.1 * f.plan.cote; (f.trappe = 1), Object.assign(f.gens[0], { x, z: T.z, e: 0, a: Math.atan2(T.x - x, 0), v: 0, vx: 0, vz: 0 }); });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.tels[0].vue.vise === "trappe", null, { timeout: 8000 }), await tels[0].locator(".ab-zone").tap();
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().f.sauves.length === 1, null, { timeout: 8000 });
+    // The rest falls by itself, everybody is in, and the lid comes down.
+    await wall.evaluate(() => { const { f } = (window as any).soiree.jeu.temoin(); f.sauves.push("eau", "eau", "eau", "conserve", "conserve", "conserve", "radio", "hache", "marcel", "mamie"), (f.t = Math.max(f.t, 5)); for (const g of f.gens) (g.dedans = true), (g.charge = []); });
+    // Four bolts, by hand: a finger goes round.
+    await attend(wall, "minute", 'm.etape === "volant"', 60000);
+    const r = (await tels[0].locator(".ab-roue").boundingBox())!, tourne = async (n: number) => { const [cx, cy, q] = [r.x + r.width / 2, r.y + r.height / 2, r.width * 0.3]; await tels[0].mouse.move(cx + q, cy), await tels[0].mouse.down(); for (let k = 1; k <= n; k++) await tels[0].mouse.move(cx + q * Math.cos(k / 2.2), cy + q * Math.sin(k / 2.2)); await tels[0].mouse.up(); };
+    await tourne(14), await wall.waitForFunction(() => (window as any).soiree.jeu.temoin().v.roue > 1, null, { timeout: 8000 });
+    await attend(wall, "minute", 'm.etape === "ration" && m.a.jour === 1', 90000);
     // One holds the water, the other the tins; and nobody is thirsty yet.
     const v = await etat<any[]>(wall, "j.tels.map((t) => t.vue)");
     expect(v.map((x) => x.tient.length)).toEqual([1, 1]);
@@ -4348,7 +4370,8 @@ test.describe("la soirée", () => {
         if (w.ph === "regarde") await tap(t.getByRole("button", { name: "Passer" }));
         if (w.ph === "ration" && !w.pret) await tap(t.locator(".convive:not(.eteint)").first()), await tap(t.getByRole("button", { name: "C’est servi" }));
         if (w.ph === "vote" && w.moi !== w.choix.findIndex((c: any) => !c.non)) await tap(t.locator(".opte:not([disabled])").first());
-        if (w.ph === "saute") await tap(t.locator(".moitie").nth(Math.random() < 0.5 ? 0 : 1));
+        // Out there again, days later: straight back down, with whatever is at hand.
+        if (w.ph === "guide") await wall.evaluate(() => { const m = (window as any).soiree.jeu.temoin(); if (m?.f?.retour && m.f.t > 1.2) for (const g of m.f.gens) g.dedans = true; });
         if (w.ph === "tiens" || w.ph === "toque") await tap(t.locator(".tambour"));
       }
       // Two nights are enough to see the end of it.
@@ -4575,9 +4598,10 @@ test.describe("la soirée", () => {
     await tels[0].getByRole("button", { name: "La Loutre" }).tap();
     const gens = [["a", "La Loutre"], ["b", "L’Ours"], ["mamie", "Mamie Huguette"], ["kevin", "Kévin"], ["marcel", "Marcel"], ["chat", "Le chat"]].map(([id, nom], n) => ({ id, nom, faim: n, soif: n % 5, mal: n === 1, blues: n, loin: n === 3 })), long = "La radio crache. Un général cherche des survivants. Il cherche aussi ses clés. Il a une carte, elle est de l’Espagne.";
     for (const v of [
-      { ph: "course", mot: "", a: "Prendre", b: "Lancer", rond: 1 }, { ph: "course", mot: "Trop lourd", a: "Vider", b: "", rond: 2 }, { ph: "ration", mot: "", tient: ["eau"], eau: 12, vivres: 14, gens, troc: "2 gorgées contre de l’eau", pret: false }, { ph: "ration", mot: "", tient: ["eau", "vivres"], eau: 0, vivres: 14, gens: gens.slice(0, 3), troc: "", pret: true },
-      { ph: "vote", mot: long, indice: "Dans le périscope : quelque chose bouge sous sa casquette.", choix: [{ d: "Un grand feu de catalogue" }, { d: "L’insecticide", o: "insecticide" }, { d: "Lui passer un mot d’excuse", non: true, o: "hache" }], moi: 0, autre: 1 }, { ph: "vote", mot: "Dehors, il reste peut-être quelque chose. Qui sort ?", choix: ["La Loutre", "L’Ours", "Kévin", "Personne"].map((d) => ({ d })), moi: -1, autre: -1 },
-      { ph: "saute", mot: "Écoutez l’Ours." }, { ph: "guide", mot: "Vous avez le périscope. Dites tout.", route: [[1500, "crevette", 0], [2100, "mouette", 1], [2600, "eau", 1]] }, { ph: "ecoute", mot: "Il n’y a que vous qui entendez.", code: [0, 0.4, 1, 1.3] }, { ph: "toque", mot: "La Loutre entend, vous tapez.", n: 6 }, { ph: "antenne", mot: "L’Ours tourne. Guidez." }, { ph: "radio", mot: "La Loutre voit le signal." },
+      ...["tiroir", "gauche", "haut", "bas", "rideau"].map((geste, n) => ({ ph: "course", mot: "", vise: "case", geste, quoi: ["commode", "frigo", "malle", "four", "baignoire"][n], dur: n === 2, charge: ["eau", "conserve", "carte"].slice(n % 3), tient2: "", lampe: n > 2 ? n === 3 : undefined, peur: n === 4 })), { ph: "course", mot: "Trop lourd", vise: "objet", quoi: "radio", charge: ["eau", "eau"], tient2: "", lampe: true }, { ph: "course", mot: "", vise: "hote", quoi: "marcel", charge: [], tient2: "" }, { ph: "course", mot: "", vise: "trappe", charge: ["chat"], tient2: "mamie" }, { ph: "course", mot: "", vise: "prise", n: 9, charge: [], tient2: "kevin", lampe: false }, { ph: "volant", mot: "Vissez !" },
+      { ph: "ration", mot: "", tient: ["eau"], eau: 12, vivres: 14, gens, troc: "2 gorgées contre de l’eau", pret: false }, { ph: "ration", mot: "", tient: ["eau", "vivres"], eau: 0, vivres: 14, gens: gens.slice(0, 3), troc: "", pret: true },
+      { ph: "vote", mot: long, indice: "Dans le périscope : quelque chose bouge sous sa casquette.", choix: [{ d: "Un grand feu de catalogue" }, { d: "L’insecticide", o: "insecticide" }, { d: "Lui passer un mot d’excuse", non: true, o: "hache" }], moi: 0, autre: 1 }, { ph: "vote", mot: "Là-haut, il reste des choses dans les placards. Qui remonte ?", choix: ["La Loutre", "L’Ours", "Kévin", "Personne"].map((d) => ({ d })), moi: -1, autre: -1 },
+      { ph: "guide", mot: "Vous voyez tout. Dites tout.", carte3: { s: mh.maison(dé(9)).salles.map((q) => [q.x0, q.z0, q.x1, q.z1, q.e, "la chambre du petit"]), p: [[6, 5, 0, 0]], t: [3, 6.2], esc: [1, 8, 3, 11] }, obj: [[4, 4, 0, "eau"], [9, 9, 1, "radio"]] }, { ph: "ecoute", mot: "Il n’y a que vous qui entendez.", code: [0, 0.4, 1, 1.3] }, { ph: "toque", mot: "La Loutre entend, vous tapez.", n: 6 }, { ph: "antenne", mot: "L’Ours tourne. Guidez." }, { ph: "radio", mot: "La Loutre voit le signal." },
       { ph: "tiens", mot: "En même temps. Comptez à voix haute." }, { ph: "crevettes", mot: "Du doigt, dehors !", l: [[0, 0.2, 0.1], [1, 0.8, 0.3]] }, { ph: "mort", mot: "Vous êtes une crevette." }, { ph: "regarde", mot: "Repérez ce que vous voulez garder." },
     ]) {
       await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, { t: "minute", ici: 0, tetes: ["loutre", "ours"], ...v }), v);

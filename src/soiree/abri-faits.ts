@@ -1,7 +1,7 @@
 // What the days bring, down there. Everything is true, nothing is explained; and what is decided on Tuesday knocks again on Friday.
 import { joueurs, la, mange, OUTILS, peut, qui, type Abri, type Hote, type Id, type Outil } from "./abri.ts";
 
-export type Dessin = "vendeur" | "gerard" | "faux" | "scouts" | "pizza" | "voleurs" | "apotre" | "robe" | "camion" | "helico" | "syndic" | "file" | "poulain" | "fuite" | "telephone" | "coin" | "bar" | "radio" | "dedans";
+export type Dessin = "vendeur" | "gerard" | "faux" | "scouts" | "pizza" | "voleurs" | "apotre" | "robe" | "camion" | "helico" | "syndic" | "file" | "poulain" | "fuite" | "telephone" | "coin" | "bar" | "radio" | "dedans" | "banc" | "lit" | "roue" | "traces" | "mots" | "noir" | "voix";
 /** What the two of you must do with your hands. */
 export type Epreuve = "toque" | "radio" | "tiens" | "crevettes";
 export interface Suite {
@@ -16,7 +16,7 @@ export interface Suite {
 export interface Choix { dit: string; outil?: Outil; /** Or it cannot be chosen. */ si?: (a: Abri) => boolean; fait: (a: Abri, h: () => number, vrai: boolean) => Suite; epreuve?: { quoi: Epreuve; oui: Suite; non: Suite } }
 export interface Fait {
   id: string; dessin: Dessin | ((vrai: boolean) => Dessin); ou: "trappe" | "mur" | "salon"; qui?: Hote;
-  texte: string | ((a: Abri) => string);
+  texte: string;
   /** One of you alone knows this. */
   indice?: (vrai: boolean) => string;
   /** From which day; what it asks for; how often. */
@@ -120,6 +120,66 @@ export const FAITS: Fait[] = [
     { dit: "Lui faire signe", fait: () => ({ dit: "Elle arrose vos plantes. Elle a vos horaires.", blues: -1, plus: { id: "robe2", dans: 3 } }) },
     { dit: "La réclamer", fait: (_, h) => un(h, 0.4) ? { dit: "Il y avait des raviolis dans la poche.", vivres: 3, bien: true } : { dit: "Elle a demandé une pièce d’identité. Vous n’en avez plus.", bu: 1 } } ] },
   { id: "robe2", dessin: "robe", ou: "trappe", des: 99, texte: "La crevette en robe de chambre frappe. Elle a fait trop de soupe.", choix: [{ dit: "Accepter la soupe", fait: () => ({ dit: "C’est la recette de Mamie. Personne ne dit rien.", vivres: 4, eau: 2, bien: true }) }, { dit: "Dire qu’on a déjà mangé", fait: () => ({ dit: "Elle a posé la soupe devant la trappe. Elle attend le bol.", vivres: 2, blues: 1 }) }] },
+  // --- What nobody mentions at breakfast ---
+  { id: "banc", dessin: "banc", ou: "salon", des: 2, poids: 2, texte: "Vous vous comptez. Il y en a un de trop sur le banc.", choix: [
+    { dit: "La lampe", outil: "lampe", fait: () => ({ dit: "Il n’aime pas la lumière. Il est rentré dans le mur, poliment.", bien: true }) },
+    { dit: "Recompter", fait: () => ({ dit: "Cette fois, le compte est bon. Quelqu’un a dû sortir.", eau: -1, blues: 1 }) },
+    { dit: "Lui faire une place", fait: (_, h) => un(h, 0.5) ? { dit: "Il a tenu une main toute la nuit. Il a laissé deux boîtes.", vivres: 2, blues: 1, bien: true } : { dit: "Il a pris ses aises. Vous dormez assis, maintenant.", blues: 1, bu: 1, plus: { id: "lit", dans: 2 } } } ] },
+  { id: "lit", dessin: "lit", ou: "salon", des: 3, poids: 2, texte: "Quelqu’un dort dans le lit du haut. Il dort très bien.", choix: [
+    { dit: "Le border", fait: () => ({ dit: "Au matin, le lit était fait. Au carré. Il y avait de l’eau dessous.", eau: 2, bien: true }) },
+    { dit: "Le réveiller", fait: () => ({ dit: "Il a ouvert les yeux. Tous. Il a demandé cinq minutes.", bu: 2, blues: 1 }) },
+    { dit: "Jouer de l’harmonica", outil: "harmonica", fait: () => ({ dit: "Il s’est levé, il a plié la couverture, il est parti par le plafond.", bien: true, blues: -1 }) } ] },
+  { id: "roue", dessin: "roue", ou: "trappe", des: 2, poids: 2, encore: true, texte: "La roue de la trappe tourne toute seule. Personne n’est debout.", choix: [
+    { dit: "Tenir la trappe", fait: () => ({ dit: "" }), epreuve: { quoi: "tiens", oui: { dit: "Ça a lâché. On a entendu : « Bon. Demain, alors. »", bien: true }, non: { dit: "Il y avait des mains. Elles ont pris ce qu’elles ont touché.", vivres: -2, eau: -2, bu: 2 } } },
+    { dit: "Le cadenas", outil: "cadenas", fait: () => ({ dit: "La roue a encore bougé. D’un cran. Pour voir.", bien: true }) },
+    { dit: "Demander qui c’est", fait: () => ({ dit: "On a répondu : « C’est moi. » Avec votre voix.", blues: 1, plus: { id: "voix", dans: 1 } }) } ] },
+  { id: "voix", dessin: "voix", ou: "trappe", des: 3, poids: 2, si: (a) => joueurs(a).length > 1, texte: "On appelle derrière la trappe. C’est la voix de quelqu’un qui est assis ici.", choix: [
+    { dit: "Ouvrir", fait: () => ({ dit: "Il n’y avait personne. Depuis, vous vous trouvez un peu changés.", malade: "a", bu: 2 }) },
+    { dit: "Demander un souvenir", fait: () => ({ dit: "La voix s’est souvenue de tout. Même de ce que vous n’avez jamais dit.", blues: 2 }) },
+    { dit: "« On est au complet »", fait: () => ({ dit: "Un silence. Puis : « Vous êtes sûrs ? »", bien: true, plus: { id: "banc", dans: 2 } }) } ] },
+  { id: "traces", dessin: "traces", ou: "salon", des: 2, poids: 2, texte: "Des pieds mouillés, de l’échelle jusqu’au lit. Ils ne repartent pas.", choix: [
+    { dit: "Regarder sous le lit", fait: (_, h) => un(h, 0.5) ? { dit: "Une paire de bottes. Vides. Avec deux bouteilles dedans.", eau: 2, bien: true } : { dit: "Il y avait déjà quelqu’un qui regardait dessus.", bu: 2, blues: 1 } },
+    { dit: "Passer la serpillière", fait: () => ({ dit: "Elles sont revenues. Avec des chaussettes, cette fois.", blues: -1 }) },
+    { dit: "Suivre jusqu’au bout", fait: () => ({ dit: "Elles s’arrêtent devant votre oreiller. Les orteils tournés vers vous.", blues: 1, plus: { id: "lit", dans: 1 } }) } ] },
+  { id: "mots", dessin: "mots", ou: "salon", des: 2, poids: 2, encore: true, texte: "Quelqu’un a écrit sur le mur, cette nuit. C’est votre écriture.", choix: [
+    { dit: "Effacer", fait: () => ({ dit: "C’est revenu au matin. La faute était corrigée.", blues: 1 }) },
+    { dit: "Répondre en dessous", fait: () => ({ dit: "Le lendemain, il y avait : « D’accord. » Et une bouteille.", eau: 1, bien: true }) },
+    { dit: "Accuser Kévin", si: (a) => ici(a, "kevin"), fait: () => ({ dit: "Il a dit qu’il ne savait pas écrire à la main. C’est vrai.", de: { kevin: 1 } }) } ] },
+  { id: "noir", dessin: "noir", ou: "salon", des: 2, poids: 2, encore: true, texte: "L’ampoule s’est éteinte. Comptez les respirations. Il y en a une de trop.", choix: [
+    { dit: "Retenir son souffle", fait: () => ({ dit: "Tout le monde s’est tu. Sauf un.", blues: 1 }) },
+    { dit: "La lampe", outil: "lampe", fait: () => ({ dit: "Personne. Mais l’ampoule était dévissée. Et encore chaude.", bien: true }) },
+    { dit: "Dire bonne nuit", fait: (_, h) => un(h, 0.5) ? { dit: "On vous a répondu du plafond : « Bonne nuit. » C’était sincère.", blues: -1, bien: true } : { dit: "On vous a bordés. Tous en même temps.", bu: 1, blues: 1 } } ] },
+  { id: "doigt", dessin: "dedans", ou: "salon", des: 2, si: (a) => a.vivres > 1, texte: "Dans les raviolis, il y a un doigt. Il montre la trappe.", choix: [
+    { dit: "Regarder la trappe", fait: () => ({ dit: "Elle n’était pas bien fermée. Merci, le doigt.", bien: true }) },
+    { dit: "Le retourner", fait: () => ({ dit: "Il montre votre lit, maintenant.", vivres: -1, plus: { id: "lit", dans: 1 } }) },
+    { dit: "Faire réchauffer", fait: () => ({ dit: "Vous avez mangé autour. Sauf une personne.", malade: "b", bu: 1 }) } ] },
+  { id: "photo", dessin: "voix", ou: "trappe", des: 3, texte: "On glisse une photo sous la trappe. C’est vous, cette nuit. Vous dormez.", choix: [
+    { dit: "La retourner", fait: () => ({ dit: "Au dos : « Très réussie. J’en ai d’autres. »", blues: 1, plus: { id: "photo2", dans: 2 } }) },
+    { dit: "L’accrocher", fait: () => ({ dit: "On y voit mieux le fond. Il y a quelqu’un derrière, qui sourit.", bu: 1 }) },
+    { dit: "La renvoyer dédicacée", fait: () => ({ dit: "Elle est revenue encadrée. Avec du sel.", vivres: 1, bien: true }) } ] },
+  { id: "photo2", dessin: "voix", ou: "trappe", des: 99, texte: "Une autre photo. L’abri est vide. Elle est datée de demain.", choix: [
+    { dit: "Ne pas dormir", fait: () => ({ dit: "Vous êtes restés assis jusqu’au matin. La photo était floue.", blues: 2, bien: true }) },
+    { dit: "Changer les meubles de place", outil: "hache", fait: () => ({ dit: "On ne vous a pas reconnus. On s’est excusé.", bien: true }) },
+    { dit: "Prendre la pose", fait: () => ({ dit: "Flash. Il manque deux boîtes, et une minute.", vivres: -2, bu: 1 }) } ] },
+  { id: "dessin", dessin: "coin", ou: "salon", des: 3, texte: "Un dessin d’enfant, dans le coin. C’est votre abri. Vu du coin.", choix: [
+    { dit: "Le mettre au mur", fait: () => ({ dit: "Il y en a un nouveau chaque matin. Vous êtes de plus en plus ressemblants.", blues: -1, bien: true }) },
+    { dit: "Compter les bonshommes", fait: () => ({ dit: "Il y en a un grand, sans visage, qui vous tient par les épaules.", blues: 1, plus: { id: "banc", dans: 1 } }) },
+    { dit: "Laisser un crayon", fait: () => ({ dit: "Il a disparu. On a entendu tailler toute la nuit.", bu: 1 }) } ] },
+  { id: "liste", dessin: "radio", ou: "salon", des: 3, si: (a) => peut(a, "radio"), texte: "La radio lit une liste de noms. Les vôtres sont au milieu.", choix: [
+    { dit: "Éteindre", fait: () => ({ dit: "Elle a continué. Les piles étaient sur la table.", blues: 1 }) },
+    { dit: "Répondre « présents »", fait: (_, h) => un(h, 0.5) ? { dit: "« Merci. Livraison devant la porte. » C’était de l’eau.", eau: 3, bien: true } : { dit: "« Merci. On arrive. »", bu: 1, plus: { id: "roue", dans: 1 } } } ] },
+  { id: "sel", dessin: "voix", ou: "trappe", des: 3, poids: 3, texte: "C’est la dame du sel. Elle voudrait récupérer sa pince. Elle ne vous en veut pas.", choix: [
+    { dit: "La lui rendre", fait: () => ({ dit: "On a entendu un clic. Elle a dit : « Vous êtes gentils. Je me souviendrai de vos têtes. »", blues: -1, bien: true, plus: { id: "sel2", dans: 3 } }) },
+    { dit: "Dire qu’on ne l’a pas vue", fait: () => ({ dit: "« Elle est sous votre table. » Elle était sous votre table.", bu: 1, blues: 1 }) },
+    { dit: "Avouer qu’on l’a mangée", fait: () => ({ dit: "Un silence. « Avec quoi ? »", vivres: 1, plus: { id: "sel2", dans: 2 } }) } ] },
+  { id: "sel2", dessin: "voix", ou: "trappe", des: 99, texte: "Elle rapporte le sel. Celui qu’elle vous avait pris. Elle demande si elle peut attendre en bas.", choix: [
+    { dit: "Prendre le sel par la fente", fait: () => ({ dit: "Un doigt est resté dans la fente. Il a dit au revoir tout seul.", vivres: 3, bien: true }) },
+    { dit: "La poêle", outil: "poele", fait: () => ({ dit: "Bong. « Entre voisins ! » Elle a laissé le sac.", vivres: 2, eau: 1, bien: true }) },
+    { dit: "La laisser attendre", fait: () => ({ dit: "Elle n’a touché à rien. Elle a juste tout regardé. De près.", bu: 2, blues: 1 }) } ] },
+  { id: "dents", dessin: "dedans", ou: "salon", qui: "chat", des: 2, si: (a) => ici(a, "chat"), texte: "Le chat a rapporté un dentier. Il claque. À heure fixe.", choix: [
+    { dit: "S’en servir de réveil", fait: () => ({ dit: "Très ponctuel. Il manque une dent, le mardi.", blues: -1, bien: true }) },
+    { dit: "Le rendre à Mamie", si: (a) => ici(a, "mamie"), fait: () => ({ dit: "Ce n’est pas le sien. Elle a souri, pour prouver.", de: { mamie: 1 } }) },
+    { dit: "Le jeter dehors", fait: () => ({ dit: "Il est revenu par le tuyau. Il avait mordu quelqu’un.", bu: 1 }) } ] },
 ];
 /** What today brings: what was promised first, then what has not been seen for longest. */
 export function tireFait(a: Abri, vus: Record<string, number>, h: () => number = Math.random): Fait {

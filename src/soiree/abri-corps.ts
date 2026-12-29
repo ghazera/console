@@ -33,17 +33,11 @@ export function course(ph: number, w: number, lourd = 0): Os {
 }
 export const repos = (t: number, n = 0): Os => { const b = sin(t * 2.1 + n * 1.7), [mx, my] = main(-0.12 + 0.03 * b, 0.22, -1), [nx, ny] = main(0.1 - 0.03 * b, 0.24, 1); return os({ hy: -76 + 0.8 * b, r: 0.02 + 0.008 * b, mx, my, nx, ny, th: 0.03 * sin(t * 0.8 + n), e: 0.008 * b }); };
 export const assis = (t: number, n = 0): Os => { const b = sin(t * 1.7 + n * 2.1); return os({ hx: -2, hy: -46, r: -0.1 + 0.02 * b, ax: 30, ay: -8, bx: 47, by: -8, aq: 0.05, bq: -0.1 - 0.16 * max(0, sin(t * 3.1 + n)) * (sin(t * 0.37 + n) > 0.3 ? 1 : 0), mx: 30, my: 0 + b, nx: 42, ny: 2 - b, th: 0.05 * sin(t * 0.7 + n * 2), e: 0.01 * b }); };
-/** Off the ground: `v` 1, going up; -1, coming down. */
-export const enlair = (v: number, t = 0): Os => { const u = clamp(v * 0.5 + 0.5), [mx, my] = main(lerp(-2.5, -1.2, u), -0.35, -1), [nx, ny] = main(lerp(2.3, 1.5, u) + 0.12 * sin(t * 19), 0.7, 1); return os({ hy: -78, r: lerp(-0.06, 0.2, u), bx: lerp(15, 26, u), by: lerp(-3, -34, u), bq: lerp(0.4, 0.15, u), ax: lerp(-12, -30, u), ay: lerp(-9, -16, u), aq: lerp(0.35, 1.1, u), mx, my, nx, ny, th: lerp(0.12, -0.14, u), pan: lerp(6, 18, u), leve: lerp(30, -4, u), e: 0.05 }); };
-/** Both heels dug in, going the wrong way. */
-export const derape = (t: number): Os => { const [mx, my] = main(-2.2 + 0.5 * sin(t * 23), 0.3, -1), [nx, ny] = main(1.7 + 0.5 * sin(t * 23 + 2), 0.4, 1); return os({ hx: -11, hy: -63, r: -0.36, ax: 21, ay: -7, aq: -0.36, bx: 45, by: -8, bq: -0.42, mx, my, nx, ny, th: 0.3, pan: -12, leve: 8, e: 0.03 }); };
 /** On one's bottom, feet first, under what comes. */
 export const glissade = (t: number): Os => os({ hx: -16, hy: -24, r: -0.62, ax: 28, ay: -16, aq: -0.3, bx: 60, by: -10, bq: -0.5, mx: -46, my: -6, nx: 34 + 2 * sin(t * 30), ny: -92, th: 0.42, pan: 30, leve: 6, e: -0.02 });
 /** Down the pole. */
 export const poteau = (t: number): Os => os({ hy: -70, hx: -8, r: -0.1, ax: 18, ay: -10, aq: 0.7, bx: 21, by: -30, bq: 0.35, mx: 26, my: -84, nx: 25, ny: -108 + 1.5 * sin(t * 40), th: 0.14, pan: 4, leve: 40, e: 0.05 });
-/** Seated on nothing, nose held. */
-export const plonge = (u: number): Os => os({ hy: -70, r: 0.12 - 0.3 * u, ax: 20, ay: -36, aq: 0.3, bx: 32, by: -30, bq: 0.2, mx: -34, my: -106, nx: 24, ny: -92, th: -0.1, leve: 14 + 34 * u, pan: 6, e: 0.04 });
-export const COUCHE = os({ hx: 0, hy: -19, r: -1.52, ax: 46, ay: -9, aq: -0.7, bx: 62, by: -8, bq: -1.1, mx: -34, my: -92, nx: 48, ny: -40, th: 0.12, pan: -8, leve: 0, e: -0.03 });
+const COUCHE = os({ hx: 0, hy: -19, r: -1.52, ax: 46, ay: -9, aq: -0.7, bx: 62, by: -8, bq: -1.1, mx: -34, my: -92, nx: 48, ny: -40, th: 0.12, pan: -8, leve: 0, e: -0.03 });
 /** From one to the other, all of it. */
 export function entre(a: Os, b: Os, k: number): Os { if (k >= 1) return b; if (k <= 0) return a; const o = { ...a }; for (const q in o) o[q as keyof Os] = lerp(a[q as keyof Os], b[q as keyof Os], k); return o; }
 export const CHUTE = 1.15;
@@ -67,7 +61,7 @@ export function tendre(o: Os, u: number, x: number, y: number): Os { const k = s
 const plier = (x0: number, y0: number, x1: number, y1: number, l: number, s: number): [number, number, number, number] => { const dx = x1 - x0, dy = y1 - y0, d = max(1, hypot(dx, dy)), u = min(1, (2 * l) / d), X = x0 + dx * u, Y = y0 + dy * u, D = d * u, h = sqrt(max(0, l * l - (D * D) / 4)) * s; return [(x0 + X) / 2 + (dy / d) * h, (y0 + Y) / 2 - (dx / d) * h, X, Y]; };
 /** A limb through its joint. */
 const membre = (g: G, c: string, w: number, x0: number, y0: number, [kx, ky, x1, y1]: [number, number, number, number]) => tube(g, c, w, x0, y0, 2 * kx - (x0 + x1) / 2, 2 * ky - (y0 + y1) / 2, x1, y1);
-export interface Chair { joie?: number; yeux?: number; mal?: boolean; masque?: boolean; sale?: number; dort?: boolean; sueur?: number; /** What is held, drawn along the back, before the near arm. */ charge?: (g: G) => void; /** Turned: -1..1. */ face?: number; z?: number; ombre?: boolean }
+interface Chair { joie?: number; yeux?: number; mal?: boolean; masque?: boolean; sale?: number; dort?: boolean; sueur?: number; /** What is held, drawn along the back, before the near arm. */ charge?: (g: G) => void; /** Turned: -1..1. */ face?: number; z?: number; ombre?: boolean }
 /** Drawn from the feet, at x, y. Rabbit slippers: they were on offer. */
 export function corps(g: G, id: Tete, i: number, x: number, y: number, k: number, t: number, o: Os, v: Chair = {}) {
   const C = i ? "#4fb3ea" : "#ff7aa8", D = i ? "#2f86c0" : "#d94a80", P = "#ffd9b0", face = v.face ?? 1, z = v.z ?? 0, f = abs(face) < 0.16 ? (face < 0 ? -0.16 : 0.16) : face;

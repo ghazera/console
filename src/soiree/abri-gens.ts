@@ -67,7 +67,7 @@ export class Bipede {
     if (h.dort) zz(g, this.x + 30, y - (id === "chat" ? 60 : id === "marcel" ? 210 : 190), t + this.x);
   }
 }
-export const zz = (g: G, x: number, y: number, t: number) => { for (let n = 0; n < 3; n++) { const u = (t * 0.3 + n / 3) % 1; g.save(), (g.globalAlpha *= sin(PI * u)), g.translate(x + 26 * u + 7 * sin(u * 8), y - 74 * u), g.scale(0.5 + 0.7 * u, 0.5 + 0.7 * u); for (const [c, w] of [["#1a0d24", 9], ["#fffdf6", 4.5]] as const) (g.strokeStyle = c), (g.lineWidth = w), (g.lineJoin = g.lineCap = "round"), g.beginPath(), g.moveTo(-9, -10), g.lineTo(9, -10), g.lineTo(-9, 10), g.lineTo(9, 10), g.stroke(); g.restore(); } };
+const zz = (g: G, x: number, y: number, t: number) => { for (let n = 0; n < 3; n++) { const u = (t * 0.3 + n / 3) % 1; g.save(), (g.globalAlpha *= sin(PI * u)), g.translate(x + 26 * u + 7 * sin(u * 8), y - 74 * u), g.scale(0.5 + 0.7 * u, 0.5 + 0.7 * u); for (const [c, w] of [["#1a0d24", 9], ["#fffdf6", 4.5]] as const) (g.strokeStyle = c), (g.lineWidth = w), (g.lineJoin = g.lineCap = "round"), g.beginPath(), g.moveTo(-9, -10), g.lineTo(9, -10), g.lineTo(-9, 10), g.lineTo(9, 10), g.stroke(); g.restore(); } };
 /** On a pink cloud, with a ring: they were not so bad. */
 export function fantome(g: G, id: Id, tete: Tete | undefined, u: number, t: number) {
   if (u <= 0 || u >= 1) return; const x = SIEGE[id] + 26 * sin(u * 9), y = lerp(BAS - 10, SOL - 120, smooth(u) * 0.8 + u * 0.2); g.save(), (g.globalAlpha *= 0.62 * min(1, u * 6, (1 - u) * 4)), g.translate(x, y);

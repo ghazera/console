@@ -1,11 +1,11 @@
-// The end of the world, in the hand: a stick and two buttons, then a tin or a bottle to share out, a vote, a periscope, and things to tap.
-import { ALLURE, CHEMIN, type Hote, type Id, type Outil, type Rencontre } from "./abri";
-import { crevette, ombrelle, rencontre } from "./abri-cave";
+// The end of the world, in the hand: a tin or a bottle to share out, a vote, and things to tap. What one does in the house is in abri-mains.ts.
+import type { Hote, Id, Outil } from "./abri";
+import { crevette, ombrelle } from "./abri-cave";
 import { KEVIN, MAMIE, marcel, pose, chat, reveille } from "./abri-objets";
+import { fouilleTel, planTel, volantTel } from "./abri-mains";
 import type { Main } from "./mallette";
-import { baton } from "./manette";
 import { buste, plein } from "./pantins";
-import { box, clamp, disc, floor, lerp, max, min, PI, sin, TAU, TEXTE, write, type G } from "./pinceau";
+import { box, clamp, disc, floor, lerp, min, PI, sin, TAU, write, type G } from "./pinceau";
 import { toileDe } from "./traits";
 import type { Vue } from "./vues";
 
@@ -22,12 +22,12 @@ export function minuteTel(k: Main, v: V): (Node | string)[] {
   const { el, toile, dis } = k, gros = (s: string, f: () => void, c = "") => el("button", { class: `gros ${c}`, onclick: f }, s), dit = (a: string, plus: Record<string, unknown> = {}) => dis({ r: "minute", a, ...plus } as never);
   // What it costs, over everything else, for a moment.
   const note = el("div", { class: "doit" }); let doit = v.doitDe ?? 0; const cout = (q: V) => { if ((q.doitDe ?? 0) !== doit && q.doit) (doit = q.doitDe ?? 0), (note.textContent = q.doit), note.classList.remove("la"), void note.offsetWidth, note.classList.add("la"), k.vibre([60, 40, 60]); };
-  const suis = (f: (q: V) => void) => k.suivre((q) => { if (q.t === "minute") (v = q), cout(q), f(q); }); if (v.doit && (v.doitDe ?? 0) > 0 && v.ph !== "regarde") doit = v.doitDe!;
+  const seul = v.ph === "course" || v.ph === "volant" || v.ph === "guide"; const suis = (f: (q: V) => void) => k.suivre((q) => { if (q.t === "minute") (v = q), cout(q), f(q); }); if (v.doit && (v.doitDe ?? 0) > 0 && v.ph !== "regarde") doit = v.doitDe!;
+  const k2: Main = seul ? { ...k, suivre: (f) => k.suivre((q) => { q.t === "minute" && cout(q), f(q); }) } : k;
   switch (v.ph) {
-    case "course": {
-      let mot = "", de = 0, nee = 0; const z = baton(k, (g, w, h, t) => { nee ||= t; if (t - nee < 14 && !v.dedans) write(g, "D’un coup vers le haut, on saute.", w / 2, h - 26, { size: 17, w: w - 20, rows: 2, color: "rgba(255,255,255,.62)", family: TEXTE }); if (v.mot && v.mot !== mot) (mot = v.mot), (de = t); if (mot && t - de < 1.1) write(g, mot, w / 2, h * 0.14, { size: 26, color: "#ffcf3f" }); if (v.dedans) write(g, "À l’abri.", w / 2, h * 0.14, { size: 30 }); }), bouton = (i: 0 | 1, c: string) => { const b = el("button", { class: "commande", style: `--c:${c}` }); let bas = false; const va = (oui: boolean) => (e: Event) => { e.preventDefault(); if (bas === oui) return; (bas = oui), b.classList.toggle("bas", oui), oui && k.vibre(16), oui && dis({ r: "touche", i, b: true }); }; b.addEventListener("pointerdown", (e) => { va(true)(e); try { b.setPointerCapture(e.pointerId); } catch { /* Already gone. */ } }); for (const q of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(q, va(false)); return b; };
-      const A = bouton(0, "#2ec4a6"), B = bouton(1, "#ff8a1f"), peins = () => { (A.textContent = v.a || "Prendre"), A.classList.toggle("eteint", !v.a), A.classList.toggle("urge", v.rond === 2), (B.textContent = v.b || "Lancer"), B.classList.toggle("eteint", !v.b); }; peins(), suis(peins); return [note, el("div", { class: "pad" }, z, el("div", { class: "pad-boutons" }, A, B))];
-    }
+    case "course": return [note, ...fouilleTel(k2, v)];
+    case "volant": return [note, ...volantTel(k2, v)];
+    case "guide": return [note, ...planTel(k2, v)];
     case "ration": {
       const quoi = v.tient ?? []; let tab = 0; const tete = el("div", { class: "stock" }), liste = el("div", { class: "convives" }), troc = el("button", { class: "petit troc", onclick: () => dit("troc") }), fini = gros("C’est servi", () => dit("pret"), "or");
       const nums = quoi.map((q) => el("b", {}, String(q === "eau" ? v.eau : v.vivres))), pots = quoi.map((q, n) => el("button", { class: "pot", onclick: () => ((tab = n), maj()) }, toile((g, w, h) => pose(g, q === "eau" ? "eau" : "conserve", w / 2, h * 0.9, h / 74), false, "pot-img"), nums[n])); tete.append(...pots);
@@ -42,18 +42,6 @@ export function minuteTel(k: Main, v: V): (Node | string)[] {
     case "vote": {
       const p = el("p", { class: "paroles" }, v.mot), ind = el("div", { class: "indice", hidden: !v.indice }, el("b", {}, "Vous le savez. L’autre, non."), v.indice ?? ""), aide = el("small", { class: "aide" }), l = (v.choix ?? []).map((c, x) => el("button", { class: `opte ${c.non ? "eteint" : ""}`, disabled: !!c.non, onclick: () => (k.vibre(14), dit("vote", { x })) }, c.o ? toile((g, w, h) => pose(g, c.o as Outil, w / 2, h * 0.86, h / 72), false, "opte-img") : "", el("span", {}, c.d), el("i", { class: "pions" })));
       const maj = () => { l.forEach((b, x) => { b.classList.toggle("oui", v.moi === x); const q = b.lastChild as HTMLElement; q.textContent = v.autre === x ? "●" : ""; }), (aide.textContent = v.seul ? "Vous décidez." : v.presse ? "Mettez-vous d’accord, ou Marcel décide." : (v.moi ?? -1) >= 0 && (v.autre ?? -1) >= 0 && v.moi !== v.autre ? "Pas d’accord. Parlez-vous." : "Il faut choisir pareil."), aide.classList.toggle("urge", !!v.presse); }; maj(), suis(maj); return [note, p, ind, el("div", { class: "optes" }, ...l), aide];
-    }
-    case "saute": {
-      const moitie = (s: string, a: string, c: string, d: number) => { const b = el("button", { class: `moitie ${c}` }, toile((g, w, h, t) => { g.save(), g.translate(w / 2, h / 2 + d * 7 * sin(t * 5)), g.scale(1, d), g.beginPath(), g.moveTo(0, 40), g.lineTo(58, -18), g.lineTo(24, -18), g.lineTo(24, -52), g.lineTo(-24, -52), g.lineTo(-24, -18), g.lineTo(-58, -18), g.closePath(), plein(g, "#fffdf6", 6), g.restore(); }, true, "fleche"), el("span", {}, s)); b.addEventListener("pointerdown", (e) => { e.preventDefault(), k.vibre(12), dit(a), b.animate([{ filter: "brightness(1.5)" }, { filter: "brightness(1)" }], 180); }); return b; }; suis(() => 0); return [note, el("p", { class: "consigne" }, v.mot), el("div", { class: "moities" }, moitie("Sauter", "haut", "haut", -1), moitie("Se baisser", "bas", "sous", 1))];
-    }
-    case "guide": {
-      let d = 0, vu = 0, coeurs = 3, de = 0; const l = (v.route ?? []) as [number, Rencontre["k"], 0 | 1][]; k.film(({ film }) => { (vu = film[0]), (de = performance.now()); if (film[1] < coeurs) k.vibre(40); coeurs = film[1]; }), suis(() => 0);
-      return [note, el("p", { class: "consigne" }, v.mot), toile((g, w, h, t) => {
-        const cible = vu + (de ? min(0.5, (performance.now() - de) / 1000) * ALLURE : 0); d = lerp(d, cible, 0.3); const X = (x: number) => 44 + ((x - d) / 2100) * (w - 60), sol = h * 0.78, z = h / 560;
-        (g.fillStyle = "#1f4a3a"), box(g, 0, 0, w, h, 18), g.fill(), (g.strokeStyle = "rgba(125,255,176,.2)"), (g.lineWidth = 2); for (let i = 1; i < 7; i++) g.beginPath(), g.moveTo(0, (h * i) / 7), g.lineTo(w, (h * i) / 7), g.stroke(); for (let i = 0; i < 6; i++) { const x = X(floor(d / 400) * 400 + i * 400); g.beginPath(), g.moveTo(x, 0), g.lineTo(x, h), g.stroke(); } g.fillStyle = "rgba(125,255,176,.35)", g.fillRect(0, sol, w, 4); const b = ((t * 0.8) % 1) * w; (g.fillStyle = "rgba(125,255,176,.12)"), g.fillRect(b - 40, 0, 40, h);
-        for (const [x, q, haut] of l) { const p = X(x); if (p < 10 || p > w + 40) continue; const bon = ["eau", "conserve", "outil", "glace"].includes(q); rencontre(g, q, p, sol - (bon && haut ? h * 0.3 : 0), z * 1.1, t); if (!bon) { const y = haut ? sol + h * 0.09 : sol - h * 0.45; write(g, haut ? "BAISSE" : "SAUTE", p, haut ? y : max(24, y), { size: max(14, 20 * z), color: haut ? "#ffcf3f" : "#7dffb0" }); } }
-        disc(g, 44, sol - 16, 12), plein(g, "#ff7aa8", 4), (g.fillStyle = "rgba(125,255,176,.3)"), g.fillRect(43, 0, 2, h); for (let i = 0; i < 3; i++) write(g, "♥", 24 + i * 26, 24, { size: 24, color: i < coeurs ? "#ff3f5f" : "rgba(255,255,255,.2)" }); write(g, `${Math.round(100 * clamp(d / (ALLURE * CHEMIN)))} %`, w - 38, 24, { size: 20, color: "#7dffb0" });
-      }, true, "radar")];
     }
     case "ecoute": case "toque": {
       const code = v.code ?? [], joue = { de: 0 }, ecoute = !!v.code, n = v.n ?? code.length; let coups: number[] = [], fini = false, dern = 0; const lance = () => { if (performance.now() - joue.de < code[code.length - 1] * 1000 + 500) return; joue.de = performance.now(); code.forEach((c) => setTimeout(() => (k.bip(190, 0.09, "square", 90), k.vibre(45)), c * 1000 + 250)); };

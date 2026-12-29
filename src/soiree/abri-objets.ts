@@ -101,7 +101,7 @@ export function chat(g: G, x: number, y: number, k: number, t: number, vers = 1,
   g.restore();
 }
 /** What is held in both arms, drawn from the hips. The pile is late on whoever carries it; people kick. `n`: how many are really there yet. */
-export function brassee(g: G, porte: readonly Truc[], t: number, balance = 0, cache = 0, r = 0) {
+function brassee(g: G, porte: readonly Truc[], t: number, balance = 0, cache = 0, r = 0) {
   let h = -8; const der = porte.length - 1;
   for (const [n, q] of porte.entries()) {
     const gens = q === "mamie" || q === "kevin", dx = balance * (n + 1) * 9, a = balance * 0.13 * (n + 1) + 0.03 * sin(t * 9 + n * 2); if (n === der && cache) break;

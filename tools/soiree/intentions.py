@@ -1,7 +1,6 @@
 """Comment Marcel et le colonel disent chaque réplique : une indication de jeu, entre crochets, que la
 voix suit sans la lire. Elle n'est jamais affichée. Une réplique précise l'emporte sur sa famille."""
 
-SUSPECTS = "veuve chirurgien pharmacienne boucher comtesse violoniste heritier garde cuisiniere notaire jardinier medium".split()
 FAMILLES = {
     # « Sous-entendus » et « Goûte-moi ça » : un barman qui en sait trop.
     "[deadpan, sly, slightly smug]": "sous_indice sous_marcel gout_peu gout_mieux",
@@ -69,10 +68,6 @@ FAMILLES = {
     "[theatrical, warm host]": "der der_nuage der_vite der_fin",
     "[yawning, sleepy]": "der_sieste der_sieste_moi",
     "[protesting, indignant]": "der_echange_moi der_tape_moi der_pris_moi der_prend_moi der_faux",
-    "[slow, sinister, relishing]": "enq_recit enq_enveloppe",
-    "[whispering, sinister]": "enq_ev enq_second",
-    "[curious, suspicious]": "enq_hyp enq_doit enq_passe",
-    "[deadpan, noir detective]": "enq_refute enq_elimine enq_debut enq_regle enq_rang enq_tour enq_trouve enq_ouf enq_dernier enq_encore enq_fin enq_gagne_duel enq_egal_duel",
     "[calm, deadpan, weather report]": "min_regle min_vite min_jour min_fait min_bien min_peu min_marcel_non min_rentre min_encore lieu_abri min_troc",
     "[grave, solemn, deadpan]": "min_debut min_mort min_part min_rate min_fin_morts min_fin_crevettes min_sort min_salue",
     "[panicking, shouting]": "min_dix min_boum min_visse",
@@ -80,8 +75,6 @@ FAMILLES = {
     "[whispering through a door, polite, smiling]": "voisine_trappe", "[very polite, smiling, too close]": "voisine_entre voisine_prend voisine_rien", "[annoyed, deadpan]": "pyjama_occupe",
     "[urgent]": "min_trente",
     "[proud, relieved]": "min_marcel_oui min_tranche min_rien min_fin_armee min_fin_poulain min_fin_glaces min_fin_soleil",
-    "[grave, theatrical]": "enq_accuse enq_accuse_duel enq_vrai",
-    "[confessing calmly, unrepentant, deadpan]": " ".join(f"enq_m_{q}" for q in SUSPECTS),
     "[whispering into a telephone, slow, calm]": "nain_allo_horloge nain_allo_gaz nain_allo_bain nain_allo_lit nain_allo_manteaux nain_allo_piano nain_allo_fenetre nain_allo_miroir nain_allo_carrelage nain_allo_frigo nain_allo_poupees nain_allo_livres nain_allo_lessive nain_allo_bougies nain_allo_tapis",
     # Les terrains, la route, la bâche, la traite, les sourcils ; et le sous-sol.
     "[theatrical, warm, amused]": "caddie gps pompiers traite sourcils",
@@ -98,10 +91,9 @@ FAMILLES = {
     "[cold, administrative]": "gps_urssaf",
     "[shouting, urgent]": "hante_cables pompier_quoi pompier_piege sous_courant hurle_gare",
     "[deadpan, relieved]": "pompier_rate pompier_troue",
-    "[deadpan, unsettling, matter-of-fact]": " ".join(f"enq_x_{q}" for q in SUSPECTS),
-    "[nervous]": "enq_coupure enq_touche der_cri pompier_marcel sous_noir",
+    "[nervous]": "der_cri pompier_marcel sous_noir",
     "[ecstatic, shouting]": "der_fin_moi pompier_vole",
-    "[groaning, dazed]": "enq_marcel_tort pompier_ecrase",
+    "[groaning, dazed]": "pompier_ecrase",
     "[bored, slow, deadpan]": "vache_debut vache_regarde vache_vite vache_fin",
     "[annoyed, slow]": "vache_tape",
     "[wistful, slow, bored]": "vache_raconte",
@@ -111,7 +103,7 @@ FAMILLES = {
     "[uneasy]": "guet_oui allo_oui flash_oui torches_oui torches_non clin_oui clin_non couloir_non hante_fin couloir_encore couloir_oui",
     "[horrified, deadpan]": "guet_non allo_non flash_non dort_non hurle_non sous_perdu",
     "[relieved, whispering]": "torches_trouve couloir_vu couloir_calme sous_tient",
-    "[deadpan, mocking]": "enq_rate der_echange couloir_rate couloir_peur hante_eu hante_ok esprit_fin esprit_lui sous_souffle sous_photo sous_oui",
+    "[deadpan, mocking]": "der_echange couloir_rate couloir_peur hante_eu hante_ok esprit_fin esprit_lui sous_souffle sous_photo sous_oui",
     "[booming, conspiratorial]": "hurle",
     "[amused, pitying]": "hurle_oui",
     "[whispers, very polite]": "nain_allo_salut nain_allo_ferme nain_allo_ouvert nain_approche nain_cligne nain_conseil nain_lift nain_fin",
@@ -130,8 +122,8 @@ FAMILLES = {
     "[amused, confiding]": "suite reponse blague aveu poeme",
     "[panicked]": "bombe presse vite gros mange buffet flambe flambe tire_moi jackpot",
     "[commanding, crisp]": "signe_oui signe_non picto teinte sauf chacun",
-    "[gloating]": "enq_marcel_gagne der_cuite der_monte der_prend der_tape der_pris piege oeil_non lot_gage perdu quitte_non quoicoubeh carton_rouge",
-    "[impressed]": "enq_juste der_boit resiste garde oeil devine paire pareil reussi_shaker gagne tourne desamorce buffet_oui dore lifte",
+    "[gloating]": "der_cuite der_monte der_prend der_tape der_pris piege oeil_non lot_gage perdu quitte_non quoicoubeh carton_rouge",
+    "[impressed]": "der_boit resiste garde oeil devine paire pareil reussi_shaker gagne tourne desamorce buffet_oui dore lifte",
     "[disappointed]": "marbre tourne_non different devine_non buffet_non machine_rien lifte_non crame quoi_non clip_panne refus_camera refus_micro",
     "[shocked]": "doigt censure_oui oeuf explose faute casse triple beurk lot_marcel lot_mino saute",
     "[shouting, excited]": "der_tournee der_retour carton lot_tous lot_double lot_prout couronne ri vague machine_encore derniere apagnan plouf",

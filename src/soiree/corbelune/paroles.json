@@ -1,0 +1,687 @@
+{
+"intro1": [
+"maitre",
+"grave, posé",
+"Bonsoir. Octave de Corbelune est mort à vingt-trois heures douze. Le dîner n'était pas terminé."
+],
+"intro2": [
+"maitre",
+"grave, posé",
+"La police a crevé un pneu à Rouen. Nous avons donc toute la nuit."
+],
+"intro3": [
+"maitre",
+"grave, posé",
+"Un nom, une arme, une pièce. La réponse est dans l'enveloppe. Personne ne l'ouvre sans certitude."
+],
+"attente1": [
+"maitre",
+"poli",
+"Prenez vos téléphones. Le code est au mur."
+],
+"attente2": [
+"maitre",
+"poli",
+"Choisissez qui vous êtes. Pour ce soir seulement."
+],
+"tour0a": [
+"maitre",
+"appelle",
+"Capitaine. C'est à vous."
+],
+"tour0b": [
+"maitre",
+"appelle",
+"Capitaine Tourmente, on vous attend."
+],
+"tour1a": [
+"maitre",
+"appelle",
+"La Zerbina, s'il vous plaît."
+],
+"tour1b": [
+"maitre",
+"appelle",
+"Madame Zerbina. La scène est à vous."
+],
+"tour2a": [
+"maitre",
+"appelle",
+"Monsieur Cadran. C'est l'heure."
+],
+"tour2b": [
+"maitre",
+"appelle",
+"À vous, monsieur Cadran."
+],
+"tour3a": [
+"maitre",
+"appelle",
+"Docteure. C'est à vous."
+],
+"tour3b": [
+"maitre",
+"appelle",
+"Docteure Malmort, je vous en prie."
+],
+"tour4a": [
+"maitre",
+"appelle",
+"Mademoiselle Fauve. À vous."
+],
+"tour4b": [
+"maitre",
+"appelle",
+"Mademoiselle Fauve. Et l'oiseau."
+],
+"tour5a": [
+"maitre",
+"appelle",
+"Monsieur Quenouille. C'est à vous."
+],
+"tour5b": [
+"maitre",
+"appelle",
+"Monsieur Quenouille, laissez l'ours."
+],
+"s0": [
+"maitre",
+"énonce",
+"Le capitaine Tourmente."
+],
+"s1": [
+"maitre",
+"énonce",
+"La Zerbina."
+],
+"s2": [
+"maitre",
+"énonce",
+"Anatole Cadran."
+],
+"s3": [
+"maitre",
+"énonce",
+"La docteure Malmort."
+],
+"s4": [
+"maitre",
+"énonce",
+"Mirabelle Fauve."
+],
+"s5": [
+"maitre",
+"énonce",
+"Barnabé Quenouille."
+],
+"p0": [
+"maitre",
+"énonce",
+"Dans la cuisine."
+],
+"p1": [
+"maitre",
+"énonce",
+"Dans la salle à manger."
+],
+"p2": [
+"maitre",
+"énonce",
+"Dans la bibliothèque."
+],
+"p3": [
+"maitre",
+"énonce",
+"Dans l'observatoire."
+],
+"p4": [
+"maitre",
+"énonce",
+"Dans le fumoir."
+],
+"p5": [
+"maitre",
+"énonce",
+"Dans la salle de bal."
+],
+"p6": [
+"maitre",
+"énonce",
+"Dans la serre."
+],
+"p7": [
+"maitre",
+"énonce",
+"Dans le vestibule."
+],
+"p8": [
+"maitre",
+"énonce",
+"Dans le cabinet."
+],
+"a0": [
+"maitre",
+"énonce",
+"Avec le cordon de rideau."
+],
+"a1": [
+"maitre",
+"énonce",
+"Avec le coupe-papier."
+],
+"a2": [
+"maitre",
+"énonce",
+"Avec le tisonnier."
+],
+"a3": [
+"maitre",
+"énonce",
+"Avec le buste en bronze."
+],
+"a4": [
+"maitre",
+"énonce",
+"Avec le pistolet de duel."
+],
+"a5": [
+"maitre",
+"énonce",
+"Avec la fiole de poison."
+],
+"double1": [
+"maitre",
+"sec",
+"Un double. Quelqu'un va boire."
+],
+"double2": [
+"maitre",
+"sec",
+"Un double. Servez qui vous voulez."
+],
+"passage1": [
+"maitre",
+"étonné, sec",
+"Tiens. On avait condamné celui-là."
+],
+"passage2": [
+"maitre",
+"bas",
+"Ça sent l'humidité, là-dedans."
+],
+"passage3": [
+"maitre",
+"bas",
+"Monsieur Octave aussi passait par là."
+],
+"personne1": [
+"maitre",
+"lent, bas",
+"Personne ne dit mot. C'est intéressant."
+],
+"personne2": [
+"maitre",
+"lent, bas",
+"Silence. Notez-le."
+],
+"personne3": [
+"maitre",
+"lent, bas",
+"Rien. De la part de personne."
+],
+"montre1": [
+"maitre",
+"bas",
+"Une carte est montrée. Discrètement."
+],
+"montre2": [
+"maitre",
+"sec",
+"On vous contredit."
+],
+"montre3": [
+"maitre",
+"sec",
+"Ce n'était donc pas tout à fait cela."
+],
+"montre4": [
+"maitre",
+"bas",
+"Quelqu'un en sait plus que vous."
+],
+"montre5": [
+"maitre",
+"sec",
+"C'est noté."
+],
+"accuse1": [
+"maitre",
+"tendu",
+"Une accusation. Plus personne ne bouge."
+],
+"accuse2": [
+"maitre",
+"tendu",
+"Une accusation. L'enveloppe ne se referme pas."
+],
+"ouvre": [
+"maitre",
+"lent, tendu",
+"Ouvrons."
+],
+"juste1": [
+"maitre",
+"satisfait, sec",
+"C'est exact. La police peut faire demi-tour."
+],
+"juste2": [
+"maitre",
+"satisfait, sec",
+"C'est cela. Prévenez la famille."
+],
+"juste3": [
+"maitre",
+"satisfait, sec",
+"Affaire classée. On va pouvoir servir le dessert."
+],
+"faux1": [
+"maitre",
+"sec",
+"Non. Remettez ça où vous l'avez trouvé."
+],
+"faux2": [
+"maitre",
+"sec",
+"C'est faux. Vous restez pour répondre aux autres."
+],
+"faux3": [
+"maitre",
+"sec",
+"Non. Asseyez-vous. Vous ne cherchez plus, vous répondez."
+],
+"tousfaux": [
+"maitre",
+"las",
+"Tout le monde s'est trompé. C'est rare. C'est même vexant pour l'assassin."
+],
+"minuit": [
+"maitre",
+"grave",
+"Minuit. À partir d'ici, tout compte double."
+],
+"trois": [
+"maitre",
+"grave",
+"Trois heures du matin. Tout compte triple."
+],
+"parti": [
+"maitre",
+"sec",
+"Quelqu'un nous a quittés. Au sens léger."
+],
+"retour": [
+"maitre",
+"sec",
+"On nous revient."
+],
+"relance1": [
+"maitre",
+"patient",
+"Nous vous attendons."
+],
+"relance2": [
+"maitre",
+"patient",
+"La nuit est longue, mais pas à ce point."
+],
+"encore": [
+"maitre",
+"las",
+"On remet tout en place. Octave aussi."
+],
+"fin": [
+"maitre",
+"doux",
+"Bonne nuit. Laissez les bougies, je m'en occupe."
+],
+"nuit1": [
+"maitre",
+"factuel",
+"La foudre est tombée sur le pigeonnier. Il n'y a plus de pigeonnier."
+],
+"nuit2": [
+"maitre",
+"factuel",
+"Le téléphone est coupé. Il l'était déjà hier."
+],
+"nuit3": [
+"maitre",
+"inquiet, bas",
+"Quelqu'un a déplacé l'ours. De dix centimètres."
+],
+"nuit4": [
+"maitre",
+"factuel",
+"La grande pendule avance. Monsieur Cadran dit que non."
+],
+"nuit5": [
+"maitre",
+"factuel",
+"Il manque une cuillère. Je ne dis pas que c'est lié."
+],
+"nuit6": [
+"maitre",
+"factuel",
+"La soupe est froide. Elle l'était au départ."
+],
+"nuit7": [
+"maitre",
+"bas",
+"On a retrouvé un gant dans la serre. Un gauche."
+],
+"nuit8": [
+"maitre",
+"bas, troublé",
+"Le chien refuse d'entrer dans le cabinet. Nous n'avons pas de chien."
+],
+"choisi_0": [
+"g0",
+"se présente",
+"Tourmente. J'ai posé le ballon sur vos rosiers."
+],
+"soupcon1_0": [
+"g0",
+"piqué au vif",
+"Moi ? J'étais à douze mètres du sol."
+],
+"soupcon2_0": [
+"g0",
+"piqué au vif",
+"J'ai tué un homme, oui. À la guerre. C'était mon colonel."
+],
+"soupcon3_0": [
+"g0",
+"ironique",
+"Fouillez le ballon, si vous aimez les œufs durs."
+],
+"idee1_0": [
+"g0",
+"songeur, sûr de soi",
+"J'ai tout vu d'en haut."
+],
+"idee2_0": [
+"g0",
+"songeur, sûr de soi",
+"Je sens le vent tourner."
+],
+"accuse_0": [
+"g0",
+"crie",
+"J'accuse ! Et je ne redescends pas !"
+],
+"faux_0": [
+"g0",
+"penaud",
+"Bon. J'ai le vertige, maintenant."
+],
+"gagne_0": [
+"g0",
+"triomphant",
+"Voilà ! Qui me tient la corde ?"
+],
+"coupable_0": [
+"g0",
+"avoue, froid",
+"Il voulait couper ma corde. J'ai coupé la sienne."
+],
+"choisi_1": [
+"g1",
+"se présente",
+"La Zerbina. Ne me parlez pas avant le dessert."
+],
+"soupcon1_1": [
+"g1",
+"piqué au vif",
+"Moi ? Avec cette robe ?"
+],
+"soupcon2_1": [
+"g1",
+"piqué au vif",
+"J'étais en train de saluer. Ça dure."
+],
+"soupcon3_1": [
+"g1",
+"ironique",
+"S'il fallait tuer tous ceux qui applaudissent à côté..."
+],
+"idee1_1": [
+"g1",
+"songeur, sûr de soi",
+"J'ai l'oreille. Quelqu'un a menti en do dièse."
+],
+"idee2_1": [
+"g1",
+"songeur, sûr de soi",
+"Taisez-vous, je tiens la note."
+],
+"accuse_1": [
+"g1",
+"crie",
+"J'accuse ! Rideau !"
+],
+"faux_1": [
+"g1",
+"penaud",
+"C'était une répétition."
+],
+"gagne_1": [
+"g1",
+"triomphant",
+"Merci. Merci. Gardez les fleurs, Octave en a besoin."
+],
+"coupable_1": [
+"g1",
+"avoue, froid",
+"Il a toussé. Pendant mon air. Deux fois."
+],
+"choisi_2": [
+"g2",
+"se présente",
+"Anatole Cadran. Vous avez tous quatre minutes de retard."
+],
+"soupcon1_2": [
+"g2",
+"piqué au vif",
+"À vingt-trois heures douze, je remontais la comtoise. Elle peut témoigner."
+],
+"soupcon2_2": [
+"g2",
+"piqué au vif",
+"Moi ? Mais je suis payé à l'heure."
+],
+"soupcon3_2": [
+"g2",
+"ironique",
+"Vous perdez votre temps. J'en vends, si vous voulez."
+],
+"idee1_2": [
+"g2",
+"songeur, sûr de soi",
+"Il y a un tic de trop dans cette histoire."
+],
+"idee2_2": [
+"g2",
+"songeur, sûr de soi",
+"Tout se démonte. Même un alibi."
+],
+"accuse_2": [
+"g2",
+"crie",
+"J'accuse ! À la seconde près !"
+],
+"faux_2": [
+"g2",
+"penaud",
+"Ma montre était arrêtée. Voilà."
+],
+"gagne_2": [
+"g2",
+"triomphant",
+"Vingt-trois heures douze. Je l'avais dit."
+],
+"coupable_2": [
+"g2",
+"avoue, froid",
+"Il ne remontait jamais ses pendules. Jamais."
+],
+"choisi_3": [
+"g3",
+"se présente",
+"Docteure Malmort. Ne vous levez pas, ça va plus vite couché."
+],
+"soupcon1_3": [
+"g3",
+"piqué au vif",
+"Je l'ai examiné. Il était mort. Je m'arrête là, en général."
+],
+"soupcon2_3": [
+"g3",
+"piqué au vif",
+"Si c'était moi, vous n'auriez rien trouvé."
+],
+"soupcon3_3": [
+"g3",
+"ironique",
+"Tirez la langue. Voilà. C'est vous qui avez peur."
+],
+"idee1_3": [
+"g3",
+"songeur, sûr de soi",
+"Il me faut un corps, une heure, et du silence."
+],
+"idee2_3": [
+"g3",
+"songeur, sûr de soi",
+"Ça se voit à la couleur."
+],
+"accuse_3": [
+"g3",
+"crie",
+"J'accuse. Signez ici."
+],
+"faux_3": [
+"g3",
+"penaud",
+"Erreur médicale. Ça arrive."
+],
+"gagne_3": [
+"g3",
+"triomphant",
+"Cause du décès : vous. Suivant."
+],
+"coupable_3": [
+"g3",
+"avoue, froid",
+"Il allait très bien. C'était insupportable."
+],
+"choisi_4": [
+"g4",
+"se présente",
+"Mirabelle Fauve. Lui, c'est Gustave. Il mord les montres."
+],
+"soupcon1_4": [
+"g4",
+"piqué au vif",
+"Gustave était avec moi. Demandez-lui. Non, pas comme ça."
+],
+"soupcon2_4": [
+"g4",
+"piqué au vif",
+"Moi, je dresse. Je n'achève pas."
+],
+"soupcon3_4": [
+"g4",
+"ironique",
+"Octave me devait onze corbeaux."
+],
+"idee1_4": [
+"g4",
+"songeur, sûr de soi",
+"Gustave a vu quelque chose. Il ne dira pas quoi."
+],
+"idee2_4": [
+"g4",
+"songeur, sûr de soi",
+"Personne ne bouge. C'est comme ça qu'on les attrape."
+],
+"accuse_4": [
+"g4",
+"crie",
+"J'accuse ! Gustave, montre !"
+],
+"faux_4": [
+"g4",
+"penaud",
+"C'est Gustave qui s'est trompé."
+],
+"gagne_4": [
+"g4",
+"triomphant",
+"Bien, Gustave. Tu auras une montre."
+],
+"coupable_4": [
+"g4",
+"avoue, froid",
+"Il a mis un corbeau en pâté. Un des miens."
+],
+"choisi_5": [
+"g5",
+"se présente",
+"Barnabé Quenouille. Je ne serre pas la main, elle n'est pas sèche."
+],
+"soupcon1_5": [
+"g5",
+"piqué au vif",
+"Moi, je n'interviens qu'après."
+],
+"soupcon2_5": [
+"g5",
+"piqué au vif",
+"Je l'aimais beaucoup. J'avais déjà choisi le socle."
+],
+"soupcon3_5": [
+"g5",
+"ironique",
+"J'étais avec l'ours. Nous sommes très liés."
+],
+"idee1_5": [
+"g5",
+"songeur, sûr de soi",
+"Regardez les yeux. Toujours les yeux."
+],
+"idee2_5": [
+"g5",
+"songeur, sûr de soi",
+"Ça, c'est du travail d'amateur."
+],
+"accuse_5": [
+"g5",
+"crie",
+"J'accuse ! Tenez-le, qu'il ne s'abîme pas !"
+],
+"faux_5": [
+"g5",
+"penaud",
+"Je l'aurais juré empaillé."
+],
+"gagne_5": [
+"g5",
+"triomphant",
+"Magnifique. Ne bougez plus."
+],
+"coupable_5": [
+"g5",
+"avoue, froid",
+"Il bougeait tout le temps. Vous ne pouvez pas comprendre."
+]
+}

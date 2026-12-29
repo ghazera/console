@@ -165,6 +165,10 @@ export class Jeu {
   accuse(lettre: string, recu: number) {
     this.envoi(lettre, JSON.stringify({ recu } satisfies Ordre));
   }
+  /** Everybody next door. */
+  /** The evening is next door: this page only shows the way. */
+  ailleurs = false;
+  demenage() { this.ailleurs = true; this.tels.forEach((t) => t.lettre && this.envoi(t.lettre, JSON.stringify({ va: "manoir" } satisfies Ordre))); }
   recharge(lettre: string) {
     this.envoi(lettre, JSON.stringify({ recharge: true } satisfies Ordre));
   }

@@ -2,6 +2,7 @@
 import { keep, kept } from "./fil";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { battement } from "./joute";
+import { Pouce } from "./marche";
 import { unite } from "./mises";
 import { ARRIVEES, BILLETS, BUTINS, LECONS, REGLES } from "./mots-pension";
 import { choisir, maj, nomDe } from "./outils";
@@ -128,8 +129,8 @@ export async function pension(j: Jeu, h: AppelP): Promise<BilanP> {
   };
   // --- What the hands say ---------------------------------------------------------------------------------------------------------------
   const main = DEUX.map(() => ({ x: 0, y: 0, c: false, de: 0 })); let rend = [false, false], cloDe = 0, soufDe = 0;
-  const cmd = (i: Joueur): Cmd => { const m = main[i], v = t0() - m.de > 0.7, x = v ? 0 : m.x, y = v ? 0 : m.y; return { avant: Math.sign(y) * abs(y) ** 1.2, tour: -Math.sign(x) * abs(x) ** 1.5, court: m.c && !v }; };
-  const avance = (S: Sejour, dt: number) => { DEUX.forEach((i) => { const c = cams[i]; if (!c.demi) return; const q = Math.sign(c.demi) * min(abs(c.demi), dt * 9); (S.moi[i].a += q), (c.demi -= q); }); S.pas(dt, [cmd(0), cmd(1)]); };
+  const pouces = [new Pouce(), new Pouce()], cmd = (i: Joueur, dt: number): Cmd => { const m = main[i], v = t0() - m.de > 0.7, x = v ? 0 : m.x, y = v ? 0 : m.y, P = pouces[i].lis(x, y, dt, 2.7); return { avant: P.av < 0 ? P.av / 0.6 : P.av, tour: dt > 0 ? P.da / (2.7 * dt) : 0, court: m.c && !v }; };
+  const avance = (S: Sejour, dt: number) => { DEUX.forEach((i) => { const c = cams[i]; if (!c.demi) return; const q = Math.sign(c.demi) * min(abs(c.demi), dt * 9); (S.moi[i].a += q), (c.demi -= q); }); S.pas(dt, [cmd(0, dt), cmd(1, dt)]); };
   const agit = (i: Qui, q: Parameters<NonNullable<Jeu["ecoute"]>>[1]) => {
     const S = s; if (!S || !cours) return; if (q.r === "manche") { const m = main[i]; (m.x = clamp(+q.x || 0, -1, 1)), (m.y = clamp(+q.y || 0, -1, 1)), (m.c = hypot(+q.x || 0, +q.y || 0) > 1.06), (m.de = t0()); return; } if (q.r !== "pension") return;
     if (q.a === "pause") { (pausee = !pausee), (rend = [false, false]), son("pen_bip", 0.6, pausee ? 0.7 : 1.1), DEUX.forEach((k) => change(k, { dit: pausee ? "pause" : "", pret: false })); return; } if (pausee) { if (q.a === "rend" && !rend[i]) (rend[i] = true), change(i, { pret: true }), son("pen_clef", 0.6), rend[0] && rend[1] && (quitte = true); return; }

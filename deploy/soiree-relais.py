@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
-"""La Nuit du Flamant : relie l'écran du mur et les deux téléphones.
+"""La Nuit du Flamant : relie l'écran du mur et les téléphones, jusqu'à douze.
 
 Ne garde rien et ne lit rien : chaque message passe d'un écran à l'autre, puis est oublié.
 Python seul, sans rien à installer.   python3 soiree-relais.py [PORT] [DOSSIER_À_SERVIR]
 
 Le mur ouvre  /soiree/ws?salle=XXXX&cle=YYYY       et envoie  « a|texte », « b|texte » ou « *|texte »
 Un téléphone  /soiree/ws?salle=XXXX&jeton=ZZZZ     et envoie  « texte », que le mur reçoit « a|texte »
+ou bien       /soiree/ws?code=ABCD&jeton=ZZZZ      avec les quatre lettres que le mur affiche, reçues « !|#ABCD » quand il demande « #|ABCD » (celles d'avant, ou rien)
 Le relais dit au mur « !|+a » et « !|-a », et « !|? » quand le mur demande « ?| » ; aux téléphones « !+ » et « !- » (le mur est là, ou plus).
 """
-import asyncio, base64, hashlib, hmac, mimetypes, pathlib, re, struct, sys, time
+import asyncio, base64, hashlib, hmac, mimetypes, pathlib, re, secrets, struct, sys, time
 from urllib.parse import parse_qs, unquote, urlsplit
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
 DOSSIER = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
-SALLES, TELEPHONES, LONG, OUBLI = 60, 4, 60_000, 3 * 3600
+SALLES, TELEPHONES, LONG, OUBLI = 60, 12, 60_000, 3 * 3600
 NOM = re.compile(r"^[A-Za-z0-9]{8,40}$")
-salles = {}
+# Ni I, ni O, ni Q, ni U : rien qui se confonde, et peu de mots qui se lisent.
+ALPHABET, RATES = "ABCDEFGHJKLMNPRSTVWXYZ", 90
+CODE = re.compile(f"^[{ALPHABET}]{{4}}$")
+salles, rates = {}, []
 
 
 class Salle:
     def __init__(self, cle):
-        self.cle, self.mur, self.tels, self.lettres, self.vue = cle, None, {}, {}, time.monotonic()
+        self.cle, self.mur, self.tels, self.lettres, self.vue, self.code = cle, None, {}, {}, time.monotonic(), None
 
 
 class Lien:
@@ -90,6 +94,27 @@ async def tenir(lien):
             lien.trame(9, b"")
 
 
+def code_de(s, voulu):
+    """Quatre lettres pour cette salle : celles d'avant si personne ne les a prises."""
+    pris = {x.code for x in salles.values() if x is not s}
+    if not s.code:
+        s.code = voulu if CODE.match(voulu) and voulu not in pris else None
+    while not s.code or s.code in pris:
+        s.code = "".join(secrets.choice(ALPHABET) for _ in range(4))
+    return s.code
+
+
+async def salle_du(code):
+    """Le nom de la salle qui porte ce code. Qui cherche au hasard attend, puis n'est plus écouté."""
+    t = time.monotonic()
+    rates[:] = [x for x in rates if t - x < 60]
+    nom = next((n for n, s in salles.items() if s.code and s.code == code), "") if len(rates) < RATES else ""
+    if not nom:
+        rates.append(t)
+        await asyncio.sleep(0.7)
+    return nom
+
+
 async def mur(lien, nom, cle):
     s = salles.get(nom)
     if s and not hmac.compare_digest(s.cle, cle):
@@ -113,6 +138,8 @@ async def mur(lien, nom, cle):
         a, _, texte = m.partition("|")
         if a == "?":
             lien.dire("!|?")
+        if a == "#":
+            lien.dire(f"!|#{code_de(s, texte)}")
         for l, t in list(s.tels.items()):
             if a in (l, "*"):
                 t.dire(texte)
@@ -125,7 +152,7 @@ async def telephone(lien, nom, jeton):
     # Le même téléphone retrouve sa place après un verrouillage.
     l = s.lettres.get(jeton)
     if not l:
-        libres = [x for x in "abcdefgh"[:TELEPHONES] if x not in s.lettres.values()]
+        libres = [x for x in "abcdefghijkl"[:TELEPHONES] if x not in s.lettres.values()]
         if not libres:
             partis = [j for j, x in s.lettres.items() if x not in s.tels]
             if not partis:
@@ -184,6 +211,10 @@ async def venir(r, w):
         lien = Lien(r, w)
         garde = asyncio.create_task(tenir(lien))
         nom, cle, jeton = q.get("salle", ""), q.get("cle", ""), q.get("jeton", "")
+        if "code" in q and NOM.match(jeton):
+            nom, cle = await salle_du(q["code"].upper()), ""
+            if not nom:
+                return lien.finir(4404)
         if not NOM.match(nom) or not NOM.match(cle or jeton):
             return lien.finir(4400)
         await (mur(lien, nom, cle) if cle else telephone(lien, nom, jeton))

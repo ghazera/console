@@ -16,7 +16,6 @@ import type { Famille } from "./troupes";
 import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
 import type { CarteD, Robe } from "./der";
-import type { Affaire, Carte as Preuve, Hyp } from "./affaire";
 import type { Chose } from "./choses";
 import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
@@ -31,10 +30,6 @@ import type { Mode, Ronde, Tete } from "./textes";
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
 export type Lieu = "soiree" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
-/** What everybody knows of a case. */
-export type Dossier = Pick<Affaire, "no" | "mode" | "gens" | "pieces" | "trucs">;
-/** Who asked, what, who had nothing, who showed (-1: nobody), and the card, for those who saw it. */
-export interface Ligne { q: number; h: Hyp; p: number[]; r: number; c: Preuve }
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -137,7 +132,6 @@ export type Vue =
   /** La Der: a hand; `libres`: what may be put down; `boit`: how the debt can be drunk; `der`: may be said now; `garde`: one has just been drawn. */
   | { t: "der"; fume: boolean; tour: boolean; qui: string; main: CarteD[]; libres: number[]; couleur: Robe; dessus: CarteD; dette: number; boit: string; der: boolean; garde: boolean; autres: { p: Place; nom: string; n: number }[]; tape: "" | "attend" | "feu" | "fait" }
   /** The manor. `ph`: looking, choosing, walking, searching, hearing, done, accusing. Places are written p0..p5, people s0..s5. */
-  | { t: "enquete"; ph: "regarde" | "tour" | "ou" | "fouille" | "qui" | "montre" | "carte" | "espion" | "ev" | "accuse"; a: Dossier; moi: number; mot: string; duel: boolean; /** Whose turn: 0, 1, 2 for Marcel, -1 for nobody. */ qui: number; tour: number; tours: number; peut: string[]; /** Where one stands, and where the three of them do. */ ici: number; la: number[]; libres: number[]; fouilles: number[]; dessin: string; main: Preuve[]; /** Not in the envelope, for having seen them. */ sues: Preuve[]; morts: number[]; choix: Preuve[]; carte: Preuve; de: string; h: number[]; acc: number[]; signe: boolean; hors: boolean[]; lignes: Ligne[]; indices: string[]; ev: string; geste: string; sort: number }
   /** Its teeth: true once pressed. `n`: how many are still to be pressed. */
   | { t: "croco"; dents: boolean[]; n: number }
   /** The telephone is a jug: it pours when it is tipped. */
@@ -259,6 +253,8 @@ export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean;
   | { recu: number }
   /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */
   | { film: number[]; tours: number[]; mousse: number; faits: [string, number, number, number][] }
+  /** The wall is next door: go there. */
+  | { va: "manoir" }
   | { recharge: true } | { prepare: ("visage" | "mains" | "corps")[] };
 /** From a phone: `n` is the view it answers. */
 export type Reponse =
@@ -300,7 +296,6 @@ export type Reponse =
   | { r: "sous"; n: number; a: "n" | "aide" | "vise" | "touche" | "stop"; v?: number }
   | { r: "gout"; n: number; a: "verse" | "vide" | "ok"; e?: number; b?: number }
   | { r: "cestqui"; n: number; a: "choix" | "vise" | "demande" | "accuse" | "repond" | "passe" | "crie"; p?: Place; q?: number; id?: number; v?: boolean }
-  | { r: "enquete"; n: number; a: "des" | "passage" | "reste" | "accuse" | "fin" | "va" | "geste" | "trouve" | "demande" | "montre" | "ev" | "choisit" | "signe" | "passe"; c?: string; h?: number[] }
   | { r: "dent"; n: number; i: number }
   /** How fast it pours, 0..1. */
   | { r: "flot"; n: number; v: number }
@@ -314,7 +309,9 @@ export type Reponse =
   | { r: "enchere"; n: number; a: "plus" | "defi" | "un" | "moins"; v?: number }
   | { r: "ordre"; n: number; ok: boolean }
   | { r: "levier"; n: number }
-  | { r: "molette"; n: number; v: number }
+  | { r: "molette"; n: number; v: number; /** Which gesture. */ g?: number }
+  /** The head, turned with the other thumb: how far since the page opened. */
+  | { r: "regard"; n: number; v: number }
   | { r: "bobine"; n: number; a: string; x?: number; y?: number; q?: string }
   | { r: "pension"; n: number; a: string; x?: number; q?: string; code?: number[] }
   | { r: "vice"; n: number; a: string; x?: number; y?: number; q?: string }

@@ -1,7 +1,6 @@
 // The people of the manor, drawn and moved by hand: big round heads, thin limbs, an ink line. Adult cartoon, nobody real, nobody borrowed.
 import { abs, atan2, box, clamp, cos, disc, floor, hypot, lerp, max, min, PI, sin, TAU, type G } from "./pinceau";
 
-import type { Suspect } from "./affaire";
 
 export const ENCRE = "#1a0d24", SANG = "#d0121c", SANG2 = "#8f0a18", VIANDE = "#e2394a", GRAS = "#f7dc92", OS = "#fff6e0";
 
@@ -12,6 +11,7 @@ export interface Pantin {
   l: number; h: number; m: number; nez: number; grand: boolean; gros?: number;
   acc?: "lunettes" | "gants" | "foulard"; barbe?: "barbe" | "moustache" | "ombre"; robe?: boolean; sourcil?: number; vieux?: number; gant?: string; plus?: "tablier" | "blouse" | "noeud" | "bijoux" | "plume";
 }
+type Suspect = "veuve" | "chirurgien" | "pharmacienne" | "boucher" | "comtesse" | "violoniste" | "heritier" | "garde" | "cuisiniere" | "notaire" | "jardinier" | "medium";
 export const GENS: Record<Suspect, Pantin> = {
   veuve: { peau: "#f3dccf", poil: "#17131c", coupe: "chignon", habit: "#2a2333", bas: "#1c1724", col: "#3b3148", l: 34, h: 46, m: 0.35, nez: 9, grand: false, acc: "foulard", robe: true, sourcil: 0.5, vieux: 0.4, plus: "bijoux" },
   chirurgien: { peau: "#7a4b32", poil: "#1a1216", coupe: "ras", habit: "#7fd0c0", bas: "#4b9f94", col: "#a6e4d8", l: 36, h: 48, m: 0.7, nez: 13, grand: true, acc: "gants", gant: "#4a9ae0", barbe: "ombre", sourcil: 1, plus: "blouse" },

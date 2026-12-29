@@ -73,11 +73,15 @@ import * as fl from "../src/soiree/flotte";
 import * as re from "../src/soiree/recre";
 import { ELEVES } from "../src/soiree/recre-eleves";
 import { JEUX_R } from "../src/soiree/mots-recre";
-import * as af from "../src/soiree/affaire";
+import * as cb from "../src/soiree/corbelune/regles";
+import * as cp from "../src/soiree/corbelune/plan";
+import { deduit, reflechit } from "../src/soiree/corbelune/flair";
+import { Table as Tablee, type Dit as DitM, type VueTel } from "../src/soiree/corbelune/table";
 import { aveux, INDICES, plan4 } from "../src/soiree/portes";
 import * as mi from "../src/soiree/abri";
 import * as mc from "../src/soiree/abri-corps";
 import * as mf from "../src/soiree/abri-fouille";
+import * as ma from "../src/soiree/marche.ts";
 import * as mh from "../src/soiree/abri-plan";
 import { applique, FAITS, possible, tireFait } from "../src/soiree/abri-faits";
 import * as lo from "../src/soiree/logis";
@@ -315,34 +319,130 @@ test("C’est qui : vingt-quatre têtes différentes, un mensonge se découvre, 
   t.saute[1] = 1;
   expect(cq.suivant(t)).toEqual([1]), expect(t.tour).toBe(2), cq.suivant(t), cq.suivant(t), expect(t.tour).toBe(1);
 });
-test("l’enquête : trois cartes dans l’enveloppe, les dix-huit autres dehors, et le carnet ne se trompe jamais", () => {
-  const vus = new Set<string>(), recits = new Set<string>();
-  for (const mode of ["verre", "nuage", "eau"] as const) for (let n = 0; n < 40; n++) {
-    const duel = n % 2 === 1, a = af.affaire(mode, n, duel), dehors = [...a.mains.flat(), ...a.cachees.map((c) => c.c)], E = af.cartesDe(a.vrai);
-    // Twenty-one cards, each of them once.
-    expect([...dehors, ...E].sort()).toEqual([...af.TOUTES].sort());
-    expect(a.mains).toHaveLength(duel ? 3 : 4), expect(new Set(a.pieces).size).toBe(9), expect(a.morts).not.toContain(a.vrai[0]);
-    recits.add(a.recit), vus.add(JSON.stringify([a.gens, a.pieces, a.trucs, a.vrai]));
-    // A whole game, everybody thinking: whoever shows a card has it, whoever says nothing has none, and the truth is never crossed out.
-    const K = duel ? [new af.Carnet(a, [0]), new af.Carnet(a, [1]), new af.Carnet(a, [2])] : [new af.Carnet(a, [0, 1]), new af.Carnet(a, [2])], sieges = duel ? [0, 1, 2] : [0, 2];
-    let trouve = false;
-    for (let t = 0; t < 120 && !trouve; t++) {
-      const k = t % K.length, q = sieges[k], { p, h } = af.songe(K[k], [0, 1, 2, 3, 4, 5, 6, 7, 8], new Set(), duel ? [q] : q ? [2] : [0, 1]), H = h(p), r = af.repond(a, q, H), l = af.cartesDe(H);
-      expect(H[1]).toBe(p), expect(r.qui).not.toBe(q);
-      for (const s of r.passes) expect(a.mains[s].some((c) => l.includes(c))).toBe(false);
-      for (const c of r.cartes) expect(l.includes(c) && a.mains[r.qui].includes(c)).toBe(true);
-      K.forEach((x) => x.entend(r, H)); if (r.qui >= 0) K[k].vu(af.montree(r.cartes, []), r.qui);
-      const x = a.cachees[t % a.cachees.length]; if (t % 5 === 4) K[k].vu(x.c, a.mains.length);
-      for (const x of K) for (const [i, l] of af.LISTES.entries()) expect(x.reste(l)).toContain(l + a.vrai[i]);
-      if (K[k].sur) (trouve = true), expect(K[k].sur).toEqual(a.vrai);
+/** The same evening every time, for a number. */
+const graine = (s: number) => () => { (s = (s * 1664525 + 1013904223) >>> 0), (s ^= s >>> 13); return ((s >>> 0) % 1e6) / 1e6; };
+const oui = (e: cb.Etat, q: number, x: cb.Action, r?: () => number) => { const a = cb.joue(e, q, x, r); expect(a, JSON.stringify([x, e.phase])).toMatchObject({ ok: true }); return a.ok ? a.faits : []; };
+const refuse = (e: cb.Etat, q: number, x: cb.Action) => { const avant = JSON.stringify(e); expect(cb.joue(e, q, x).ok, JSON.stringify(x)).toBe(false), expect(JSON.stringify(e)).toBe(avant); };
+test("l’enquête : le manoir se tient : on marche case par case, par les portes, jamais à travers un mur", () => {
+  expect(cp.PIECES).toHaveLength(9), expect(cp.PLAN).toHaveLength(cp.H), expect(cp.PLAN.every((l) => l.length === cp.L)).toBe(true);
+  for (const d of cp.PORTES) expect([cp.sallesDe(...d.dedans), cp.couloir(...d.dehors)]).toEqual([d.p, true]);
+  for (const d of cp.DEPARTS) {
+    const loin = cp.chemins(d, 99, new Set());
+    // Every room can be reached from every start, and no step is longer than a step.
+    for (let p = 0; p < 9; p++) expect(loin.has(cp.SALLE + p), `${d} ${p}`).toBe(true);
+    for (const [ou, l] of loin) {
+      let c = d; for (const n of l) expect(cp.voisins(c), `${c} ${n}`).toContain(n), (c = n);
+      expect(c).toBe(ou), expect(new Set(l).size).toBe(l.length);
+      // A room ends the walk: nobody goes through one.
+      expect(l.slice(0, -1).some(cp.estSalle)).toBe(false);
     }
-    expect(trouve).toBe(true);
-    for (const i of [0, 1, 2] as const) { const l = af.parmi(a, i); expect(l).toHaveLength(3), expect(l).toContain(E[i]); }
-    expect(E).not.toContain(af.innocente(a, new Set()));
+    // Never further than the dice, and never over somebody.
+    for (const n of [2, 5, 9]) for (const l of cp.chemins(d, n, new Set()).values()) expect(l.length).toBeLessThanOrEqual(n);
+    const gene = cp.voisins(d)[0]; for (const l of cp.chemins(d, 12, new Set([gene])).values()) expect(l).not.toContain(gene);
   }
-  expect(vus.size).toBe(120), expect(recits.size).toBe(10);
-  // Two dice, at least the next room, never the other end of the house by foot; and the corners, across.
-  expect([af.portee([1, 1]), af.portee([3, 4]), af.portee([6, 6])]).toEqual([1, 2, 3]), expect(af.atteint(0, 1)).toEqual([1, 3]), expect(af.atteint(0, 3)).not.toContain(8), expect(af.PASSAGE[0]).toBe(8);
+  // The passages join the corners, both ways.
+  expect(Object.keys(cp.PASSAGE)).toHaveLength(4); for (const [a, b] of Object.entries(cp.PASSAGE)) expect(cp.PASSAGE[b]).toBe(+a);
+});
+test("l’enquête : une carte de chaque dans l’enveloppe, les dix-huit autres partagées, et jamais deux fois pareil", () => {
+  const vus = new Set<string>(), noms = [0, 0, 0].map(() => new Set<number>());
+  for (let k = 0; k < 400; k++) {
+    const r = graine(k * 7919 + 1), n = 3 + (k % 4), e = cb.partie(cb.melange([0, 1, 2, 3, 4, 5], r).slice(0, n), r), mains = e.sieges.map((x) => x.main), toutes = [...mains.flat(), ...cb.cartesDe(e.vrai)];
+    expect(toutes).toHaveLength(21), expect([...toutes].sort()).toEqual([...cb.TOUTES].sort()), expect(cb.cartesDe(e.vrai).map((c) => c[0])).toEqual(["s", "p", "a"]);
+    const t = mains.map((m) => m.length); expect(Math.max(...t) - Math.min(...t)).toBeLessThanOrEqual(1);
+    e.vrai.forEach((x, i) => noms[i].add(x)), vus.add(JSON.stringify([e.vrai, mains]));
+    // The first to play knows no more than the others.
+    for (let q = 0; q < n; q++) expect(cb.pour(e, q).vrai).toBeNull();
+  }
+  expect(vus.size).toBe(400), expect(noms.map((x) => x.size)).toEqual([6, 9, 6]);
+  for (const qui of [[0, 1], [0, 1, 2, 3, 4, 5, 0], [0, 0, 1], [0, 1, 6]]) expect(() => cb.partie(qui)).toThrow();
+});
+test("l’enquête : les dés, une case prise, un passage secret, une hypothèse, et la réfutation dans l’ordre", () => {
+  const e = cb.partie([0, 1, 2, 3], graine(4)); (e.q = 0), (e.ou = [...cp.DEPARTS]);
+  (e.vrai = [5, 8, 5]), (e.sieges[0].main = ["s0", "p0"]), (e.sieges[1].main = ["s1", "a1"]), (e.sieges[2].main = ["s2", "p2"]), (e.sieges[3].main = ["s3", "p3", "a3"]);
+  // Only the one whose turn it is, and only what may be done now.
+  refuse(e, 1, { a: "des" }), refuse(e, 0, { a: "va", c: cp.SALLE }), refuse(e, 0, { a: "suppose", s: 1, w: 1 }), refuse(e, 0, { a: "passage" }), refuse(e, 0, { a: "vu" }), refuse(e, 0, { a: "rien" });
+  oui(e, 0, { a: "des" }, () => 0); expect(e.des).toEqual([1, 1]), refuse(e, 0, { a: "des" });
+  for (const c of [cp.SALLE + 8, cp.DEPARTS[1], -4, 1e6, NaN]) refuse(e, 0, { a: "va", c });
+  const l = [...cb.atteint(e).keys()].filter((c) => !cp.estSalle(c)); expect(l.length).toBeGreaterThan(0);
+  const f = oui(e, 0, { a: "va", c: l[0] }); expect(f[0]).toMatchObject({ f: "marche", s: 0 }), expect(e.phase).toBe("fin");
+  // From a corridor nobody supposes anything.
+  refuse(e, 0, { a: "suppose", s: 1, w: 1 }), oui(e, 0, { a: "fin" }), expect(e.q).toBe(1);
+  // From one corner to the other, without the dice.
+  (e.ou[1] = cp.SALLE), oui(e, 1, { a: "passage" }), expect([e.ou[1], e.phase]).toEqual([cp.SALLE + 8, "piece"]);
+  // Seat 1 names three: 2 has one of them, 3 also has one, but 2 comes first.
+  oui(e, 1, { a: "suppose", s: 2, w: 3 }), expect(e.h).toEqual([2, 8, 3]), expect(e.ou[2]).toBe(cp.SALLE + 8), expect(e.armes[3]).toBe(8);
+  refuse(e, 3, { a: "montre", c: "a3" }), refuse(e, 2, { a: "rien" }), refuse(e, 2, { a: "montre", c: "p2" }), refuse(e, 2, { a: "montre", c: "a3" });
+  oui(e, 2, { a: "montre", c: "s2" }), expect(e.histo[e.histo.length - 1]).toMatchObject({ q: 1, r: 2, passes: [] });
+  expect(cb.pour(e, 1).montree).toBe("s2"); for (const q of [0, 2, 3]) expect([cb.pour(e, q).montree, cb.pour(e, q).vues]).toEqual([null, []]);
+  oui(e, 1, { a: "vu" }), oui(e, 1, { a: "fin" });
+  // Pulled into the room, one may speak there without walking.
+  expect(cb.peut(e)).toContain("reste"), oui(e, 2, { a: "reste" }), oui(e, 2, { a: "suppose", s: 1, w: 0 });
+  // Those who have nothing pass, one after the other, all the way round.
+  oui(e, 3, { a: "rien" }), oui(e, 0, { a: "rien" }), refuse(e, 1, { a: "rien" }), oui(e, 1, { a: "montre", c: "s1" }), expect(e.histo[e.histo.length - 1]).toMatchObject({ passes: [3, 0], r: 1 });
+  oui(e, 2, { a: "vu" }), oui(e, 2, { a: "fin" });
+  // Nobody has any of it: nobody says anything, not even the one who asked.
+  (e.ou[3] = cp.SALLE + 8), (e.traine[3] = true), oui(e, 3, { a: "reste" }), oui(e, 3, { a: "suppose", s: 5, w: 5 }); for (const q of [0, 1, 2]) oui(e, q, { a: "rien" });
+  expect([e.histo[e.histo.length - 1].r, e.phase]).toEqual([-1, "fin"]);
+});
+test("l’enquête : qui accuse à tort ne gagne plus mais répond encore, qui accuse juste gagne, et tout le monde peut se tromper", () => {
+  const neuve = () => { const e = cb.partie([0, 1, 2], graine(9)); (e.q = 0), (e.vrai = [5, 8, 5]), (e.sieges[0].main = ["s0"]), (e.sieges[1].main = ["s1"]), (e.sieges[2].main = ["s2"]); return e; };
+  const e = neuve(); for (const h of [[0, 0], [9, 0, 0], ["0", 0, 0], null, [0, 0, 0.5]]) refuse(e, 0, { a: "accuse", h: h as never });
+  refuse(e, 1, { a: "accuse", h: [5, 8, 5] });
+  oui(e, 0, { a: "accuse", h: [0, 8, 5] }), expect([e.fini, e.q, e.sieges[0].elimine, e.sieges[0].main]).toEqual([false, 1, true, ["s0"]]);
+  // They know, now; nobody else does.
+  expect([cb.pour(e, 0).vrai, cb.pour(e, 1).vrai, cb.pour(e, 2).vrai]).toEqual([[5, 8, 5], null, null]);
+  (e.ou[1] = cp.SALLE), oui(e, 1, { a: "passage" }), oui(e, 1, { a: "suppose", s: 0, w: 0 }), oui(e, 2, { a: "rien" }), oui(e, 0, { a: "montre", c: "s0" }), oui(e, 1, { a: "vu" }), oui(e, 1, { a: "fin" });
+  // Their turn does not come back.
+  oui(e, 2, { a: "des" }, () => 0), expect(cb.atteint(e).size).toBeGreaterThan(0), oui(e, 2, { a: "va", c: [...cb.atteint(e).keys()][0] }), e.phase === "piece" && (e.phase = "fin"), oui(e, 2, { a: "fin" }), expect(e.q).toBe(1);
+  oui(e, 1, { a: "accuse", h: [5, 8, 5] }), expect([e.fini, e.gagnant, cb.pour(e, 2).vrai]).toEqual([true, 1, [5, 8, 5]]), refuse(e, 2, { a: "des" });
+  const f = neuve(); for (const q of [0, 1, 2]) oui(f, q, { a: "accuse", h: [0, 0, 0] }); expect([f.fini, f.gagnant]).toEqual([true, -1]);
+});
+test("l’enquête : mille parties de trois à six, jusqu’au bout, et personne n’apprend ce qu’il ne doit pas savoir", () => {
+  const tours: number[] = [];
+  for (let k = 0; k < 1000; k++) {
+    const r = graine(k * 104729 + 3), n = 3 + (k % 4), e = cb.partie(cb.melange([0, 1, 2, 3, 4, 5], r).slice(0, n), r); let g = 0;
+    while (!e.fini && g++ < 4000) {
+      const q = e.phase === "refute" ? e.cherche : e.q, v = cb.pour(e, q), x = k % 5 === 4 && e.phase === "fin" && r() < 0.05 ? { a: "accuse", h: [0, 0, 0] } as cb.Action : reflechit(v, r, 0.05);
+      // What is worked out from what one may see is never wrong.
+      if (g % 9 === 0) { const m = deduit(v); for (const c of cb.TOUTES) if (!m.get(c)!.has(cb.cartesDe(e.vrai).includes(c) ? n : e.sieges.findIndex((s) => s.main.includes(c)))) throw new Error(`${k} : ${c}`); }
+      const a = x && cb.joue(e, q, x, r); if (!a || !a.ok) throw new Error(`${k} : ${JSON.stringify(x)} ${a && !a.ok ? a.non : ""}`);
+      if (new Set(e.ou.filter((c) => !cp.estSalle(c))).size !== e.ou.filter((c) => !cp.estSalle(c)).length) throw new Error(`${k} : deux sur une case`);
+    }
+    expect(e.fini, `${k}`).toBe(true), tours.push(e.tour);
+  }
+  expect(Math.max(...tours)).toBeLessThan(400);
+});
+test("l’enquête : des tables entières, de un à six téléphones : on part, on revient, la page se recharge, et aucune carte ne fuit", async () => {
+  const R = graine(5); let repris = 0, bus = 0, revenus = 0, vues_ = 0;
+  for (let g = 0; g < 60; g++) {
+    const n = 1 + (g % 6), L = "abcdef".slice(0, n).split(""), vues = new Map<string, VueTel>(), dehors = new Set<string>(), file: (() => void)[] = []; let garde: string | null = null, heure = 0, t: Tablee;
+    const dit = (l: string, d: DitM) => {
+      if (!("v" in d)) return; vues.set(l, d.v), vues_++; const p = d.v.p, e = t.etat; if (!p || !e) return; const s = JSON.stringify(d.v);
+      if (!p.fini && !p.elimine && p.vrai) throw new Error("l’enveloppe");
+      e.sieges.forEach((x, i) => { if (i !== p.moi && s.includes(JSON.stringify(x.main))) throw new Error("la main d’un autre"); });
+      if (p.montree && e.q !== p.moi) throw new Error("la carte montrée");
+    };
+    const neuve = () => new Tablee({ dit, hasard: R, maintenant: () => heure, attends: (ms) => new Promise((y) => file.push(() => ((heure += ms), y()))), garde: (x) => void (garde = x), scene: { salon() {}, debut: async () => {}, montre: async () => {}, bois: (l) => void l.forEach((x) => (bus += x.n * x.q.length)), attend() {}, son() {}, soiree() {} } });
+    const dis = (l: string, x: object) => t.recoit(l, JSON.stringify(x)), qui = (l: string) => ({ a: "moi", qui: `telephone${l}` });
+    t = neuve(); L.forEach((l, i) => (dis(l, qui(l)), dis(l, { a: "nom", nom: `J${i}` }), dis(l, { a: "perso", s: i })));
+    dis("a", { a: "places", n: 3 + (g % 4) }), dis("a", { a: "boire", m: g % 3 ? "verre" : "nuage" }), dis("a", { a: "commence" });
+    // Never fewer than three, whoever is really there.
+    await new Promise((y) => setImmediate(y)), expect(t.etat!.sieges.length).toBe(Math.max(n, 3 + (g % 4)));
+    for (let k = 0; k < 6000 && !t.etat?.fini; k++) {
+      await new Promise((y) => setImmediate(y));
+      if (R() < 0.004 && dehors.size < n - 1) { const l = L[Math.floor(R() * n)]; if (!dehors.has(l)) dehors.add(l), t.part(l); }
+      if (R() < 0.02 && dehors.size) { const l = [...dehors][0], s = t.etat!.sieges.map((x) => x.main.join()).join("|"); dehors.delete(l), dis(l, qui(l)), revenus++, expect(t.etat!.sieges.map((x) => x.main.join()).join("|")).toBe(s), expect(vues.get(l)!.p).toBeTruthy(); }
+      if (R() < 0.002) { const u = neuve(), avant = t.etat!.tour; if (u.reprend(garde)) (t = u), repris++, (file.length = 0), expect(t.etat!.tour).toBe(avant), L.forEach((l) => !dehors.has(l) && dis(l, qui(l))); }
+      let fait = false;
+      for (const l of L) {
+        const v = vues.get(l); if (dehors.has(l) || !v?.p || v.regarde || t.occupe) continue; if (v.don) dis(l, { a: "donne", q: (v.toi + 1) % v.gens.length });
+        const x = reflechit(v.p, R, 0.1); if (x && x.a !== "rien") { dis(l, { a: "jeu", x }), (fait = true); break; }
+      }
+      if (!fait && file.length) file.shift()!();
+    }
+    expect(t.etat?.fini, `table ${g}`).toBe(true);
+  }
+  expect(repris).toBeGreaterThan(3), expect(revenus).toBeGreaterThan(10), expect(bus).toBeGreaterThan(100), expect(vues_).toBeGreaterThan(5000);
 });
 test("la pension : cinquante portes par nuit, chacune s’ouvre, tout s’atteint, et chaque chose qui rôde dit comment on s’en sort", () => {
   expect(Object.values(FILP)).toEqual(Object.values(FILP).map((_, k) => k)), expect(BILLETS.length).toBeGreaterThan(20);
@@ -614,6 +714,43 @@ test("la dernière minute : un tiroir se tire, un tiroir coincé s’arrache, la
   const reste = r.objets.filter((o) => !o.sauve).length; r.remonte(1, 20, ["eau", "conserve", "hache"]); expect(r.objets.filter((o) => !o.sauve).length).toBe(reste + 3), expect(r.gens.map((m) => m.dedans)).toEqual([true, false]), expect(r.voisine).toBeTruthy(), expect(r.reste).toBe(20); va(21); expect(r.fini).toBe(true), expect(r.retour!.rate).toBe(true), expect(r.sauves).toEqual([]);
   // A foot on the ground goes back exactly as fast as the body goes on.
   for (const w of [0.2, 0.6, 1]) for (const q of [0, 2]) { const L = mc.foulee(w, q); let n = 0; for (let u = 0; u < 1; u += 0.01) { const a = mc.course(u, w, q), b = mc.course(u + 0.005, w, q); if (a.bx > b.bx && b.bx > -L * 0.17 && a.bx < L * 0.17 && a.by > -9) n++, expect(a.bx - b.bx).toBeCloseTo(L * 0.005, 1); } expect(n).toBeGreaterThan(12); }
+});
+test("la dernière minute : chaque geste ouvre le meuble, vite ou lentement, même quand un mot se perd en route", () => {
+  let n = 0; for (let s = 1; s < 9; s++) {
+    const r = dé(s * 131), f = new mf.Fouille(2, r), g = f.gens[0]; f.t = 5; let geste = 10;
+    for (const c of f.plan.contenants) for (const [ms, dur, perdu] of [[40, 0, 0], [260, 0, 0.4], [900, 0, 0.4], [120, 1, 0.4]]) {
+      Object.assign(g, { x: c.px, z: c.pz, e: c.e, a: Math.atan2(c.x - c.px, c.z - c.pz), mx: 0, my: 0, prise: 0, fige: 0, tire: null }), f.surprises.clear(), (f.objets.length = f.hotes.length = 0), (f.t = 5), c.cases.forEach((k) => ((k.o = 0), (k.dur = dur))); if (Math.hypot(f.plan.trappe.x - g.x, f.plan.trappe.z - g.z) < 1.5 && g.e === 0) continue;
+      f.pas(1 / 20); const v = g.vise as { t: string; c: number; k: number }; expect(v?.t, c.m).toBe("case"); const k = f.plan.contenants[v.c].cases[v.k]; n++;
+      // What the telephone says: how far the thumb is, now and then lost; then, once and for all, that it has pulled. The last « let go » never arrived: `colle` is still true.
+      for (let q = 0; q <= dur; q++) { geste++; for (let t = 0; t < ms; t += 50) r() > perdu && f.tire(0, Math.min(0.68, t / ms), geste), f.pas(1 / 20); f.arrache(0, geste); for (let t = 0; t < 9; t++) f.pas(1 / 20); }
+      expect(k.o, `${c.m}, ${ms} ms, coincé ${dur}`).toBe(1), expect(g.tire).toBeNull();
+    }
+  }
+  expect(n).toBeGreaterThan(400);
+  // A thumb that says nothing more does not hold anybody in front of a drawer.
+  const f = new mf.Fouille(2, dé(7)), g = f.gens[0], c = f.plan.contenants.find((q) => q.e === 0 && Math.hypot(f.plan.trappe.x - q.px, f.plan.trappe.z - q.pz) > 2)!; f.t = 5; Object.assign(g, { x: c.px, z: c.pz, a: Math.atan2(c.x - c.px, c.z - c.pz) }), c.cases.forEach((k) => (k.dur = 0)), (f.objets.length = f.hotes.length = 0), f.pas(0.05), f.tire(0, 0.3, 3), f.pas(0.05), expect(g.tire).toBeTruthy(); for (let t = 0; t < 40; t++) f.pas(0.05); expect(g.tire).toBeNull();
+  // Half a turn is half a turn; the other thumb looks around, and a word that comes twice counts once.
+  const a = g.a; f.dos(0); for (let t = 0; t < 12; t++) f.pas(0.05); expect(Math.cos(g.a - a)).toBeLessThan(-0.98); f.regard(0, 0), f.regard(0, 0.5), f.regard(0, 0.5); const b = g.a; expect(Math.cos(b - a - Math.PI + 0.5)).toBeGreaterThan(0.97);
+});
+test("marcher d’un seul pouce : une image en retard n’envoie personne dans les murs, ni chez l’agence ni à la maison", () => {
+  const RETARD = 7, pas = 1 / 30, r = dé(77), pouce = (veut: number) => { const q = -ma.droite(veut) + (r() - 0.5) * 0.3; return [Math.sin(q) * 0.92, Math.cos(q) * 0.92]; };
+  // One sees where one was a quarter of a second ago, and one's thumb is not a compass.
+  const vice = { t: 0, mur: 0, n: 0, rate: 0 }; for (let s = 1; s < 9; s++) {
+    const v = new vi.Visite(vp.MAISONS[s % vp.MAISONS.length], s, 0), m = v.moi, p = new ma.Pouce(); v.plan.portes.forEach((q) => q.b >= 0 && (q.ouverte = q.veut = 1)), Object.assign(m, v.sol(v.plan.salles[0].id));
+    for (let k = 0; k < 5; k++) { const but = v.sol(v.plan.salles[Math.floor(r() * v.plan.salles.length)].id); if (Math.hypot(but.x - m.x, but.z - m.z) < 2) continue; const d = vp.inonde(v.g, but, () => true), vu: number[][] = []; let t = 0; vice.n++;
+      for (; t < 30 && Math.hypot(but.x - m.x, but.z - m.z) > 0.6; t += pas) { (v.nerfs = 0), (v.t = 1), (v.elle.chasse = false), (v.prochain = 1e9), vu.push([m.x, m.z, m.a]); const [x, z, a] = vu[Math.max(0, vu.length - RETARD)], o = vp.pente(v.g, d, { x, z }) ?? but, [X, Y] = pouce(Math.atan2(o.x - x, o.z - z) - a); v.mene(pas, p, X, Y, false); if (Y > 0.4 && m.v < 0.45) vice.mur += pas; }
+      (vice.t += t), (vice.rate += +(t >= 30)); }
+  }
+  expect(vice.n).toBeGreaterThan(20), expect(vice.rate).toBe(0), expect(vice.t / vice.n).toBeLessThan(11), expect(vice.mur / vice.n).toBeLessThan(0.15);
+  const abri = { t: 0, mur: 0, n: 0, rate: 0 }; for (let s = 1; s < 9; s++) {
+    const f = new mf.Fouille(1, dé(s * 91)), g = f.gens[0]; f.t = 1, f.surprises.clear();
+    for (let k = 0; k < 5; k++) { const l = f.plan.contenants.filter((c) => c.e === g.e && Math.hypot(c.px - g.x, c.pz - g.z) > 4), c = l[Math.floor(r() * l.length)]; if (!c) continue; const d = mh.flot(f.plan, c.px, c.pz, c.e), vu: number[][] = []; let t = 0; abri.n++;
+      for (; t < 25 && Math.hypot(c.px - g.x, c.pz - g.z) > 0.8; t += pas) { (f.t = 5), (f.voisine = null), (f.gaz = []), (g.prise = g.fige = 0), vu.push([g.x, g.z, g.a]); const [x, z, a] = vu[Math.max(0, vu.length - RETARD)], [dx, dz] = Math.hypot(c.px - x, c.pz - z) < 1.2 && !mh.barre(f.plan, x, z, c.px, c.pz, c.e, 0.24) ? [c.px - x, c.pz - z] : mh.pente(f.plan, d, x, z, c.e), [X, Y] = pouce(Math.atan2(dx, dz) - a); (g.mx = X), (g.my = -Y), f.pas(pas); if (Y > 0.4 && g.v < 0.45) abri.mur += pas; }
+      (abri.t += t), (abri.rate += +(t >= 25)); }
+  }
+  expect(abri.n).toBeGreaterThan(20), expect(abri.rate / abri.n).toBeLessThan(0.05), expect(abri.t / abri.n).toBeLessThan(11), expect(abri.mur / abri.n).toBeLessThan(0.6);
+  // A small push is straight ahead; the stick at rest is rest; and straight back goes back.
+  const p = new ma.Pouce(); expect(p.lis(0.1, 0.9, 0.05)).toMatchObject({ droit: true }), expect(Math.abs(p.lis(0.1, 0.9, 0.05).da)).toBeLessThan(0.002), expect(p.lis(0, 0, 0.05).av).toBe(0), expect(p.lis(0, -1, 0.05).av).toBeCloseTo(-0.6);
 });
 test("allô ? : ce qu’il murmure ne convient qu’à une seule porte", () => {
   for (let n = 0; n < 300; n++) {
@@ -1610,7 +1747,7 @@ test.describe("la soirée", () => {
   });
   test("chaque écran tient sur un petit téléphone, même sans capteurs", async ({ browser }) => {
     test.setTimeout(240000);
-    const e = engin([...RUBRIQUES]), palais = etage("palais", 2), dossier = af.affaire("verre", 12, true), pub = { no: dossier.no, mode: dossier.mode, gens: dossier.gens, pieces: dossier.pieces, trucs: dossier.trucs };
+    const e = engin([...RUBRIQUES]), palais = etage("palais", 2);
     const { wall, tels } = await ouvre(browser, { sensible: false, taille: { width: 320, height: 540 } }), rang = [{ couleur: "rouge", forme: "ronde", signe: "lune" }, { couleur: "verte", forme: "longue", signe: "moustache" }, { couleur: "bleue", forme: "carrée", signe: "poisson" }, { couleur: "jaune", forme: "ronde", signe: "cœur" }];
     await wall.evaluate(() => void ((window as any).soiree.jeu.tels[0].id = "loutre"));
     const RAYON = [["shaker", "Le shaker piégé", 0, "", 0], ["i:pub", "La page de pub", 2, "", 0]], vues = [
@@ -1670,8 +1807,6 @@ test.describe("la soirée", () => {
       ...[2, 6, 13, 20].map((n) => ({ t: "der", fume: n === 13, tour: n !== 6, qui: "Marcel", main: der.paquet().filter((_, k) => k % 3 === 0).slice(0, n), libres: [0, 3, 6, 9], couleur: 2, dessus: der.paquet()[30], dette: n === 13 ? 6 : 0, boit: n === 13 ? "Boire 6 gorgées" : "", der: n === 2, garde: n === 20, autres: [{ p: 2, nom: "Marcel", n: 1 }, { p: 1, nom: "Le Homard", n: 12 }], tape: "" })), ...["attend", "feu", "fait"].map((tape) => ({ t: "der", fume: false, tour: false, qui: "Marcel", main: [], libres: [], couleur: 0, dessus: der.paquet()[3], dette: 0, boit: "", der: false, garde: false, autres: [], tape })),
       // A face to hide, sixteen things to ask, and up to twenty-four people to point at.
       ...[[24, 24], [12, 7], [3, 1], [1, 1]].flatMap(([x, y]) => ["choix", "attend", "joue", "repond", "apres"].map((etape) => ({ t: "cestqui", mode: "verre", graine: 7, theme: x % 5, etape, moi: 4, offre: [1, 4, 8, 11, 17, 22], reste: x, vu: false, vise: 2, cibles: [{ p: 1, nom: "Le Homard", reste: Array.from({ length: y }, (_, k) => k) }, { p: 2, nom: "Marcel", reste: Array.from({ length: x }, (_, k) => k) }], demande: etape === "repond" ? { q: x % 16, vrai: x > 6, qui: "Le Homard" } : null, ment: x > 6, crie: etape === "apres" || x < 6 ? "Marcel" : "", qui: "Marcel" }))),
-      // A hand, a notebook, a house of nine rooms, and what happens in it.
-      ...["regarde", "tour", "ou", "qui", "montre", "carte", "espion", "accuse"].flatMap((ph) => [6, 5].map((n) => ({ ph, n, ev: "", geste: "" }))).concat(["telephone|choix", "sieste|tiens", "rodeur|fige", "rodeur|pose", "lustre|saute"].map((x) => ({ ph: "ev", n: 6, ev: x.split("|")[0], geste: x.split("|")[1] }))).map(({ ph, n, ev, geste }) => ({ t: "enquete", ph, a: pub, moi: 0, mot: "La Pharmacienne, la salle à manger, la tronçonneuse ?", duel: n === 5, qui: 0, tour: 6, tours: af.TOURS, peut: ["des", "passage", "reste", "accuse", "fin"], ici: 8, la: [8, 1, 2], libres: [5, 7, 4], fouilles: [2, 3], dessin: "", main: af.TOUTES.filter((_, q) => q % 3 === 0).slice(0, n), sues: af.TOUTES.filter((_, q) => q % 2), morts: [3], choix: ["s1", "p4", "o2"], carte: "o4", de: "La Grenouille", h: [2, 6, 4], acc: [1, 7, 5], signe: n === 5, hors: [false, false, false], lignes: Array.from({ length: 12 }, (_, q) => ({ q: q % 3, h: [q % 6, q % 9, (q + 2) % 6], p: [q % 2], r: q % 3 ? 2 : -1, c: q % 3 ? "" : "s2" })), indices: ["Il reste une carte cachée ici : la salle à manger, la chambre froide, la bibliothèque."], ev, geste, sort: 0 })),
       ...["mur", "tache", "marche", "appel", "immobile", "crie", "cle"].flatMap((phase) => [false, true].map((stop) => ({ t: "chut", phase, dit: phase === "tache" ? "Dites « chaussette », sans la voix" : "Le pouce ici. Ne bougez plus. Ne respirez plus.", ...(stop ? { stop } : {}) }))),
       ...[true, false].map((ouvert) => ({ t: "guet", dit: "Quelque chose a changé ? Signalez-le", cam: 1, autre: 3, n: 6, l: ["Salon", "Cuisine", "Couloir", "Chambre", "Cave", "Jardin"], ouvert })), { t: "allo", role: "oreille", dit: "Répétez ce qu’il dit", k: "nain_allo_fenetre.0", mot: "", num: 1 },
       { t: "allo", role: "portes", dit: "Quelle porte ?", la: ["Porte 1", "Porte 2", "Porte 3", "Porte 4"].map((nom) => ({ nom, quoi: ["Les manteaux", "La baignoire", "Le carrelage"] })), tenu: 1, ouvert: true }, { t: "flash", role: "flash", dit: "Un éclair. Pas plus.", pile: 12, ouvert: true }, { t: "flash", role: "jambes", dit: "La flamme fuit la sortie", sortie: 2, ouvert: true },
@@ -3906,140 +4041,84 @@ test.describe("la soirée", () => {
     await visages(wall, "((f) => (!f ? {} : f.k === 0 ? { l: 0.6 * f.cote } : f.k === 1 ? { c: 0.95 } : f.k === 3 ? { la: false } : {}))(i || !m.la ? null : m.la[0])");
     await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 110000 }).toEqual([1, 0]);
   });
-  test("l’enquête : douze pièces, douze gestes, et chaque morceau se laisse trouver au doigt", async ({ browser }) => {
-    const page = await (await browser.newContext()).newPage();
-    await page.goto("/soiree-tel.html");
-    const r = await page.evaluate(async () => {
-      const M = await import(/* @vite-ignore */ "/src/soiree/fouilles.ts" as string) as any, P = Object.keys(M.FONDS), out: Record<string, any> = {};
-      const C = ["poil.noir", "acc.lunettes", "acc.gants", "acc.foulard", "taille.petit", "taille.grand", "sol.pierre", "etage.0", "plaie.perce", "vacarme.false", "intact.3", "poil.gris"];
-      const joue = (F: any, G: any, mur: boolean) => {
-        const pas = (x: number, y: number, b: boolean) => { F.touche(x, y, b, 0.02); if (mur) G.recoit(F.etat()), G.suit(0.05); };
-        const trait = (pts: number[][], n = 12) => { const e = F.e; pas(pts[0][0], pts[0][1], false), pas(pts[0][0], pts[0][1], true); for (let q = 1; q < pts.length; q++) for (let k = 1; k <= n && F.e === e && !F.fini; k++) pas(pts[q - 1][0] + ((pts[q][0] - pts[q - 1][0]) * k) / n, pts[q - 1][1] + ((pts[q][1] - pts[q - 1][1]) * k) / n, true); pas(pts[pts.length - 1][0], pts[pts.length - 1][1], false); };
-        const zig = () => trait([0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((r) => { const y = -220 + r * 55; return r % 2 ? [[225, y], [-225, y]] : [[-225, y], [225, y]]; }), 16), rond = (cy = 0) => trait(Array.from({ length: 40 }, (_, q) => [96 * Math.cos(q * 0.6), cy + 96 * Math.sin(q * 0.6)]), 3), reste = () => F.d.map((q: number, n: number) => [q, n]).filter(([q]: number[]) => q < 1).map(([, n]: number[]) => n);
-        if (!F.e) switch (F.piece) {
-          case "cuisine": case "cave": case "serre": return zig();
-          case "bains": trait([[176, 0], [176, 150], [178, 152]], 60); return trait([[176, 0], [176, 150], [178, 152]], 60);
-          case "buanderie": return rond();
-          case "froide": for (const q of [3, 0, 2, 1]) if (F.d[q] < 1) trait([[-114 + q * 76, 20], [-114 + q * 76 + (q < 2 ? -190 : 190), 20]]); return;
-          case "biblio": for (const q of reste()) trait([[-132 + q * 53, -60], [-132 + q * 53, 90]]); return;
-          case "salon": return trait([[0, -200], [0, 230]], 40);
-          case "chambre": return trait([[0, -200], [0, 230]], 30);
-          case "manger": for (const [x, y] of [[-116, -96], [118, -80], [2, 112]]) if (!F.e) trait([[x, y], [x, y - 150]]); return;
-          case "garage": return trait([[180, -90], [180, 160]], 30);
-          default: return trait([[-90, 0], [239, 0]], 30);
-        }
-        switch (F.genre) {
-          case "poil": for (const q of reste()) trait([[-54 + q * 36, 36], [-54 + q * 36, -170]]); return;
-          case "lunettes": return trait([[78, -58], [200, -200]]);
-          case "gants": trait([[0, 40], [0, 200]]); return trait([[28, 58], [170, 200]]);
-          case "foulard": for (const q of reste()) trait([[[-76, -27, 27][q] * 0.94, -140], [[-76, -27, 27][q] + 150, 60]]); return;
-          case "taille": return trait([[90, 0], [-200, 0]], 30);
-          case "sol": for (const q of reste()) { const [x, y, a] = [[-30, -84, -2.2], [42, -34, -0.7], [6, 132, 2.6]][q]; trait([[x * 0.94, y * 0.94], [x + Math.cos(a) * 170, y + Math.sin(a) * 170]]); } return;
-          case "vacarme": return rond(-36);
-          default: return zig();
-        }
-      };
-      P.forEach((p, i) => {
-        const a = { no: i, mode: "verre", victime: "boucher", gens: ["veuve", "notaire", "garde", "medium", "comtesse", "heritier"], pieces: Array(6).fill(p), trucs: ["hachoir", "scie", "masse", "fer", "pic", "moulin"], flou: 0 };
-        const F = new M.Fouille(a, 0, C[i]), G = new M.Fouille(a, 0, C[i]); let n = 0;
-        // Nothing opens by itself, nor under a finger that only rests there.
-        for (let k = 0; k < 60; k++) F.touche(-200, 200, k > 5, 0.02); const seul = F.e;
-        while (!F.fini && n++ < 14) joue(F, G, true);
-        const c = document.createElement("canvas"); (c.width = c.height = 300); F.dessine(c.getContext("2d"), 300, 300, 1), M.vignette(c.getContext("2d"), a, C[i], 50, 50, 40);
-        out[`${p} ${C[i]}`] = [seul, F.fini, G.fini, n < 14, !!M.GESTES[p], !!M.GESTE2[F.genre]];
-      });
-      return out;
-    });
-    for (const [k, v] of Object.entries(r)) expect(v, k).toEqual([0, true, true, true, true, true]);
-    expect(Object.keys(r)).toHaveLength(12);
-  });
-  test("l’enquête : dix soirs, dix-sept événements, douze armes, et rien ne reste au milieu d’une phrase", async ({ browser }) => {
-    const page = await (await browser.newContext()).newPage();
-    await page.goto("/soiree-tel.html");
-    const r = await page.evaluate(async () => {
-      const I = (n: string) => import(/* @vite-ignore */ `/src/soiree/${n}.ts` as string) as any, [A, E, R, M, P, F] = await Promise.all(["affaire", "evenements", "recits", "meurtres", "pantins", "acteurs"].map(I));
-      await (await I("maison-dessin")).charge([...Object.keys(A.ARMES).flatMap((o) => [`crime-p-${o}`, `crime-a-${o}`]), ...Object.keys(A.PIECES).map((p) => `crime-piece-${p}`), "crime-dehors", "crime-f-cloche"]);
-      const c = document.createElement("canvas"); (c.width = 1600), (c.height = 900); const g = c.getContext("2d")!, faux: string[] = [], a = A.affaire("verre", 3, false), noir = () => { const d = g.getImageData(0, 0, 1600, 900).data; let n = 0; const v = new Set<number>(); for (let i = 0; i < d.length; i += 40004) v.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]), n++; return v.size < 6; };
-      const dessine = (nom: string, f: () => void) => { g.save(), g.clearRect(0, 0, 1600, 900); const av = g.getTransform().e; try { f(); } catch (e) { faux.push(`${nom} : ${(e as Error).message}`); } if (g.getTransform().e !== av) faux.push(`${nom} : mal refermé`); g.restore(); if (noir()) faux.push(`${nom} : vide`); };
-      for (const k of E.EVS) for (const e of [0.6, 2.2, 4.6, 6.5]) for (const oui of [false, true]) dessine(`${k} ${e}`, () => E.evenement(g, { a, k, e, t: e + 2, qui: 0, ids: ["loutre", "ours"], piece: 4, cartes: k === "echange" || k === "sieste" || k === "rodeur" ? [] : ["s1", "s2", "s3"], s: 1, sort: oui ? [1, 2] : [0, 0], de: oui ? 3 : 0, tenu: 0.4, oui, ici: [] }));
-      for (const recit of A.RECITS) for (const e of [0.3, 1.2, 4]) dessine(`${recit} ${e}`, () => R.decouverte(g, { ...a, recit }, e, e));
-      const gens = Object.values(P.GENS) as any[]; Object.keys(A.ARMES).forEach((arme, n) => { for (const e of [0.4, 1.6, M.COUP + 0.2, M.COUP + 1.4, M.DUREE - 0.1]) for (const qui of [gens[n], null]) dessine(`${arme} ${e.toFixed(1)}`, () => M.meurtre(g, { qui, victime: F.LECORPS, piece: a.pieces[n % 9], arme, n }, e, e)); });
-      for (const pris of [true, false]) for (const e of [0.4, 2, 5]) dessine(`fin ${pris}`, () => R.adieu(g, a, pris, e, e, false));
-      return { faux, evs: E.EVS.length, noms: E.EVS.every((k: string) => E.NOM_EV[k] && E.TEMPS[k] > 0), recits: A.RECITS.length, titres: A.RECITS.every((k: string) => R.TITRES[k]), bruits: Object.keys(A.ARMES).every((k) => M.BRUITAGE[k]?.length) };
-    });
-    expect(r).toEqual({ faux: [], evs: 17, noms: true, recits: 10, titres: true, bruits: true });
-  });
-  test("l’enquête : on lance, on entre, on imagine, on montre une carte, on accuse, et l’enveloppe s’ouvre", async ({ browser }) => {
-    test.setTimeout(200000);
-    const { wall, tels } = await ouvre(browser);
-    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
-    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
-    await porte(tels[0], "L’enquête");
-    await tels[1].getByRole("button", { name: "Alcool" }).tap();
+  /** A telephone at the manor. */
+  const invite = async (browser: Browser, code: string, nom: string, s: number, page?: Page) => {
+    const p = page ?? await (await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })).newPage();
+    if (!page) watch(p), await p.goto(`http://${base}/soiree/m`), await p.locator(".lettres").fill(code);
+    await expect(p.locator(".six")).toBeVisible({ timeout: 30000 }), await p.locator("input").first().fill(nom), await p.locator(".six button").nth(s).tap();
+    // Whatever has to be drunk is drunk at once.
+    await p.evaluate(() => new MutationObserver(() => document.querySelector<HTMLElement>(".bois")?.click()).observe(document.getElementById("tel")!, { childList: true }));
+    return p;
+  };
+  const manoir = <T>(p: Page, lis: string) => p.evaluate((r) => new Function("m", `return ${r}`)((window as any).manoir), lis) as Promise<T>;
+  /** Small pictures, and no waiting between two scenes. */
+  const leste = (p: Page) => p.addInitScript(() => { try { localStorage.setItem("manoir.finesse", JSON.stringify({ r: 4, m: false, s: 4, le: Date.now() })); } catch { /* another origin */ } });
+  test("l’enquête : de la soirée au manoir à deux, une vraie partie, la page se recharge, un téléphone revient, et l’on rentre", async ({ browser }) => {
+    test.setTimeout(170000);
+    const { wall, tels } = await ouvre(browser, { prepare: leste });
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[1].getByRole("button", { name: "L'Ours" }).tap(), await porte(tels[0], "L’enquête");
+    await tels[0].getByRole("button", { name: "Alcool" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
-    await vite(wall, 4);
-    const vus = new Set<string>(); let faute = "", fin = false;
-    for (const de = Date.now(); !fin && Date.now() - de < 160000; await wall.waitForTimeout(70)) {
-      const l = await etat<any[]>(wall, "j.tels.map((t) => t.vue)"), m = await temoin<any>(wall);
-      for (const [i, v] of l.entries()) {
-        const t = tels[i], tap = (x: ReturnType<Page["locator"]>) => x.tap({ timeout: 600 }).catch(() => 0), dit = (r: object) => wall.evaluate(([i, r]) => { const j = (window as any).soiree.jeu; j.recoit(i, { r: "enquete", n: j.tels[i as number].n, ...(r as object) }); }, [i, r] as const);
-        if (v.t === "gorgees") { await tap(t.locator(".avale")); continue; }
-        if (v.t === "choix") { fin = true; continue; }
-        if (v.t !== "enquete" || !m) continue;
-        vus.add(v.ph);
-        // Nobody is told, and nobody is told that they were.
-        if (JSON.stringify(v).includes("vrai")) faute = "le dossier dit tout";
-        if (m.a.vrai.some((x: number, q: number) => v.sues.includes("spo"[q] + x))) faute = "une carte de l’enveloppe passe pour innocente";
-        if (v.ph === "regarde") await tap(t.getByRole("button", { name: "Passer" }));
-        if (v.ph === "tour") await tap(t.getByRole("button", { name: v.tour > 1 && m.lignes.length > 1 ? "J’accuse !" : "Lancer les dés" }));
-        if (v.ph === "ou") await tap(t.locator(".maquette .piece").nth(v.libres[0])), await tap(t.locator(".gros.or"));
-        if (v.ph === "fouille") await dit({ a: "trouve" });
-        if (v.ph === "qui") await tap(t.locator(".rangee").nth(0).locator("button").nth(0)), await tap(t.locator(".rangee").nth(1).locator("button").nth(1)), await tap(t.getByRole("button", { name: "Voyons ça" }));
-        if (v.ph === "montre") await tap(t.locator(".choisir").first());
-        if (v.ph === "ev") await dit({ a: "ev", c: "1" });
-        if (v.ph === "accuse" && !v.signe) { for (const q of [0, 1, 2]) if (v.acc[q] !== m.a.vrai[q]) await tap(t.locator(".rangee").nth(q).locator("button").nth(m.a.vrai[q])); await tap(t.locator(".corps .gros")); }
-      }
-    }
-    expect(faute).toBe("");
-    expect([...vus]).toEqual(expect.arrayContaining(["regarde", "tour", "ou", "qui", "accuse"]));
-    expect(await etat(wall, "[s.p.manoir.n, s.p.manoir.justes]")).toEqual([1, 1]);
+    // The wall goes there, and the telephones follow it.
+    await wall.waitForURL(/\/manoir\?/, { timeout: 40000 }); for (const t of tels) await t.waitForURL(/\/m#/, { timeout: 30000 });
+    await wall.waitForFunction(() => (window as any).manoir?.ecran === "salon", null, { timeout: 40000 });
+    for (const [i, t] of tels.entries()) await invite(browser, "", ["Alix", "Sacha"][i], i, t);
+    expect(await manoir(wall, "m.table.boire")).toBe("verre");
+    // Whoever got there first lays the table.
+    const chef = (await manoir<boolean>(tels[0], "m.v.hote")) ? tels[0] : tels[1]; await chef.getByRole("button", { name: /Commencer/ }).tap(), await chef.getByText("Passer").tap({ timeout: 30000 });
+    // Two telephones, and the house on the other chairs.
+    await expect.poll(() => manoir(wall, "m.table.sieges.map((p) => p.j).sort()"), { timeout: 20000 }).toEqual([-1, -1, 0, 1]);
+    /** Each does what the telephone offers, by touching it. */
+    const joue = async (p: Page) => {
+      const v = await manoir<string>(p, "m.v && m.v.p && !m.regarde ? [m.v.p.phase, m.v.p.doit, !!m.v.p.montree, m.v.p.peut.join()].join('|') : ''"), [ph, doit, montree, peut] = v.split("|"), tape = async (q: string) => { const l = p.locator(q).first(); if (!(await l.count())) return false; return l.tap({ timeout: 1500 }).then(() => true, () => false); };
+      if (doit === "true") return await tape(".main .carte"), tape(".b.or"); if (montree === "true") return await tape(".double"), await p.waitForTimeout(700), tape(".b.or"); if (await manoir(p, "!!(m.v && m.v.don)")) return tape(".qui");
+      if (ph === "des" && peut.includes("des")) return tape(".lancer"); if (ph === "marche") return (await tape(".pieces button")) || (await tape(".case"), tape(".b.or"));
+      if (ph === "piece") return await tape(".choix.s button"), await tape(".choix.a button"), tape(".b.or"); if (ph === "fin") return p.getByText("Finir mon tour").first().tap({ timeout: 1500 }).then(() => true, () => false);
+      return false;
+    };
+    const jusqua = async (lis: string, ms: number) => { const fin = Date.now() + ms; while (Date.now() < fin && !(await manoir(wall, lis))) { for (const t of tels) await joue(t); await wall.waitForTimeout(150); } expect(await manoir(wall, lis), lis).toBeTruthy(); };
+    await jusqua("m.table.etat.tour > 1", 40000);
+    // The page of the wall starts again: everybody finds their cards.
+    const mains = await manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), tour = await manoir<number>(wall, "m.table.etat.tour");
+    await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 40000 });
+    expect(await manoir(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))")).toBe(mains), expect(await manoir<number>(wall, "m.table.etat.tour")).toBeGreaterThanOrEqual(tour);
+    // So does a telephone that comes back from nothing.
+    await tels[1].reload(), await tels[1].waitForFunction(() => (window as any).manoir?.v?.p, null, { timeout: 30000 });
+    for (const [i, t] of tels.entries()) await expect.poll(() => manoir(t, "JSON.stringify(m.v && m.v.p && m.v.p.main)"), { timeout: 20000 }).toBe(JSON.stringify(JSON.parse(mains)[i]));
+    // The game goes on from there.
+    await jusqua(`m.table.etat.tour > ${tour + 1}`, 60000);
+    // What a telephone was told holds nothing of the others.
+    const secret = await manoir<{ vrai: unknown; autres: string[]; sien: string }>(tels[0], "({ vrai: m.v.p.vrai, sien: JSON.stringify(m.v), autres: [] })"); expect(secret.vrai).toBeNull(); for (const l of JSON.parse(mains).slice(1)) expect(secret.sien).not.toContain(JSON.stringify(l));
+    // Enough of it: the wall goes home, and the telephones find the evening again.
+    await wall.locator(".sort").click(), await expect(wall.locator(".sort")).toHaveText("Vraiment ?"), await wall.locator(".sort").click(), await wall.waitForURL(/\/soiree\/$/, { timeout: 20000 });
+    for (const t of tels) await t.waitForURL(/\/t#/, { timeout: 40000 }); await expect(tels[0].getByRole("button", { name: "L'Ours" }).or(tels[0].getByText("L’enquête")).first()).toBeVisible({ timeout: 20000 });
   });
-  test("l’enquête : chacun la sienne : ce qu’on montre ne regarde que l’autre, on ne triche pas, et qui se trompe sort", async ({ browser }) => {
-    test.setTimeout(160000);
-    const { wall, tels } = await ouvre(browser);
-    await tels[0].getByRole("button", { name: "La Loutre" }).tap();
-    await tels[1].getByRole("button", { name: "L'Ours" }).tap();
-    await porte(tels[0], "L’enquête");
-    await tels[1].getByRole("button", { name: "Alcool" }).tap(), await tels[0].getByRole("button", { name: /Chacun/ }).tap();
-    for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
-    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.jeu === "enquete", null, { timeout: 30000 });
-    await vite(wall, 8);
-    const r = await wall.evaluate(async () => {
-      const S = (window as any).soiree, j = S.jeu, faux = new Set<string>(), vus = new Set<string>(); let montrees = 0, sorti = false, a: any = null;
-      const dit = (i: number, x: object) => j.recoit(i, { r: "enquete", n: j.tels[i].n, ...x });
-      for (const de = Date.now(); Date.now() - de < 110000; await new Promise((f) => setTimeout(f, 25))) {
-        const m = j.temoin?.(); if (m?.jeu === "enquete") a = m.a; if (m?.hors?.[0]) sorti = true; if (j.tels[0].vue.t === "choix") break;
-        for (const i of [0, 1]) {
-          const v = j.tels[i].vue; if (v.t === "gorgees") j.recoit(i, { r: "fait", n: j.tels[i].n }); if (v.t !== "enquete" || !m) continue; vus.add(v.ph);
-          if (JSON.stringify([...v.main].sort()) !== JSON.stringify([...a.mains[i]].sort())) faux.add("la main d’un autre");
-          for (const l of v.lignes) if (l.c && l.q !== i) faux.add("la carte montrée à l’autre");
-          if (v.ph === "regarde") dit(i, { a: "passe" });
-          // The first one accuses at once, and wrongly; the second one waits, and is right.
-          if (v.ph === "tour") !i && m.lignes.length > 2 ? dit(i, { a: "accuse" }) : i && sorti ? dit(i, { a: "accuse" }) : dit(i, { a: v.peut.includes("fin") ? "fin" : "des" });
-          if (v.ph === "ou") dit(i, { a: "va", c: "4" }), dit(i, { a: "va", c: String(v.libres[0]) });
-          if (v.ph === "fouille") dit(i, { a: "trouve" });
-          if (v.ph === "qui") dit(i, { a: "demande", h: [m.tour % 6, 0, (m.tour + i) % 6] });
-          // A card one does not have is not shown.
-          if (v.ph === "montre") { const non = ["s0", "s1", "p0", "o0", "o1", "o2"].find((c) => !v.choix.includes(c))!; dit(i, { a: "montre", c: non }); if (j.tels[i].vue.ph !== "montre") faux.add("une carte qu’on n’a pas"); montrees++, dit(i, { a: "montre", c: v.choix[0] }); }
-          if (v.ph === "ev") dit(i, { a: "ev", c: "1" });
-          if (v.ph === "accuse" && !v.signe) { [0, 1, 2].forEach((q) => dit(i, { a: "choisit", h: [q, i ? a.vrai[q] : (a.vrai[q] + 1) % 6] })); dit(i, { a: "signe" }); }
-        }
-      }
-      return { faux: [...faux], vus: [...vus], montrees, sorti, p: S.soiree.p.manoir };
-    });
-    expect(r.faux).toEqual([]), expect(r.sorti).toBe(true), expect(r.vus).toEqual(expect.arrayContaining(["tour", "ou", "qui", "accuse", "carte"]));
-    expect([r.p.n, r.p.justes]).toEqual([1, 1]);
+  test("l’enquête : trois téléphones et un code : on se trompe, on répond encore, on accuse juste, l’enveloppe s’ouvre, et l’on rejoue", async ({ browser }) => {
+    test.setTimeout(170000);
+    const wall = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage(); watch(wall), await leste(wall), await wall.goto(`http://${base}/soiree/manoir`);
+    await wall.waitForFunction(() => (window as any).manoir?.ecran === "accueil", null, { timeout: 40000 }), await wall.keyboard.press("Enter"), await wall.waitForFunction(() => (window as any).manoir.code, null, { timeout: 20000 });
+    const code = await manoir<string>(wall, "m.code"); expect(code).toMatch(/^[A-Z]{4}$/);
+    // Nobody at that address: it says so, and asks again.
+    const perdu = await (await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })).newPage(); await perdu.goto(`http://${base}/soiree/m`), await perdu.locator(".lettres").fill(code === "ZZZZ" ? "YYYY" : "ZZZZ"), await expect(perdu.locator("body")).toContainText(/Aucune|Personne|Pas de/i, { timeout: 15000 });
+    const tels = [await invite(browser, code, "Alix", 0), await invite(browser, code, "Sacha", 1), await invite(browser, code, "Noa", 2)];
+    // A character is only worn once.
+    await expect(tels[1].locator(".six button").nth(0)).toBeDisabled(), await tels[0].getByRole("button", { name: "3", exact: true }).tap();
+    await tels[0].getByRole("button", { name: /Commencer/ }).tap(), await tels[0].getByText("Passer").tap({ timeout: 30000 });
+    await expect.poll(() => manoir(wall, "m.table.etat && !m.table.occupe && m.table.sieges.length"), { timeout: 30000 }).toBe(3);
+    const vrai = await manoir<number[]>(wall, "m.table.etat.vrai"), q = await manoir<number>(wall, "m.table.etat.q"), a = tels[q], b = tels[(q + 1) % 3];
+    const accuse = async (p: Page, h: number[]) => {
+      await p.getByText("Accuser", { exact: true }).tap({ timeout: 30000 }); for (const [i, k] of ["s", "p", "a"].entries()) await p.locator(`.choix.${k} button`).nth(h[i]).tap();
+      // One more question before it counts.
+      await p.getByText("Continuer").tap(), expect(await manoir(wall, "m.table.etat.fautes.length + +m.table.etat.fini")).toBe(p === a ? 0 : 1), await p.getByText("J’accuse", { exact: true }).last().tap();
+    };
+    await accuse(a, [(vrai[0] + 1) % 6, vrai[1], vrai[2]]), await expect.poll(() => manoir(wall, "!m.table.occupe && m.table.etat.fautes.length"), { timeout: 40000 }).toBe(1);
+    expect(await manoir(wall, `[m.table.etat.fini, m.table.etat.sieges[${q}].elimine, m.table.etat.q]`)).toEqual([false, true, (q + 1) % 3]);
+    await expect.poll(() => manoir(a, "JSON.stringify(m.v.p.vrai)")).toBe(JSON.stringify(vrai)), expect(await manoir(b, "m.v.p.vrai")).toBeNull();
+    await accuse(b, vrai), await wall.waitForFunction(() => (window as any).manoir.ecran === "fin" && !(window as any).manoir.table.occupe, null, { timeout: 60000 });
+    expect(await manoir(wall, "m.table.etat.gagnant")).toBe((q + 1) % 3);
+    // Everybody may turn the sound off, and it stays off.
+    await tels[0].getByText("Rejouer").tap(), await wall.waitForFunction(() => { const t = (window as any).manoir.table; return t.etat && !t.etat.fini; }, null, { timeout: 30000 });
+    expect(await manoir(wall, "m.table.etat.fautes.length")).toBe(0);
   });
   test("la dernière bobine : l’un voit, l’autre ferme, on gomme à deux, on ne bouge plus, et on se fait prendre", async ({ browser }) => {
     test.setTimeout(200000);
@@ -4734,6 +4813,11 @@ test.describe("la soirée", () => {
     await porte(tels[0], lieu);
     await tels[1].locator(".modes button").nth(["Alcool", "Joint", "À l’eau"].indexOf(mode)).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    // The investigation has a house of its own; what is drunk there was chosen here.
+    if (lieu === "L’enquête") {
+      await wall.waitForURL(/\/manoir/, { timeout: 40000 }), await wall.waitForFunction(() => (window as any).manoir?.ecran === "salon", null, { timeout: 40000 }); expect(await manoir(wall, "m.table.boire")).toBe({ Alcool: "verre", Joint: "nuage", "À l’eau": "rien" }[mode]);
+      for (const t of tels) await expect(t.locator(".six")).toBeVisible({ timeout: 30000 }); return;
+    }
     // He speaks, he stops, and something else comes: an evening once stayed on its first line for ever.
     await wall.waitForFunction(() => (window as any).soiree.jeu.sono.parole, null, { timeout: 20000 });
     const dit = await etat<string>(wall, "j.sono.parole.id");
@@ -5049,7 +5133,8 @@ test.describe("la soirée", () => {
     expect(await parle(`salle=court&cle=${cle}`)).toBe(4400);
     expect(await parle(`salle=Salon12345&cle=${cle}`)).toBe("silence");
     expect(await parle(`salle=Salon12345&cle=${jeton("x")}`)).toBe(4403);
-    for (const x of ["a", "b", "d", "e"]) expect(await parle(`salle=Salon12345&jeton=${jeton(x)}`)).toBe("!+");
+    // Twelve telephones, and not one more.
+    for (const x of "abdeghijklmn") expect(await parle(`salle=Salon12345&jeton=${jeton(x)}`)).toBe("!+");
     expect(await parle(`salle=Salon12345&jeton=${jeton("f")}`)).toBe(4429);
     // Sixty rooms, and all of them empty: there is still room for one more.
     await page.evaluate(async () => {

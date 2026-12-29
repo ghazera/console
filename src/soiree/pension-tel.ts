@@ -1,10 +1,11 @@
 // A grey pad, with a small green screen that knows a little more than it should.
 import type { Main } from "./mallette";
+import { Manette } from "./marche";
 import { BUTINS, RAYON_P } from "./mots-pension";
 import { GESTES, PRIX, type Article } from "./pension";
 import { FILP } from "./pension-jeu-fil";
 import { cadre, pix, plat, trame } from "./pension-pix";
-import { abs, clamp, cos, disc, floor, hypot, max, min, round, sin, type G } from "./pinceau";
+import { clamp, cos, disc, floor, hypot, max, min, round, sin, type G } from "./pinceau";
 import { toileDe } from "./traits";
 import type { Vue } from "./vues";
 
@@ -53,11 +54,11 @@ export function pensionTel(k: Main, v: V): (Node | string)[] {
   pointe(ecran, (e) => { if (!F("esprit")) return; const r = ecran.getBoundingClientRect(), w = LW, h = max(40, round((LW * r.height) / r.width)); if (T0() - souffle < 5000) return k.vibre(8); souffle = T0(); const [x, z] = place(w, h).de(((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h); (touche = [x, z, T0()]), dit("esprit", { x: round(x * 100) / 100, q: String(round(z * 100) / 100) }), k.vibre([20, 40, 20]); });
 
   // The stick: beyond the ring, one runs.
-  let id = -1, sx = 0, sy = 0, env = 0; const envoie = () => { (env = T0()), k.dis({ r: "manche", x: round(sx * 100) / 100, y: round(sy * 100) / 100 } as never); }, manche = toile((g, w, h) => {
+  let id = -1, sx = 0, sy = 0, env = 0, neuf = false; const levier = new Manette(), envoie = () => { (env = T0()), k.dis({ r: "manche", x: round(sx * 100) / 100, y: round(sy * 100) / 100 } as never); }, manche = toile((g, w, h) => {
     const r = min(w, h) * 0.34, x = w / 2, y = h / 2, m = hypot(sx, sy), c = m > 1.06, q = g.createRadialGradient(x, y - r * 0.3, r * 0.2, x, y, r * 1.45); q.addColorStop(0, "#5d5a58"), q.addColorStop(1, "#33302f"), (g.fillStyle = q), disc(g, x, y, r * 1.42), g.fill(); (g.strokeStyle = c ? "#e2574a" : "#211f1e"), (g.lineWidth = 6), disc(g, x, y, r * 1.38), g.stroke(); (g.strokeStyle = "rgba(255,255,255,.1)"), (g.lineWidth = 2), disc(g, x, y, r), g.stroke();
     const X = x + clamp(sx, -1.15, 1.15) * r, Y = y - clamp(sy, -1.15, 1.15) * r; (g.fillStyle = "rgba(0,0,0,.4)"), disc(g, X, Y + 6, r * 0.62), g.fill(); const p = g.createRadialGradient(X, Y - r * 0.2, 2, X, Y, r * 0.62); p.addColorStop(0, "#8d8985"), p.addColorStop(1, c ? "#7a2f28" : "#4b4745"), (g.fillStyle = p), disc(g, X, Y, r * 0.6), g.fill(); (g.strokeStyle = "rgba(0,0,0,.35)"), (g.lineWidth = 3); for (const n of [0.24, 0.4]) disc(g, X, Y, r * n), g.stroke();
-  }, true, "pe-manche"), bouge = (e: PointerEvent) => { const r = manche.getBoundingClientRect(), R = min(r.width, r.height) * 0.34; let x = (e.clientX - r.left - r.width / 2) / R, y = -(e.clientY - r.top - r.height / 2) / R; const m = hypot(x, y); if (m > 1.25) (x *= 1.25 / m), (y *= 1.25 / m); if (abs(x) < 0.14) x = 0; const c = hypot(sx, sy) > 1.06; (sx = x), (sy = y); if (hypot(x, y) > 1.06 !== c) k.vibre(10); if (T0() - env > 45) envoie(); };
-  pointe(manche, (e) => { (id = e.pointerId), bouge(e), envoie(); }, (e) => { if (e.pointerId !== id) return; (id = -1), (sx = sy = 0), envoie(); }), manche.addEventListener("pointermove", (e) => e.pointerId === id && bouge(e)); const rep = setInterval(() => id >= 0 && envoie(), 120); k.fin(() => { clearInterval(rep); if (id >= 0) (sx = sy = 0), envoie(); });
+  }, true, "pe-manche"), bouge = (e: PointerEvent) => { const r = manche.getBoundingClientRect(), R = min(r.width, r.height) * 0.34; const dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2; if (neuf) (neuf = false), levier.prend(dx, dy, R); const [x, y0] = levier.lis(dx, dy, R), y = -y0, c = hypot(sx, sy) > 1.06; (sx = x), (sy = y); if (hypot(x, y) > 1.06 !== c) k.vibre(10); if (T0() - env > 45) envoie(); };
+  pointe(manche, (e) => { (id = e.pointerId), (neuf = true), bouge(e), envoie(); }, (e) => { if (e.pointerId !== id) return; (id = -1), (sx = sy = 0), envoie(); }), manche.addEventListener("pointermove", (e) => e.pointerId === id && bouge(e)); const rep = setInterval(() => id >= 0 && envoie(), 120); k.fin(() => { clearInterval(rep); if (id >= 0) (sx = sy = 0), envoie(); });
   const presse = (e: HTMLElement) => e.animate([{ transform: "translateY(4px)" }, { transform: "none" }], 170), bouton = (c: string, nom: string, f2: (b: HTMLElement) => void) => { const b = el("button", { class: `pe-b ${c}` }, el("span", {}, nom)); pointe(b, () => (f2(b), presse(b))); return b; };
   const act = bouton("pe-act", "", () => { const g = F("geste"); if (g === 11) return ouvre("cadran"); if (g === 12) dit("sonnette"), ouvre("rayon"); else dit("agit"), k.vibre(22); }), nomA = act.firstElementChild!, lampe = bouton("pe-lampe", "Lampe", () => (dit("lampe"), k.vibre(12))), dos = bouton("pe-dos", "Derrière", () => (dit("dos"), k.vibre(14))), pause = bouton("pe-pause", "Pause", () => dit("pause"));
   const yeux = el("button", { class: "pe-b pe-yeux" }, el("span", {}, "Fermer les yeux")); let clos = false; const ferme = (o: boolean) => { if (o === clos) return; (clos = o), yeux.classList.toggle("oui", o), dit("yeux", { x: o ? 1 : 0 }), k.vibre(10); }; pointe(yeux, () => ferme(true), () => ferme(false)), k.fin(() => ferme(false));

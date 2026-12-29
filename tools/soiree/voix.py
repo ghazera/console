@@ -43,9 +43,7 @@ PLAFOND = 25000
 SONS = {r"DJ\b": "didjé", r"selfie": "selfi", r"burgers": "beurgueurs", r"vu\(e\)": "vu", r"O\.N\.U\.": "ONU", r"\bMeuh\b": "Meuuuh", r"\bJonathan\b": "Jaune attend"}
 tts = asr = None
 # « fantome_table » : c'est Marcel qui parle d'un fantôme.
-# Ceux qu'on interroge au manoir prennent la voix de gens de la maison.
-SUSPECTS = {f"enq_{k}_{q}": v for k in "xm" for q, v in {"veuve": "ingrid", "chirurgien": "moussa", "pharmacienne": "linh", "boucher": "bruno", "comtesse": "odette", "violoniste": "solene", "heritier": "armand", "garde": "yvon", "cuisiniere": "mamie", "notaire": "ferrand", "jardinier": "nain", "medium": "nadia"}.items()}
-qui = lambda nom: SUSPECTS[nom.rsplit(".", 1)[0]] if nom.rsplit(".", 1)[0] in SUSPECTS else nom.split("_")[0] if not nom.startswith("fantome_table") and nom.split("_")[0] in (*[v for v in ONZE if v != "marcel"], *HORS_LIGNE) else "marcel"
+qui = lambda nom: nom.split("_")[0] if not nom.startswith("fantome_table") and nom.split("_")[0] in (*[v for v in ONZE if v != "marcel"], *HORS_LIGNE) else "marcel"
 
 
 def prepare(voix, ecoute):

@@ -16,9 +16,9 @@ const PLEIN = 48;
 /** A cupboard that will not open is not a reason to wait. */
 const bref = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("trop long")), ms))]);
 /** What this browser has kept; null where it keeps nothing. */
-async function armoire(bases: string[]): Promise<Cache | null> {
+async function armoire(bases: string[], nom: string): Promise<Cache | null> {
   try {
-    const c = await bref(caches.open(RANGE), 2000), utiles = bases.map((b) => new URL(b, location.href).href.replace(/\.bin$/, "-"));
+    const c = await bref(caches.open(nom), 2000), utiles = bases.map((b) => new URL(b, location.href).href.replace(/\.bin$/, "-"));
     // The sounds of an older version only take up room.
     for (const k of await bref(c.keys(), 2000)) if (!utiles.some((u) => k.url.indexOf(u) === 0)) void c.delete(k);
     return c;
@@ -88,8 +88,9 @@ export class Morceaux {
   rates = 0;
   /** The server no longer knows these pieces: it has a newer version. */
   perime = false;
-  constructor(tailles: Record<string, number>, va?: Va, aLaFois = 3) {
-    const c = (this.placard = va ? null : armoire(Object.keys(tailles)));
+  /** `nom`: its own cupboard; two pages that share one would empty each other's. */
+  constructor(tailles: Record<string, number>, va?: Va, aLaFois = 3, nom = RANGE) {
+    const c = (this.placard = va ? null : armoire(Object.keys(tailles), nom));
     this.va = va ?? parLeReseau(c!, (url) => this.rangee(url));
     this.aLaFois = aLaFois;
     for (const base of Object.keys(tailles)) {

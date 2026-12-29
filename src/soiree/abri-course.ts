@@ -34,7 +34,7 @@ export class Planche {
 const OUVRE: Record<string, Son> = { frigo: "ab_frigo", congelo: "ab_frigo", four: "ab_four", laveuse: "ab_four", voiture: "ab_coffre", malle: "ab_coffre", coffre: "ab_coffre", bac: "ab_coffre", poubelle: "ab_four", armoire: "ab_placard", buffet: "ab_placard", evier: "ab_placard", comptoir: "ab_placard", horloge: "ab_placard", pharmacie: "ab_placard", baignoire: "ab_rideau", lit: "ab_rideau", petitlit: "ab_rideau", canape: "ab_rideau" };
 const REFUS: Record<string, string[]> = { mamie: ["« Je finis ma grille. »"], kevin: ["« C’est en ligne, je peux pas mettre pause. »", "« Deux minutes. »"], marcel: ["« Je suis en peignoir. »"] }, OUI: Record<string, string> = { mamie: "Mamie vous suit. Lentement.", kevin: "Kévin vous suit. Il lève pas les yeux.", marcel: "Marcel vous suit. Il a pris son verre." };
 export class Course {
-  /** Only one of them is up there. */ seul: number | null = null; j: Jeu; f: Fouille; L: Logis; pl: Planche; court = false; private dits: { s: string; de: number; c: string }[]; private gestes: number[]; private vus: string[]; private pas_: number[]; private cloche = 61; private tremble = 0; private boucles = new Map<string, ReturnType<Jeu["sono"]["boucle"]>>(); private dV: number[]; private pris = new Set<string>();
+  /** Only one of them is up there. */ seul: number | null = null; j: Jeu; f: Fouille; L: Logis; pl: Planche; court = false; private dits: { s: string; de: number; c: string }[]; private gestes: number[]; private vus: string[]; private pas_: number[]; private cloche = 61; private tremble = 0; private boucles = new Map<string, ReturnType<Jeu["sono"]["boucle"]>>(); private dV: number[]; /** When each stick last spoke. */ private entendu: number[] = []; private pris = new Set<string>();
   constructor(j: Jeu, pl: Planche, n: number, f = new Fouille(n)) { (this.j = j), (this.pl = pl), (this.f = f), (this.L = new Logis(pl.E!, f, TONS, Array.from({ length: n }, (_, i) => P.tetes + 2 * i))), (this.dits = f.gens.map(() => ({ s: "", de: -9, c: "#fff" }))), (this.gestes = f.gens.map(() => 0)), (this.vus = f.gens.map(() => "")), (this.pas_ = f.gens.map(() => 0)), (this.dV = f.gens.map(() => -9)); }
   private son(s: Son, vol = 0.7, rate = 1, pan = 0, apres = 0) { this.j.sono.jouer(s, { vol, rate, pan, apres }); }
   /** How that sounds to whoever is nearest: on their side of the wall. */
@@ -44,9 +44,9 @@ export class Course {
   silence() { this.boucles.forEach((b) => b.coupe()), this.boucles.clear(); }
   private crie(i: number, s: string, c = "#fffdf6") { if (i >= 0) this.dits[i] = { s, de: this.j.temps, c }; }
   private parle(o: Occasion, vol = "phone") { if (!this.j.sono.parole) void this.j.dire(this.j.une(o), "doute", vol as never).catch(() => 0); }
-  ecoute(i: Qui, q: { r: string; a?: string; x?: number; y?: number; v?: number }) {
-    const g = this.f.gens[i]; if (!g) return; if (q.r === "manche") (g.mx = clamp(+q.x! || 0, -1, 1)), (g.my = clamp(+q.y! || 0, -1, 1)); else if (q.r === "molette") this.f.tire(i, +q.v! || (q.v === 0 ? 0 : -1));
-    else if (q.r === "minute") { if (q.a === "prend") this.f.agit(i); else if (q.a === "lance") this.f.lance(i); else if (q.a === "lampe") this.f.eteint(i), this.son("pen_lampe", 0.4, 1, i % 2 ? 0.5 : -0.5); else if (q.a === "secoue") this.f.secoue(i); else if (q.a === "lache") this.f.tire(i, -1); }
+  ecoute(i: Qui, q: { r: string; a?: string; x?: number; y?: number; v?: number; g?: number }) {
+    const g = this.f.gens[i]; if (!g) return; if (q.r === "manche") (this.entendu[i] = this.j.temps), (g.mx = clamp(+q.x! || 0, -1, 1)), (g.my = clamp(+q.y! || 0, -1, 1)); else if (q.r === "molette") this.f.tire(i, +q.v! || (q.v === 0 ? 0 : -1), +q.g! || 0); else if (q.r === "regard") Number.isFinite(q.v) && this.f.regard(i, q.v!);
+    else if (q.r === "minute") { if (q.a === "prend") this.f.agit(i); else if (q.a === "lance") this.f.lance(i); else if (q.a === "dos") this.f.dos(i); else if (q.a === "lampe") this.f.eteint(i), this.son("pen_lampe", 0.4, 1, i % 2 ? 0.5 : -0.5); else if (q.a === "secoue") this.f.secoue(i); else if (q.a === "tire") this.f.arrache(i, +q.x! || 0); else if (q.a === "lache") this.f.tire(i, -1); }
   }
   /** What each telephone shows. */
   vue(i: number): Partial<VM> {
@@ -60,7 +60,7 @@ export class Course {
   tape: (i: Qui, k: "oui" | "toc") => void = () => 0;
 
   avance(dt: number) {
-    const { f, j } = this; if (!this.court || f.fini) return; f.pas(dt); const t = j.temps, n = Math.ceil(f.reste); if (f.t > 0 && n !== this.cloche) { this.cloche = n; if (n === 30 && !f.retour) this.parle("min_trente"); if (n === 12 && !f.retour) this.parle("min_dix"); if (n <= 10 && n > 0) this.son("bip", 0.5, n < 4 ? 1.5 : 1.1); }
+    const { f, j } = this; if (!this.court || f.fini) return; f.gens.forEach((g, i) => { if (j.temps - (this.entendu[i] ?? 0) > 2) g.mx = g.my = 0; }); f.pas(dt); const t = j.temps, n = Math.ceil(f.reste); if (f.t > 0 && n !== this.cloche) { this.cloche = n; if (n === 30 && !f.retour) this.parle("min_trente"); if (n === 12 && !f.retour) this.parle("min_dix"); if (n <= 10 && n > 0) this.son("bip", 0.5, n < 4 ? 1.5 : 1.1); }
     // What goes on and on.
     this.tourne("sirene", "ab_sirene", f.siren ? 0.2 + 0.1 * (1 - f.reste / 60) : 0); if (f.gaz.length) this.tourne("gaz", "ab_gaz", 0.16); const pres = f.gens.reduce((m, g) => (g.dedans || !f.voisine || g.e !== f.voisine.e ? m : min(m, hypot(g.x - f.voisine.x, g.z - f.voisine.z))), 9); if (f.voisine) this.tourne("dame", "ab_dame", f.voisine.etat === "emprunte" ? 0 : clamp(1 - pres / 9) * 0.62, 0.92 + (f.voisine.etat === "court" ? 0.22 : 0)); const prs = f.gens.some((g) => g.prise > 0); this.tourne("coeur", "ab_coeur", prs || pres < 4 || (f.t > 45 && f.t < 60) || (!!f.retour && f.reste < 14) ? 0.5 : 0, prs ? 1.25 : 1);
     f.gens.forEach((g, i) => { const p = floor(g.pas / 0.78); if (p !== this.pas_[i]) (this.pas_[i] = p), g.dedans || this.son(p % 2 ? "pantoufle_a" : "pantoufle_b", clamp(0.07 + 0.05 * g.v), 0.9 + 0.2 * random(), i % 2 ? 0.4 : -0.4); });

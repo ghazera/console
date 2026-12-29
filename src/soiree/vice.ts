@@ -1,4 +1,5 @@
 // A house for sale, and who never left it: what gives them away, how each of them hunts, what they want back. Not one drawing in here.
+import { guide, longe, type Pouce } from "./marche.ts";
 import { battant, bouge, CACHETTES, dresse, grille, inonde, MAISONS, milieu, PAS, pente, PORTE_BAS, salleDe, TAILLES, tirage, voisines, voit, type Grille, type Maison, type Meuble, type Plan, type Point, type Porte } from "./vice-plan.ts";
 export const SIGNES = ["froid", "champ", "traces", "voix", "ecrit", "image"] as const;
 export type Signe = (typeof SIGNES)[number];
@@ -184,6 +185,12 @@ export class Visite {
       if (q === "silhouette") { const a = Math.atan2(m.x - o.x, m.z - o.z); this.faits.push({ k: "silhouette", x: o.x, z: o.z, a, d: 1.1 + this.rnd.r() * 1.1 }); } this.faits.push({ k: "manif", q, x: o.x, z: o.z }); return q;
     }
     return null;
+  }
+  /** From the thumb to the feet: `y` ahead. The house helps: towards the middle of a door, and along a wall rather than into it. */
+  mene(dt: number, pouce: Pouce, x: number, y: number, court: boolean, aide = true) {
+    const P = pouce.lis(x, y, dt), m = this.moi, libre = aide && m.cache < 0 && this.phase !== "rite", G = libre ? guide(m.x, m.z, m.a, P.av, P.droit, this.plan.portes, dt) : { da: 0, dx: 0, dz: 0 }, x0 = m.x, z0 = m.z, a0 = m.a + P.da;
+    this.pas(dt, { avant: P.av < 0 ? P.av / 0.6 : P.av, tour: dt > 0 ? (P.da + G.da) / (2.3 * dt) : 0, court }); if (!libre) return;
+    if (P.av > 0.3) { const w = 1.5 * P.av * dt; m.a = ANGLE(m.a + longe(m.a, Math.sin(a0) * w, Math.cos(a0) * w, m.x - x0, m.z - z0, dt)); } if (G.dx || G.dz) { const b = bouge(this.plan, m.x, m.z, G.dx, G.dz, R); (m.x = b.x), (m.z = b.z); }
   }
   pas(dt: number, c: Marche) {
     if (this.phase === "fini") return; this.t += dt; const m = this.moi, p = this.plan;

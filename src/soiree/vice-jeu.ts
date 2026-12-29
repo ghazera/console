@@ -2,6 +2,7 @@
 import { keep, kept } from "./fil";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { battement } from "./joute";
+import { Pouce } from "./marche";
 import { unite } from "./mises";
 import { NOM_M, RAYON, type Achat } from "./mots-vice";
 import { choisir, maj, nomDe } from "./outils";
@@ -124,10 +125,10 @@ export async function vice(j: Jeu, h: AppelV): Promise<BilanV> {
     o.save(), o.beginPath(), o.rect(-8, -6, 1616, 912), o.clip(); if (plan === "maison") mesure(dt), maison(o, t); else { if (t - peintDe > (j.leger() ? 0.09 : 0.045) || t < peintDe || peintDe < 0) (peintDe = t), planche(t); o.drawImage(feuille, -8, -6, 1616, 912); } if (blanc > 0) (o.fillStyle = `rgba(236,242,250,${blanc})`), o.fillRect(-20, -20, 1640, 940); o.restore(), o.restore();
   };
   // --- What the hand says ----------------------------------------------------------------------------------------------------------
-  const main = { x: 0, y: 0, c: false, de: 0, demi: 0, vibre: 0 }; let tenuDe = 0, tel = 0, frappe = 0, frappes = 0, noirVan = 0, reponse = 0, reponseN = 0, imageN = 0, imageK = 0, coches = SIGNES.map(() => 0), soupcon = -1, appelle = 0;
+  const main = { x: 0, y: 0, c: false, de: 0, demi: 0, vibre: 0, oeil: null as number | null }, pouce = new Pouce(); let tenuDe = 0, tel = 0, frappe = 0, frappes = 0, noirVan = 0, reponse = 0, reponseN = 0, imageN = 0, imageK = 0, coches = SIGNES.map(() => 0), soupcon = -1, appelle = 0;
   const avance = (V: Visite, dt: number) => {
     const t = j.temps, vieux = t - main.de > 0.7, y = vieux ? 0 : main.y, x = vieux ? 0 : main.x; if (main.demi) { const s = Math.sign(main.demi) * min(abs(main.demi), dt * (V.phase === "rite" ? 2.4 : 8.5)); (V.moi.a += s), (main.demi -= s); } if (V.phase === "rite" && tenuDe === 0 && t - riteDe > 2.6) V.rite.tenu = false;
-    V.pas(dt, { avant: Math.sign(y) * abs(y) ** 1.25, tour: -Math.sign(x) * abs(x) ** 1.5, court: main.c && !vieux }); (tel = max(0, tel - dt)), (noirVan = max(0, noirVan - dt)); if (frappe && (frappe -= dt) <= 0) frappe = 0;
+    V.mene(dt, pouce, x, y, main.c && !vieux, !main.demi); (tel = max(0, tel - dt)), (noirVan = max(0, noirVan - dt)); if (frappe && (frappe -= dt) <= 0) frappe = 0;
   };
   const tir = async (V: Visite) => {
     if (t0() - photoDe < 3.4 || !M || M.perdu) return; const k = V.photo(); (photoDe = t0()), (eclat = 1.6), (blanc = 0.35), son("vis_photo", 0.8), (imageN = (imageN + 1) % 90), (imageK = k === "rien" ? 0 : k === "forme" ? 1 : 2);
@@ -141,7 +142,7 @@ export async function vice(j: Jeu, h: AppelV): Promise<BilanV> {
   const ou = (x: number, z: number): [pan: number, vol: number] => { const dx = x - cam.x, dz = z - cam.z, d = hypot(dx, dz); return [d < 0.3 ? 0 : clamp(((-dx * cos(cam.a) + dz * sin(cam.a)) / d) * 0.85, -0.85, 0.85), 1 / (1 + d * 0.32)]; };
   const vocal = (V: Visite) => (V.occupant.f ? "defunte" : "defunt"), ils = (V: Visite, q: "ici" | "chasse" | "nom" | "non", n: number) => void j.dire(`${vocal(V)}_${q}.${n}`, undefined, undefined, q === "ici" ? "telephone" : undefined).catch(() => 0);
   const agit = (i: Qui, q: Parameters<NonNullable<Jeu["ecoute"]>>[1]) => {
-    const V = v; if (!V || !cours) return; if (q.r === "manche") { if (i === dedans) (main.x = clamp(+q.x || 0, -1, 1)), (main.y = clamp(+q.y || 0, -1, 1)), (main.c = hypot(+q.x || 0, +q.y || 0) > 1.06), (main.de = t0()); return; } if (q.r !== "vice") return; const x = +(q.x ?? 0) || 0, y = +(q.y ?? 0) || 0;
+    const V = v; if (!V || !cours) return; if (q.r === "manche") { if (i === dedans) (main.x = clamp(+q.x || 0, -1, 1)), (main.y = clamp(+q.y || 0, -1, 1)), (main.c = hypot(+q.x || 0, +q.y || 0) > 1.06), (main.de = t0()); return; } if (q.r === "regard") { if (i !== dedans || !Number.isFinite(q.v)) return; if (main.oeil !== null && abs(q.v - main.oeil) < 1.6 && V.moi.cache < 0 && V.phase !== "rite") (V.moi.a -= q.v - main.oeil), (main.demi = 0); main.oeil = q.v; return; } if (q.r !== "vice") return; const x = +(q.x ?? 0) || 0, y = +(q.y ?? 0) || 0;
     if (i === dedans) switch (q.a) {
       case "outil": if ((OUTILS as readonly string[]).includes(q.q ?? "")) (V.outil = q.q as Outil), son("vis_lampe", 0.3, 1.3, 0.3); return;
       case "lampe": V.lampe(!V.moi.lampe), son("vis_lampe", 0.6); return;

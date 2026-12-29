@@ -8,11 +8,11 @@ type Dit<K extends Vue["t"]> = Extract<Vue, { t: K }>;
 const mil = (x: number) => Math.round(x * 100) / 100;
 /** The stick, born under the thumb wherever it lands; `dessine` paints over it. */
 export function baton(k: Main, dessine?: (g: G, w: number, h: number, t: number) => void, tient: () => { soif: 0 | 1; objet: Extract<Vue, { t: "manche" }>["tient"] } = () => ({ soif: 0, objet: null })): HTMLElement {
-  let id = -1, ox = 0, oy = 0, x = 0, y = 0, vx = 0, vy = 0, der = 0, sent = "0 0", bat = 0;
+  let id = -1, ox = 0, oy = 0, x = 0, y = 0, vx = 0, vy = 0, der = 0, sent = "0 0", bat = 0, fin = 0;
   const z = k.el("div", { class: "pave stick" }, k.toile((g, w, h, t) => {
     const s = `${mil(x)} ${mil(y)}`;
-    // Said again every second, in case one was lost on the way.
-    if ((s !== sent && t - der > 0.045) || (id >= 0 && t - der > 0.7)) (der = t), (sent = s), k.dis({ r: "manche", x: mil(x), y: mil(y) });
+    // Said again every second, in case one was lost on the way; and three times that one has let go.
+    if ((s !== sent && t - der > 0.045) || (id >= 0 ? t - der > 0.6 : fin > 0 && t - der > 0.18)) (fin = id >= 0 ? 3 : fin - 1), (der = t), (sent = s), k.dis({ r: "manche", x: mil(x), y: mil(y) });
     vx = lerp(vx, x, 0.5), (vy = lerp(vy, y, 0.5));
     const cx = id < 0 ? w / 2 : ox, cy = id < 0 ? h / 2 : oy, R = 58, penche = tient().soif ? 5 * sin(t * 3) : 0;
     g.fillStyle = "rgba(255,255,255,.07)", disc(g, cx, cy, R + 18), g.fill(), (g.strokeStyle = "rgba(255,255,255,.22)"), (g.lineWidth = 3), disc(g, cx, cy, R + 18), g.stroke();
@@ -31,7 +31,9 @@ export function baton(k: Main, dessine?: (g: G, w: number, h: number, t: number)
   });
   const va = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
-    const b = z.getBoundingClientRect(), a = (e.clientX - b.left - ox) / 52, c = (e.clientY - b.top - oy) / 52, d = max(1, hypot(a, c));
+    const b = z.getBoundingClientRect(), a = (e.clientX - b.left - ox) / 52, c = (e.clientY - b.top - oy) / 52, m = hypot(a, c), d = max(1, m);
+    // The ring follows a thumb that has gone too far: so coming back is felt at once.
+    if (m > 1.35) (ox += a * 52 * (1 - 1.35 / m)), (oy += c * 52 * (1 - 1.35 / m));
     (x = a / d), (y = c / d);
   };
   z.addEventListener("pointermove", va);

@@ -20,6 +20,10 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
   const cut = m.indexOf("|"), who = m.slice(0, cut), text = m.slice(cut + 1);
   entendu = Date.now();
   if (text === "?" && who === "!") echo = true;
+  // This page is about to leave: whoever arrives next door waits there, whoever stayed is told again.
+  else if (jeu.ailleurs) who !== "!" && text.slice(0, 5) !== '{"a":' && fil?.say(`${who}|{"va":"manoir"}`);
+  // A telephone that stayed next door: the evening is here again.
+  else if (who !== "!" && text.slice(0, 5) === '{"a":') fil?.say(`${who}|{"va":"soiree"}`);
   else if (who !== "!") soiree.recoit(who, text);
   else if (text[0] === "+") soiree.arrive(text.slice(1));
   else soiree.part(text.slice(1));

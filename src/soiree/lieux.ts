@@ -10,7 +10,7 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
-  { id: "manoir", nom: "L’enquête", dit: "Six suspects, des morceaux partout. C’est gore." },
+  { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. De deux à six." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
   { id: "recre", nom: "La Récré", dit: "Cent cirés jaunes, des jeux d’enfants. Ça finit mal." },
@@ -23,6 +23,9 @@ export const JEUX_M: Record<number, number> = { 5: 3, 10: 5, 16: 6, 24: 7 };
 export const place = (l: Lieu) => PLACES.find((p) => p.id === l) ?? PLACES[0];
 
 type Dessin = (g: G, t: number, L: number) => void;
+let plan: HTMLImageElement | null = null;
+/** Fetched the first time the poster is hung. */
+const manoir = () => { if (!plan) (plan = new Image()), (plan.src = new URL("./images/affiche-manoir.webp", import.meta.url).href); return plan.complete && plan.naturalWidth ? plan : null; };
 const poly = (g: G, c: string | CanvasGradient, ...p: number[]) => {
   g.fillStyle = c, g.beginPath();
   for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
@@ -142,17 +145,11 @@ const SCENES: Record<Affiche, Dessin> = {
     g.globalAlpha = 1;
   },
   manoir: (g, t, L) => {
-    pave(g, haut(g, [[0, "#1d1b4a"], [0.6, "#6a2c74"], [1, "#d4486a"]]), -L, -100, 2 * L, 200);
-    rond(g, "#ffe9b0", 62, -46, 34), rond(g, "#ffd98a", 72, -40, 7), rond(g, "#ffd98a", 50, -56, 5), rond(g, "#ffd98a", 58, -32, 4);
-    for (const [x, y, q] of [[18, -62, 0], [96, -72, 1.4], [40, -78, 2.6]] as const) { const a = 5 * sin(t * 8 + q); trait(g, "#1a1033", 3, x - 9, y - a, x, y, x + 9, y - a); }
-    poly(g, "#24163f", -L, 74, -70, 40, 30, 46, L, 68, L, 100, -L, 100);
-    // Crooked, as such houses are.
-    poly(g, "#150d28", -84, 60, -78, -20, -34, -24, -30, 60), poly(g, "#150d28", -92, -16, -56, -70, -24, -22), poly(g, "#1c1235", -40, 62, -36, -2, 30, -6, 34, 62), poly(g, "#150d28", -48, 2, -4, -38, 42, -4), poly(g, "#150d28", 26, 62, 28, -30, 54, -30, 58, 62), poly(g, "#0f091e", 18, -26, 41, -74, 66, -26);
-    for (const [x, y, k] of [[-62, -4, 0], [-50, 24, 1], [-14, 18, 2], [12, 18, 3], [41, -8, 4], [42, 26, 5]] as const) pave(g, (sin(t * 1.7 + k * 2) > 0.9 ? "#7a4a2a" : "#ffd35c"), x - 6, y - 9, 12, 18, 5), pave(g, "#150d28", x - 0.8, y - 9, 1.6, 18);
-    pave(g, "#0b0616", -10, 38, 20, 26, 9), rond(g, "#8effc7", -56, 25, 2.2 + 0.6 * sin(t * 3));
-    // It drips from the frame.
-    for (let i = 0; i < 9; i++) { const x = -L + (i + 0.5) * ((2 * L) / 9), h = 14 + 22 * Math.abs(sin(i * 2.7)) + 3 * sin(t * 1.1 + i); pave(g, "#b3122e", x - 14, -108, 29, 22, 6), pave(g, "#b3122e", x - 5.5, -100, 11, h, 5.5), rond(g, "#e23a52", x - 2, -100 + h - 5, 1.6, 3); }
-    rond(g, "#8d0f26", -6, 88, 38, 7), rond(g, "#c21c38", -10, 87, 28, 4.6), g.save(), g.translate(14, 84), g.rotate(-0.5), pave(g, "#dfe6ee", -4, -40, 9, 34, 2), poly(g, "#dfe6ee", -4, -40, 5, -40, 5, -52), pave(g, "#3a2416", -6, -7, 13, 18, 3), poly(g, "#c21c38", -4, -30, 5, -36, 5, -52, -4, -40), g.restore();
+    // The house itself, from up there; the candles are never quite still.
+    pave(g, haut(g, [[0, "#0a0d1c"], [1, "#1a1226"]]), -L, -100, 2 * L, 200);
+    const im = manoir(), w = 2 * (L + 16), h = (w * 9) / 16, H = max(h, 216), W = (H * 16) / 9; if (im) g.drawImage(im, -W / 2 + 5 * sin(t * 0.21), -H / 2 + 3 * cos(t * 0.17), W, H);
+    const v = 0.1 + 0.05 * sin(t * 7.3) * sin(t * 2.1); (g.globalCompositeOperation = "lighter"), rond(g, lueur(g, 0, 0, 90, `rgba(255,150,60,${v})`, "rgba(255,150,60,0)"), 0, 0, 90), (g.globalCompositeOperation = "source-over");
+    pave(g, haut(g, [[0, "rgba(8,4,12,.5)"], [0.3, "rgba(8,4,12,0)"], [0.7, "rgba(8,4,12,0)"], [1, "rgba(8,4,12,.75)"]]), -L, -100, 2 * L, 200);
   },
   chezvous: (g, t, L) => {
     pave(g, haut(g, [[0, "#2f57a6"], [1, "#0d1a3f"]]), -L, -100, 2 * L, 200); for (let i = -12; i <= 12; i++) (g.fillStyle = i % 4 ? "rgba(180,215,255,.07)" : "rgba(180,215,255,.17)"), g.fillRect(i * 14, -100, 1.2, 200), g.fillRect(-L, i * 14, 2 * L, 1.2);

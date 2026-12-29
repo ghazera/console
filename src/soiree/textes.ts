@@ -29,7 +29,6 @@ import { LIGNES_LOGIS } from "./mots-logis.ts";
 import { LIGNES_RECRE } from "./mots-recre.ts";
 import { DIT_ACCUEIL } from "./mots-accueil.ts";
 import { DIT_DER } from "./mots-der.ts";
-import { DIT_ENQUETE } from "./mots-enquete.ts";
 import { DIT_FLOTTE } from "./mots-flotte.ts";
 import { DIT_VANNES } from "./mots-vannes.ts";
 import { DIT_TORDUS } from "./mots-tordus.ts";
@@ -79,7 +78,6 @@ export const DIT = {
   ...LIGNES_LOGIS,
   ...LIGNES_RECRE,
   ...DIT_DER,
-  ...DIT_ENQUETE,
   ...DIT_FLOTTE,
   ...DIT_VILLAGE,
   ...DIT_VANNES,
@@ -675,7 +673,7 @@ export const estMino = (id: string) => id.startsWith("mino_");
 export const estColonel = (id: string) => id.startsWith("col_");
 /** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
 const INVITES = new RegExp(`^(voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|speaker|sourire|soleil|defunte|defunt|autre|tenancier|groom|rang|double|comm|broy|affiche|${GENS.join("|")})_(?!table$)`);
-export const estInvite = (id: string) => INVITES.test(id) || /^enq_[xm]_/.test(id);
+export const estInvite = (id: string) => INVITES.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {
   const out: Record<string, string> = {}, list = (name: string, l: readonly (string | { dit: string })[]) => l.forEach((x, i) => (out[`${name}.${i}`] = typeof x === "string" ? x : x.dit));

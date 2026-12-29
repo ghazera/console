@@ -51,7 +51,6 @@ import { palier } from "./horreurs";
 import { logis } from "./logis-jeu";
 import { programmeR } from "./recre";
 import { recre, type SuiteR } from "./recre-jeu";
-import { enquete } from "./enquete";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi } from "./vues";
 
 const MODES: Mode[] = ["verre", "nuage", "eau"], CX = 1000;
@@ -123,7 +122,8 @@ interface Partie {
   /** Nor this one, least of all. */
   maison?: (Maison & { fini?: true }) | null;
   /** The manor: how many cases have been closed tonight. */
-  manoir?: { n: number; justes: number; fini?: true } | null;
+  /** On the way to the investigation, which has a house of its own. */
+  manoir?: boolean;
   /** Somewhere else altogether: which place, how many times, and how it went. */
   ailleurs?: { l: "abri" | "horreurs" | "chezvous" | "recre"; n: number; fini?: true; recre?: SuiteR } | null;
   /** What comes back all evening long. */
@@ -341,7 +341,7 @@ export class Soiree {
   private relis(): Partie | null {
     try {
       const p: Partie = JSON.parse(kept("soiree.partie") ?? "null");
-      if (!p || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.manoir || p.manoir.fini) && (!p.ailleurs || p.ailleurs.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
+      if (!p || p.manoir || Date.now() - p.vu > 4 * 3600e3 || (p.n >= p.ordre.length && !p.salle && (!p.cave || p.cave.fini) && (!p.maison || p.maison.fini) && (!p.ailleurs || p.ailleurs.fini)) || !p.ordre.every((r) => r in MANCHES) || p.mises?.length !== p.ordre.length) return null;
       // Faces are never written down: after a reload they are gone.
       return { ...p, ailleurs: p.ailleurs ?? (p.cave || p.maison ? { l: "horreurs", n: 1 } : null), camp: p.camp ?? "marcel", duels: p.duels ?? [0, 0], fils: p.fils ?? "", force: !!p.force, farces: p.farces ?? [], souvenirs: p.souvenirs.filter((s) => s.haut || s.tout || !("photo" in s)) };
     } catch {
@@ -373,7 +373,8 @@ export class Soiree {
       this.fond("apero");
       await this.accueil();
       await this.reglages();
-      if (!this.p!.salle && !this.p!.cave && !this.p!.maison && !this.p!.manoir && !this.p!.ailleurs) await this.ouverture();
+      if (this.p!.manoir) return this.demenage();
+      if (!this.p!.salle && !this.p!.cave && !this.p!.maison && !this.p!.ailleurs) await this.ouverture();
     }
     j.montreTetes = true;
     const p = this.p!;
@@ -381,7 +382,6 @@ export class Soiree {
     if (p.ailleurs?.l === "horreurs") return this.horreurs(p, p.ailleurs);
     if (p.ailleurs?.l === "chezvous") return this.salon(p, p.ailleurs);
     if (p.ailleurs?.l === "recre") return this.cour(p, p.ailleurs);
-    if (p.manoir) return this.affaires(p, p.manoir);
     if (p.ailleurs) return this.dernieres(p, p.ailleurs);
     while (p.n < p.ordre.length) {
       if (p.n && p.n % (p.duree > 12 ? 5 : 4) === 0) await this.pause();
@@ -506,21 +506,12 @@ export class Soiree {
     const { j } = this;
     j.tableau(null), (j.scene.piece = null), (j.scene.noir = null), (j.seuls = false), (j.montreTetes = true), j.scene.pose(300), (j.scene.place = { x: 800, y: 822, k: 1.12 }), this.fond("velours");
   }
-  /** One case after another, for as long as you like. */
-  private async affaires(p: Partie, m: NonNullable<Partie["manoir"]>) {
-    const { j } = this;
-    for (;;) {
-      const no = Number(kept("soiree.affaires") ?? 0) + 1, v = await enquete(j, { duel: p.camp === "duel", no, bu: (i, n) => void (p.nous[i] += n), fond: (x) => this.fond(x) });
-      keep("soiree.affaires", String(no)), m.n++, v.juste && m.justes++, this.fond("velours"), this.garde();
-      const l: Sort[] = [];
-      if (v.marcel) l.push({ k: "marcel", n: v.marcel });
-      for (const i of DEUX) if (v.eux[i]) l.push({ k: "un", i, n: v.eux[i] });
-      // Nothing else is asked for here: one drinks, or one smokes, and it is over.
-      p.taffe = 0, await this.lots(p, l), this.garde();
-      void j.dire(j.une("enq_encore"), "doute", "phone").catch(() => 0);
-      if ((await choisir(j, "Une autre affaire ?", ["On y va", "On rentre"], 60)).some((x) => x)) break;
-    }
-    m.fini = true, this.garde(), await j.dire(j.une("enq_fin"), "tendre", "salue"), await this.finale(p);
+  /** The investigation is played next door: the wall goes there, and the telephones follow it. */
+  private async demenage() {
+    const { j } = this; (this.p = null), keep("soiree.partie", null), j.demenage();
+    await new Promise((r) => setTimeout(r, 400)), location.assign(`./manoir?de=soiree&m=${j.mode}`);
+    // Nothing more happens here: the page is leaving.
+    await new Promise(() => 0);
   }
   /** A hundred raincoats, and what is left of them in the evening. */
   private async cour(p: Partie, m: NonNullable<Partie["ailleurs"]>) {
@@ -607,7 +598,7 @@ export class Soiree {
     j.scene.bu = p?.marcel ?? 0;
     j.scene.but = p ? this.but(p) : 0;
     // When he only keeps the score, he helps himself behind your back.
-    j.niveau = !p ? 0 : p.manoir || p.ailleurs ? min(1, (p.manoir ?? p.ailleurs)!.n * 0.22 + p.marcel / 20) : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
+    j.niveau = !p ? 0 : p.ailleurs ? min(1, p.ailleurs.n * 0.22 + p.marcel / 20) : p.salle || !p.ordre.length ? min(1, p.marcel / 14) : j.scene.but ? p.marcel / j.scene.but : max(p.marcel / 12, (p.n / p.ordre.length) * 0.8);
   }
   // --- Come in -----------------------------------------------------------------------------------
   private async accueil() {
@@ -723,7 +714,7 @@ export class Soiree {
         const k = back(v * 2.2 - 0.3);
         if (k > 0) {
           g.save(), g.translate(1310, 236), g.scale(k, k), g.rotate(0.014), carte(g, 0, 0, 380, 212, 9, j.tons.or, () => { dessineMode(g, j.mode, -108, 0, 72, u), write(g, NOMS[j.mode][0], 62, -18, { size: 62, w: 210, rows: 1, color: j.tons.nuit }), write(g, NOMS[j.mode][1], 62, 44, { size: 24, w: 210, rows: 2, family: TEXTE, weight: 650, color: j.tons.nuit }); }), g.restore();
-          const l = lieu === "soiree" ? [`${duree} épreuves`, maj(CAMPS[camp])] : lieu === "manoir" ? [camp === "duel" ? "Chacun la sienne" : "Vous deux ensemble"] : lieu === "abri" ? [`${JOURS_DE[duree]} jours`] : lieu === "recre" ? [`${JEUX_M[duree]} épreuves`] : [];
+          const l = lieu === "soiree" ? [`${duree} épreuves`, maj(CAMPS[camp])] : lieu === "manoir" ? ["De deux à six"] : lieu === "abri" ? [`${JOURS_DE[duree]} jours`] : lieu === "recre" ? [`${JEUX_M[duree]} épreuves`] : [];
           if (j.epice && !["manoir", "horreurs", "abri", "chezvous", "recre"].includes(lieu)) l.push("Un peu épicé");
           if (j.sansGage && !["manoir", "abri", "chezvous", "recre"].includes(lieu)) l.push("Sans gages");
           l.forEach((mot, i) => { const b = back(v * 2.2 - 0.5 - i * 0.12); if (b > 0) g.save(), g.translate(1310, 400 + i * 74), g.scale(b, b), pastille(g, mot, 0, 0, j.tons.carte, j.tons.texte, 38), g.restore(); });
@@ -820,7 +811,7 @@ export class Soiree {
     while (ordre.length < duree - k) ordre = [...ordre, ...ordre.slice(0, duree - k - ordre.length)];
     ordre = lieu === "carte" ? [...menu] : ["salle", "horreurs", "manoir", "abri", "chezvous", "recre"].includes(lieu) ? [] : mele(ordre, shuffle(joutes.slice(0, k)));
     this.tordue = 0;
-    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["horreurs", "abri", "chezvous", "recre", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: null, maison: null, manoir: lieu === "manoir" ? { n: 0, justes: 0 } : null, ailleurs: lieu === "abri" || lieu === "horreurs" || lieu === "chezvous" || lieu === "recre" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
+    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["horreurs", "abri", "chezvous", "recre", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: null, maison: null, manoir: lieu === "manoir", ailleurs: lieu === "abri" || lieu === "horreurs" || lieu === "chezvous" || lieu === "recre" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
     this.garde();
     this.score();
     this.refus.clear();

@@ -40,7 +40,6 @@ import { viceTel } from "./vice-tel";
 import { logisTel } from "./logis-tel";
 import { recreTel } from "./recre-tel";
 import { bandesTel, footTel } from "./trombines-tel";
-import { enquete } from "./enquete-tel";
 import { croco, des, menteur, tierce, tromblon, vingt } from "./poches";
 import { bouteille, coussinPeteur, embleme, traits, type Trait } from "./objets";
 import { box, clamp, disc, type G } from "./pinceau";
@@ -85,7 +84,7 @@ const fil = salle ? new Fil(`salle=${salle}&jeton=${jeton}`, (m) => {
 }) : null;
 const brut = (r: Sans<Reponse>) => fil?.say(JSON.stringify({ ...r, n }));
 /** What only matters now, and is said again a moment later: it may be lost. */
-const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "corps", "bave", "rouleau", "braise", "manche", "oeil360"]);
+const COULE = new Set<Reponse["r"]>(["penche", "bouge", "visage", "main", "son", "colle", "tire", "molette", "curseur", "torche", "regard", "corps", "bave", "rouleau", "braise", "manche", "oeil360"]);
 /** Everything else is kept until the wall says it has heard it. */
 const serie = Math.floor(Math.random() * 1e9);
 let repond = false, numero = 0, attente: { m: number; r: object; de: number }[] = [], entendu = 0;
@@ -252,6 +251,7 @@ function recois(o: Ordre) {
     if (mur && attente.length && performance.now() - attente[0].de > 450) attente.forEach(redis);
     return;
   }
+  if ("va" in o) return location.assign(`./m#${salle}`);
   if ("recharge" in o) {
     // Once: if the page is still too old after that, better an old page than none.
     if (kept(`soiree.recharge.${PAROLE}`) && Date.now() - Number(kept(`soiree.recharge.${PAROLE}`)) < 60000) return;
@@ -297,7 +297,7 @@ const relache = () => {
 };
 addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
 for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
-const GARDE = new Set<Vue["t"]>(["pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "enquete", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -392,7 +392,6 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   sous: (v) => sous(main, v),
   gout: (v) => gout(main, v),
   der: (v) => der(main, v),
-  enquete: (v) => enquete(main, v),
   minute: (v) => minuteTel(main, v),
   bobine: (v) => bobineTel(main, v, sens),
   pension: (v) => pensionTel(main, v),

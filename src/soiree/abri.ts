@@ -71,6 +71,6 @@ export function nuit(a: Abri, h: Hasard = Math.random, jours = JOURS): Nouvelle[
 /** The knocks through the wall: when each one falls, in seconds. */
 export const toque = (n: number, h: Hasard = Math.random): number[] => { const l = [0]; for (let i = 1; i < n; i++) l.push(l[i - 1] + tire([0.28, 0.28, 0.56, 0.84], h)); return l; };
 /** Whether the answer sounds like the question. */
-export const pareil = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => abs(x - a[0] - (b[i] - b[0]) * 1) < 0.24 + 0.05 * i);
+export const pareil = (a: number[], b: number[]) => { const n = b.length - 1, k = max(0.8, min(1.25, (a[n] - a[0]) / (b[n] - b[0]))); return a.length === b.length && a.every((x, i) => abs(x - a[0] - (b[i] - b[0]) * k) < 0.2 + 0.04 * i); };
 /** Where the station is, tonight: it does not stay in place. */
 export const onde = (graine: number, t: number) => 0.5 + 0.38 * sin(graine * 40 + t * 0.22) * (0.8 + 0.2 * sin(t * 0.6));

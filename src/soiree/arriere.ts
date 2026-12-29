@@ -93,6 +93,44 @@ const TABLES: Record<string, Table> = {
   "21 pourri": { dit: ["vingtun.0", "vingtun_vite", "table_gagne", "table_marcel"], c: "#243a7a", joue: (j, s, _, p, m) => vingtun(j, s, p, m) },
   "Le tiercé": { dit: ["tierce.0", "tierce_vite", "table_gagne", "table_marcel"], c: "#2f6a3a", joue: (j, s, _, p, m) => tierce(j, s, p, m) },
 };
+/** Who pours, and when: the same rules for every table. */
+const tient = (salle: Salle, h: Pick<Hote, "bu" | "marcel" | "sobre" | "taffe">, fume: boolean, court?: true): Maison => ({
+  court,
+  sert: async (i: Qui, n: number, sorti: boolean) => {
+    // Smoke needs time: only what puts one out of the game costs a puff.
+    if (fume && (!sorti || h.sobre())) return;
+    if (fume) h.taffe();
+    await salle.boit([i], fume ? 1 : n, h.bu);
+  },
+  marcel: h.marcel,
+  tous: (n: number) => salle.boit([0, 1], n, h.bu),
+  libre: () => !fume || !h.sobre(),
+  donne: async (i: Qui, n: number) => {
+    if (fume) h.taffe();
+    await salle.boit([i], n, h.bu);
+  },
+});
+/** The tables that can be brought up to the stage: two of you, Marcel, and people who shout. Short, and clear from afar. */
+export const MONTEES: Record<string, string> = {
+  "Le 421": "Trois dés, trois lancers. Le plus nul perd un cœur.", "21 pourri": "Vingt et un, sans dépasser. Une carte se refile.", "Le tiercé": "Trois courses de flamants. On parie, on triche.",
+  "Le plinko": "Votre tête, des clous, et la gravité.", "Les tartines": "Celles qui tremblent tombent dans la fondue.", "La dernière huître": "Une, ou deux. Qui gobe la dernière a perdu.",
+  "La chorale": "Ils chantent, vous répétez.", "La pile": "On empile. Qui fait tomber paie.", "Dés menteurs": "On annonce, on monte, on crie menteur.", "Le Tromblon": "De la crème, ou du vent. Sur vous, ou sur quelqu’un.", "Menteur !": "Des cartes cachées, un crocodile.",
+};
+/** One game, at one table, and back upstairs: who has won? */
+export async function monte(j: Jeu, h: Pick<Hote, "bu" | "marcel" | "sobre" | "taffe" | "fond">, nom: string): Promise<Place | Ensemble> {
+  const table = TABLES[nom], salle = new Salle(j), vide = (g: G, u: number) => (salle.joueurs(g, {}, u + 2), salle.table(g), salle.bras(g, {}, 0.016), salle.ombre(g));
+  j.tous({ t: "mur", mot: nom }), h.fond(null), await passe(j, true, null), salle.entre(), j.sono.jouer("trappe", { vol: 0.7 }), h.fond("salle");
+  try {
+    await passe(j, false, vide), j.tableau(vide), (j.seuls = true);
+    // What is said below may speak of a longer game.
+    await j.dire(nom === "Dés menteurs" ? j.une(table.dit[1] as Occasion) : table.dit[0], "fier", "montre");
+    const roi = await table.joue(j, salle, 0, (random() < 0.5 ? 0 : 1) as Place, tient(salle, h, j.mode === "nuage", true), 0);
+    await j.attendre(0.6), await passe(j, true, vide);
+    return roi;
+  } finally {
+    salle.sort();
+  }
+}
 const SORTIE = "On rentre", JEUX = [...Object.keys(TABLES), SORTIE];
 /** The black circle that closes on one place, and opens on another. */
 async function passe(j: Jeu, ferme: boolean, sous: ((g: G, u: number) => void) | null, s = 0.75) {
@@ -164,21 +202,7 @@ export async function arriere(j: Jeu, h: Hote) {
     await j.dire(autre && !deja ? j.une(autre) : deja ? j.une(table.dit[1] as Occasion) : fume && (table.dit[0] === "der.0" || table.dit[0] === "cest.0") ? table.dit[0].replace(".", "_nuage.") : table.dit[0], "fier", "montre");
     if (deja === 1 && nom === "Le Tromblon") await j.dire("tromblon_objets.0", "joie", "montre");
     const premier = (random() < 0.5 ? 0 : 1) as Place;
-    const maison = {
-      sert: async (i: Qui, n: number, sorti: boolean) => {
-        // Smoke needs time: only what puts one out of the game costs a puff.
-        if (fume && (!sorti || h.sobre())) return;
-        if (fume) h.taffe();
-        await salle.boit([i], fume ? 1 : n, h.bu);
-      },
-      marcel: h.marcel,
-      tous: (n: number) => salle.boit([0, 1], n, h.bu),
-      libre: () => !fume || !h.sobre(),
-      donne: async (i: Qui, n: number) => {
-        if (fume) h.taffe();
-        await salle.boit([i], n, h.bu);
-      },
-    };
+    const maison = tient(salle, h, fume);
     const roi = await table.joue(j, salle, deja, premier, maison, sorte);
     // --- Who pays --------------------------------------------------------------------------------
     for (const q of roi === 3 ? DEUX : [roi]) c.score[q]++, salle.score[q]++;
@@ -193,7 +217,7 @@ export async function arriere(j: Jeu, h: Hote) {
   await passe(j, true, vide);
   salle.sort();
 }
-const affiche = (g: G, nom: string, u: number) => {
+export const affiche = (g: G, nom: string, u: number) => {
   if (nom === "La Der") ([[3, "n", 5], [0, "plus", 0], [1, "n", 7], [2, "tournee", 0]] as const).forEach(([c, k, n], i) => carteDer(g, { id: i, c, k, n }, -96 + i * 64, -30 + abs(i - 1.5) * 12 + 4 * sin(u * 3 + i), 142, (i - 1.5) * 0.19, 1, u));
   else if (nom === "C’est qui ?") g.save(), g.translate(0, -26), g.scale(0.72, 0.72), trombines(g, u), g.restore();
   else if (nom === "Sous-entendus") vignetteSous(g, u);

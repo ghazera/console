@@ -24,9 +24,9 @@ export class Gradin {
     this.t = t;
   }
   /** `paris`: what one may bet on; nothing: one only throws. */
-  ouvre(l: number[], dit: string, deux: number[] = [], paris?: [string, string], s = 0) {
+  ouvre(l: number[], dit: string, deux: number[] = [], paris?: [string, string], s = 0, avec?: (k: number) => string) {
     this.mises.clear(), (this.ouvert = true), (this.paris = !!paris), (this.quand = []);
-    this.vue = (k) => ({ t: "bande", ph: "gradin", dit, deux: deux.map((x) => [this.t.id(x), this.t.nom(x)]), paris: paris ?? null, pris: this.mises.get(k), ouvert: this.paris, ...(s && this.paris ? { reste: s } : {}) });
+    this.vue = (k) => ({ t: "bande", ph: "gradin", dit: avec?.(k) ?? dit, deux: deux.map((x) => [this.t.id(x), this.t.nom(x)]), paris: paris ?? null, pris: this.mises.get(k), ouvert: this.paris, ...(s && this.paris ? { reste: s } : {}) });
     this.t.montre(this.vue, l);
     this.t.j.voile = (g) => this.peins(g);
   }

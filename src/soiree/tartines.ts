@@ -56,7 +56,8 @@ function coulures(g: G, x: number, y: number, r: number, u: number) {
   g.fill();
 }
 export async function tartines(j: Jeu, salle: Salle, _premier: Place, maison: Maison): Promise<Place> {
-  const pot = fond(), gouttes = new Gouttes(), vies = [VIES, VIES, VIES], TOUS = ORDRE_TABLE;
+  const V = maison.court ? 2 : VIES;
+  const pot = fond(), gouttes = new Gouttes(), vies = [V, V, V], TOUS = ORDRE_TABLE;
   let l: Planche[] = planches(9), ou: number[] = [-1, -1, -1], arrive = [-9, -9, -9], tremble: number[] = [], trembleDe = -9, chute = Array(9).fill(1e9) as number[], neuves = j.temps, gains: { mot: string; de: number }[] = [0, 1, 2].map(() => ({ mot: "", de: -9 })), manche = 0, mange = -9, mangeur: Place | -1 = -1;
   const vit = (p: Place) => vies[p] > 0;
   const e = new Estrade(j, salle, "#ffcf3f", (g, d, t) => {
@@ -100,7 +101,7 @@ export async function tartines(j: Jeu, salle: Salle, _premier: Place, maison: Ma
       const u = (now - mange) / 0.7, [x, y, s] = pose(ou[mangeur]);
       part(g, x, lerp(y - 34 * s, y - 130 * s, smooth(u)), s * (1 - u * 0.8), t);
     }
-    TOUS.forEach((p, i) => e.plaque(g, p, 300 + i * 500, 76, { vies: vies[p], max: VIES, mort: !vit(p), joie: vies[p] / VIES, gain: gains[p].mot, gainDe: gains[p].de, tour: p < 2 && j.fait[p as Qui] && ou[p] < 0 }));
+    TOUS.forEach((p, i) => e.plaque(g, p, 300 + i * 500, 76, { vies: vies[p], max: V, mort: !vit(p), joie: vies[p] / V, gain: gains[p].mot, gainDe: gains[p].de, tour: p < 2 && j.fait[p as Qui] && ou[p] < 0 }));
   });
   j.temoin = () => ({ jeu: "tartines", manche, vies: [...vies], l: l.map((x) => x.etat), ou: [...ou], tremble });
   await j.attendre(1.2);
@@ -157,7 +158,7 @@ export async function tartines(j: Jeu, salle: Salle, _premier: Place, maison: Ma
     if (roi !== undefined) {
       (mangeur = roi), (mange = j.temps);
       j.sono.jouer("croque");
-      const n1 = vies[roi] < VIES;
+      const n1 = vies[roi] < V;
       if (n1) vies[roi]++;
       gains[roi] = { mot: n1 ? "+1" : "Miam", de: j.temps };
       e.dit("tartine_tome");

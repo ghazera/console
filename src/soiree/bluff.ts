@@ -20,7 +20,7 @@ const tapis = () => toileDe(1600, 900, (g) => {
   g.strokeStyle = "rgba(255,227,107,.35)", (g.lineWidth = 6), disc(g, 800, 470, 620, 350), g.stroke(), (g.lineWidth = 2), disc(g, 800, 470, 600, 334), g.stroke();
 });
 export async function bluff(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const fond = tapis(), TOUS = ORDRE_TABLE, n = [N, N, N], vit = (p: Place) => n[p] > 0;
+  const fond = tapis(), TOUS = ORDRE_TABLE, D = maison.court ? 2 : N, n = [D, D, D], vit = (p: Place) => n[p] > 0;
   let des: number[][] = [[], [], []], tour: Place = premier, pari: (Pari & { p: Place }) | null = null, pariDe = -9, secoue = -9, leve = -9, compte = 0, accuse: Place | -1 = -1, accuseDe = -9, perdu: { p: Place; de: number } | null = null, verdictDe = -9, vrais: [Place, number][] = [];
   const total = () => n.reduce((a, b) => a + b, 0);
   const e = new Estrade(j, salle, "#8a4a2a", (g, _, t) => {
@@ -47,7 +47,7 @@ export async function bluff(j: Jeu, salle: Salle, premier: Place, maison: Maison
         g.globalAlpha = 1 - clamp(o * 1.7 - 0.7), rond(g, "rgba(0,0,0,.35)", x, y + 116, 104, 26), cornet(g, cx, cy, 210, PI + (sh ? 0.3 * sin(now * 40) : 0) + o * 0.5), (g.globalAlpha = 1);
       }
       // How many are left, in small.
-      for (let i = 0; i < N; i++) pave(g, i < n[p] ? "#fff8ea" : "rgba(255,255,255,.14)", x - 52 + i * 38, p === 2 ? y - 142 : y + 152, 28, 28, 7), i < n[p] && rond(g, "#e2343f", x - 38 + i * 38, (p === 2 ? y - 142 : y + 152) + 14, 5);
+      for (let i = 0; i < D; i++) pave(g, i < n[p] ? "#fff8ea" : "rgba(255,255,255,.14)", x - 52 + i * 38, p === 2 ? y - 142 : y + 152, 28, 28, 7), i < n[p] && rond(g, "#e2343f", x - 38 + i * 38, (p === 2 ? y - 142 : y + 152) + 14, 5);
     });
     // The claim, in the middle.
     if (pari) {

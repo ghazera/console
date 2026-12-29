@@ -42,12 +42,12 @@ export function cornet(g: G, x: number, y: number, h: number, a: number) {
 /** Where the good ones are laid down once it is over. */
 const RANGE = [[262, 736], [1338, 736], [560, 694]] as const, S = 104, MILIEU = [800, 786] as const;
 export async function des(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const vies = [2, 2, 2], t = { vies }, dt = battement(j), fini: (number[] | null)[] = [null, null, null], range = [0, 0, 0], secoue = { p: -1 as Place | -1, de: -9 };
+  const V = maison.court ? 1 : 2, vies = [V, V, V], t = { vies }, dt = battement(j), fini: (number[] | null)[] = [null, null, null], range = [0, 0, 0], secoue = { p: -1 as Place | -1, de: -9 };
   let tour: Place = premier, d = [0, 0, 0], garde = [false, false, false], reste = 3, lance = -9, jete = [false, false, false], numero = 0, mots = "", motDe = -9, couleur = "#ffe36b", bulle = "", bulleDe = -9, pire: Place[] = [];
   /** Where each one ends up; what shows on it while it tumbles. */
   const la = [[-150, 0], [0, 8], [150, -4]], angle = [0, 0, 0];
   const crie = (m: string, c = "#ffe36b") => ((mots = m), (motDe = j.temps), (couleur = c)), souffle = (m: string) => ((bulle = m), (bulleDe = j.temps));
-  const etat = (): Etat => ({ vies, max: 2, tour, main: [null, null, null] });
+  const etat = (): Etat => ({ vies, max: V, tour, main: [null, null, null] });
   let en = false;
   j.tableau((g, u) => {
     const now = j.temps, T = j.scene.t, e = etat();

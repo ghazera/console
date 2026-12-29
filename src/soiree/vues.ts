@@ -17,6 +17,7 @@ import type { Clip } from "./clips";
 import type { Carte, Couleur } from "./menteurs";
 import type { CarteD, Robe } from "./der";
 import type { Chose } from "./choses";
+import type { Trait } from "./objets";
 import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
 import type { Geste, Journal, Module } from "./engin";
@@ -173,6 +174,18 @@ export type Vue =
   /** Two feet and a jump. */
   | { t: "bande"; ph: "court"; mot?: string; fini?: string }
   | { t: "bande"; ph: "hisse"; camp: 0 | 1; dit: string }
+  /** The bathroom floor: a stick and a shove; downstairs, a broom. */
+  | { t: "bande"; ph: "arene"; mot: string; dit: string; mort?: true; fini?: true }
+  /** On tiptoe: held, one goes. `mot`: "vu", when one was. */
+  | { t: "bande"; ph: "frigo"; mot: string; fini?: string }
+  /** One button, and the good sense not to press it yet. */
+  | { t: "bande"; ph: "assis"; mot: string; fini?: true }
+  /** One slab they know, and a turn that comes: `su` is [row, side]. */
+  | { t: "bande"; ph: "pont"; rang: number; su: [number, 0 | 1]; mot: string; moi?: true }
+  /** Somebody's drawing, for you to name. */
+  | { t: "bande"; ph: "devine"; l: Trait[]; reste: number }
+  /** What is to be mimed, and how many were found. */
+  | { t: "bande"; ph: "carton"; mot: string; n: number }
   /** One word, for one pair of eyes; and whether it is one's turn to talk. */
   | { t: "bande"; ph: "mot"; mot: string; dit: string; parle?: true }
   /** The end of the world: a pad for one minute, then what each of you holds, sees, hears and wants. */
@@ -396,7 +409,7 @@ export type Reponse =
   | { r: "logis"; n: number; a: string; c?: number; p?: number }
   /** From somebody among many. `l`: whom one gives to; `s`: what they want to be called. */
   | { r: "salle"; n: number; mode?: Mode; duree?: number; epice?: boolean; gages?: boolean; part?: true; deux?: true }
-  | { r: "bande"; n: number; a: "vote" | "donne" | "nombre" | "pari" | "jette" | "tour" | "passe" | "pas" | "saute" | "tire" | "dit" | "nom"; v?: number; l?: number[]; s?: string }
+  | { r: "bande"; n: number; a: "vote" | "donne" | "nombre" | "pari" | "jette" | "tour" | "passe" | "pas" | "saute" | "tire" | "va" | "dit" | "nom"; v?: number; l?: number[]; s?: string }
   /** A picture of the room, in pieces: which one, how the telephone was held (nine numbers), how wide its lens is. */
   | { r: "vue360"; n: number; g: "coin" | "tour" | "bas"; i: number; k: number; sur: number; d: string; m: number[] }
   | { r: "torche"; n: number; x: number; y: number; b: boolean }

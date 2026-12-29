@@ -13,12 +13,12 @@ import type { Maison } from "./tromblon";
 const CROC = { x: 800, y: 520, s: 0.92 };
 const combien = (n: number, c: Carte) => `${n} ${NOMS_CARTES[c][n > 1 ? 1 : 0]}`;
 export async function menteur(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const t = tapis(2, premier), dt = battement(j);
+  const V = maison.court ? 1 : 2, t = tapis(V, premier), dt = battement(j);
   let bulle: { p: Place; mot: string; de: number; fort?: boolean } | null = null, montre: { de: number; cartes: Carte[] } | null = null, mots = "", motDe = -9, couleur = "#ffe36b", donne = -9, posees = -9;
   /** The beast: how far it has come up, and how wide it yawns. */
   const c = { la: 0, vers: 0, ouvre: 0, baille: 1, dort: 1, colere: 0, doigt: null as null | { p: Place; i: number; de: number; mord: number } };
   const crie = (m: string, col = "#ffe36b") => ((mots = m), (motDe = j.temps), (couleur = col));
-  const etat = (): Etat => ({ vies: t.vies, max: 2, tour: c.vers ? (c.doigt?.p ?? -1) : t.tour, main: [null, null, null] });
+  const etat = (): Etat => ({ vies: t.vies, max: V, tour: c.vers ? (c.doigt?.p ?? -1) : t.tour, main: [null, null, null] });
   // --- The picture -------------------------------------------------------------------------------
   const eventail = (g: G, p: Place, now: number) => {
     const l = t.mains[p], [x, y] = p === 2 ? [800, 634] : [TETE_X[p] + (p ? -30 : 30), 700], h = p === 2 ? 78 : 104;
@@ -83,7 +83,7 @@ export async function menteur(j: Jeu, salle: Salle, premier: Place, maison: Mais
   const vue = (i: Qui) => {
     const vit = t.vies[i] > 0, tour = t.tour === i && vit;
     return {
-      t: "menteur" as const, tour, qui: t.tour === 2 ? "Marcel" : tour ? "" : salle.nom(t.tour), table: t.table, main: [...t.mains[i]], vies: t.vies[i], max: 2, doit: tour && doit(t),
+      t: "menteur" as const, tour, qui: t.tour === 2 ? "Marcel" : tour ? "" : salle.nom(t.tour), table: t.table, main: [...t.mains[i]], vies: t.vies[i], max: V, doit: tour && doit(t),
       dernier: t.pose ? { qui: t.pose.qui === i ? "Vous" : maj(salle.nom(t.pose.qui)), n: t.pose.cartes.length, moi: t.pose.qui === i } : null,
       // The dead see through cards.
       ...(vit || !t.pose ? {} : { vu: [...t.pose.cartes] }),

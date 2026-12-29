@@ -40,7 +40,8 @@ interface Eclat {
   sol: boolean;
 }
 export async function pile(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const fond = port(), TOUS = ORDRE_TABLE, vies = [VIES, VIES, VIES], vit = (p: Place) => vies[p] > 0, base: Pose = { k: -1, p: 2, x: 0, w: 176, h: 0, m: 99 };
+  const V = maison.court ? 1 : VIES;
+  const fond = port(), TOUS = ORDRE_TABLE, vies = [V, V, V], vit = (p: Place) => vies[p] > 0, base: Pose = { k: -1, p: 2, x: 0, w: 176, h: 0, m: 99 };
   let l: Pose[] = [base], tour: Place = premier, sac: number[] = [], prend = 0, suite = 0, etat: "grue" | "tombe" | "pose" | "ecroule" | "" = "", de0 = j.temps, tx = 0, ty = 0, vy = 0, cam = 0, choc = -9, debris: Eclat[] = [], gains = [0, 1, 2].map(() => ({ mot: "", de: -9 })), penche = 0, lent = 0, phase = 0, poussieres: { x: number; de: number; y: number }[] = [];
   const tire = () => {
     if (!sac.length) sac = shuffle(OBJETS.map((_, i) => i));
@@ -96,7 +97,7 @@ export async function pile(j: Jeu, salle: Salle, premier: Place, maison: Maison)
       const yy = SOL + cam - H;
       g.globalAlpha = 0.28, g.setLineDash([6, 18]), trait(g, "#fff", 4, x, y0 + o.h + 60, x, yy), g.setLineDash([]), (g.globalAlpha = 0.4), rond(g, "#1d0a22", x, yy, o.w, 7), (g.globalAlpha = 1);
     }
-    TOUS.forEach((p, i) => e.plaque(g, p, 190, 176 + i * 122, { vies: vies[p], max: VIES, mort: !vit(p), tour: p === tour && (etat === "grue" || etat === "tombe"), joie: vies[p] ? 0.4 : -1, gain: gains[p].mot, gainDe: gains[p].de }, 260));
+    TOUS.forEach((p, i) => e.plaque(g, p, 190, 176 + i * 122, { vies: vies[p], max: V, mort: !vit(p), tour: p === tour && (etat === "grue" || etat === "tombe"), joie: vies[p] ? 0.4 : -1, gain: gains[p].mot, gainDe: gains[p].de }, 260));
     pave(g, "rgba(20,8,30,.72)", 1330, 156, 236, 190, 34), write(g, "Ensuite", 1448, 186, { size: 32, color: "#ffe36b" });
     const s = OBJETS[suite], z = min(110 / s.h, 84 / s.w);
     g.save(), g.translate(1448, 328), g.scale(z, z), s.peins(g, t), g.restore();

@@ -26,7 +26,7 @@ export function carte21(g: G, n: number, x: number, y: number, h: number, a: num
 }
 const OU = [[300, 742], [1300, 742], [800, 664]] as const, PIOCHE = [800, 786] as const;
 export async function vingtun(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const t = vingt(2, premier), dt = battement(j);
+  const V = maison.court ? 1 : 2, t = vingt(V, premier), dt = battement(j);
   let donnee = -9, vol: { p: Place; de: number; x: number; y: number } | null = null, bulle: { p: Place; mot: string; de: number; fort: boolean } | null = null, mots = "", motDe = -9, couleur = "#ffe36b", vu = [-9, -9, -9], ouvert = [false, false, false], marque: Place[] = [], arret = true;
   const crie = (m: string, c = "#ffe36b") => ((mots = m), (motDe = j.temps), (couleur = c)), dit = (p: Place, mot: string, fort = false) => (bulle = { p, mot, de: j.temps, fort });
   const place = (p: Place, i: number, n: number) => {
@@ -34,7 +34,7 @@ export async function vingtun(j: Jeu, salle: Salle, premier: Place, maison: Mais
     return { x: x + q * h * min(0.8, 3 / max(3, n)), y: y + q * q * 2, h, a: q * 0.05 };
   };
   j.tableau((g, u) => {
-    const now = j.temps, T = j.scene.t, e: Etat = { vies: t.vies, max: 2, tour: arret ? -1 : t.tour, main: [null, null, null] };
+    const now = j.temps, T = j.scene.t, e: Etat = { vies: t.vies, max: V, tour: arret ? -1 : t.tour, main: [null, null, null] };
     dt();
     salle.joueurs(g, e, u), salle.table(g), salle.poches(g, e);
     for (let i = 0; i < min(6, t.pioche.length); i++) carteJeu(g, "slip", PIOCHE[0] + i * 1.5, PIOCHE[1] - i * 3, 104, 0.04, 0, 0);

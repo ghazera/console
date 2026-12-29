@@ -27,7 +27,8 @@ const opera = () => toileDe(1600, 900, (g) => {
   g.fillStyle = "#1c0718", g.fillRect(0, 716, 1600, 200);
 });
 export async function chorale(j: Jeu, salle: Salle, _premier: Place, maison: Maison): Promise<Place> {
-  const fond = opera(), TOUS = ORDRE_TABLE, vies = [VIES, VIES, VIES], vit = (p: Place) => vies[p] > 0, nuage = j.mode === "nuage";
+  const V = maison.court ? 1 : VIES;
+  const fond = opera(), TOUS = ORDRE_TABLE, vies = [V, V, V], vit = (p: Place) => vies[p] > 0, nuage = j.mode === "nuage";
   /** Where each singer stands, and where it comes from. */
   let ordre = [0, 1, 2, 3], d_ou = [0, 1, 2, 3], bouge = -9, note = [-9, -9, -9, -9], faute = -9, chant: number[] = [], sens: Sens = { k: "endroit" }, but: number[] = [], n = 4, tour = 0, panneau = 1e9, donne: number[][] = [[], [], []], etat: ("" | "ok" | "non")[] = ["", "", ""], gains = [0, 1, 2].map(() => ({ mot: "", de: -9 })), notes: { x: number; y: number; c: string; de: number; a: number }[] = [], vire = -9, chantee = 0, dure = 1;
   const X = (i: number) => 292 + i * 339, prix = () => (nuage ? 1 : max(1, floor((n - 1) / 2)));
@@ -66,7 +67,7 @@ export async function chorale(j: Jeu, salle: Salle, _premier: Place, maison: Mai
     pave(g, "rgba(20,4,20,.75)", 610, 30, 380, 64, 32), write(g, `Enjeu : ${prix()} ${unite(j.mode, prix())}`, 800, 63, { size: 38, w: 350, rows: 1, color: "#ffe36b" });
     TOUS.forEach((q, i) => {
       const x = 300 + i * 500;
-      e.plaque(g, q, x, 776, { vies: vies[q], max: VIES, mort: !vit(q), joie: etat[q] === "non" ? -1 : etat[q] === "ok" ? 1 : 0.4, gain: gains[q].mot, gainDe: gains[q].de }, 300);
+      e.plaque(g, q, x, 776, { vies: vies[q], max: V, mort: !vit(q), joie: etat[q] === "non" ? -1 : etat[q] === "ok" ? 1 : 0.4, gain: gains[q].mot, gainDe: gains[q].de }, 300);
       if (!vit(q) || !but.length || j.temps - gains[q].de < 2) return;
       const w = min(30, 340 / but.length);
       but.forEach((_c, k) => rond(g, etat[q] === "non" && k === donne[q].length - 1 ? "#ff3f63" : k < donne[q].length ? "#7be0a6" : "rgba(255,241,214,.2)", x + (k - (but.length - 1) / 2) * w, 856, w * 0.32));

@@ -20,9 +20,11 @@ export interface Maison {
   libre: () => boolean;
   /** So many sips, or puffs, whatever the hour. */
   donne: (i: Qui, n: number) => Promise<void>;
+  /** Others are watching: one heart less each. */
+  court?: true;
 }
 export async function tromblon(j: Jeu, salle: Salle, niveau: number, premier: Place, maison: Maison): Promise<Place> {
-  const niv = NIVEAUX[min(niveau, 2)], t = dresse(niv.vies, premier), dt = battement(j);
+  const niv = NIVEAUX[min(niveau, 2)], t = dresse(maison.court ? 1 : niv.vies, premier), dt = battement(j);
   let vise: Place | -1 = -1, tient: Place | -1 = -1, charges = 0, mots = "", motDe = -9, haut = 330, dit = "", ditDe = -9;
   /** The weapon, as it moves. */
   const a = { x: REPOS[0] as number, y: REPOS[1] as number, t: -0.12, k: 1, gros: 0, ouvre: 0, recul: 0 };

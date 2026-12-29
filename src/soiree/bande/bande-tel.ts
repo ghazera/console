@@ -5,6 +5,7 @@ import { dessineMode, NOMS } from "../modes";
 import { clamp, cos, PI, sin, TAU, type G } from "../pinceau";
 import { keep, kept } from "../fil";
 import { gobelet, joint } from "../mises";
+import { traits } from "../objets";
 import { tete } from "../tetes";
 import type { Mode, Tete } from "../textes";
 import type { Vue } from "../vues";
@@ -22,7 +23,7 @@ function moi(k: Main) {
   if (nom && nom !== presente) (presente = nom), k.dis({ r: "bande", a: "nom", s: nom });
 }
 export function bandeTel(k: Main, v: V): Enfants {
-  const vues: { [K in V["ph"]]: (x: P<K>) => Enfants } = { salle: (x) => salle(k, x), vote: (x) => vote(k, x), donne: (x) => donne(k, x), nombre: (x) => nombre(k, x), gradin: (x) => gradin(k, x), cocotte: (x) => marmite(k, x), court: (x) => court(k, x), hisse: (x) => hisse(k, x), mot: (x) => mot(k, x) };
+  const vues: { [K in V["ph"]]: (x: P<K>) => Enfants } = { salle: (x) => salle(k, x), vote: (x) => vote(k, x), donne: (x) => donne(k, x), nombre: (x) => nombre(k, x), gradin: (x) => gradin(k, x), cocotte: (x) => marmite(k, x), court: (x) => court(k, x), arene: (x) => arene(k, x), frigo: (x) => frigo(k, x), assis: (x) => assis(k, x), pont: (x) => pont(k, x), devine: (x) => devine(k, x), carton: (x) => carton(k, x), hisse: (x) => hisse(k, x), mot: (x) => mot(k, x) };
   return vues[v.ph](v as never);
 }
 const visage = (k: Main, id: Tete, joie = 0.7) => k.toile((g, w) => tete(g, id, w / 2, w / 2, w / 2, { t: 3.3, joie }));
@@ -159,6 +160,74 @@ function hisse(k: Main, v: P<"hisse">): Enfants {
   b.addEventListener("pointerdown", () => (k.vibre(25), k.dis({ r: "bande", a: "tire" })));
   suis(k, "hisse", (x) => (dit.textContent = x.dit));
   return [dit, b, k.el("small", { style: "text-align:center" }, "Quand le cercle se ferme. Tous ensemble.")];
+}
+/** A stick that appears under the thumb, wherever it lands; and something big to hit with the other one. */
+function arene(k: Main, v0: P<"arene">): Enfants {
+  const { el } = k;
+  if (v0.fini) return [el("div", { class: "milieu" }, k.toile((g, w, _, t) => tete(g, k.moi() ?? "loutre", w / 2, w / 2, w / 2, { t, joie: 1 }), true, "embleme petite"), el("h1", {}, v0.mot))];
+  const tape = () => (k.vibre(30), k.dis({ r: "bande", a: "tire" }));
+  if (v0.mort) { const b = el("button", { class: "b-tire", style: "background:#d9b27a" }, "Boum"); b.addEventListener("pointerdown", () => { b.classList.add("vide"), setTimeout(() => b.classList.remove("vide"), 4500), tape(); }), k.vibre([80, 60, 160]); return [el("h2", {}, "Vous êtes chez le voisin"), b, el("small", { style: "text-align:center" }, "Au balai, dans le plafond. Une dalle toutes les quatre secondes.")]; }
+  let d: [number, number] = [0, 0], dit = "", o: [number, number] | null = null;
+  const zone = el("div", { class: "b-stick" }), b = el("button", { class: "b-pousse" }, "Pousser");
+  zone.append(k.toile((g, w, h) => {
+    const x = o ? o[0] : w / 2, y = o ? o[1] : h / 2, r = Math.min(w, h) * 0.3;
+    (g.fillStyle = "rgba(255,255,255,.1)"), g.beginPath(), g.arc(x, y, r, 0, TAU), g.fill(), (g.strokeStyle = "rgba(255,255,255,.3)"), (g.lineWidth = 4), g.stroke(), (g.fillStyle = "#ffd23f"), g.beginPath(), g.arc(x + d[0] * r, y + d[1] * r, r * 0.42, 0, TAU), g.fill();
+  }, true));
+  const ici = (e: PointerEvent): [number, number] => { const c = zone.getBoundingClientRect(); return [e.clientX - c.left, e.clientY - c.top]; };
+  zone.addEventListener("pointerdown", (e) => (zone.setPointerCapture(e.pointerId), (o = ici(e)), (d = [0, 0])));
+  zone.addEventListener("pointermove", (e) => {
+    if (!o || !zone.hasPointerCapture(e.pointerId)) return;
+    const [x, y] = ici(e), c = zone.getBoundingClientRect(), r = Math.min(c.width, c.height) * 0.3, l = Math.max(1, Math.hypot(x - o[0], y - o[1]) / r);
+    d = [(x - o[0]) / r / l, (y - o[1]) / r / l];
+  });
+  for (const x of ["pointerup", "pointercancel"]) zone.addEventListener(x, () => ((o = null), (d = [0, 0]), envoie()));
+  const envoie = () => { const l = d.map((x) => Math.round(x * 10) * 10), s = l.join(); if (s !== dit) (dit = s), k.dis({ r: "bande", a: "va", l }); }, id = setInterval(envoie, 60);
+  k.fin(() => clearInterval(id));
+  b.addEventListener("pointerdown", () => { if (b.classList.contains("vide")) return; b.classList.add("vide"), setTimeout(() => b.classList.remove("vide"), 1300), envoie(), tape(); });
+  return [el("div", { class: "b-arene" }, zone, b)];
+}
+/** Held, one goes; let go, one is a piece of furniture. */
+function frigo(k: Main, v0: P<"frigo">): Enfants {
+  const { el } = k;
+  if (v0.fini) return [el("div", { class: "milieu" }, k.toile((g, w, _, t) => tete(g, k.moi() ?? "loutre", w / 2, w / 2, w / 2, { t, joie: 1 }), true, "embleme petite"), el("h1", {}, v0.fini))];
+  let v = 0;
+  const b = el("button", { class: "b-tire b-pointe" }, "Tenez"), dit = (n: number) => { if (n !== v) (v = n), k.dis({ r: "bande", a: "va", v: n }), b.classList.toggle("va", !!n), (b.textContent = n ? "Chut…" : "Tenez"); }, bat = setInterval(() => v && k.vibre(6), 380);
+  b.addEventListener("pointerdown", (e) => (b.setPointerCapture(e.pointerId), dit(1)));
+  for (const x of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(x, () => dit(0));
+  k.fin(() => (clearInterval(bat), dit(0)));
+  suis(k, "frigo", (x) => { b.classList.toggle("vide", x.mot === "vu"); if (x.mot === "vu") k.vibre([120, 60, 120]), k.bip(140, 0.3, "sawtooth"), dit(0), (b.textContent = "Vu !"); else if (!v) b.textContent = "Tenez"; });
+  return [b, el("small", { style: "text-align:center" }, "S’il ne ronfle plus, lâchez.")];
+}
+function assis(k: Main, v0: P<"assis">): Enfants {
+  const { el } = k;
+  if (v0.fini) return [el("div", { class: "milieu" }, k.toile((g, w, _, t) => tete(g, k.moi() ?? "loutre", w / 2, w / 2, w / 2, { t, joie: 1 }), true, "embleme petite"), el("h1", {}, v0.mot))];
+  const b = el("button", { class: "b-tire", style: "background:#ffb347" }, "S’asseoir"), pose = (x: typeof v0) => { b.classList.toggle("vide", !!x.mot), (b.textContent = x.mot || "S’asseoir"), x.mot === "Trop tôt" ? k.vibre([120, 60, 120]) : x.mot && k.vibre(40); };
+  b.addEventListener("pointerdown", () => { if (!b.classList.contains("vide")) k.vibre(20), k.dis({ r: "bande", a: "tire" }); });
+  pose(v0), suis(k, "assis", pose);
+  return [b, el("small", { style: "text-align:center" }, "Quand la musique s’arrête. Pas avant.")];
+}
+function pont(k: Main, v0: P<"pont">): Enfants {
+  const { el } = k, bonne = v0.su[0] * 2 - 1 + v0.su[1];
+  if (v0.moi) {
+    let pris = false;
+    const l = el("div", { class: "b-cotes" }, ...["Gauche", "Droite"].map((s, i) => { const no = String(v0.rang * 2 - 1 + i); const b = el("button", { class: "b-tire", style: `background:${i ? "#96d6ec" : "#d6aae8"}`, onclick: () => { if (pris) return; (pris = true), k.vibre(40), l.classList.add("fini"), b.classList.add("pris"), k.dis({ r: "bande", a: "pari", v: i }); } }, el("b", {}, no), el("small", {}, s)); return b; }));
+    return k.vibre([40, 40, 40]), [el("h2", {}, "Laquelle tient ?"), l, el("small", { style: "text-align:center" }, v0.su[0] === v0.rang ? `Celle-là, vous la connaissez : la ${bonne}.` : "Demandez autour de vous.")];
+  }
+  const ici = v0.mot === "C’est la vôtre";
+  if (ici) k.vibre([30, 50, 30]);
+  return [el("div", { class: `milieu b-secret ${ici ? "ici" : ""}` }, el("p", {}, "La dalle qui tient"), el("h1", {}, String(bonne)), el("p", {}, `et pas la ${bonne + (v0.su[1] ? -1 : 1)}`), el("small", {}, ici ? "C’est maintenant. Dites-le. Ou pas." : v0.rang > v0.su[0] ? "Trop tard. Tout le monde le sait." : v0.rang ? "Personne d’autre ne le sait. Peut-être." : "Retenez. Vous direz ce que vous voudrez."))];
+}
+function devine(k: Main, v: P<"devine">): Enfants {
+  const { el } = k, page = el("div", { class: "papier b-page" }, k.toile((g, w, h) => traits(g, v.l, 0, 0, w, h))), i = el("input", { type: "text", maxlength: 60, placeholder: "C’est…", autocomplete: "off", spellcheck: "false", enterkeyhint: "send", "aria-label": "Votre réponse" }) as HTMLInputElement;
+  let parti = false;
+  const ok = el("button", { class: "gros vert", onclick: () => { const mot = i.value.trim(); if (!mot || parti) return; (parti = true), i.blur(), k.vibre(20), k.dis({ r: "ecrit", mot }); } }, "C’est ça");
+  i.addEventListener("keydown", (e) => e.key === "Enter" && ok.click());
+  return [el("h2", {}, v.l.length ? "C’est quoi, ça ?" : "Rien. Inventez."), page, el("div", { class: "b-nom" }, i), ok];
+}
+function carton(k: Main, v0: P<"carton">): Enfants {
+  const { el } = k, mot = el("h1", { class: "b-carton" }, v0.mot);
+  suis(k, "carton", (x) => (mot.textContent = x.mot));
+  return [el("small", { style: "text-align:center" }, "Sans un mot, sans un bruit"), el("div", { class: "milieu" }, mot), el("div", { class: "b-deux" }, el("button", { class: "gros", onclick: () => (k.vibre(12), k.dis({ r: "bande", a: "passe" })) }, "Passer"), el("button", { class: "gros vert", onclick: () => (k.vibre(30), k.dis({ r: "bande", a: "dit" })) }, "Trouvé !"))];
 }
 /** For one pair of eyes: it hides as soon as the finger is up. */
 function mot(k: Main, v: P<"mot">): Enfants {

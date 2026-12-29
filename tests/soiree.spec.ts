@@ -29,6 +29,7 @@ import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src
 import { page as recette } from "../src/soiree/recette";
 import { FLAN, LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
 import { COMBIEN, DESIGNE, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
+import { MESSAGES, MIMES } from "../src/soiree/bande/mots-salon";
 import { MORCEAU } from "../src/soiree/couteau";
 import { Morceaux } from "../src/soiree/morceaux";
 import { PAROLE, type Bouteille } from "../src/soiree/vues";
@@ -695,7 +696,7 @@ test("la dernière minute : la maison se fouille à deux comme à quatre, et cha
   expect(FAITS.length).toBeGreaterThan(38), expect(new Set(FAITS.map((f) => f.id)).size).toBe(FAITS.length);
   for (const f of FAITS) for (const c of f.choix) { const q = c.fait(mi.abri(["mamie", "kevin", "marcel", "chat"], [false, false]), () => 0.1, true).plus; if (q) expect(FAITS.some((x) => x.id === q.id), q.id).toBe(true); }
   // What is tapped back is recognised, and nonsense is not.
-  for (let n = 0; n < 60; n++) { const c = mi.toque(4 + (n % 3)); expect(mi.pareil(c.map((x) => x * 1.12), c)).toBe(true); }
+  for (let n = 0; n < 3000; n++) { const c = mi.toque(4 + (n % 3)); if (!mi.pareil(c.map((x) => x * (n % 2 ? 1.14 : 0.88)), c)) expect(c, "a good answer, a little slower or faster").toEqual([]); }
   expect(mi.pareil([0, 0.2, 0.4, 0.6], [0, 0.9, 1.1, 2.4])).toBe(false);
 });
 test("la dernière minute : un tiroir se tire, un tiroir coincé s’arrache, la trappe se ferme, et la voisine reste", () => {
@@ -4074,12 +4075,17 @@ test.describe("la soirée", () => {
     /** Each does what the telephone offers, by touching it. */
     const joue = async (p: Page) => {
       const v = await manoir<string>(p, "m.v && m.v.p && !m.regarde ? [m.v.p.phase, m.v.p.doit, !!m.v.p.montree, m.v.p.peut.join()].join('|') : ''"), [ph, doit, montree, peut] = v.split("|"), tape = async (q: string) => { const l = p.locator(q).first(); if (!(await l.count())) return false; return l.tap({ timeout: 1500 }).then(() => true, () => false); };
+      // A telephone that has started again no longer drinks by itself.
+      if (await tape(".bois")) return true;
       if (doit === "true") return await tape(".main .carte"), tape(".b.or"); if (montree === "true") return await tape(".double"), await p.waitForTimeout(700), tape(".b.or"); if (await manoir(p, "!!(m.v && m.v.don)")) return tape(".qui");
       if (ph === "des" && peut.includes("des")) return tape(".lancer"); if (ph === "marche") return (await tape(".pieces button")) || (await tape(".case"), tape(".b.or"));
       if (ph === "piece") return await tape(".choix.s button"), await tape(".choix.a button"), tape(".b.or"); if (ph === "fin") return p.getByText("Finir mon tour").first().tap({ timeout: 1500 }).then(() => true, () => false);
       return false;
     };
-    const jusqua = async (lis: string, ms: number) => { const fin = Date.now() + ms; while (Date.now() < fin && !(await manoir(wall, lis))) { for (const t of tels) await joue(t); await wall.waitForTimeout(150); } expect(await manoir(wall, lis), lis).toBeTruthy(); };
+    const jusqua = async (lis: string, ms: number) => { const fin = Date.now() + ms; while (Date.now() < fin && !(await manoir(wall, lis))) { for (const t of tels) await joue(t); await wall.waitForTimeout(150); }
+      // Where it stopped, if it did: whose turn, which phase, and what each telephone was offering.
+      const ou = async (p: Page) => manoir<string>(p, "JSON.stringify([m.v && m.v.p && { ph: m.v.p.phase, q: m.v.p.q, doit: m.v.p.doit, montree: !!m.v.p.montree, peut: m.v.p.peut }, m.regarde, m.v && m.v.don, document.body.innerText.slice(0, 160)])"), bon = await manoir(wall, lis);
+      expect(bon, bon ? lis : `${lis} — ${await manoir<string>(wall, "JSON.stringify({ tour: m.table.etat.tour, q: m.table.etat.q, phase: m.table.etat.phase, occupe: m.table.occupe })")} — ${await ou(tels[0])} — ${await ou(tels[1])}`).toBeTruthy(); };
     await jusqua("m.table.etat.tour > 1", 40000);
     // The page of the wall starts again: everybody finds their cards.
     const mains = await manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), tour = await manoir<number>(wall, "m.table.etat.tour");
@@ -5209,7 +5215,7 @@ test.describe("la soirée", () => {
   const programmeB = (wall: Page, l: string[]) => wall.evaluate((o) => void ((window as any).soiree.soiree.p.fete.ordre = o), l);
 
   test("en bande : ce qui se demande tient debout", () => {
-    for (const [l, k] of [[MOUTONS.map((x) => x.join()), 50], [DESIGNE.map((x) => x.dit), 50], [COMBIEN.map((x) => x.dit), 40], [GAGES_B.map((x) => x.dit), 60], [LOIS.map((x) => x.dit), 20], [QUIZ.map((x) => x[0]), 50]] as [string[], number][]) {
+    for (const [l, k] of [[MOUTONS.map((x) => x.join()), 50], [DESIGNE.map((x) => x.dit), 50], [COMBIEN.map((x) => x.dit), 40], [GAGES_B.map((x) => x.dit), 60], [MESSAGES, 50], [MIMES.map((x) => x.dit), 70], [LOIS.map((x) => x.dit), 20], [QUIZ.map((x) => x[0]), 50]] as [string[], number][]) {
       expect(new Set(l).size).toBe(l.length);
       expect(l.length).toBeGreaterThanOrEqual(k);
     }
@@ -5274,7 +5280,8 @@ test.describe("la soirée", () => {
   test("en bande : un duel, des paris, des tomates ; l’un s’en va, un autre arrive", async ({ browser }) => {
     test.setTimeout(170000);
     // The first one lifts a thumb as soon as it can, the other never does.
-    const { wall, l, salle } = await tablee(browser, 6, (v, c) => {
+    // Five: with one more, there may be two camps, and nobody bets.
+    const { wall, l, salle } = await tablee(browser, 5, (v, c) => {
       if (v.t === "bande" && v.ph === "gradin") return v.paris && v.ouvert && v.pris === undefined ? { r: "bande", a: "pari", v: 0 } : null;
       if (v.t === "degaine") {
         if (v.dit === "Pouce sur l’étui") return { r: "pouce", bas: true };
@@ -5287,7 +5294,7 @@ test.describe("la soirée", () => {
     // Everybody has been up there already, but the first two.
     await etat(wall, "void (s.p.fete.ordre = ['western', 'moutons', 'designe'], s.p.fete.gens.forEach((c, i) => (c.scene = i < 2 ? 0 : 5)))");
     await expect.poll(() => etat(wall, "[!!j.tablee, j.tels.map((t) => t.id).sort()]"), { timeout: 60000 }).toEqual([false, ["loutre", "ours"]]);
-    await expect.poll(() => l.slice(2).map((c) => [c.v.ph, c.v.pris]), { timeout: 20000 }).toEqual(Array(4).fill(["gradin", 0]));
+    await expect.poll(() => l.slice(2).map((c) => [c.v.ph, c.v.pris]), { timeout: 20000 }).toEqual(Array(3).fill(["gradin", 0]));
     const jets = await etat<number>(wall, "s.p.fete.gens.reduce((a, c) => a + c.jets, 0)");
     for (let i = 0; i < 5; i++) l[2].dis({ r: "bande", a: "jette", v: i }), await wall.waitForTimeout(1000);
     expect(await etat<number>(wall, "s.p.fete.gens.reduce((a, c) => a + c.jets, 0)") - jets).toBeGreaterThanOrEqual(4);
@@ -5315,6 +5322,78 @@ test.describe("la soirée", () => {
     await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 210000 }).toBe(3);
     clearInterval(cours);
     for (const ph of ["cocotte", "court", "hisse"]) expect(l.every((c) => c.vus.includes(`bande:${ph}`)), ph).toBe(true);
+    l.forEach((c) => c.part());
+  });
+  test("en bande : une table de l’arrière-salle devant tout le monde, puis un duel avec ses partisans, à six", async ({ browser }) => {
+    test.setTimeout(230000);
+    const partisans = new Set<string>();
+    const { wall, l } = await tablee(browser, 6, (v, c) => {
+      if (v.t === "bande" && v.ph === "gradin") return /^Vous êtes avec/.test(v.dit) ? (partisans.add(c.id), null) : v.paris && v.ouvert && v.pris === undefined ? { r: "bande", a: "pari", v: 0 } : null;
+      if (v.t === "des" && v.tour) return { r: "des", a: v.reste === 3 ? "lance" : "stop", g: [0, 0, 0] };
+      if (v.t === "degaine") return { r: "pouce", bas: v.dit === "Pouce sur l’étui" };
+      return null;
+    });
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["t:Le 421", "western"]);
+    // Two of them at the table, four who watch, and one heart each.
+    await expect.poll(() => etat(wall, "[!!j.tablee, j.temoin?.()?.jeu, j.temoin?.()?.vies?.every((x) => x < 2)]"), { timeout: 60000 }).toEqual([false, "des", true]);
+    expect(l.filter((c) => c.v.ph === "gradin").length).toBe(4);
+    await expect.poll(() => etat(wall, "[s.p.fete.n, !!j.tablee]"), { timeout: 100000 }).toEqual([1, true]);
+    await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 90000 }).toBe(2);
+    expect(l.filter((c) => c.vus.includes("des")).length).toBe(2);
+    // Behind one's own, or free to bet: never half of each.
+    expect([0, 4]).toContain(partisans.size);
+    l.forEach((c) => c.part());
+  });
+  test("en bande : les chaises, le pont de verre, à six", async ({ browser }) => {
+    test.setTimeout(260000);
+    const { wall, l } = await tablee(browser, 6, (v) => (v.t === "choix" && v.options?.[1] === "Non" ? { r: "choix", i: 1 } : null));
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["chaises", "pont"]);
+    const lit = () => etat<any>(wall, "({ n: s.p?.fete?.n, w: j.temoin?.() ?? null })"), qui = (k: number) => etat<string>(wall, `j.gens[${k}].id`);
+    let tots = 0, chutes = 0, vu = -1;
+    for (const fin = Date.now() + 230000; Date.now() < fin; ) {
+      const { n, w } = await lit();
+      if (n === 2) break;
+      if (w?.jeu === "chaises") {
+        // One of them never waits, and somebody is always too slow.
+        if (w.phase === "danse" && !tots && w.vifs.length === 6) tots++, await wall.waitForTimeout(1200), l[0].dis({ r: "bande", a: "tire" });
+        if (w.phase === "stop") for (const k of w.vifs.slice(0, w.prises.length)) { const id = await qui(k); l.find((c) => c.id === id)!.dis({ r: "bande", a: "tire" }); }
+      }
+      if (w?.jeu === "pont" && w.attend && vu !== w.rang * 100 + w.qui) {
+        vu = w.rang * 100 + w.qui;
+        const id = await qui(w.qui), faux = chutes < 1 && ++chutes;
+        l.find((c) => c.id === id)!.dis({ r: "bande", a: "pari", v: faux ? 1 - w.bon[w.rang] : w.bon[w.rang] });
+      }
+      await wall.waitForTimeout(150);
+    }
+    expect(await etat(wall, "s.p?.fete?.n")).toBe(2);
+    expect([tots, chutes]).toEqual([1, 1]);
+    expect(l.every((c) => c.vus.includes("bande:assis") && c.vus.includes("bande:pont"))).toBe(true);
+    // The first fell where somebody knew better, and says so: both pay.
+    expect(l.some((c) => c.vus.includes("choix"))).toBe(true);
+    l.forEach((c) => c.part());
+  });
+  // Two evenings rather than one: four times forty seconds is long, for a machine.
+  for (const [nom, jeux, vues] of [["le carrelage, le frigo, le message", ["carrelage", "frigo", "message"], ["bande:arene", "bande:frigo", "dessin", "bande:devine"]], ["les quarante secondes", ["quarante"], []]] as const) test(`en bande : ${nom}, à six`, async ({ browser }) => {
+    test.setTimeout(290000);
+    const { wall, l } = await tablee(browser, 6, (v) => (v.ph === "devine" ? { r: "ecrit", mot: "Un gigot" } : null));
+    const cours = setInterval(() => l.forEach((c, i) => {
+      const v = c.v, a = Date.now() / 700 + i;
+      if (v?.ph === "arene" && !v.fini) c.dis({ r: "bande", a: "va", l: [Math.round(90 * Math.cos(a)), Math.round(90 * Math.sin(a * 0.7))] }), c.dis({ r: "bande", a: "tire" });
+      if (v?.ph === "frigo" && !v.fini) c.dis({ r: "bande", a: "va", v: Date.now() % 4000 < 2500 ? 1 : 0 });
+      if (v?.ph === "carton") c.dis({ r: "bande", a: "dit" });
+      if (v?.t === "dessin" && (c as any).trace !== c.n) (c as any).trace = c.n, c.dis({ r: "trait", c: 1, w: 14, p: [100, 100, 500, 700, 900, 200], f: true }), c.dis({ r: "ok" });
+    }), 600);
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, [...jeux]);
+    await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 260000 }).toBe(jeux.length);
+    clearInterval(cours);
+    for (const ph of vues) expect(l.every((c) => c.vus.includes(ph)), ph).toBe(true);
+    if (!vues.length) expect(l.some((c) => c.vus.includes("bande:carton"))).toBe(true);
     l.forEach((c) => c.part());
   });
 });

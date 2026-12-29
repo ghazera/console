@@ -1,4 +1,5 @@
 // What is asked, said and ordered when there are more than two of you. One or the other, who among you, how many of you; dares, laws, and what Marcel says about it.
+import { DIT_SALON } from "./mots-salon.ts";
 
 /** Two things nobody wants, or everybody does. */
 export const MOUTONS = `Des mains à la place des pieds|Des pieds à la place des mains
@@ -442,6 +443,7 @@ ont une photo d'eux en fond d'écran`.split("\n");
 
 /** What he says. Each occasion has its lines; never twice the same evening, as long as there are others. */
 export const DIT_BANDE = {
+  ...DIT_SALON,
   bande_bonsoir: ["Tout ce monde ! Je n'ai pas assez de chaises. Je n'ai pas assez de foie non plus.", "Bonsoir, la bande ! Je ne connais pas vos prénoms. Je vais faire comme si.", "Vous êtes nombreux. C'est bien. Ça fait plus de coupables.", "Installez-vous. Ceux qui sont venus en voiture : l'eau, c'est à droite."],
   bande_arrive: ["Encore quelqu'un ! Poussez-vous.", "Ah ! Une chaise de plus.", "Entrez, entrez. La porte coûte une fortune en chauffage.", "Et un de plus. On va manquer de cacahuètes.", "Tiens, vous. Je vous avais oublié. C'est réparé."],
   bande_manque: ["Il me faut trois personnes. À deux, c'est un dîner.", "Il manque du monde. Appelez quelqu'un. N'importe qui. Votre dentiste."],

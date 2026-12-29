@@ -3,6 +3,7 @@ import type { Musique } from "../sono";
 import { back, box, clamp, disc, floor, max, min, pick, random, shuffle, sin, smooth, TEXTE, write, type G } from "../pinceau";
 import { carte, Fini, Lache, type Jeu } from "../jeu";
 import { rayons } from "../joute";
+import { affiche as vignette, MONTEES, monte } from "../arriere";
 import { MANCHES } from "../manches";
 import { tireMises, unite, vaut } from "../mises";
 import { dessineMode, NOMS } from "../modes";
@@ -15,16 +16,18 @@ import type { Vue } from "../vues";
 import { meteo, pub } from "../imprevus";
 import { CORPS_B, lampe } from "./jeux-corps";
 import { type EpreuveB, MOTS_B } from "./jeux-mots";
+import { COUR_B } from "./jeux-cour";
+import { SALON_B } from "./jeux-salon";
 import { DISCRETS, LOIS, TITRES, TOURNEES } from "./mots-bande";
 import { CX, Table, type Fete } from "./table";
 
 /** What everybody plays. */
-export const EPREUVES: Record<string, EpreuveB> = { ...MOTS_B, ...CORPS_B };
+export const EPREUVES: Record<string, EpreuveB> = { ...MOTS_B, ...CORPS_B, ...SALON_B, ...COUR_B };
 /** One against the other, while the others watch: those one can follow from the back of the room. */
 const FACES: Ronde[] = ["western", "sumo", "colle", "saucisson", "boites", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "piou", "escargots", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "foot"];
 /** Two of you against Marcel. */
 const PAIRES_B: Ronde[] = ["shaker", "plateau", "mime", "dessin", "memory", "louche", "bruiteur", "bombe", "gobe", "signes", "sourire", "louvre", "chante", "cartes", "nenuphars", "lifting", "guimauve", "front", "secondes", "statues", "verlan", "fringale", "gps", "pompiers", "rire", "hurle", "detecteur", "torches"];
-const FONDS_B: Record<string, Musique | null> = { moutons: "yeye", designe: "suspense", combien: "suspense", quiz: "buffet", vestiaire: "velours", replique: "velours", infiltre: "suspense", cocotte: "bombe", metro: "cavale", hisse: "hisse" };
+const FONDS_B: Record<string, Musique | null> = { moutons: "yeye", designe: "suspense", combien: "suspense", quiz: "buffet", vestiaire: "velours", replique: "velours", infiltre: "suspense", cocotte: "bombe", metro: "cavale", hisse: "hisse", carrelage: "cavale", frigo: null, message: "yeye", quarante: "buffet", chaises: null, pont: "suspense" };
 const DUREES = [5, 10, 16, 24], MIN = 3;
 export interface Regie {
   code: boolean[][];
@@ -40,7 +43,7 @@ export interface Regie {
 /** The order of the night: everybody most of the time; two of you one time in three; and never the same thing twice, as long as there is something else. */
 export function programme(n: number, gens: number, regie: Pick<Regie, "sans" | "jouees">): string[] {
   const joues = regie.jouees(), neuf = <T extends string>(l: T[]) => l.map((r) => [r, (joues[r as Ronde] ?? 0) + random() * 0.9] as const).sort((a, b) => a[1] - b[1]).map(([r]) => r);
-  const nat = () => shuffle(Object.keys(EPREUVES).filter((r) => EPREUVES[r].min <= gens)), faces = neuf(FACES.filter((r) => !regie.sans.has(r))), paires = neuf(PAIRES_B.filter((r) => !regie.sans.has(r)));
+  const nat = () => shuffle(Object.keys(EPREUVES).filter((r) => EPREUVES[r].min <= gens)), faces = neuf<string>([...FACES.filter((r) => !regie.sans.has(r)), ...Object.keys(MONTEES).map((x) => `t:${x}`)]), paires = neuf(PAIRES_B.filter((r) => !regie.sans.has(r)));
   let pile = nat();
   const out: string[] = [], calme = new Set(["infiltre", "replique", "quiz"]);
   for (let i = 0; i < n; i++) {
@@ -169,13 +172,26 @@ function ruban(j: Jeu, f: Fete) {
 }
 
 // --- Two of you, and a gallery -----------------------------------------------------------------------------------------------
+/** A table of the back room, brought upstairs: two of you and Marcel. */
+const montee = (j: Jeu, t: Table, o: Regie, nom: string, de: () => [number, number]): Pick<(typeof MANCHES)[Ronde], "titre" | "regle" | "joue"> => ({
+  titre: nom, regle: MONTEES[nom], joue: async () => {
+    const c = (i: 0 | 1) => t.convive(de()[i]), roi = await monte(j, {
+      bu: (i) => void c(i).bu++, taffe: () => [0, 1].forEach((i) => (c(i as 0 | 1).taffe = Date.now())), sobre: () => Date.now() - max(c(0).taffe, c(1).taffe) < 150e3, fond: o.fond,
+      marcel: async (n) => { for (let i = 0; i < min(2, n); i++) j.marcel.fait(j.mode === "verre" ? "boit" : j.mode === "nuage" ? "tire" : "eau"), j.sono.jouer(j.mode === "nuage" ? "taffe" : "glou", { apres: 0.4 }), await j.attendre(1.7); },
+    }, nom);
+    return { ok: roi !== 2, note: roi === 2 ? 0 : 1, ...(roi < 2 ? { duel: roi as 0 | 1 } : {}) };
+  },
+});
 async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boolean> {
-  const m = MANCHES[r], face = FACES.includes(r);
+  const salle = r.startsWith("t:") ? r.slice(2) : "", m = salle ? montee(j, t, o, salle, () => [a, b]) : MANCHES[r], face = !!salle || FACES.includes(r);
+  // Sometimes nobody bets: one is behind one's own.
+  const logo = (g: G, x: number, y: number, k: number, u: number) => (salle ? (g.save(), g.translate(x, y), g.scale(k / 150, k / 150), rond(g, j.tons.nuit, 0, 0, 150), g.beginPath(), g.arc(0, 0, 150, 0, 7), g.clip(), g.translate(0, 34), vignette(g, salle, u), g.restore()) : embleme(g, r, x, y, k, u));
   t.ouvre();
   if (t.jeu.length < 3) return false;
   // Those who have been up there least.
   const [a, b] = shuffle(t.jeu).sort((x, y) => t.convive(x).scene - t.convive(y).scene), l = t.jeu.filter((k) => k !== a && k !== b), mises = tireMises(j.mode, 4)[1], n = min(4, vaut(mises));
   ruban(j, f), o.fond(face ? "duel" : "apero"), j.sono.jouer("roule");
+  const camps = face && !salle && t.jeu.length > 5 && random() < 0.5 ? new Map(shuffle(l).map((k, i) => [k, i % 2 as 0 | 1])) : null;
   let arret = 0;
   const de = j.temps, tourne = (i: number, but: number) => { const L = t.jeu.length, u = clamp((j.temps - de) / (2.3 + i * 0.5)); return t.jeu[(t.jeu.indexOf(but) + floor((1 - (1 - (1 - u) ** 3)) * L * 3 + 0.5)) % L]; };
   if (face) j.marcel.habille("arbitre");
@@ -188,18 +204,18 @@ async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boo
       tete(g, t.id(q), x, 312, 136 * (arret ? 1 + 0.16 * clamp(1 - v * 3) : 1), { t: j.scene.t, joie: arret ? (i ? -0.2 : 0.4) : 0, oeil: i ? -0.8 : 0.8 });
       if (arret) write(g, t.nom(k), x, 500, { size: 60, w: 460, rows: 1, color: j.tons.texte, shade: "rgba(0,0,0,.45)" });
     });
-    embleme(g, r, CX, 312, 84 * back(u * 2), u), arret && write(g, face ? "contre" : "avec", CX, 500, { size: 38, color: j.tons.or });
+    logo(g, CX, 312, 84 * back(u * 2), u), arret && write(g, face ? "contre" : "avec", CX, 500, { size: 38, color: j.tons.or });
   });
-  t.mur("Qui va monter ?"), void j.dire(t.une(face ? "bande_duel" : "bande_duo"), "fier", "montre").catch(() => 0);
+  t.mur("Qui va monter ?"), void j.dire(t.une(camps ? "bande_camps" : salle ? "bande_montee" : face ? "bande_duel" : "bande_duo"), "fier", "montre").catch(() => 0);
   for (let i = 0; i < 12; i++) j.sono.jouer("tic", { apres: 0.02 * i * i, vol: 0.6 });
   await j.attendre(2.9), (arret = j.temps), (t.phare = a), j.sono.jouer("adjuge"), [a, b].forEach((k) => ((t.saut[k] = j.temps), t.convive(k).scene++));
   await j.jusqua(() => !j.sono.parole, 5), await j.attendre(0.6);
   // --- What do the others think?
   t.phare = -1;
-  const noms: [string, string] = [t.nom(a), t.nom(b)], paris: [string, string] = face ? noms : ["Ils y arrivent", "Ils se ratent"];
+  const noms: [string, string] = [t.nom(a), t.nom(b)], paris: [string, string] = salle ? ["L’un des deux", "Marcel"] : face ? noms : ["Ils y arrivent", "Ils se ratent"];
   let ok = 0, autre = false;
   const vus = new Set<number>(), choix = new Map<number, number>();
-  t.gradin.ouvre(l, m.titre, [a, b], paris, 15), [a, b].forEach((k) => j.montreA(t.tel(k), { t: "pret", ronde: r, titre: m.titre, regle: m.regle, enjeu: j.mode === "eau" ? "En jeu : un gage" : `En jeu : ${n} ${unite(j.mode, n)}` }));
+  t.gradin.ouvre(l, m.titre, [a, b], camps ? undefined : paris, 15, camps ? (k) => `Vous êtes avec ${noms[camps.get(k)!]}` : undefined), camps?.forEach((c, k) => (t.gradin.mises.set(k, c), t.dis(k, noms[c], c ? "#5cc9ff" : "#ff5d8f"))), [a, b].forEach((k) => j.montreA(t.tel(k), { t: "pret", ronde: r, titre: m.titre, regle: m.regle, enjeu: j.mode === "eau" ? "En jeu : un gage" : `En jeu : ${n} ${unite(j.mode, n)}` }));
   j.entend = (k, x) => {
     if (t.gradin.recoit(k, x)) return void (t.gradin.mises.has(k) && !choix.has(k) && (choix.set(k, 1), (t.fait[k] = true)));
     if (k !== a && k !== b) return;
@@ -208,18 +224,20 @@ async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boo
   };
   t.pose((g, u) => {
     carte(g, CX, 292, 880, 440, u, j.tons.carte, () => {
-      embleme(g, r, 0, -112, 96, u), write(g, m.titre, 0, 30, { w: 800, size: 80, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.35)" }), write(g, m.regle, 0, 112, { w: 780, size: 34, rows: 2, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
+      logo(g, 0, -112, 96, u), write(g, m.titre, 0, 30, { w: 800, size: 80, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.35)" }), write(g, m.regle, 0, 112, { w: 780, size: 34, rows: 2, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
       [a, b].forEach((k, i) => tete(g, t.id(k), i ? 352 : -352, -104, 66, { t: j.scene.t, joie: 0.3, rond: false, oeil: i ? -0.8 : 0.8 }));
     });
+    if (camps) return;
     const s = [...t.gradin.mises.values()], p = s.filter((x) => !x).length;
     paris.forEach((q, i) => pastille(g, `${q} : ${i ? s.length - p : p}`, CX + (i ? 226 : -226), 552, i ? "#5cc9ff" : "#ff5d8f", INK, 32));
   });
-  j.compte(16), await j.jusqua(() => autre || !t.ici(a) || !t.ici(b) || (ok > 1 && l.every((k) => t.gradin.mises.has(k) || !t.ici(k))), 16), j.compte(null);
+  j.compte(16), await j.jusqua(() => autre || !t.ici(a) || !t.ici(b) || (ok > 1 && l.every((k) => !!camps || t.gradin.mises.has(k) || !t.ici(k))), 16), j.compte(null);
   if (ok < 2 && !autre) await j.jusqua(() => autre || ok > 1 || !t.ici(a) || !t.ici(b), 30);
   j.entend = null;
   if (autre || !t.ici(a) || !t.ici(b)) return t.gradin.ferme(), (j.voile = null), j.marcel.habille(null), false;
   t.gradin.clos(l), j.sono.jouer("cloche"), (t.fait = []);
-  await j.dire(t.une("bande_paris"), "fier", "montre");
+  if (!camps) await j.dire(t.une("bande_paris"), "fier", "montre");
+  t.bulle = [];
   // --- On stage. The round knows nothing of the others.
   j.tablee = false, j.monte(a, b), (j.montreTetes = true), (j.joie = [0.4, 0.4]), (j.fait = [false, false]), (j.version = "");
   j.entend = (k, x) => void t.gradin.recoit(k, x);
@@ -240,12 +258,13 @@ async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boo
   if (lache || !res || res.annule) return t.mur("On oublie ça"), await j.attendre(0.8), lache;
   o.joue(r);
   // --- Who pays?
-  const du = new Map<number, number>(), roi = res.duel === undefined ? -2 : res.duel, juste = roi === -2 ? (res.ok ? 0 : 1) : roi, plus = (k: number, x: number) => du.set(k, (du.get(k) ?? 0) + x);
+  const du = new Map<number, number>(), roi = res.duel === undefined ? -2 : res.duel, juste = salle ? (res.ok ? 0 : 1) : roi === -2 ? (res.ok ? 0 : 1) : roi, plus = (k: number, x: number) => du.set(k, (du.get(k) ?? 0) + x);
   const gagnent = roi === -2 ? (res.ok ? [a, b] : []) : roi === 0 ? [a] : roi === 1 ? [b] : [], perdent = roi === -2 ? (res.ok ? [] : [a, b]) : roi === 0 ? [b] : roi === 1 ? [a] : [a, b];
   gagnent.forEach((k) => (t.points(k, 3), (t.joie[k] = 1), (t.saut[k] = j.temps))), perdent.forEach((k) => (plus(k, roi === -1 ? 1 : n), (t.joie[k] = -0.9)));
   t.gradin.mises.forEach((x, k) => {
     const c = t.convive(k);
     if (juste < 0) return;
+    if (camps) return x === juste ? (t.points(k, 2), t.dis(k, "Gagné", j.tons.frais), void (t.joie[k] = 1)) : (plus(k, min(2, n)), t.dis(k, "Perdu", j.tons.vif), void (t.joie[k] = -0.6));
     if (x === juste) c.flair[0]++, t.points(k, 1), t.dis(k, "Gagné", j.tons.frais), (t.joie[k] = 1);
     else c.flair[1]++, plus(k, 1), t.dis(k, "Perdu", j.tons.vif), (t.joie[k] = -0.6);
   });
@@ -253,12 +272,12 @@ async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boo
     const k = back(u * 2), q = gagnent.length ? gagnent : [a, b];
     rayons(g, CX, 290, 380, j.scene.t, gagnent.length ? j.tons.or : j.tons.vif, 0.22);
     q.forEach((x, i) => tete(g, t.id(x), CX + (i - (q.length - 1) / 2) * 300, 280 + 9 * sin(u * 7 + i), 140 * max(0.01, k), { t: j.scene.t, joie: gagnent.length ? 1 : -0.9, rond: false }));
-    write(g, roi === -1 ? "Égalité !" : gagnent.length ? (roi === -2 ? "Bravo !" : `${t.nom(gagnent[0])} gagne !`) : "Raté !", CX, 506, { size: 100, w: 960, rows: 1, color: gagnent.length ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.45)" });
+    write(g, roi === -1 ? "Égalité !" : camps && gagnent.length ? `Le camp de ${t.nom(gagnent[0])} !` : salle && !gagnent.length ? "Marcel gagne !" : gagnent.length ? (roi === -2 ? "Bravo !" : `${t.nom(gagnent[0])} gagne !`) : "Raté !", CX, 506, { size: 100, w: 960, rows: 1, color: gagnent.length ? j.tons.or : j.tons.vif, shade: "rgba(0,0,0,.45)" });
   });
   t.mur("Regardez le mur"), j.sono.jouer(gagnent.length ? "gagne" : "perdu"), gagnent.length && (j.sono.jouer("applaudit", { vol: 0.6 }), j.scene.fete(CX, 260, 90));
   await j.dire(t.une(roi === -1 ? "bande_nul" : gagnent.length ? "bande_gagne" : "bande_perd"), gagnent.length ? "joie" : "doute", gagnent.length ? "applaudit" : "rit");
   await j.attendre(0.4);
-  await t.sert(du, juste < 0 ? undefined : "Les perdants, et leurs amis");
+  await t.sert(du, juste < 0 ? undefined : camps ? `Le camp de ${noms[1 - juste]}` : "Les perdants, et leurs amis");
   if (gagnent.length) await t.donne(pick(gagnent), 2);
   return true;
 }

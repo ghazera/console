@@ -104,9 +104,9 @@ layout(location=0) in vec2 c;out vec2 U;void main(){U=c;gl_Position=vec4(c,.9999
 /** What there is behind the windows: a storm, most of the time. */
 const FSC = `#version 300 es
 precision highp float;in vec2 U;out vec4 o;uniform sampler2D tn;uniform vec3 f,d,h,c0,c1;uniform float temps,eclair,kx;uniform vec2 ec;
-void main(){vec3 v=normalize(f+d*U.x*kx*ec.x/ec.y+h*U.y*kx);float y=v.y;vec2 p=v.xz/max(.12,y+.25);float n1=texture(tn,p*.09+vec2(temps*.006,temps*.002)).r,n2=texture(tn,p*.23+vec2(temps*.012,0.)).g,n=n1*.65+n2*.35;vec3 z=mix(c0,c1,smoothstep(-.1,.7,y));float nu=smoothstep(.36,.66,n);z=mix(z,z*.28,nu);
- vec3 l=normalize(vec3(-.35,.42,-.85));float m=dot(v,l);z+=vec3(.80,.76,.62)*smoothstep(.9945,.9955,m)*(1.-nu*.8)+c1*pow(max(0.,m),22.)*.8;z+=vec3(.75,.80,1.)*eclair*(.25+1.2*(1.-nu))*smoothstep(-.1,.5,y);
- float s=abs(fract((U.y*ec.y+U.x*ec.x*.35)*.095)-.5)*2.;float lv=clamp(dot(z,vec3(.4))*2.1,0.,1.);z=mix(z*.42,z*1.15,smoothstep(1.-lv-.25,1.-lv+.25,s));vec2 q=U*.5;z*=1.-.62*smoothstep(.16,.62,dot(q,q)*1.35);z*=.90+.20*texture(tn,gl_FragCoord.xy/256.).a;o=vec4(z,1.);}`;
+void main(){vec3 v=normalize(f+d*U.x*kx*ec.x/ec.y+h*U.y*kx);float y=v.y;vec2 p=v.xz/max(.12,y+.25);float n1=texture(tn,p*.09+vec2(temps*.006,temps*.002)).r,n2=texture(tn,p*.23+vec2(temps*.012,0.)).g,n=n1*.65+n2*.35;vec3 z=mix(c0,c1,smoothstep(-.05,.75,y))*4.6;float nu=smoothstep(.36,.66,n);z=mix(z,z*.22,nu);
+ vec3 l=normalize(vec3(-.27,.30,-.9));float m=dot(v,l);z+=vec3(.80,.76,.62)*smoothstep(.9945,.9955,m)*(1.-nu*.8)+c1*pow(max(0.,m),22.)*.8;z+=vec3(.75,.80,1.)*eclair*(.25+1.2*(1.-nu))*smoothstep(-.1,.5,y);
+ float s=abs(fract((U.y*ec.y+U.x*ec.x*.35)*.095)-.5)*2.;float lv=clamp(dot(z,vec3(.4))*1.5,0.,1.);z=mix(z*.42,z*1.15,smoothstep(1.-lv-.25,1.-lv+.25,s));vec2 q=U*.5;z*=1.-.62*smoothstep(.16,.62,dot(q,q)*1.35);z*=.90+.20*texture(tn,gl_FragCoord.xy/256.).a;o=vec4(z,1.);}`;
 
 type Lieux = Record<string, WebGLUniformLocation | null>;
 interface Prog { p: WebGLProgram; u: Lieux }

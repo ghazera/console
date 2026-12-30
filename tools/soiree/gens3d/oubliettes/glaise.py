@@ -183,7 +183,7 @@ class Forme:
         e = s.res * 0.7; N = np.stack([s.champ(v + V(*d)) - s.champ(v - V(*d)) for d in ((e, 0, 0), (0, e, 0), (0, 0, e))], -1); N /= np.maximum(1e-6, np.linalg.norm(N, axis=1, keepdims=True))
         D = np.stack([np.where(m.creux, 9.0, np.abs(m.d(v))) for m in s.l], 1); G = np.array([m.groupe for m in s.l]); i = D.argmin(1)
         # Deux morceaux se partagent le bord : la couleur du plus proche, un peu de l'autre.
-        T = np.array([m.t for m in s.l], np.float32); w = np.exp(-(D - D.min(1, keepdims=True)) / 0.006); w /= w.sum(1, keepdims=True); teinte = w @ T; mat = np.array([MAT[m.mat] for m in s.l])[i]; feu = np.array([m.feu for m in s.l])[i]
+        T = np.array([m.t for m in s.l], np.float32); w = np.exp(-(D - D.min(1, keepdims=True)) / getattr(s, "net", 0.006)); w /= w.sum(1, keepdims=True); teinte = w @ T; mat = np.array([MAT[m.mat] for m in s.l])[i]; feu = np.array([m.feu for m in s.l])[i]
         ao = np.ones(len(v), np.float32); esc = getattr(s, "large", 1.0)
         for h, q in ((0.015, 0.30), (0.04, 0.26), (0.09, 0.22), (0.18, 0.18), (0.32, 0.12)): ao -= q * np.clip((h * esc - s.champ(v + N * h * esc)) / (h * esc), 0, 1)
         h = 0.02 * esc; c = (s.champ(v + N * h) + s.champ(v - N * h)) / h; arete = np.clip(0.5 + c * 1.1, 0, 1)

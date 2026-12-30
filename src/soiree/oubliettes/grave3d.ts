@@ -16,16 +16,16 @@ export type Matiere = keyof typeof MAT;
 
 // --- Matrices ---------------------------------------------------------------------------------------------------------------------
 export const mul = (a: M4, b: M4): M4 => { const r = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) r[j * 4 + i] = a[i] * b[j * 4] + a[4 + i] * b[j * 4 + 1] + a[8 + i] * b[j * 4 + 2] + a[12 + i] * b[j * 4 + 3]; return r; };
-const persp = (f: number, r: number, n: number, l: number): M4 => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / r, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, (2 * l * n) / (n - l), 0]); };
-const norme = (v: V3): V3 => { const l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const croix = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const regarde = (o: V3, c: V3, ro = 0): M4 => { const f = norme([c[0] - o[0], c[1] - o[1], c[2] - o[2]]), d0 = norme(croix(f, abs(f[1]) > 0.98 ? [0, 0, -1] : [0, 1, 0])), h0 = croix(d0, f), C = cos(ro), S = sin(ro), d = d0.map((q, i) => q * C + h0[i] * S), h = h0.map((q, i) => q * C - d0[i] * S), p = (v: readonly number[]) => -(v[0] * o[0] + v[1] * o[1] + v[2] * o[2]); return new Float32Array([d[0], h[0], -f[0], 0, d[1], h[1], -f[1], 0, d[2], h[2], -f[2], 0, p(d), p(h), -p(f), 1]); };
+export const persp = (f: number, r: number, n: number, l: number): M4 => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / r, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, (2 * l * n) / (n - l), 0]); };
+export const norme = (v: V3): V3 => { const l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+export const croix = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const regarde = (o: V3, c: V3, ro = 0): M4 => { const f = norme([c[0] - o[0], c[1] - o[1], c[2] - o[2]]), d0 = norme(croix(f, abs(f[1]) > 0.98 ? [0, 0, -1] : [0, 1, 0])), h0 = croix(d0, f), C = cos(ro), S = sin(ro), d = d0.map((q, i) => q * C + h0[i] * S), h = h0.map((q, i) => q * C - d0[i] * S), p = (v: readonly number[]) => -(v[0] * o[0] + v[1] * o[1] + v[2] * o[2]); return new Float32Array([d[0], h[0], -f[0], 0, d[1], h[1], -f[1], 0, d[2], h[2], -f[2], 0, p(d), p(h), -p(f), 1]); };
 /** y, then x, then z; and a size. */
 export const place = (x: number, y: number, z: number, a = 0, s = 1, tx = 0, tz = 0, sy = s): M4 => { const c = cos(a), S = sin(a), cx = cos(tx), sx = sin(tx), cz = cos(tz), sz = sin(tz), m = [c * cz + S * sx * sz, cx * sz, -S * cz + c * sx * sz, -c * sz + S * sx * cz, cx * cz, S * sz + c * sx * cz, S * cx, -sx, c * cx]; return new Float32Array([m[0] * s, m[1] * s, m[2] * s, 0, m[3] * sy, m[4] * sy, m[5] * sy, 0, m[6] * s, m[7] * s, m[8] * s, 0, x, y, z, 1]); };
 
 // --- Shaders ----------------------------------------------------------------------------------------------------------------------
 const NL = 5, OS = 34;
-const VS = (os: boolean) => `#version 300 es
+export const VS = (os: boolean) => `#version 300 es
 layout(location=0) in vec3 p;layout(location=1) in vec2 me;layout(location=2) in vec3 n;layout(location=3) in vec4 t;layout(location=4) in float ao;${os ? `layout(location=5) in vec4 bi;layout(location=6) in vec4 bw;uniform vec4 os[${OS * 3}];` : ""}
 uniform mat4 vp,m,lm;uniform vec3 lo,sp;uniform float gros,ici;out vec3 P,N,B,O;out vec4 T,S;out vec2 X;flat out int K;
 void main(){vec3 b=lo+p*sp,q=b,k=n;${os ? "vec4 a=vec4(0.),c=a,d=a;for(int i=0;i<4;i++){int j=int(bi[i]+.5)*3;a+=os[j]*bw[i];c+=os[j+1]*bw[i];d+=os[j+2]*bw[i];}vec4 h=vec4(b,1.);q=vec3(dot(a,h),dot(c,h),dot(d,h));k=vec3(dot(a.xyz,n),dot(c.xyz,n),dot(d.xyz,n));" : ""}
@@ -80,7 +80,7 @@ precision mediump float;uniform vec4 encre;uniform float vu;in vec3 B;uniform sa
 const FSO = `#version 300 es
 precision lowp float;out vec4 o;void main(){o=vec4(1.);}`;
 /** Whatever has no body: flames, mist, blood, blows, rain. One square each. */
-const VSX = `#version 300 es
+export const VSX = `#version 300 es
 layout(location=0) in vec2 c;layout(location=1) in vec4 p;layout(location=2) in vec4 q;layout(location=3) in vec4 t;uniform mat4 vp;uniform vec3 dr,ht;out vec2 U;out vec4 C;flat out vec2 G;
 void main(){float a=q.y,C0=cos(a),S0=sin(a);vec2 d=vec2(c.x*C0-c.y*S0*q.x,c.x*S0+c.y*C0*q.x)*p.w;vec3 w=q.w>.5?p.xyz+vec3(d.x,0.,d.y):p.xyz+dr*d.x+ht*d.y;U=c;C=t;G=vec2(floor(q.z),fract(q.z));gl_Position=vp*vec4(w,1.);}`;
 const FSX = `#version 300 es
@@ -99,7 +99,7 @@ void main(){int k=int(G.x+.5);float g=G.y,r=length(U),a=0.;vec3 c=C.rgb;float ad
  else if(k==10){vec2 u=vec2(U.x*2.2,U.y);a=step(length(u),.92)*(1.-.35*step(abs(U.x),.05));}
  else if(k==11){float n1=texture(tn,U*.22+vec2(temps*.05+g,g*3.)).r,n2=texture(tn,U*.5-vec2(temps*.08,g)).g;float x=abs(U.x+(n1-.5)*1.3*(1.-abs(U.y)));a=smoothstep(.10,.0,x)+.35*smoothstep(.42,0.,x);a*=1.-abs(U.y)*.4;add=1.;a*=.6+.8*n2;}
  a*=C.a;if(a<.004)discard;o=vec4(c*a,a*(1.-add));}`;
-const VSC = `#version 300 es
+export const VSC = `#version 300 es
 layout(location=0) in vec2 c;out vec2 U;void main(){U=c;gl_Position=vec4(c,.9999,1.);}`;
 /** What there is behind the windows: a storm, most of the time. */
 const FSC = `#version 300 es

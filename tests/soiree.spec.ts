@@ -5284,7 +5284,7 @@ test.describe("la soirée", () => {
     const mains = () => manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), avant = JSON.parse(await mains()) as string[][];
     await expect.poll(() => [l[4], l[5], l[6], l[1]].map((c) => c.corbelune?.p?.main), { timeout: 15000 }).toEqual([avant[0], avant[1], avant[2], avant[3]]); expect(await manoir(tels[0], "m.v.p.main")).toEqual(avant[0]);
     // The tenth takes the free half of a chair.
-    let parti = false; const lou = new Convive(salle, "requin", "Lou", (v) => (parti && v.t === "tete" ? { r: "bat" } : null)); l.push(lou); await expect.poll(() => lou.corbelune?.e, { timeout: 20000 }).toBe("plein"), lou.dis({ r: "manoir", d: { a: "avec", q: 4 } }); await expect.poll(() => lou.corbelune?.p?.main, { timeout: 15000 }).toEqual(avant[4]);
+    let parti = false; const lou = new Convive(salle, "requin", "Lou", () => (parti ? { r: "bat" } : null)); l.push(lou); await expect.poll(() => lou.corbelune?.e, { timeout: 20000 }).toBe("plein"), lou.dis({ r: "manoir", d: { a: "avec", q: 4 } }); await expect.poll(() => lou.corbelune?.p?.main, { timeout: 15000 }).toEqual(avant[4]);
     // The wall starts again: the same case, the same cards, the same people.
     await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 45000 }); expect(JSON.parse(await mains())).toEqual(avant); await expect.poll(() => manoir(wall, "m.table.joueurs.filter((j) => j.lettre).length"), { timeout: 30000 }).toBe(10);
     // The host has had enough: back to the chairs, still ten of them; a guest who leaves only takes themselves away.

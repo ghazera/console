@@ -7,7 +7,7 @@
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
 MORCEAUX="${MORCEAUX:-4}"
-SOMME="${SOMME:-6c3b78cc762af354fbb56f374ee8036c9d209b4650dc92dcc5ba4021d8596891}"
+SOMME="${SOMME:-0b28de66634a0a2954b7e381519034927dc3d53bce38f1760d305d5021118c42}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d

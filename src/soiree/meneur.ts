@@ -222,7 +222,8 @@ export class Soiree {
     if (this.lus.has(lettre)) t.look = this.lus.get(lettre)!.look;
     t.la = true;
     if (this.p) this.garde();
-    if (this.j.bande) this.chaise(i);
+    // Whoever has said good night stays gone, even when their thread breaks and comes back.
+    if (this.j.bande && !(t.parti && avant === lettre)) this.chaise(i);
     this.j.envoieA(t);
     if (!this.j.bande) this.prepare(i as Qui);
     if (this.affiche && t.vue.t === "fin") this.j.imageA(t, this.affiche);
@@ -471,7 +472,7 @@ export class Soiree {
   private neuve(): Partie {
     const { j } = this, duree = DUREES.find((d) => d >= Number(kept("soiree.duree"))) ?? 10;
     j.epice = kept("soiree.epice") === "1", (j.gages = kept("soiree.gages") !== "0"), (j.ambiance = MODES.find((m) => m === kept("soiree.mode")) ?? j.mode);
-    return { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre: [], n: 0, mises: [], marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: ["loutre", "ours"], camp: "melange", duels: [0, 0], vu: Date.now(), fete: { gens: j.gens.map(({ qui, id, prenom }) => ({ ...convive(), qui, id, prenom })), lance: false, n: 0, duree, ordre: [] } };
+    return { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre: [], n: 0, mises: [], marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: ["loutre", "ours"], camp: "melange", duels: [0, 0], vu: Date.now(), fete: { gens: j.gens.map(({ qui, id, prenom, parti }) => ({ ...convive(), qui, id, prenom, parti })), lance: false, n: 0, duree, ordre: [] } };
   }
   private async banquet(p: Partie, f: Fete) {
     const { j } = this;

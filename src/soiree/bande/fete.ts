@@ -3,11 +3,10 @@ import type { Musique } from "../sono";
 import { back, box, clamp, disc, floor, max, min, pick, random, shuffle, sin, smooth, TEXTE, write, type G } from "../pinceau";
 import { carte, Fini, Lache, type Jeu } from "../jeu";
 import { rayons } from "../joute";
-import { affiche as vignette, MONTEES, monte } from "../arriere";
+import { MONTEES } from "../arriere";
 import { MANCHES } from "../manches";
 import { tireMises, unite, vaut } from "../mises";
 import { dessineMode, NOMS } from "../modes";
-import { embleme } from "../objets";
 import { maj, pastille } from "../outils";
 import type { Ronde, Tete } from "../textes";
 import { TEINTES, tete } from "../tetes";
@@ -18,6 +17,7 @@ import { CORPS_B, lampe } from "./jeux-corps";
 import { type EpreuveB, MOTS_B } from "./jeux-mots";
 import { COUR_B } from "./jeux-cour";
 import { SALON_B } from "./jeux-salon";
+import { EN_CAMPS, equipes, logoDe, montee, ruban, TABLES_C } from "./equipes";
 import { DISCRETS, LOIS, TITRES, TOURNEES } from "./mots-bande";
 import { CX, Table, type Fete } from "./table";
 
@@ -42,17 +42,20 @@ export interface Regie {
   /** The investigation, everybody at once. False: it would not open. */
   manoir: (neuve: boolean, dedans: () => void) => Promise<boolean>;
 }
-/** The order of the night: everybody most of the time; two of you one time in three; and never the same thing twice, as long as there is something else. */
+/** The order of the night: everybody most of the time; two camps one time in three; two of you now and then; and never the same thing twice, as long as there is something else. */
 export function programme(n: number, gens: number, regie: Pick<Regie, "sans" | "jouees">): string[] {
   const joues = regie.jouees(), neuf = <T extends string>(l: T[]) => l.map((r) => [r, (joues[r as Ronde] ?? 0) + random() * 0.9] as const).sort((a, b) => a[1] - b[1]).map(([r]) => r);
   const nat = () => shuffle(Object.keys(EPREUVES).filter((r) => EPREUVES[r].min <= gens)), faces = neuf<string>([...FACES.filter((r) => !regie.sans.has(r)), ...Object.keys(MONTEES).map((x) => `t:${x}`)]), paires = neuf(PAIRES_B.filter((r) => !regie.sans.has(r)));
+  const camps = neuf<string>([...(Object.keys(EN_CAMPS) as Ronde[]).filter((r) => !regie.sans.has(r) && gens >= (EN_CAMPS[r]!.min ?? 3)), ...Object.keys(TABLES_C).filter((x) => gens >= (TABLES_C[x].min ?? 3)).map((x) => `t:${x}`)]).map((r) => `e:${r}`);
   let pile = nat();
   const out: string[] = [], calme = new Set(["infiltre", "replique", "quiz"]);
   for (let i = 0; i < n; i++) {
     // One warms up all together, and that is how it ends too.
-    const deux = i % 3 === 2 && i < n - 1;
+    const deux = i % 6 === 5 && i < n - 1;
+    // Two camps, one time in three: what was made for two, and everybody plays.
+    if (i % 3 === 1 && camps.length) { out.push(camps.shift()!); continue; }
     if (deux) {
-      const x = (floor(i / 3) % 3 === 2 ? paires.shift() ?? faces.shift() : faces.shift() ?? paires.shift());
+      const x = (floor(i / 6) % 3 === 2 ? paires.shift() ?? faces.shift() : faces.shift() ?? paires.shift());
       if (x) { out.push(x); continue; }
     }
     if (!pile.length) pile = nat();
@@ -86,7 +89,7 @@ export async function fete(j: Jeu, f: Fete, o: Regie) {
     if (t.tous.length < 2) j.tablee = true, t.pose((g) => write(g, "On attend du monde", CX, 300, { size: 90, color: j.tons.texte, shade: "rgba(0,0,0,.45)" })), await j.jusqua(() => t.tous.length > 1);
     if (f.n) await entracte(j, f, t, o);
     const r = f.ordre[f.n], loi = f.loi;
-    const joue = r in EPREUVES ? await commune(j, f, t, o, r) : await scene(j, f, t, o, r as Ronde);
+    const joue = r in EPREUVES ? await commune(j, f, t, o, r) : r.startsWith("e:") ? await equipes(j, f, t, o, r.slice(2)) : await scene(j, f, t, o, r as Ronde);
     j.voile = null;
     if (!joue && vides++ < 6) {
       // Something else, then.
@@ -173,29 +176,12 @@ async function commune(j: Jeu, f: Fete, t: Table, o: Regie, r: string): Promise<
   o.fond("apero"), (j.tablee = true);
   return true;
 }
-/** The law of the moment, stuck in a corner. */
-function ruban(j: Jeu, f: Fete) {
-  const l = f.loi == null ? null : LOIS[f.loi];
-  j.rappel = l ? (g) => {
-    g.save(), g.translate(248, 852), g.rotate(-0.02), pave(g, "rgba(0,0,0,.4)", -226, -30, 460, 72, 8), pave(g, "#ffd23f", -232, -36, 460, 72, 8), write(g, l.dit, -2, 1, { size: 27, w: 430, rows: 2, color: INK, lead: 1.05 }), g.restore();
-  } : null;
-}
 
 // --- Two of you, and a gallery -----------------------------------------------------------------------------------------------
-/** A table of the back room, brought upstairs: two of you and Marcel. */
-const montee = (j: Jeu, t: Table, o: Regie, nom: string, de: () => [number, number]): Pick<(typeof MANCHES)[Ronde], "titre" | "regle" | "joue"> => ({
-  titre: nom, regle: MONTEES[nom], joue: async () => {
-    const c = (i: 0 | 1) => t.convive(de()[i]), roi = await monte(j, {
-      bu: (i) => void c(i).bu++, taffe: () => [0, 1].forEach((i) => (c(i as 0 | 1).taffe = Date.now())), sobre: () => Date.now() - max(c(0).taffe, c(1).taffe) < 150e3, fond: o.fond,
-      marcel: async (n) => { for (let i = 0; i < min(2, n); i++) j.marcel.fait(j.mode === "verre" ? "boit" : j.mode === "nuage" ? "tire" : "eau"), j.sono.jouer(j.mode === "nuage" ? "taffe" : "glou", { apres: 0.4 }), await j.attendre(1.7); },
-    }, nom);
-    return { ok: roi !== 2, note: roi === 2 ? 0 : 1, ...(roi < 2 ? { duel: roi as 0 | 1 } : {}) };
-  },
-});
 async function scene(j: Jeu, f: Fete, t: Table, o: Regie, r: Ronde): Promise<boolean> {
   const salle = r.startsWith("t:") ? r.slice(2) : "", m = salle ? montee(j, t, o, salle, () => [a, b]) : MANCHES[r], face = !!salle || FACES.includes(r);
   // Sometimes nobody bets: one is behind one's own.
-  const logo = (g: G, x: number, y: number, k: number, u: number) => (salle ? (g.save(), g.translate(x, y), g.scale(k / 150, k / 150), rond(g, j.tons.nuit, 0, 0, 150), g.beginPath(), g.arc(0, 0, 150, 0, 7), g.clip(), g.translate(0, 34), vignette(g, salle, u), g.restore()) : embleme(g, r, x, y, k, u));
+  const logo = logoDe(j, r);
   t.ouvre();
   if (t.jeu.length < 3) return false;
   // Those who have been up there least.

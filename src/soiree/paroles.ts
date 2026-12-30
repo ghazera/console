@@ -189,7 +189,7 @@ export async function levres(j: Jeu): Promise<Fin> {
     await j.dire(j.une(ok ? "levres_oui" : "levres_non"), ok ? "choc" : "joie", ok ? "applaudit" : "rit");
     await j.attendre(0.6);
     regardezLeMur(j);
-    parle = autre(parle);
+    j.tourne(parle), (parle = autre(parle));
   }
   const n = got.filter(Boolean).length;
   return { ok: n >= 3 && coeurs_ > 0, note: clamp(n / N - (3 - coeurs_) * 0.08) };

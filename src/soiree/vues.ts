@@ -281,7 +281,7 @@ export type Vue =
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
-export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; /** More than two tonight. 1: the one who can stop everything; 2: a guest, who can only leave. */ bande?: 1 | 2; looks?: [Tete, Look][]; /** How many pictures of the real face; below zero, the animal is worn. */ vrai?: number; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
+export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean; /** Several of us hold this. Empty: it is my turn to steer; a name: it is theirs. */ barre?: string; /** More than two tonight. 1: the one who can stop everything; 2: a guest, who can only leave. */ bande?: 1 | 2; looks?: [Tete, Look][]; /** How many pictures of the real face; below zero, the animal is worn. */ vrai?: number; face?: Tete } | { signe: "oui" | "non" | "toc" } | { image: string; k: number; sur: number }
   /** Heard, up to this one. */
   | { recu: number }
   /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */

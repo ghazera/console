@@ -276,6 +276,7 @@ function recois(o: Ordre) {
   legere = !!o.leger, (invite = o.bande === 2);
   moi = o.qui ?? moi;
   face = o.face ?? null, (vrai = o.vrai ?? 0);
+  tient(o.barre);
   const p = JSON.stringify(o.looks ?? []), neuf = p !== portes;
   if (neuf) (portes = p), TETES.forEach(({ id }) => habille(id, o.looks?.find(([x]) => x === id)?.[1] ?? null)), document.querySelector("header.tete canvas")?.replaceWith(macaron());
   const mien = moi && !monLook() && o.looks?.find(([x]) => x === moi)?.[1];
@@ -291,6 +292,14 @@ function recois(o: Ordre) {
   // A button that is taken away from under a finger has not been pressed: it waits until the finger is up.
   if (same && doigt) return void (remise = true);
   montre(o.v);
+}
+/** Several of us hold the same thing: whose turn it is, across the top. */
+let ruban: HTMLElement | null = null;
+function tient(b: string | undefined) {
+  if (b === undefined) return void (ruban?.remove(), (ruban = null));
+  if (!ruban) document.body.append((ruban = el("div", {}) as HTMLElement));
+  const dit = b ? `${b} a la main. Aidez !` : "À vous la main !";
+  ruban.className = `barre${b ? "" : " moi"}`, ruban.textContent !== dit && (ruban.textContent = dit);
 }
 let doigt = false, remise = false, leve = 0;
 const relache = () => {

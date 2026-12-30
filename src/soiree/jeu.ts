@@ -1,5 +1,6 @@
 // The show itself: time, the two phones, Marcel's lines, and what is hung in front of the decor.
-import { back, box, clamp, disc, font, lines, max, min, PI, pick, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
+import { abs, back, box, clamp, disc, font, lines, max, min, PI, pick, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
+import { type Camps, TEINTE } from "./camps";
 import { keep, kept } from "./fil";
 import type { Dit } from "./corbelune/table";
 import { Ecran } from "./ecran";
@@ -54,6 +55,8 @@ export class Jeu {
   /** Everybody who came. Two of them hold the stage: nearly always the only two. */
   gens: Tel[] = [this.vide(), this.vide()];
   tels: [Tel, Tel] = [this.gens[0], this.gens[1]];
+  /** Two camps behind the two seats; null: one person on each. */
+  camps: Camps | null = null;
   /** More than two tonight. */
   bande = false;
   /** Everybody plays at once: nobody is waited for, unless hardly anybody is left. */
@@ -136,6 +139,7 @@ export class Jeu {
   }
   // --- Phones ----------------------------------------------------------------------------------
   montre(i: Qui, vue: Vue) {
+    if (this.camps) return this.camps.montre(i, vue);
     const t = this.tels[i];
     t.vue = vue;
     t.n++;
@@ -158,6 +162,7 @@ export class Jeu {
   }
   /** Same view, a little different: what is being written or drawn is not lost. */
   change(i: Qui, part: Partial<Vue>) {
+    if (this.camps) return this.camps.change(i, part);
     const t = this.tels[i];
     t.vue = { ...t.vue, ...part } as Vue;
     this.renvoie(i);
@@ -166,12 +171,27 @@ export class Jeu {
     DEUX.forEach((i) => this.montre(i, typeof vue === "function" ? vue(i) : vue));
   }
   renvoie(i: Qui) {
-    this.envoieA(this.tels[i]);
+    this.mains(i).forEach((t) => this.envoieA(t));
+  }
+  /** Every telephone that holds that end. */
+  private mains(i: Qui): Tel[] {
+    return this.camps ? this.camps.mains(i).map((k) => this.gens[k]) : [this.tels[i]];
+  }
+  private dis(i: Qui, o: Ordre) {
+    for (const t of this.mains(i)) if (t.lettre) this.envoi(t.lettre, JSON.stringify(o));
+  }
+  /** Somebody else's turn to hold it; alone on one's side, one keeps it. */
+  tourne(i?: Qui) {
+    if (this.camps) i === undefined ? this.camps.tourne() : this.camps.passe(i);
+  }
+  /** The right answer, for those who all answered. */
+  juge(bonnes: number | number[]) {
+    this.camps?.juge(bonnes);
   }
   envoieA(t: Tel) {
     // A clock that is sent again must be right now, not as it was.
     if ("reste" in t.vue && this.chrono) t.vue = { ...t.vue, reste: this.reste } as Vue;
-    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger(), looks: this.habits(), ...(this.bande ? { bande: (this.gens[this.hote] === t ? 1 : 2) as 1 | 2 } : {}), vrai: t.id && VRAIES[t.id] ? (VRAIES[t.id]!.on ? 1 : -1) * VRAIES[t.id]!.n : undefined, face: (this.tels[0] === t ? this.tels[1] : this.tels[1] === t ? this.tels[0] : null)?.id ?? undefined } satisfies Ordre));
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify({ v: t.vue, n: t.n, qui: t.id ?? undefined, ton: this.mode, leger: this.leger(), looks: this.habits(), barre: this.camps?.barre(t), ...(this.bande ? { bande: (this.gens[this.hote] === t ? 1 : 2) as 1 | 2 } : {}), vrai: t.id && VRAIES[t.id] ? (VRAIES[t.id]!.on ? 1 : -1) * VRAIES[t.id]!.n : undefined, face: (this.tels[0] === t ? this.tels[1] : this.tels[1] === t ? this.tels[0] : null)?.id ?? undefined } satisfies Ordre));
   }
   private portes = "";
   /** Who wears what: put on here, and told to the telephones. */
@@ -182,17 +202,17 @@ export class Jeu {
   }
   /** A picture of what moves, for a telephone: the next one replaces it. */
   film(i: Qui, o: Extract<Ordre, { film: number[] }>) {
-    const t = this.tels[i];
-    if (t.lettre) this.envoi(t.lettre, JSON.stringify(o satisfies Ordre));
+    this.dis(i, o);
   }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
-    const t = this.tels[i];
+    this.dis(i, { signe });
+  }
+  signeA(t: Tel, signe: "oui" | "non" | "toc") {
     if (t.lettre) this.envoi(t.lettre, JSON.stringify({ signe } satisfies Ordre));
   }
   /** What the telephones will need to see: fetched while they talk. */
   prepare(i: Qui, prepare: ("visage" | "mains" | "corps")[]) {
-    const t = this.tels[i];
-    if (t.lettre && prepare.length) this.envoi(t.lettre, JSON.stringify({ prepare } satisfies Ordre));
+    if (prepare.length) this.dis(i, { prepare });
   }
   /** A third telephone: no seat for it, unless it is one of you with another page. */
   plein(lettre: string, plus = false) {
@@ -210,7 +230,7 @@ export class Jeu {
   }
   /** A picture, in pieces: the relay does not carry large loads. */
   image(i: Qui, url: string) {
-    this.imageA(this.tels[i], url);
+    this.mains(i).forEach((t) => this.imageA(t, url));
   }
   imageA(t: Tel, url: string) {
     const sur = Math.ceil(url.length / 45000);
@@ -218,7 +238,7 @@ export class Jeu {
   }
   /** As if nobody had come yet; the seats and the faces are kept. */
   remet() {
-    this.ecoute = this.temoin = this.entend = this.voile = null;
+    this.ecoute = this.temoin = this.entend = this.voile = this.camps = null;
     this.tablee = false;
     this.ecran.ferme();
     this.marcel.raccroche();
@@ -247,7 +267,8 @@ export class Jeu {
   recoitDe(k: number, r: Reponse) {
     // Everybody may be somewhere else than on stage: whoever may stop the evening still can.
     if (r.r === "quitte") return this.quitte?.();
-    const t = this.gens[k], q = this.tablee ? -1 : this.tels.indexOf(t);
+    const t = this.gens[k], c = this.tablee ? null : this.camps, q = this.tablee ? -1 : this.tels.indexOf(t);
+    if (c?.tient(k)) return r.r === "capteurs" ? void (t.capteurs = r.ok) : r.n === t.n ? c.recoit(c.cote(k) as Qui, k, r) : undefined;
     if (q >= 0) return this.recoit(q as Qui, r);
     if (r.r === "capteurs") t.capteurs = r.ok;
     else if (r.n === t.n) this.entend?.(k, r);
@@ -276,6 +297,7 @@ export class Jeu {
   // --- Time ------------------------------------------------------------------------------------
   get absent() {
     if (this.tablee) return this.gens.filter((t) => t.la && t.id).length < 2;
+    if (this.camps) return DEUX.some((i) => !this.camps!.la(i).length);
     return this.montreTetes && DEUX.some((i) => !this.tels[i].la);
   }
   attendre(s: number) {
@@ -333,7 +355,7 @@ export class Jeu {
   /** How open the mouth of a passer-by is. */
   invite = 0;
   tic(dt: number) {
-    if (!this.absent) this.temps += dt;
+    if (!this.absent) (this.temps += dt), this.camps?.tic();
     this.bas += ((this.seuls && !this.absent ? 1 : 0) - this.bas) * min(1, dt * 5);
     const v = this.sono.tic(), p = this.sono.parole, him = !!p && estMino(p.id), col = !!p && estColonel(p.id), autre = !!p && estInvite(p.id);
     this.marcel.voix = him || col || autre ? 0 : v;
@@ -370,6 +392,7 @@ export class Jeu {
       g.fill();
       tete(g, id, x, y, 47, { t, joie: this.joie[i] });
       g.globalAlpha = 1;
+      if (this.camps) this.petits(g, i, x, y);
     }
     if (this.chrono && !this.chrono.cache && this.sobre) {
       // Down there the time is only a number.
@@ -421,6 +444,14 @@ export class Jeu {
       write(g, this.tels[i].vue.t === "photo" ? "On attend sa photo" : "Rallumez ce téléphone", W / 2, 560, { size: 74, color: tons.texte });
       write(g, this.bande ? "Sans nouvelles, on continue sans." : "Tout s’est arrêté pour vous attendre.", W / 2, 640, { size: 34, family: TEXTE, weight: 500, color: tons.texte });
     }
+  }
+  /** The rest of the camp, in a row above the one who holds it. */
+  private petits(g: G, i: Qui, x: number, y: number) {
+    const c = this.camps!, m = c.mene(i), l = c.l[i].filter((k) => k !== m && this.gens[k].id);
+    l.forEach((k, a) => {
+      const u = (a - (l.length - 1) / 2) * 27, z = y - 78 + abs(u) * 0.32;
+      (g.globalAlpha = this.gens[k].la ? 1 : 0.35), (g.fillStyle = c.a(i, k) ? this.tons.frais : TEINTE[i]), disc(g, x + u, z, 17), g.fill(), tete(g, this.gens[k].id!, x + u, z, 14.5, { t: this.scene.t + a, joie: this.joie[i] });
+    }), (g.globalAlpha = 1);
   }
   /** What he says, one sentence at a time, for those who laugh too loud to hear. */
   private sousTitre(g: G) {

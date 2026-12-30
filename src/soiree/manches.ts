@@ -818,7 +818,7 @@ async function flan(j: Jeu) {
       r = await choisir(j, f.dit, ["Vrai", "Flan"], 20, { oui: true });
     }
     const ok = r[0] === r[1] && r[0] === (f.vrai ? 0 : 1);
-    j.sono.jouer("roule");
+    j.juge(f.vrai ? 0 : 1), j.sono.jouer("roule");
     await j.attendre(1.3);
     truth = true;
     j.sono.jouer("revele");
@@ -1004,6 +1004,8 @@ async function question(j: Jeu) {
   await j.attendre(0.7);
   await revele(j, ok);
   await j.dire(j.une(ok ? "pareil" : "different"));
+  // Two camps: whoever has talked the most of them round.
+  if (j.camps) { const v = [...j.camps.dits.values()], a = v.filter((x) => x === camp[0]).length, b = v.length - a; return { ok, note: 0.6, duel: (a === b ? -1 : a > b ? 0 : 1) as Qui | -1 }; }
   return { ok, note: ok ? 1 : 0.3 };
 }
 

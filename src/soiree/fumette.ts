@@ -62,7 +62,7 @@ export const philo: Manche["joue"] = async (j) => {
     void lit;
     vote = got2, (de = j.temps);
     const ok = got2.every((x) => x === (q.qui ? 0 : 1)), un = got2.some((x) => x === (q.qui ? 0 : 1));
-    got[n] = ok, ok && bons++;
+    got[n] = ok, ok && bons++, j.juge(q.qui ? 0 : 1);
     j.sono.jouer("roule", { vol: 0.5 });
     await j.attendre(0.65);
     await revele(j, ok);

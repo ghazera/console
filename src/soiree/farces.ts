@@ -671,12 +671,13 @@ export async function envers(j: Jeu) {
     await vote;
     if (r[0] !== r[1] && r[0] >= 0 && r[1] >= 0) {
       await j.dire("accord.0", "doute");
-      r = await choisir(j, "Une seule réponse, à deux", options, 20);
+      r = await choisir(j, j.camps ? "La même réponse pour tous" : "Une seule réponse, à deux", options, 20);
     }
     j.sono.jouer("revele");
     got = r;
     await j.attendre(0.5);
     apres = `bizarre.${q}`;
+    j.juge(bonne);
     return r[0] === bonne && r[1] === bonne;
   }
   /** A knob each: one for how high, one for how clear. By ear. */
@@ -746,6 +747,7 @@ export async function envers(j: Jeu) {
     j.sono.jouer("revele");
     got = r;
     await j.attendre(0.7);
+    j.juge(bonnes);
     return bonnes.includes(r[0]) && bonnes.includes(r[1]) && r[0] !== r[1];
   }
 }

@@ -65,7 +65,7 @@ export const film: Manche["joue"] = async (j) => {
     j.tous({ t: "choix", dit: c.dit, options: c.l });
     j.ecoute = (i: Qui, r) => { if (r.r !== "choix" || rep[i] >= 0 || !c.l[r.i]) return; (rep[i] = floor(r.i)), (j.fait[i] = true), j.sono.jouer("tic", son(i)), j.change(i, { pris: rep[i] }); };
     j.compte(16), await j.jusqua(() => rep[0] >= 0 && rep[1] >= 0, 16), j.compte(null), (j.ecoute = null), (j.fait = [false, false]);
-    await j.attendre(0.5), (juge = j.temps); const ok = DEUX.map((i) => rep[i] === c.bon); DEUX.forEach((i) => (ok[i] && score[i]++, (j.joie[i] = ok[i] ? 1 : -1), j.signe(i, ok[i] ? "oui" : "non")));
+    await j.attendre(0.5), (juge = j.temps), j.juge(c.bon); const ok = DEUX.map((i) => rep[i] === c.bon); DEUX.forEach((i) => (ok[i] && score[i]++, (j.joie[i] = ok[i] ? 1 : -1), j.signe(i, ok[i] ? "oui" : "non")));
     j.sono.jouer(ok[0] && ok[1] ? "bon" : ok[0] || ok[1] ? "cloche" : "faux", { vol: 0.7 });
     await Promise.all([j.attendre(2.1), ok[0] && ok[1] && random() < 0.5 ? j.dire(j.une("affiche_oui")) : !ok[0] && !ok[1] ? j.dire(j.une("affiche_non")) : Promise.resolve()]);
   }

@@ -38,6 +38,7 @@ import { minuteTel } from "./abri-tel";
 import { bobineTel } from "./bobine-tel";
 import { pensionTel } from "./pension-tel";
 import { viceTel } from "./vice-tel";
+import { donjonTel } from "./donjon-tel";
 import { logisTel } from "./logis-tel";
 import { recreTel } from "./recre-tel";
 import { bandesTel, footTel } from "./trombines-tel";
@@ -309,7 +310,7 @@ const relache = () => {
 };
 addEventListener("pointerdown", () => ((doigt = true), clearTimeout(leve), (leve = window.setTimeout(relache, 1200))), true);
 for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => (clearTimeout(leve), relache()), true);
-const GARDE = new Set<Vue["t"]>(["bande", "manoir", "pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
+const GARDE = new Set<Vue["t"]>(["donjon", "bande", "manoir", "pension", "vice", "foot", "bandes", "sous", "gout", "reglages", "pret", "chut", "guet", "allo", "flash", "der", "cestqui", "noir", "couloir", "judas", "tablee", "manche", "arene", "deck", "flotte", "foule", "vanne", "proces", "tartines", "huitres", "chorale", "plinko", "bluff", "grue", "braise", "voix", "cachette", "bave", "rouleau", "molette", "curseur", "touches", "pis", "torche", "oeuf", "dessin", "ecrit", "pouce", "penche", "secoue", "calme", "plan", "fleches", "danse", "prout", "nombre", "photo", "bombe", "journal", "siege", "oeil", "micro", "cartes", "lifting", "ordre", "degaine", "colle", "tromblon", "menteur", "des", "vingt", "tierce", "garcon", "front", "levres", "instinct"]);
 const dit = (v: Vue) => JSON.stringify({ ...v, reste: 0 });
 /** A mistake costs time: their clock is set again each time. */
 const SUIVIES = new Set<Vue["t"]>(["plan", "fleches", "bombe", "journal", "flotte"]);
@@ -402,6 +403,7 @@ const main: Main = { el, toile, dis, moi: () => moi, bip, pet, vibre, son: () =>
 const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   bande: (v) => bandeTel(main, v),
   manoir: () => enqueteTel(main),
+  donjon: (v) => donjonTel(main, v),
   tromblon: (v) => tromblon(main, v),
   menteur: (v) => menteur(main, v),
   cestqui: (v) => cestqui(main, v),
@@ -476,7 +478,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   patate: (v) => patate(main, v),
   envoi: (v) => envoi(main, v),
   micro: (v) => ecoute(main, v),
-  attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w * 0.57, w * 0.42, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot)), moi && gros("Mon look", miroir, "rose")],
+  attente: (v) => [milieu(moi && toile((g, w, _, t) => tete(g, moi!, w / 2, w * 0.57, w * 0.42, { t, joie: 0.9 }), true, "embleme"), el("h2", {}, v.mot)), moi && v.seul && gros("Seul ce soir ? Les Oubliettes", () => dis({ r: "seul" })), moi && gros("Mon look", miroir, "rose")],
   plein: (v) => [
     milieu(el("h1", {}, v.tetes.length > 2 ? "C’est complet" : "Vous êtes déjà deux"), el("p", {}, "Une autre page ouverte ? Reprenez votre place ici.")),
     v.plus && gros("On est plus de deux", () => dis({ r: "place", i: -1 }), "vert"),

@@ -41,6 +41,7 @@ function hache(a: AudioContext, b: AudioBuffer) {
   for (let c = 0; c < b.numberOfChannels; c++) ordre.forEach((k, i) => out.copyToChannel(b.getChannelData(c).slice(k * m, (k + 1) * m), c, i * m));
   return out;
 }
+const lisVolumes = (): [number, number, number] => { try { const l = JSON.parse(localStorage.getItem("soiree.volumes") ?? "null"); if (Array.isArray(l) && l.length === 3 && l.every((x) => typeof x === "number" && x >= 0 && x <= 1)) return l as [number, number, number]; } catch { /* Private page. */ } return [1, 1, 1]; };
 export class Sono {
   mode: Mode = "verre";
   /** 0..1: how far gone he is. It is heard. */
@@ -49,6 +50,11 @@ export class Sono {
   private master!: GainNode;
   private music!: GainNode;
   private speech!: GainNode;
+  private effects!: GainNode;
+  /** Three knobs, each for itself: music, noises, voice. */
+  volumes: [number, number, number] = lisVolumes();
+  private knobs: GainNode[] = [];
+  volume(i: 0 | 1 | 2, v: number) { this.volumes[i] = v; if (this.a && this.knobs[i]) this.knobs[i].gain.setTargetAtTime(v, this.a.currentTime, 0.08); try { localStorage.setItem("soiree.volumes", JSON.stringify(this.volumes)); } catch { /* Private page. */ } }
   private hear!: AnalyserNode;
   private echo!: GainNode;
   private wave = new Uint8Array(256);
@@ -83,10 +89,11 @@ export class Sono {
       press.ratio.value = 5;
       press.connect(a.destination);
       this.master = node(0.95, press);
-      this.music = node(0.42, this.master);
+      this.knobs = this.volumes.map((v) => node(v, this.master)), (this.effects = this.knobs[1]);
+      this.music = node(0.42, this.knobs[0]);
       this.hear = a.createAnalyser();
       this.hear.fftSize = 256;
-      this.speech = node(1.05, this.master);
+      this.speech = node(1.05, this.knobs[2]);
       this.speech.connect(this.hear);
       // The hall: small for the cabaret, wide over the water.
       const late = a.createDelay(1), soft = a.createBiquadFilter();
@@ -319,7 +326,7 @@ export class Sono {
       side.pan.value = pan;
       source.connect(gain);
       gain.connect(side);
-      side.connect(this.master);
+      side.connect(this.effects);
       source.start(a.currentTime + apres);
     });
   }
@@ -331,7 +338,7 @@ export class Sono {
       if (fini || !b || !a) return;
       if (!gain) {
         const side = a.createStereoPanner();
-        (gain = a.createGain()), (gain.gain.value = v), (side.pan.value = pan), gain.connect(side), side.connect(this.master);
+        (gain = a.createGain()), (gain.gain.value = v), (side.pan.value = pan), gain.connect(side), side.connect(this.effects);
       }
       (source = a.createBufferSource()), (source.buffer = b), (source.playbackRate.value = r), source.connect(gain), (source.onended = suit), source.start();
     });

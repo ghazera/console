@@ -61,6 +61,8 @@ export class Jeu {
   bande = false;
   /** Everybody plays at once: nobody is waited for, unless hardly anybody is left. */
   tablee = false;
+  /** How many must be there, then: one is enough, down in the castle. */
+  mini = 2;
   /** Drawn over everything else: what is thrown by those who watch. */
   voile: ((g: G) => void) | null = null;
   /** What is said by somebody who is not on stage; or by anybody, when everybody plays. */
@@ -99,6 +101,8 @@ export class Jeu {
   private dits: Record<string, number[]> = this.lu("soiree.dits");
   /** Whether the wall is kept light: one of the telephones may ask for it. */
   leger = () => false;
+  /** How far the wall has been made lighter. */
+  rang = () => 0;
   private waits: { test: () => boolean; end: number; yes: (x: boolean) => void; no: (e: Error) => void }[] = [];
   private envoi: (lettre: string, text: string) => void;
   private tick = 0;
@@ -239,7 +243,7 @@ export class Jeu {
   /** As if nobody had come yet; the seats and the faces are kept. */
   remet() {
     this.ecoute = this.temoin = this.entend = this.voile = this.camps = null;
-    this.tablee = false;
+    this.tablee = false, (this.mini = 2);
     this.ecran.ferme();
     this.marcel.raccroche();
     this.scene.la.x = this.scene.la.to = this.scene.ici.x = this.scene.ici.to = 1900;
@@ -296,7 +300,7 @@ export class Jeu {
   nom = (i: Qui) => this.tels[i].id ?? "loutre";
   // --- Time ------------------------------------------------------------------------------------
   get absent() {
-    if (this.tablee) return this.gens.filter((t) => t.la && t.id).length < 2;
+    if (this.tablee) return this.gens.filter((t) => t.la && t.id).length < this.mini;
     if (this.camps) return DEUX.some((i) => !this.camps!.la(i).length);
     return this.montreTetes && DEUX.some((i) => !this.tels[i].la);
   }

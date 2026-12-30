@@ -13,6 +13,7 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. Marcel raconte." },
+  { id: "donjon", nom: "Les Oubliettes", dit: "Un château, des dés, un gardien. Seul, ou jusqu’à douze." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
   { id: "recre", nom: "La Récré", dit: "Cent cirés jaunes, des jeux d’enfants. Ça finit mal." },
@@ -152,6 +153,13 @@ const SCENES: Record<Affiche, Dessin> = {
     const im = manoir(), w = 2 * (L + 16), h = (w * 9) / 16, H = max(h, 216), W = (H * 16) / 9; if (im) g.drawImage(im, -W / 2 + 5 * sin(t * 0.21), -H / 2 + 3 * cos(t * 0.17), W, H);
     const v = 0.1 + 0.05 * sin(t * 7.3) * sin(t * 2.1); (g.globalCompositeOperation = "lighter"), rond(g, lueur(g, 0, 0, 90, `rgba(255,150,60,${v})`, "rgba(255,150,60,0)"), 0, 0, 90), (g.globalCompositeOperation = "source-over");
     pave(g, haut(g, [[0, "rgba(8,4,12,.5)"], [0.3, "rgba(8,4,12,0)"], [0.7, "rgba(8,4,12,0)"], [1, "rgba(8,4,12,.75)"]]), -L, -100, 2 * L, 200);
+  },
+  donjon: (g, t, L) => {
+    // The tower, the storm; one window is lit, and somebody goes by with a lantern.
+    const e = max(0, sin(t * 0.9) * sin(t * 2.3 + 1) - 0.72) * 3; pave(g, haut(g, [[0, "#141a26"], [0.6, "#3a2c2a"], [1, "#0c0807"]]), -L, -100, 2 * L, 200); if (e) pave(g, `rgba(220,230,255,${0.5 * e})`, -L, -100, 2 * L, 200);
+    rond(g, "rgba(230,215,180,.75)", 58, -58, 17), rond(g, "#1c2230", 52, -62, 15); poly(g, "#0a0706", -L, 100, -L, 52, -70, 40, -52, -6, -48, -6, -48, -44, -54, -44, -54, -56, -46, -56, -46, -50, -40, -50, -40, -56, -32, -56, -32, -50, -26, -50, -26, -56, -18, -56, -18, -44, -24, -44, -24, 6, 6, 6, 6, -66, -2, -66, 18, -94, 38, -66, 30, -66, 30, 14, 62, 14, 62, -18, 56, -18, 71, -42, 86, -18, 80, -18, 80, 34, L, 56, L, 100);
+    for (const [x, y] of [[-36, -24], [18, -40], [71, -4], [-8, 26]]) (g.globalAlpha = 0.75 + 0.25 * sin(t * 5 + x)), pave(g, "#ffb648", x - 3, y - 5, 6, 11, 3); g.globalAlpha = 1; pave(g, "#1f130c", 6, 36, 28, 48, 14), pave(g, "#ffb648", 9, 40, 22, 44, 11), pave(g, "#1f130c", 9, 40, 22 * (0.55 + 0.12 * sin(t * 0.7)), 44, 6);
+    const x = -14 + 5 * sin(t * 0.6); rond(g, lueur(g, x + 12, 66, 40, "rgba(255,190,90,.7)", "rgba(255,170,70,0)"), x + 12, 66, 40), flamant(g, x - 18, 56, 0.36, t); trait(g, "rgba(190,205,225,.3)", 1); for (let i = 0; i < 26; i++) { const a = ((i * 71) % (2 * L)) - L, b = ((i * 47 + t * 230) % 200) - 100; trait(g, "rgba(190,205,225,.28)", 1, a, b, a - 4, b + 14); }
   },
   chezvous: (g, t, L) => {
     pave(g, haut(g, [[0, "#2f57a6"], [1, "#0d1a3f"]]), -L, -100, 2 * L, 200); for (let i = -12; i <= 12; i++) (g.fillStyle = i % 4 ? "rgba(180,215,255,.07)" : "rgba(180,215,255,.17)"), g.fillRect(i * 14, -100, 1.2, 200), g.fillRect(-L, i * 14, 2 * L, 1.2);

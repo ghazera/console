@@ -294,15 +294,15 @@ function emploie(e: Etat, q: number, i: number, x: Extract<Action, { a: "objet" 
       case "pare": (f.sur === "tous" ? e.gens.map((_, k) => k) : [q]).forEach((k) => { if (k !== c!.repos && !c!.pare[k]) (c!.pare[k] = true), l.push({ k: "pare", q: k }); }); break;
       case "fige": c!.fige = true; break;
       case "rebat": c!.l.forEach((b, k) => { if (!b.mort) (b.s = ordre(b.s.map(() => deCh(e)))), l.push({ k: "don", b: k, d: "mue", s: [...b.s] }); }); break;
-      case "fuite": { const g = c!.fuite; l.push({ k: "fuite" }), (e.combat = null), use(e, q, t, l), g ? entre(e, g, l) : sort(e, l); return; }
+      case "fuite": { const g = c!.fuite; l.push({ k: "fuite" }), (e.combat = null), consomme(e, q, t, l), g ? entre(e, g, l) : sort(e, l); return; }
       case "regarde": (e.su = e.pile[0] ? chapitre(e.pile[0]).cat : "gardien"), l.push({ k: "su", s: e.su }); break;
     }
   }
-  use(e, q, t, l);
+  consomme(e, q, t, l);
   if (c && e.combat && !vaincu(e, l)) verifie(e, l);
   if (j && e.jet) conclut(e, l);
 }
-function use(e: Etat, q: number, t: Tenu, l: Evt[]) {
+function consomme(e: Etat, q: number, t: Tenu, l: Evt[]) {
   const p = e.gens[q], o = objet(t.o); if (o.parCombat) t.c = true; if (t.u > 0) t.u--;
   if (!t.u) (p.sac = p.sac.filter((y) => y !== t)), e.defausse.push(t.o), l.push({ k: "use", q, o: t.o });
 }

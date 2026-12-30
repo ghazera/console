@@ -67,7 +67,7 @@ export const OBJETS: readonly Objet[] = [
   o("couronne", "Couronne de clous", "maudit", "Contre trois points de vie : pare la riposte pour tous. Une fois par combat.", -1, { parCombat: true, prix: 3, fait: [{ k: "pare", sur: "tous" }], tags: ["or"] }),
   o("main", "Main de gloire", "maudit", "Contre deux points de vie : il ne frappe pas. Deux fois.", 2, { prix: 2, fait: [{ k: "fige" }], tags: ["lumiere"] }),
   // --- Used once, and gone
-  o("fumee", "Pot de fumée", "consommable", "Une fois : on quitte le combat. Sans rien ramasser. Pas face à un gardien.", 1, { fait: [{ k: "fuite" }] }),
+  o("fumee", "Pot de fumée", "consommable", "On fuit le combat, les mains vides. Pas face à un gardien.", 1, { fait: [{ k: "fuite" }] }),
   o("huile", "Fiole d’huile bouillante", "consommable", "Retire deux Forces.", 1, { fait: [{ k: "coup", t: "F", n: 2 }] }),
   o("poivre", "Sachet de poivre", "consommable", "Retire deux Ruses.", 1, { fait: [{ k: "coup", t: "R", n: 2 }], tags: ["vivres"] }),
   o("sel", "Sel béni", "consommable", "Retire deux Sagesses.", 1, { fait: [{ k: "coup", t: "S", n: 2 }], tags: ["relique"] }),

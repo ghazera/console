@@ -46,7 +46,7 @@ export const fontes = () => (lettres ??= Promise.all(([["Pirata One", new URL(".
 const image = (u: string) => { const i = new Image(); return (i.decoding = "async"), (i.src = u), i; };
 let ob: HTMLImageElement | null = null, he: HTMLImageElement | null = null, be: HTMLImageElement | null = null;
 export const url = { objets: new URL("./images/objets.webp", import.meta.url).href, heros: new URL("./images/heros.webp", import.meta.url).href, betes: new URL("./images/betes.webp", import.meta.url).href };
-export const images = () => ((ob ??= image(url.objets)), (he ??= image(url.heros)), Promise.all([ob, he].map((i) => (i.complete ? 0 : new Promise((r) => (i.addEventListener("load", r), i.addEventListener("error", r)))))));
+export const images = (tout = false) => ((ob ??= image(url.objets)), (he ??= image(url.heros)), Promise.all([ob, he, ...(tout ? [(be ??= image(url.betes))] : [])].map((i) => (i.complete ? 0 : new Promise((r) => (i.addEventListener("load", r), i.addEventListener("error", r)))))));
 export const LISTE_O = OBJETS.map((o) => o.id);
 /** In the order they were sculpted. */
 const RANG_O = "epee dague sceptre masse arbalete filet pique fronde hachette bouclier pavois cotte marmite porte semelles soin grandsoin tisane chance vif contrepoison geant renard hibou os calice suaire clou chapelet cierge anneau sablier lentille miroir boite clef rossignols tforce truse tsagesse trefle pie jumeaux sacrifice grimoire masque couronne main fumee huile poivre sel pain fromage corde torche bourse".split(" ");

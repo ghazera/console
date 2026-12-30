@@ -1,4 +1,5 @@
 // The stage: who is standing where, what the camera looks at, what burns, what bleeds. It knows nothing of the rules.
+import type { Son } from "../sono";
 import { abs, clamp, cos, floor, max, min, sin, sqrt } from "../pinceau";
 import { Corps, DUREE, type Coup, type Geste } from "./anime";
 import { adversaire, type Allure } from "./betes";
@@ -39,10 +40,10 @@ export const caseDe = (f: Face) => "FRS".indexOf(f.t) + (f.d ? 3 : 0);
 export class Scene {
   readonly g: Grave; readonly modeles = new Map<string, Modele>(); private cours = new Map<string, Promise<void>>(); private url: (nom: string) => string | undefined;
   lieu: LieuG | "" = ""; graine = 0; salle: Salle | null = null; etres = new Map<string, Etre>(); des: De3[] = []; private parts: Part[] = []; private pluie: { x: number; y: number; z: number; v: number }[] = []; private brumes: { x: number; y: number; z: number; s: number; g: number; v: number }[] = []; private grains: { x: number; y: number; z: number; g: number }[] = [];
-  t = 0; eclair = 0; private prochain = 5; secousse = 0; flash = 0; flashC: V3 = [1, 0.9, 0.7]; noir = 0; bnoir = 0; vnoir = 2.4; leger = false; lumiere = 1; blumiere = 1; teinte: V3 | null = null;
+  t = 0; eclair = 0; private prochain = 5; secousse = 0; flash = 0; flashC: V3 = [1, 0.9, 0.7]; noir = 0; bnoir = 0; vnoir = 2.4; leger = false; /** For the slowest screens. */ menue = false; lumiere = 1; blumiere = 1; teinte: V3 | null = null;
   cadre: Cadre = "large"; cible: V3 | null = null; libre: { o: V3; v: V3; f: number } | null = null; cam = { o: [0, 2, 8] as V3, v: [0, 1.3, 0] as V3, f: 0.68 }; vifCam = 2.4; private bref: { p: V3; r: number; c: V3; t: number; d: number; suit?: () => V3 }[] = []; private plus: { a: Acteur; t: number; d: number }[] = []; private traits: { m: string | null; de: V3; vers: V3; t: number; d: number; c: V3; k: "sort" | "fleche" | "fiole" | "crachat"; fin?: () => void; arc: number }[] = [];
   /** Where a die goes and shows itself, on a picture of 1600 by 900. */ ouMontre: (q: number, i: number, n: number) => [number, number] = (_, i, n) => [800 + (i - (n - 1) / 2) * 150, 760];
-  bruit: (nom: string, vol?: number, pan?: number) => void = () => {}; vue: VueG | null = null; porte = 0; bporte = 0; private lampes: Lampe[] = [];
+  bruit: (nom: Son, vol?: number, pan?: number) => void = () => {}; vue: VueG | null = null; porte = 0; bporte = 0; private lampes: Lampe[] = [];
   constructor(atlas: HTMLCanvasElement, url: (nom: string) => string | undefined) { (this.g = new Grave(atlas)), (this.url = url); }
 
   // --- What has to come from the server ------------------------------------------------------------------------------------------
@@ -168,7 +169,7 @@ export class Scene {
     const bl: Lampe[] = this.bref.map((b) => { const k = 1 - b.t / b.d; return { p: b.suit?.() ?? b.p, r: b.r, c: [b.c[0] * k, b.c[1] * k, b.c[2] * k] as V3 }; }), li = [...bl.slice(-2), ...this.lampes.map((q, i) => ({ p: q.p, r: q.r, c: q.c.map((v) => v * tr(i) * lu) as unknown as V3 }))].slice(0, 5), k = this.secousse * this.secousse, c = this.cam, S1 = (f: number) => (sin(t * f) + sin(t * f * 1.7 + 2)) * 0.06 * k, cl = s.climat, q = this.teinte;
     const vers: V3 = [c.v[0] + 0.9, 0.75, -1.2], kc = 3.6 * s.lanterne * tr(7) * (0.35 + 0.65 * lu);
     this.vue = { t, oeil: [c.o[0] + S1(31), c.o[1] + S1(37), c.o[2]], vise: [c.v[0] + S1(41), c.v[1] + S1(29), c.v[2]], champ: c.f, roule: S1(23) * 0.25, cle: { p: [lan[0] - 0.2, lan[1] + 0.75, lan[2] + 2.9], r: 20, c: [1.32 * kc, 0.90 * kc, 0.52 * kc] }, vers, lampes: li, climat: { ...cl, haut: cl.haut.map((v, i) => v * (0.3 + 0.7 * lu) * (q ? q[i] : 1)) as unknown as V3, bas: cl.bas.map((v, i) => v * (0.3 + 0.7 * lu) * (q ? q[i] : 1)) as unknown as V3 }, acteurs: A, effets: E, eclair: this.eclair * (cl.ciel ? 1 : 0.25), choc: [this.flash * this.flashC[0] * 0.5, this.flash * this.flashC[1] * 0.5, this.flash * this.flashC[2] * 0.5] };
-    this.g.taille(this.leger), this.g.rend(this.vue), x.drawImage(this.g.toile, 0, 0, W, H); if (this.noir > 0.004) (x.fillStyle = `rgba(6,4,4,${this.noir})`), x.fillRect(0, 0, W, H);
+    this.menue ? this.g.taille(true, 768, 432) : this.g.taille(this.leger), this.g.rend(this.vue), x.drawImage(this.g.toile, 0, 0, W, H); if (this.noir > 0.004) (x.fillStyle = `rgba(6,4,4,${this.noir})`), x.fillRect(0, 0, W, H);
   }
   ecran(p: V3, W = 1600, H = 900) { return this.vue ? this.g.ecran(this.vue, p, W, H) : ([W / 2, H / 2, 9] as [number, number, number]); }
 }

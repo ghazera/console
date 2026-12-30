@@ -287,6 +287,11 @@ for ton, noms in {"[deadpan quiz host]": "b_connu message_q quiz_q mouton_q b_qu
                   "[startled, half asleep]": "b_frigo_vu", "[outraged, heartbroken]": "b_frigo_fin",
                   "[dry, unimpressed]": "b_connu_tous b_connu_rien bande_suite bande_manque bande_nul b_moutons_tous b_moutons_egal b_designe_fort b_designe_soi b_combien_zero b_combien_tous b_vestiaire_rien b_infiltre_vote b_infiltre_oui b_replique_vote b_pont_fin bande_sers bande_fin"}.items():
     FAMILLES[ton] = " ".join(filter(None, (FAMILLES.get(ton), noms)))
+# Les Oubliettes : il tient la lanterne, et il a tout son temps.
+FAMILLES["[hushed storyteller, deadpan, slow]"] = "och_orage och_descend och_cellules och_seuil och_c_aiguille och_c_autel och_c_balance och_c_bouche och_c_chiens och_c_chirurgien och_c_cierges och_c_codetenu och_c_coffre och_c_colonne och_c_colporteur och_c_comptine och_c_corniche och_c_crochet och_c_crue och_c_dalles och_c_enfant och_c_etoiles och_c_faim och_c_fils och_c_forge och_c_fresque och_c_galeriever och_c_gaz och_c_glaces och_c_gouttiere och_c_herse och_c_jumelles och_c_levee och_c_lueurs och_c_lustre och_c_margelle och_c_matines och_c_meute och_c_murquimarche och_c_murs och_c_nid och_c_noces och_c_oeil och_c_oubliette och_c_ouvrage och_c_paillasse och_c_parade och_c_pardon och_c_plafond och_c_potion och_c_poupee och_c_rayonnages och_c_regard och_c_ronde och_c_runes och_c_serrure och_c_service och_c_source och_c_sphinx och_c_spores och_c_statue och_c_tapisserie och_c_toile och_c_traversee och_c_tresorerie och_c_tribunal och_c_trousseau och_c_verger och_c_veuve och_c_votrenom"
+FAMILLES["[grave, theatrical, low voice]"] = (FAMILLES.get("[grave, theatrical, low voice]", "") + " och_mort och_g_archiviste och_g_bourreau och_g_devoreur och_g_dragon och_g_peste och_g_porte och_g_reine och_g_roi").strip()
+FAMILLES["[deadpan, dry, holding a lantern]"] = "lieu_donjon och_choix och_regle och_combat och_porte och_doubles och_vaincu och_bois och_libre"
+FAMILLES["[quiet, uneasy]"] = (FAMILLES.get("[quiet, uneasy]", "") + " och_critique").strip()
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}
 
 

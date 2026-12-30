@@ -86,6 +86,7 @@ const pas = new Pas(), regle = () => jeu.scene.finesse(FINESSES[cadence.rang], c
 regle();
 /** One of you says it stutters: lighter at once. Or: as fine as it gets, and it learns again. */
 jeu.leger = () => cadence.leger;
+jeu.rang = () => cadence.rang;
 soiree.image = {
   get legere() {
     return cadence.leger;

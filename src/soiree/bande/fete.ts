@@ -42,6 +42,8 @@ export interface Regie {
   deux: () => void;
   /** The investigation, everybody at once. False: it would not open. */
   manoir: (neuve: boolean, dedans: () => void) => Promise<boolean>;
+  /** The castle, the same way. */
+  donjon: (neuve: boolean, dedans: () => void) => Promise<boolean>;
 }
 /** The order of the night: everybody most of the time; two camps one time in three; two of you now and then; and never the same thing twice, as long as there is something else. */
 export function programme(n: number, gens: number, regie: Pick<Regie, "sans" | "jouees">): string[] {
@@ -72,10 +74,11 @@ export async function fete(j: Jeu, f: Fete, o: Regie) {
   j.montreTetes = false;
   for (;;) {
     if (!f.lance) await salle(j, f, t, o);
-    if (f.lieu !== "manoir") break;
+    if (f.lieu !== "manoir" && f.lieu !== "donjon") break;
+    const l = f.lieu;
     // One comes back from there among the chairs, and chooses again.
-    f.vue = (k) => j.gens[k].vue.t === "manoir" || j.montreA(j.gens[k], { t: "manoir" }), (f.entre = () => void j.sono.jouer("porte", { vol: 0.4 })), (f.change = () => 0);
-    await o.manoir(!f.n, () => (f.n = 1)), (f.lance = false), (f.n = 0), o.garde();
+    f.vue = (k) => j.gens[k].vue.t === l || (l === "manoir" ? j.montreA(j.gens[k], { t: "manoir" }) : j.montreA(j.gens[k], { t: "donjon", ph: "film", hote: false })), (f.entre = () => void j.sono.jouer("porte", { vol: 0.4 })), (f.change = () => 0);
+    await o[l](!f.n, () => (f.n = 1)), (f.lance = false), (f.n = 0), o.garde();
   }
   const attend = (k: number) => (t.gradin.pour(k), j.gens[k].vue.t === "bande" && (j.gens[k].vue as { ph: string }).ph === "gradin") || j.montreA(j.gens[k], salon(j, f, t, k, true));
   f.vue = (k) => {
@@ -130,14 +133,14 @@ async function salle(j: Jeu, f: Fete, t: Table, o: Regie) {
     }
     const mot = l.length < MIN ? `Encore ${MIN - l.length}` : `${l.length} à table`;
     pastille(g, mot, 1280, 790, l.length < MIN ? "rgba(0,0,0,.45)" : j.tons.frais, l.length < MIN ? j.tons.texte : j.tons.nuit, 44);
-    g.save(), g.translate(706, 790), dessineMode(g, j.mode, -110, 0, 44, u), write(g, `${NOMS[j.mode][0]} · ${f.lieu === "manoir" ? "L’enquête" : f.duree}`, 26, 2, { size: 40, w: 230, rows: 1, color: j.tons.texte }), g.restore();
+    g.save(), g.translate(706, 790), dessineMode(g, j.mode, -110, 0, 44, u), write(g, `${NOMS[j.mode][0]} · ${f.lieu === "manoir" ? "L’enquête" : f.lieu === "donjon" ? "Les Oubliettes" : f.duree}`, 26, 2, { size: 40, w: 230, rows: 1, color: j.tons.texte }), g.restore();
   });
   j.entend = (k, r) => {
     if (r.r !== "salle" || k !== j.hote) return;
     if (r.deux) return void (deux = true);
     if (r.mode && r.mode !== j.mode && r.mode in NOMS) (j.ambiance = r.mode), o.fond("apero"), j.sono.jouer("glisse");
     if (r.duree && DUREES.includes(r.duree)) f.duree = r.duree;
-    if (r.lieu === "soiree" || r.lieu === "manoir") f.lieu = r.lieu;
+    if (r.lieu === "soiree" || r.lieu === "manoir" || r.lieu === "donjon") f.lieu = r.lieu;
     if (r.epice !== undefined) j.epice = !!r.epice;
     if (r.gages !== undefined) j.gages = !!r.gages;
     if (r.part && t.tous.length >= MIN) part = true;
@@ -157,7 +160,7 @@ async function salle(j: Jeu, f: Fete, t: Table, o: Regie) {
   j.entend = null;
   if (deux) throw o.deux(), new Fini();
   j.gens.forEach((x) => !x.id && x.lettre === null && (x.parti = true));
-  if (f.lieu === "manoir") return (f.lance = true), (f.n = 0), (f.ordre = []), j.sono.jouer("gong"), o.garde();
+  if (f.lieu === "manoir" || f.lieu === "donjon") return (f.lance = true), (f.n = 0), (f.ordre = []), j.sono.jouer("gong"), o.garde();
   f.lance = true, (f.n = 0), (f.ordre = programme(f.duree, t.tous.length, o)), (f.loi = null), o.garde();
   t.ouvre(), t.mur("C’est parti !"), j.sono.jouer("gong"), j.sono.jouer("applaudit", { vol: 0.6 });
   t.pose((g, u) => (write(g, "Bonne soirée", CX, 250 + 6 * sin(u * 3), { size: 134 * back(u * 2), color: j.tons.or, shade: "rgba(0,0,0,.45)" }), write(g, j.mode === "eau" ? "Rien que des gages." : "On peut toujours dire non. Et personne ne conduit.", CX, 390, { size: 38, family: TEXTE, weight: 600, color: j.tons.texte })));

@@ -26,14 +26,15 @@ import type { Plan } from "./etages";
 import type { Habitant, Lubie } from "./mots-palais";
 import type { Piege } from "./siege";
 import type { Vu } from "./signes";
+import type { DitO, VueO } from "./oubliettes/vue";
 import type { Mode, Ronde, Tete } from "./textes";
 
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
+export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "donjon" | "abri" | "chezvous" | "recre" | "carte";
 /** Where one may go when there are more than two. */
-export type LieuB = "soiree" | "manoir";
+export type LieuB = "soiree" | "manoir" | "donjon";
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -48,9 +49,9 @@ export interface Armoire { quand: number; mode: Mode; duree: number; epice: bool
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 11;
+export const PAROLE = 12;
 export type Vue =
-  | { t: "attente"; mot: string }
+  | { t: "attente"; mot: string; /** Nobody else is coming: there is one place where one goes alone. */ seul?: true }
   /** Both seats are taken: whose are you? */
   | { t: "plein"; tetes: (Tete | null)[]; /** There may be more than two of you tonight. */ plus?: true }
   | { t: "tete"; prises: Tete[]; moi?: Tete }
@@ -278,6 +279,7 @@ export type Vue =
   | { t: "proces"; role: "accuse" | "procureur" | "soupcon"; dit: string; mots: string[]; places: boolean[]; n: number }
   /** The investigation: another page, inside this one. */
   | { t: "manoir" }
+  | VueO
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
@@ -436,6 +438,9 @@ export type Reponse =
   /** To the manor; or only: is there anything new over there? */
   | { r: "manoir"; n: number; d: DemandeC }
   | { r: "guette"; n: number }
+  /** Down in the castle: for which prisoner, at which moment, and what. */
+  | { r: "donjon"; n: number; q?: number; tour?: string; a: DitO }
+  | { r: "seul"; n: number }
   | { r: "quitte"; n: number }
   /** `qui`: the same from one visit to the next, whatever the relay calls it. `v`: what it speaks. */
   | { r: "moi"; n: number; qui: string; v: number; look?: Look | null }

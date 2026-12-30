@@ -16,14 +16,16 @@ import type { Musique } from "../sono";
 const RANG: Record<number, [number, number][]> = { 1: [[-1.3, 0.4]], 2: [[-1.0, 0.75], [-2.05, -0.3]], 3: [[-0.8, 0.8], [-1.65, -0.45], [-2.5, 0.75]], 4: [[-0.75, 0.7], [-1.45, -0.4], [-2.15, 0.85], [-2.85, -0.45]] }, FACE: Record<number, [number, number][]> = { 1: [[2.25, -0.1]], 2: [[1.6, 0.55], [3.05, -0.5]], 3: [[1.35, 0.75], [2.45, -0.5], [3.45, 0.6]], 4: [[1.2, 0.8], [2.05, -0.55], [2.95, 0.75], [3.75, -0.5]] };
 const TROUS: Partial<Record<HerosId, 1>> = { erudit: 1, chasseur: 1, alchimiste: 1 }, MARCEL: [number, number] = [-3.8, 0.35];
 /** Each beast has one voice; some share it, an octave apart. */
-const CRI: Record<string, [Son, number]> = { rats: ["raclement", 1.9], sergent: ["os", 0.9], goule: ["rale", 1.1], tisseuse: ["pen_cri2", 1.2], chevalier: ["epee", 0.8], contrefort: ["dalle", 0.7], gargouille: ["raclement", 0.8], aveugle: ["murmures", 1], spectre: ["gemit", 1], loup: ["grogne", 0.9], armure: ["vis_ch_clefs", 0.8], dechu: ["murmures", 0.7], tourmenteur: ["corde_grince", 0.8], mimique: ["machoire", 0.8], egout: ["deborde", 0.7], ossuaire: ["os", 0.6], chauves: ["couine", 1.3], charognard: ["poule", 0.55], vouivre: ["siffle_bete", 1], cuisinier: ["hache", 1], pantin: ["claquettes", 0.8], pleureuse: ["pen_pleure", 1], racine: ["ecroule", 1.2], bolet: ["pet_fantome", 0.8], follet: ["hululement", 1.4], ange: ["brise_ange", 1], crapaud: ["croque", 0.5], ver: ["raclement", 0.55], grimoires: ["papier", 0.8], veilleur: ["capte", 1], geolier: ["vis_ch_clefs", 0.7], dogues: ["grogne", 0.7], reflets: ["verre", 0.6], servant: ["os", 1.2], roi: ["pen_cri1", 0.6], reine: ["cri_salon", 0.8], bourreau: ["rugit", 0.8], dragon: ["rugit", 0.6], archiviste: ["murmures", 0.6], devoreur: ["rugit", 0.45], peste: ["rale", 0.6], porte: ["verrou", 0.5] } as never;
+const CRI: Record<string, [Son, number]> = { rats: ["raclement", 1.9], sergent: ["os", 0.9], goule: ["rale", 1.1], tisseuse: ["pen_cri2", 1.2], chevalier: ["epee", 0.8], contrefort: ["dalle", 0.7], gargouille: ["raclement", 0.8], aveugle: ["murmures", 1], spectre: ["gemit", 1], loup: ["grogne", 0.9], armure: ["vis_ch_clefs", 0.8], dechu: ["murmures", 0.7], tourmenteur: ["corde_grince", 0.8], mimique: ["machoire", 0.8], egout: ["deborde", 0.7], ossuaire: ["os", 0.6], chauves: ["couine", 1.3], charognard: ["poule", 0.55], vouivre: ["spray", 1], cuisinier: ["hache", 1], pantin: ["claquettes", 0.8], pleureuse: ["pen_pleure", 1], racine: ["ecroule", 1.2], bolet: ["pet_fantome", 0.8], follet: ["hululement", 1.4], ange: ["lustre_tombe", 1], crapaud: ["croque", 0.5], ver: ["raclement", 0.55], grimoires: ["papier", 0.8], veilleur: ["tampon", 1], geolier: ["vis_ch_clefs", 0.7], dogues: ["grogne", 0.7], reflets: ["verre", 0.6], servant: ["os", 1.2], roi: ["pen_cri1", 0.6], reine: ["cri_salon", 0.8], bourreau: ["rugit", 0.8], dragon: ["rugit", 0.6], archiviste: ["murmures", 0.6], devoreur: ["rugit", 0.45], peste: ["rale", 0.6], porte: ["verrou", 0.5] } as never;
 /** One card that goes from one place to another. */
-export const musiques: { calme: Musique[]; lutte: Musique[]; chef: Musique; titre: Musique; mort: Musique; libre: Musique } = { calme: ["veillee", "crepuscule"], lutte: ["bataille", "traque"], chef: "monstre", titre: "rituel", mort: "noir" as Musique, libre: "aube" };
+/** Each lord has a tune of their own. */
+const CHEFS: Record<string, Musique> = { roi: "monstre", reine: "esprit", bourreau: "guet", dragon: "cavale", archiviste: "suspects", devoreur: "pcombles", peste: "torche", porte: "rituel" };
+export const musiques: { calme: Musique[]; lutte: Musique[]; chef: Musique; titre: Musique; mort: Musique; libre: Musique } = { calme: ["veillee", "crepuscule"], lutte: ["bataille", "traque"], chef: "monstre", titre: "rituel", mort: "soussol", libre: "aube" };
 
 export class Mise {
   readonly mur = new Mur(); readonly sc: Scene; readonly j: Jeu; e: Etat | null = null; /** Somebody would like it to go faster. */ vite = false; /** Where the voice for that sentence is. */ voix: (s: string) => string | null = () => null; /** Marcel, in passing. */ mot: (o: string, p?: number) => void = () => {};
-  /** What the dice of each are worth: known by the wall only once they have landed. */ private la: "" | "la" = ""; dedans = ""; private nb = 0; fini = false;
-  constructor(j: Jeu, sc: Scene) { (this.j = j), (this.sc = sc), (sc.ouMontre = (q) => { const o = this.mur.ou(q); return [o.x + o.w / 2, 672]; }), (sc.bruit = (n, v, p) => this.son(n as Son, v ?? 1, 1, p ?? 0)); }
+  private la: "" | "la" = ""; dedans = ""; private nb = 0; fini = false;
+  constructor(j: Jeu, sc: Scene) { (this.j = j), (this.sc = sc), (sc.ouMontre = (q) => { const o = this.mur.ou(q); return [o.x + o.w / 2, 672]; }), (sc.bruit = (n, v, p) => this.son(n, v ?? 1, 1, p ?? 0)); }
   son(n: Son, vol = 1, rate = 1, pan = 0, apres = 0) { this.j.sono.jouer(n, { vol, rate, pan, apres }); }
   att(s: number) { return this.j.attendre(s); }
   H(q: number) { return this.sc.etres.get(`h${q}`); }
@@ -53,7 +55,12 @@ export class Mise {
   /** Everybody, at their place; or a little behind, about to walk there. */
   pose(gens: readonly { h: HerosId; pv: number }[], recul = 0, a = 1.05) { const l = RANG[gens.length] ?? RANG[4]; [...this.sc.etres.keys()].forEach((k) => this.sc.ote(k)); gens.forEach((p, q) => { const [x, z] = l[q], e = this.sc.heros(`h${q}`, p.h, x - recul, z, a); e && recul && e.va(x, z, 1.9); }); const m = this.sc.marcel(MARCEL[0] - recul, MARCEL[1], 0.9); m && recul && m.va(...MARCEL, 1.9); this.nb = 0; }
   chez(q: number): [number, number] { return (RANG[this.n] ?? RANG[4])[q]; }
-  ambiance(k: "calme" | "lutte" | "chef" | "titre") { const l = musiques[k], n = Array.isArray(l) ? l[this.e ? (this.e.n + this.e.vus.length) % l.length : 0] : l; this.j.sono.musique(n); }
+  ambiance(k: "calme" | "lutte" | "chef" | "titre") { const g = k === "chef" && this.e ? CHEFS[this.e.gardien] : undefined, l = g ?? musiques[k], n = Array.isArray(l) ? l[this.e ? (this.e.n + this.e.vus.length) % l.length : 0] : l; this.j.sono.musique(n); }
+  /** Back from a page that was closed: the room, and what was left standing in it. */
+  async reprend(e: Etat) {
+    this.e = e; const { sc, mur } = this, c = e.combat, id = e.vus[e.vus.length - 1], lieu = (c?.boss ? `g_${e.gardien}` : id ? chapitre(id).lieu : "cellules") as LieuG; await Promise.race([Promise.all([sc.pret(lieu, ["marcel", ...e.gens.map((p) => p.h), ...(c?.l.map((b) => b.b).filter((b) => b !== "reflets") ?? [])]), this.prepare(e)]), this.att(12)]);
+    (mur.cartes = []), (mur.ennemis = []), (mur.nu = false), this.pose(e.gens), sc.entre(lieu, e.n * 7), this.synchro(e); if (c) { this.nb = c.l.length; const p = FACE[min(4, c.l.length)]; c.l.forEach((b, i) => { if (b.mort) return; const [x, z] = c.boss ? [2.35, -0.35] : p[min(3, i)]; this.dresse(i, b, x, z); }); this.ambiance(c.boss ? "chef" : "lutte"); c.des.forEach((d, q) => d && e.etape === "frappe" && this.lance(q, d.f, q, e.gens.length)); } else this.ambiance("calme"); await this.noir(false);
+  }
   /** In front of the next door. */
   async seuil(e: Etat) { if (this.sc.lieu === "seuil") return; this.mur.recit = this.mur.choix = this.mur.epreuve = this.mur.butin = null; await this.noir(true); await Promise.race([this.sc.pret("seuil"), this.att(6)]); this.mur.ennemis = [], this.pose(e.gens, 1.4), this.sc.entre("seuil", e.n + 1), this.ambiance("calme"), this.pas(3); await this.noir(false); }
   private pas(n: number) { for (let i = 0; i < n; i++) this.son(i % 2 ? "vis_pas" : "vis_pas2", 0.3, 0.8 + 0.2 * random(), -0.4 + 0.2 * i, i * 0.33); }
@@ -125,7 +132,7 @@ export class Mise {
     void e; this.sc.des = [], (this.mur.invite = ""), l.forEach(([q, f], i) => this.lance(q, f, i, l.length)), this.mur.cartes.forEach((c) => c.signe !== "repos" && (c.signe = "")), this.son("des_roulent", 0.95, 1, 0), l.length > 2 && this.son("des_roulent", 0.6, 0.86, 0.2, 0.08); await this.att(1.55 + 0.07 * l.length); const d = l.filter(([, f]) => f.d); d.forEach(([q]) => this.leve(q)); if (d.length === l.length && l.length > 1) this.mot("och_doubles", 0.6); if (d.length) await this.att(0.35);
   }
   /** A double: the shield is up, for this round. */
-  private leve(q: number) { this.mur.cartes[q].pare = 1; this.son("ressort", 0.25, 1.4), this.son("ecu" as Son, 0.6); const h = this.H(q); h && this.sc.onde(h.coeur, [1.0, 0.85, 0.5], 0.8); }
+  private leve(q: number) { this.mur.cartes[q].pare = 1; this.son("ressort", 0.25, 1.4), this.son("epee", 0.55, 1.25); const h = this.H(q); h && this.sc.onde(h.coeur, [1.0, 0.85, 0.5], 0.8); }
 
   // --- Fights ----------------------------------------------------------------------------------------------------------------------------
   private dresse(i: number, a: Adv, x: number, z: number, deja?: Etre | null) {
@@ -162,7 +169,7 @@ export class Mise {
     const { sc, mur } = this, chef = mur.ennemis.some((p) => p.boss); sc.des.forEach((d) => (d.fini ||= 0.01)), (mur.recit = null), (mur.invite = ""); for (let q = 0; q < this.n; q++) { const h = this.H(q); h && ((h.fond = "repos"), h.geste("victoire")); } this.son(chef ? "fanfare" : "gagne", chef ? 0.8 : 0.5, 0.85), sc.regarde("nous", [this.chez(0)[0] - 0.4, 1.2, 0.3], 2.6); if (chef) mur.annonce("Il est tombé", "#f3d58c", 2.2); else this.mot("och_vaincu", 0.4); await this.att(chef ? 2.4 : 1.25); for (let q = 0; q < this.n; q++) this.H(q)?.geste("repos"); (mur.ennemis = []), this.ambiance("calme"), sc.regarde("large", null, 2), void e;
   }
   private async riposte(x: Extract<Evt, { k: "riposte" }>, f: Evt[], e: Etat) {
-    const { sc, mur } = this, b = this.B(x.b); mur.invite = ""; if (!b) return; if (!x.l.length) { sc.onde(b.coeur, [0.6, 0.85, 1.4], 1), mur.chiffre(...this.sur(b), "Figé", "#a9c4e8", 50), this.son("verglas" as Son, 0.6), await this.att(0.5); return; }
+    const { sc, mur } = this, b = this.B(x.b); mur.invite = ""; if (!b) return; if (!x.l.length) { sc.onde(b.coeur, [0.6, 0.85, 1.4], 1), mur.chiffre(...this.sur(b), "Figé", "#a9c4e8", 50), this.son("glacon", 0.6), await this.att(0.5); return; }
     // What follows belongs to that blow.
     const pv: Extract<Evt, { k: "pv" | "pare" }>[] = []; while (f[0]?.k === "pv" || f[0]?.k === "pare") pv.push(f.shift() as (typeof pv)[number]); const cri = CRI[b.m] ?? ["grogne", 1], feu = this.souffle; this.souffle = false; this.son(cri[0], 0.6, cri[1], 0.4);
     const un = x.l.length === 1, cx = un ? this.chez(x.l[0][0]) : [this.chez(0)[0] + 0.1, 0.25], ex = b.bx, ez = b.bz;
@@ -173,7 +180,7 @@ export class Mise {
     await this.att(0.38); if (!feu) b.va(ex, ez, 5); b.fond = "alerte"; const bas = this.mur.cartes.findIndex((c) => c.pv > 0 && c.pv <= 3); if (gros && bas >= 0) this.mot("och_critique", 0.3); void e; await this.att(0.34);
   }
   private souffle = false;
-  private pare(q: number) { const h = this.H(q); this.mur.cartes[q].pare = 1; if (h) h.geste("garde"), this.sc.pare(h); this.son("bouclier" as Son, 0.8, 0.95 + 0.1 * random(), -0.3); }
+  private pare(q: number) { const h = this.H(q); this.mur.cartes[q].pare = 1; if (h) h.geste("garde"), this.sc.pare(h); this.son("epee", 0.8, 0.95 + 0.1 * random(), -0.3); }
   private pv(q: number, n: number) {
     const { sc, mur } = this, k = mur.cartes[q], h = this.H(q), o = mur.ou(q); k.pv = clamp(k.pv + n, 0, k.max); if (n < 0) { (k.choc = 1), mur.chiffre(o.x + o.w / 2, 706, `−${-n}`, "#ff5a3c", 56 + 7 * min(6, -n)); if (h) h.geste(k.pv ? "touche" : "mort"), (h.choc = 1), (h.chocC = [1.6, 0.25, 0.15]), sc.eclate(h.coeur, [0.7, 0.05, 0.05], 8 + 3 * -n, 2.4), sc.tache(h.x + 0.2, h.z + 0.2, [0.4, 0.03, 0.03], 0.14 + 0.05 * -n); this.son("coup", 0.6, 1.1, -0.3), this.son("vis_souffle", 0.3, 1.2, -0.3); } else { (k.gain = 1), mur.chiffre(o.x + o.w / 2, 706, `+${n}`, "#ffe28a"), h && sc.soigne(h), this.son("clochette", 0.6, 1.1, -0.3); }
   }

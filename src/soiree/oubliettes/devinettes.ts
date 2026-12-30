@@ -1,0 +1,21 @@
+// What portraits and judges ask. The right answer is always written first here, and never shown first.
+export const DEVINETTES: readonly [question: string, bonne: string, ...autres: string[]][] = [
+  ["Plus on en enlève, plus il devient grand.", "Un trou", "Un roi", "Un oignon", "Un mensonge"],
+  ["Il entre par le trou de la serrure sans jamais ouvrir la porte.", "Le courant d’air", "Le voleur", "Le rat", "La clé"],
+  ["On me jette quand on a besoin de moi, on me remonte quand on n’en a plus besoin.", "L’ancre", "Le prisonnier", "Le filet", "L’échelle"],
+  ["Je parle toutes les langues et je n’ai jamais rien appris.", "L’écho", "Le perroquet", "Le livre", "Le bourreau"],
+  ["Je meurs dès que l’on me nomme.", "Le silence", "Le secret", "Le roi", "Le fantôme"],
+  ["Il a des dents et il ne mange pas.", "Le peigne", "Le loup", "Le geôlier", "Le squelette"],
+  ["Plus je grandis, moins on y voit.", "L’obscurité", "La bougie", "La fenêtre", "La barbe"],
+  ["Je vous suis tout le jour et je vous quitte à la nuit.", "L’ombre", "Le garde", "La faim", "Le remords"],
+  ["Celui qui me fabrique me vend. Celui qui m’achète ne s’en sert pas. Celui qui s’en sert ne le sait pas.", "Le cercueil", "La potence", "Le poison", "Le testament"],
+  ["J’ai des villes sans maisons, des forêts sans arbres, des rivières sans eau.", "Une carte", "Un rêve", "Un désert", "Un tableau"],
+  ["On peut me briser sans me toucher.", "Une promesse", "Une vitre", "Un os", "Une chaîne"],
+  ["Je commence la nuit et je finis le matin.", "La lettre N", "La lune", "La bougie", "Le hibou"],
+  ["Je pleure en mourant et je n’ai jamais eu d’yeux.", "La bougie", "Le nuage", "La pierre", "La corde"],
+  ["Je suis à vous, et ce sont surtout les autres qui s’en servent.", "Votre nom", "Votre lit", "Votre dette", "Votre dos"],
+  ["Je monte et je descends sans jamais bouger.", "L’escalier", "Le seau", "La marée", "Le trébuchet"],
+  ["Plus il sèche, plus il est mouillé.", "Le torchon", "Le puits", "Le poisson", "Le moine"],
+  ["Je n’ai qu’un œil et je ne vois rien.", "L’aiguille", "Le cyclope", "La lune", "Le puits"],
+  ["Deux pères et deux fils se partagent trois pains, un chacun. Combien sont-ils ?", "Trois", "Quatre", "Deux", "Cinq"],
+];

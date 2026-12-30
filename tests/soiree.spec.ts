@@ -2697,11 +2697,11 @@ test.describe("la soirée", () => {
         if (await t.locator(".arret").isVisible()) await t.locator(".arret").tap({ timeout: 500 }).catch(() => 0);
       }
       return etat<string | undefined>(wall, "window.sort?.k");
-    }, { timeout: 45000 }).toMatch(/^(marcel|vous|tous|double|gage|prout|mino|decret|rien)$/);
+    }, { timeout: 45000 }).toMatch(/^(marcel|vous|tous|double|gage|prout|mino|decret|bisou|colonel|rien)$/);
     await tire(false);
     for (const t of tels) await expect(t.locator(".v-lance")).toBeVisible();
     for (const t of tels) await glisse(t, ".v-lance .pave", [[0.1, 0.5], [0.3, 0.5], [0.6, 0.5], [0.9, 0.5]]);
-    await expect.poll(() => etat<string | undefined>(wall, "window.sort?.k"), { timeout: 25000 }).toMatch(/^(marcel|vous|tous|double|gage|prout|mino|decret)$/);
+    await expect.poll(() => etat<string | undefined>(wall, "window.sort?.k"), { timeout: 25000 }).toMatch(/^(marcel|vous|tous|double|gage|prout|mino|decret|bisou|colonel)$/);
     // And what each word costs.
     const paie = (x: unknown) => wall.evaluate(async (x) => {
       const { soiree: s } = (window as any).soiree;

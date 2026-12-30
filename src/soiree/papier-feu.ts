@@ -37,6 +37,13 @@ export class Papier {
   /** What glows, what has turned brown. */
   readonly e = new Float32Array(NB * NB);
   readonly c = new Float32Array(NB * NB);
+  /** What is damp, and does not burn; what has been stuck on it (1), and the soft part in the middle (2). */
+  readonly h = new Float32Array(NB * NB);
+  readonly s = new Uint8Array(NB * NB);
+  /** Other things that lie on it, and weigh. */
+  charges: { x: number; y: number; r: number; p: number }[] = [];
+  /** Nothing tears for that long: what has just been stuck is taking up the load. */
+  private treve = 0;
   /** How low each knot hangs. */
   readonly z = new Float32Array(NF * NF);
   readonly mat: Matiere;
@@ -125,11 +132,40 @@ export class Papier {
     const r = 0.026 + min(0.1, depuis * 0.034) * this.mat.vite;
     this.autour(x, y, r * 2.4, (i, d) => { if (this.m[i] > 0) this.c[i] = min(1, this.c[i] + dt * 2.2 * (1 - d) * this.mat.roussit); });
     this.autour(x, y, r, (i, d) => {
-      if (this.m[i] <= 0) return;
+      if (this.m[i] <= 0 || this.h[i] > 0.5) return;
       la = true, (this.e[i] = max(this.e[i], (1 - d * 0.7) * min(1, 0.35 + depuis * 1.6))), this.vif.add(i);
     });
     this.neuf = true;
     return la;
+  }
+  /** Fire put there by something else: a spark, a line of powder. */
+  allume(x: number, y: number, r: number, force = 0.8) {
+    this.autour(x, y, r, (i) => { if (this.m[i] > 0 && this.h[i] <= 0.5) (this.e[i] = max(this.e[i], force)), this.vif.add(i); });
+    this.neuf = true;
+  }
+  /** How hot it is there. */
+  chaud(x: number, y: number) {
+    const i = this.ou(x, y);
+    return i < 0 ? 0 : this.e[i];
+  }
+  /** Water: what is under it goes out, and does not burn any more. */
+  mouille(x: number, y: number, r: number) {
+    this.autour(x, y, r, (i, d) => { const k = clamp((1.02 - d) * 6); if (k > this.h[i]) this.h[i] = k; if (this.h[i] > 0.5 && this.e[i]) (this.e[i] = 0), this.vif.delete(i); });
+    this.neuf = true;
+  }
+  /** A sticking plaster: there is paper again under it, and threads. */
+  colle(x: number, y: number, a: number, L = 0.21, H = 0.085) {
+    const c = cos(a), s = sin(a), dans = (X: number, Y: number, k = 1) => { const u = abs((X - x) * c + (Y - y) * s), v = abs((Y - y) * c - (X - x) * s), b = min(H, 0.06) * k; return u < L * k && v < H * k && hypot(max(0, u - L * k + b), max(0, v - H * k + b)) < b; };
+    this.autour(x, y, L * 1.15, (i) => {
+      const X = this.Xp(i), Y = this.Yp(i);
+      if (this.dedans(i) && dans(X, Y)) (this.m[i] = 1), (this.e[i] = 0), this.vif.delete(i), (this.c[i] = 0), (this.h[i] = 0), (this.s[i] = abs((X - x) * c + (Y - y) * s) < L * 0.36 ? 2 : 1);
+    });
+    const touche = new Set<number>();
+    this.LW.forEach((w, i) => { const l = this.bouts[i]; if (w < 1 && l.some((p) => this.s[p])) { let n = 0; for (const p of l) if (this.m[p] > 0.35) n++; const v = n / max(1, l.length); if (v > w && v >= 0.3) (this.LW[i] = v), touche.add(this.LA[i]), touche.add(this.LB[i]); } });
+    // A knot that nothing held any more hangs very low: it is picked up where its neighbours are.
+    const p = this.piece;
+    touche.forEach((i) => { const r = hypot(this.X[i], this.Y[i]), bas = p.z * clamp(1 - r); if (this.z[i] < bas - 0.02) this.z[i] = bas; });
+    this.treve = 0.8, (this.neuf = true);
   }
   get braise() {
     return this.vif.size;
@@ -140,7 +176,7 @@ export class Papier {
       let ote = false;
       for (const i of [...this.vif]) {
         const e = this.e[i], g = this.grain[i];
-        if (e < 0.05 || this.m[i] <= 0) { this.e[i] = 0, this.vif.delete(i); continue; }
+        if (e < 0.05 || this.m[i] <= 0 || this.h[i] > 0.5) { this.e[i] = 0, this.vif.delete(i); continue; }
         this.m[i] -= e * g * dt * 4.2 * this.mat.vite, (this.c[i] = min(1, this.c[i] + dt * 6 * e));
         if (this.m[i] <= 0) {
           this.m[i] = 0, (this.e[i] = 0), this.vif.delete(i), (ote = true);
@@ -161,6 +197,8 @@ export class Papier {
     pris.fill(0);
     for (const i of this.libre) if (hypot(this.X[i] - p.x, this.Y[i] - p.y) < p.r * 0.96) sous.push(i), (pris[i] = 1);
     let casse = false, pire = 0;
+    this.treve = max(0, this.treve - dt);
+    const poses = this.charges.map((q) => { const l = this.libre.filter((i) => !pris[i] && hypot(this.X[i] - q.x, this.Y[i] - q.y) < q.r); return { l, p: q.p / max(1, l.length) }; });
     for (let n = 0; n < 8; n++) {
       F.fill(0), K.fill(0);
       for (let i = 0; i < nl; i++) {
@@ -168,8 +206,9 @@ export class Papier {
         if (w <= 0) continue;
         const a = LA[i], b = LB[i], d = z[b] - z[a], q = (d * d) / LD[i], t = (w * (1 + 260 * q)) / LD[i];
         (F[a] += t * d), (F[b] -= t * d), (K[a] += t), (K[b] += t);
-        if (!n && q > 0.0001) { const u = q / (tient * w * w); if (u > pire) pire = u; if (u > 1) (LW[i] = 0), (casse = true), this.fend(this.bouts[i]); }
+        if (!n && q > 0.0001) { const u = q / (tient * w * w); if (u > pire) pire = u; if (u > 1 && !this.treve) (LW[i] = 0), (casse = true), this.fend(this.bouts[i]); }
       }
+      for (const q of poses) for (const i of q.l) F[i] -= q.p;
       for (const i of this.libre) if (!pris[i]) z[i] += K[i] > 0.02 ? (F[i] / K[i]) * 0.9 : -0.004;
       // The coin: heavy, flat, held by whatever is left around it.
       let f = 0, k = 0, mx = 0, my = 0, kx = 0, ky = 0;

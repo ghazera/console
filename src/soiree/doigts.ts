@@ -9,7 +9,7 @@ type Enfants = (Node | string | null | false | undefined)[];
 const mil = (x: number) => Math.round(x * 1000) / 1000;
 /** The sheet from above. The hot end floats a little higher than the finger; the button brings it down. */
 export function braise(k: Main, v: Dit<"braise">): Enfants {
-  let x = 0.55, y = 0.35, doigt = false, bas = false, h = 1, der = 0, sent = "", feuille: HTMLCanvasElement | null = null, vus = "", traces: { x: number; y: number; r: number }[] = [], tenu = 0, avant = 0;
+  let x = 0.55, y = 0.35, doigt = false, bas = false, h = 1, der = 0, sent = "", feuille: HTMLCanvasElement | null = null, vus = "", traces: { x: number; y: number; r: number }[] = [], tenu = 0, avant = 0, colle = false;
   const peau = (s: string) => {
     if (s === vus && feuille) return feuille;
     vus = s, traces = [];
@@ -35,7 +35,8 @@ export function braise(k: Main, v: Dit<"braise">): Enfants {
     l.addColorStop(0, v.noir ? "#5a4a58" : "#fffdf6"), l.addColorStop(1, v.noir ? "#2c1f30" : "#d9cfbf");
     g.fillStyle = l, disc(g, cx, cy, R), g.fill();
     g.save(), disc(g, cx, cy, R), g.clip();
-    const c = peau(v.trous);
+    if (!v.aveugle) for (const q of v.poudre ?? []) for (let i = 0; i < 3; i++) (g.fillStyle = "#2a222c"), disc(g, cx + q[0] * R + 3 * sin(i * 2.4 + q[0] * 90), cy + q[1] * R + 3 * sin(i * 4 + q[1] * 90), 2.4), g.fill();
+    const c = peau(v.aveugle ? "0" : v.trous);
     // Brown first, a little larger; then the hole.
     g.imageSmoothingEnabled = true, (g.globalAlpha = 0.45), (g.filter = "none");
     for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) g.drawImage(c, cx - R + a, cy - R + b, R * 2, R * 2);
@@ -45,19 +46,27 @@ export function braise(k: Main, v: Dit<"braise">): Enfants {
     for (const q of traces) (g.fillStyle = "#1a0c18"), disc(g, cx + q.x * R, cy + q.y * R, q.r * R), g.fill();
     g.restore();
     g.strokeStyle = "#c2263c", (g.lineWidth = 6), disc(g, cx, cy, R), g.stroke();
+    if (v.aveugle) (g.fillStyle = "rgba(60,30,50,.5)"), (g.font = `900 ${R * 0.9}px 'Archivo Variable', sans-serif`), (g.textAlign = "center"), (g.textBaseline = "middle"), g.fillText("?", cx, cy);
     // The coin.
     const px = cx + v.piece[0] * R, py = cy + v.piece[1] * R, r = 0.19 * R, o = g.createLinearGradient(px - r, py - r, px + r, py + r);
     o.addColorStop(0, "#ffe9a0"), o.addColorStop(0.5, "#d9a441"), o.addColorStop(1, "#8a5d1a");
-    g.fillStyle = "rgba(0,0,0,.35)", disc(g, px + 3, py + 5, r), g.fill(), (g.fillStyle = o), disc(g, px, py, r), g.fill(), (g.strokeStyle = "rgba(90,55,10,.6)"), (g.lineWidth = 2), disc(g, px, py, r * 0.82), g.stroke();
+    if (!v.aveugle) g.fillStyle = "rgba(0,0,0,.35)", disc(g, px + 3, py + 5, r), g.fill(), (g.fillStyle = o), disc(g, px, py, r), g.fill(), (g.strokeStyle = "rgba(90,55,10,.6)"), (g.lineWidth = 2), disc(g, px, py, r * 0.82), g.stroke();
     if (!v.tour) return;
     const tx = cx + x * R, ty = cy + y * R, e = 0.5;
+    if (v.axe) {
+      // Only one way to go: the rest is in somebody else's hand.
+      const X = v.axe === "x"; g.strokeStyle = "rgba(255,106,36,.85)", (g.lineWidth = 4), g.setLineDash([9, 8]), g.beginPath(), X ? (g.moveTo(tx, cy - R), g.lineTo(tx, cy + R)) : (g.moveTo(cx - R, ty), g.lineTo(cx + R, ty)), g.stroke(), g.setLineDash([]), (g.fillStyle = "#ff6a24");
+      for (const s of [-1, 1]) { const a = X ? tx + s * 34 : cx, b = X ? cy : ty + s * 34; g.beginPath(), X ? (g.moveTo(a + s * 16, b), g.lineTo(a, b - 13), g.lineTo(a, b + 13)) : (g.moveTo(a, b + s * 16), g.lineTo(a - 13, b), g.lineTo(a + 13, b)), g.fill(); }
+      return;
+    }
+    if (v.pose) return void (g.save(), g.translate(tx, ty), g.rotate(-0.12), (g.fillStyle = "#e9b487"), (g.shadowColor = "rgba(0,0,0,.35)"), (g.shadowBlur = 8), g.beginPath(), g.arc(-R * 0.13, 0, R * 0.085, 1.57, 4.71), g.arc(R * 0.13, 0, R * 0.085, 4.71, 7.85), g.fill(), (g.shadowBlur = 0), (g.fillStyle = "#f8e4d0"), g.fillRect(-R * 0.075, -R * 0.085, R * 0.15, R * 0.17), g.restore());
     if (!bas) (g.strokeStyle = "rgba(255,120,40,.7)"), (g.lineWidth = 2), g.setLineDash([4, 5]), disc(g, tx, ty, 11 + 2 * sin(t * 5)), g.stroke(), g.setLineDash([]);
     g.save(), g.translate(tx, ty), g.scale(e, e), feu(g, v.outil, 0, 0, 46 * h, t, { bas, cote: x > 0 ? -1 : 1, reste: v.outil === "allumette" ? clamp(v.reste / 9) : 1 }), g.restore();
   }, true));
   let id = -1;
   const va = (e: PointerEvent) => {
     const b = z.getBoundingClientRect(), R = min(b.width, b.height) * 0.46, a = (e.clientX - b.left - b.width / 2) / R, c = (e.clientY - b.top - b.height / 2 - 58) / R, d = max(1, hypot(a, c) / 0.95);
-    (x = a / d), (y = c / d);
+    (x = v.axe === "y" ? 0 : a / d), (y = v.axe === "x" ? 0 : c / d);
   };
   z.style.touchAction = "none";
   z.addEventListener("pointerdown", (e) => { e.preventDefault(), (id = e.pointerId), (doigt = true), va(e); try { z.setPointerCapture(id); } catch { /* gone already */ } });
@@ -66,17 +75,23 @@ export function braise(k: Main, v: Dit<"braise">): Enfants {
   const b = k.el("button", { class: "gros rose bruler" }, "Brûler"), met = (oui: boolean) => (e: Event) => {
     e.preventDefault();
     if (bas === oui || (oui && !v.tour)) return;
-    bas = oui, b.classList.toggle("bas", oui), (der = 0), k.vibre(oui ? 30 : 12), oui && k.bip(180, 0.3, "sawtooth", 90);
+    bas = oui, b.classList.toggle("bas", oui), (der = 0), k.vibre(oui ? 30 : 12), oui && !v.pose && k.bip(180, 0.3, "sawtooth", 90);
+    if (oui && v.pose && !colle) (colle = true), k.dis({ r: "braise", x: mil(x), y: mil(y), b: true }), (b.style.visibility = "hidden");
   };
   b.style.touchAction = "none";
   b.addEventListener("pointerdown", (e) => { met(true)(e); try { b.setPointerCapture(e.pointerId); } catch { /* gone already */ } });
   for (const q of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(q, met(false));
+  // For the others: a breath, sometimes.
+  const s = k.el("button", { class: "gros rose bruler", style: "background:#2f8fd8;color:#fff", onpointerdown: (e: Event) => { e.preventDefault(); if (!v.souffle) return; k.dis({ r: "vent" }), k.vibre(18), (s.style.transform = "translateY(6px)"), setTimeout(() => (s.style.transform = ""), 80); } });
   const dit = k.el("h2", { style: "text-align:center" }), pose = () => {
     dit.textContent = v.tour ? v.dit : v.qui;
-    b.style.visibility = v.tour ? "visible" : "hidden";
+    if (!v.pose) colle = false;
+    const air = v.souffle !== undefined && !v.tour;
+    (b.style.display = air ? "none" : ""), (s.style.display = air ? "" : "none"), (s.textContent = !v.souffle ? "Plus de souffle" : v.souffle > 9 ? "Souffler !" : `Souffler (${v.souffle})`), (s.style.opacity = v.souffle ? "1" : ".45");
+    b.style.visibility = v.tour && !colle ? "visible" : "hidden", (b.textContent = v.pose ? "Coller" : "Brûler");
     if (!v.tour) bas = false, b.classList.remove("bas");
   };
   pose();
   k.suivre((q) => q.t === "braise" && ((v = q), pose()));
-  return [dit, z, b];
+  return [dit, z, b, s];
 }

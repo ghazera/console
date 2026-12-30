@@ -299,6 +299,8 @@ FAMILLES["[weary train conductor, deadpan, unimpressed by a disaster]"] = "wh_sa
 FAMILLES["[deadpan sports commentator, amused]"] = "wh_action wh_feu wh_poing wh_poing_rien wh_vise_rien wh_vide wh_vole wh_bijou wh_mallette wh_vole_rien wh_deux_balles wh_bois wh_souffle"
 FAMILLES["[grave, dry, slow]"] = "wh_marshal wh_rencontre wh_patience wh_revolte wh_vengeance"
 FAMILLES["[loud, cheerful host]"] += " wh_gagne"
+# « La pièce » : ce qui arrive sans qu'on l'ait demandé.
+FAMILLES["[deadpan, dry, surgeon in the middle of an operation]"] = "piece_ev_vent piece_ev_souffle piece_ev_miroir piece_ev_mouche piece_ev_grillee piece_ev_posee piece_ev_poudre piece_ev_meche piece_ev_mains piece_ev_pari"
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}
 
 

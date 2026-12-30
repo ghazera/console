@@ -59,13 +59,15 @@ export const EN_CAMPS: Partial<Record<Ronde, Epreuve>> = {
   broyeur: { regle: "Elle a avalé vos têtes. Chaque équipe recolle celle d’en face, en se passant les ciseaux.", mene: ["bandes"], relais: 8 },
   film: { regle: "Une bande-annonce avec vos têtes. Regardez tout : après, on interroge tout le monde.", uni: true },
 };
+/** Pressed, then let go: aiming alone does not pass the hand on. */
+const lache = () => { let bas = false; return (r: Reponse) => { if (r.r !== "braise") return false; const fin = bas && !r.b; bas = r.b; return fin; }; };
 /** The tables of the back room that come up for everybody. */
 export const TABLES_C: Record<string, Partage & { regle: string; min?: number; /** Which way to play it, when there are two. */ sorte?: number }> = {
   "Sous-entendus": { regle: "Une équipe dit un mot et un chiffre. L’autre trouve lesquels. Puis on échange.", mene: ["sous"], tour: (r) => r.r === "sous" && r.a !== "vise" && r.a !== "aide" },
   "Goûte-moi ça": { regle: "Chaque équipe cache sa recette, chacun son étage. Retrouvez celle d’en face.", mene: ["gout"], tour: (r) => r.r === "gout" && r.a !== "vide", sorte: 1 },
   // The hand of cards goes round; slapping the pile and shouting are for everybody.
   "La Der": { regle: "Même couleur, ou même chiffre. Une main par équipe, et on pose à tour de rôle.", mene: ["der"], tour: (r) => r.r === "der" && ["joue", "pioche", "garde"].includes(r.a), libre: (r) => r.r === "der" && ["der", "pris", "tape", "boit"].includes(r.a) },
-  "La pièce": { regle: "Un trou de braise chacun son tour. L’équipe qui fait tomber la pièce a perdu.", mene: ["braise"], tour: (r) => r.r === "braise" && !r.b },
+  "La pièce": { regle: "Un trou de braise chacun son tour. L’équipe qui fait tomber la pièce a perdu.", mene: ["braise"], tour: lache() },
 };
 /** The law of the moment, stuck in a corner. */
 export function ruban(j: Jeu, f: Fete) {

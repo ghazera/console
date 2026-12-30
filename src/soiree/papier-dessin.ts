@@ -73,7 +73,7 @@ export class Rendu {
     g.drawImage(this.c, x - R, y - R * PLAT, this.l * k, this.h * k);
   }
   private calcule() {
-    const { p, l, h, tex, plis } = this, d = this.img.data, R = l / 2, ry = R * PLAT, kz = R * CREUX, { m, e, c, z, piece } = p, pas = (NF - 1) / 2, RB = NB / 2 - 1.5, X = piece.tombe ? 9 : piece.x, Y = piece.y, pr = piece.r, tend = 0.5 + p.tension;
+    const { p, l, h, tex, plis } = this, d = this.img.data, R = l / 2, ry = R * PLAT, kz = R * CREUX, { m, e, c, z, piece, h: eau, s: colle } = p, pas = (NF - 1) / 2, RB = NB / 2 - 1.5, X = piece.tombe ? 9 : piece.x, Y = piece.y, pr = piece.r, tend = 0.5 + p.tension;
     for (let sy = 0, o = 0; sy < h; sy++) for (let sx = 0; sx < l; sx++, o += 4) {
       const u = (sx + 0.5 - R) / R;
       let v = (sy + 0.5 - ry) / ry, q = 0, gx = 0, gy = 0;
@@ -94,8 +94,11 @@ export class Rendu {
       if (r < 0.75) lum += 0.13 * tend * sin(Math.atan2(dy, dx) * 15 + 2 * sin(r * 9)) * exp(-(r - pr) * 5) * (r > pr ? 1 : 0);
       const sh = hypot(dx - 0.05, dy - 0.06);
       if (sh < pr * 1.35) lum *= 0.5 + 0.5 * max(0, (sh / pr - 0.9) / 0.45);
+      const hu = eau[i], co = colle[i];
       const br = min(1, c[i]), noir = br > 0.62 ? (br - 0.62) / 0.38 : 0, f = e[i];
       let a = tex[tx] * lum, b = tex[tx + 1] * lum, k = tex[tx + 2] * lum;
+      if (co) { const pt = co < 2 && (floor(u * 70) & 3) + (floor(v * 70) & 3) === 0 ? 0.8 : 1, bd = colle[i + 2] !== co || colle[i - 2] !== co || colle[i + 2 * NB] !== co || colle[i - 2 * NB] !== co ? 0.78 : 1; (a = (co > 1 ? 255 : 228) * lum * pt * bd), (b = (co > 1 ? 240 : 146) * lum * pt * bd), (k = (co > 1 ? 222 : 98) * lum * pt * bd); }
+      if (hu > 0) (a *= 1 - 0.34 * hu), (b *= 1 - 0.24 * hu), (k *= 1 - 0.1 * hu);
       (a = a * (1 - br) + (150 * lum + 6) * br), (b = b * (1 - br) + (92 * lum + 2) * br), (k = k * (1 - br) + 44 * lum * br);
       (a *= 1 - 0.88 * noir), (b *= 1 - 0.9 * noir), (k *= 1 - 0.86 * noir);
       if (f > 0.04) { const s = min(1, f * 1.5); (a = a * (1 - s) + 255 * s), (b = b * (1 - s) + (90 + 150 * f) * s), (k = k * (1 - s) + (20 + 120 * f * f) * s); }

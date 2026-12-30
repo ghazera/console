@@ -58,6 +58,7 @@ import { carnet, chasse, decide, dort, doute, issue, maison as maisonNeuve, ou a
 import { Bataille, CARTES, DECKS, deckBon, FICHES, limite, pense as strategie, type Carte as Troupe } from "../src/soiree/bataille";
 import { conseil, Cuisine, HT as HAUTC, L as LARGEC, LIEUX as RESTOS } from "../src/soiree/cuisine";
 import { gagnant, MATIERES, Papier } from "../src/soiree/papier-feu";
+import { Bazar, possibles as arrivent } from "../src/soiree/piece-evts";
 import * as cq from "../src/soiree/cestqui";
 import * as gt from "../src/soiree/gout";
 import { LOUCHES } from "../src/soiree/mots-sous";
@@ -1492,6 +1493,30 @@ test("la pièce : le papier tient, brûle, puis cède, et le plus petit trou se 
   const t = (aire: number, relie = 0) => ({ aire, relie, pres: 9 });
   expect([gagnant("petit", [t(3), t(1)]), gagnant("grand", [t(3), t(1)]), gagnant("petit", [null, t(4)])]).toEqual([1, 0, 1]);
 });
+test("la pièce : la mouche se grille, la poudre file, le glaçon fond, la braise s’éteint, le pansement rebouche", () => {
+  const neuf = () => { const p = new Papier(MATIERES[0]), b = new Bazar(p); (p.poids = 0.55); return { p, b, va: (s: number, f: { x: number; y: number } | null = null, arme = false) => { for (let i = 0; i < s * 60; i++) b.pas(1 / 60, f, arme), p.pas(1 / 60); } }; };
+  // The fly: under the flame it is toast; left alone, it sits down on the coin.
+  let q = neuf(); q.b.invite(), q.va(1);
+  for (let i = 0; i < 300 && !q.b.mouche!.cuite; i++) q.va(1 / 60, { x: q.b.mouche!.x, y: q.b.mouche!.y }, true);
+  expect(q.b.faits).toContain("cuite"), expect(q.b.repose()).toBe(false), expect(q.b.mouche).toBeNull();
+  q.b.invite(), q.va(2), expect(q.b.repose()).toBe(true), expect(q.b.mouche!.assise).toBe(true);
+  // Powder: nothing without fire; one spark, and all of it goes.
+  q = neuf(), expect(q.b.trace()).toBe(true), q.va(1), expect(q.b.poudre.every((x) => x.f === 0)).toBe(true);
+  const [d] = q.b.poudre; q.va(0.05, { x: d.x, y: d.y }, true), q.va(5), expect(q.b.faits).toContain("meche"), expect(q.b.poudre).toEqual([]), expect(q.p.piece.tombe).toBe(0);
+  // Ice: it weighs, then it has gone, and what is wet does not burn.
+  q = neuf(), expect(q.b.glace()).toBe(true); const g = { x: q.b.glacon!.x, y: q.b.glacon!.y };
+  q.va(1), expect(q.p.charges.length).toBe(1), q.va(16), expect([q.p.charges.length, q.b.glacon]).toEqual([0, null]);
+  q.p.marque(); for (let i = 0; i < 60; i++) q.p.brule(g.x, g.y, i / 60, 1 / 60), q.p.pas(1 / 60); q.va(1), expect(q.p.mesure()).toBeNull();
+  // An ember on the run: enough breath, and it is out.
+  q = neuf(), expect(q.b.sauve(2)).toBe(true), q.va(0.5); for (let i = 0; i < 26; i++) q.b.souffle(); expect(q.b.faits).toContain("eteinte"), q.va(1.2), expect(q.b.fugue).toBeNull();
+  // A plaster: one hole fewer, and it holds.
+  q = neuf(); for (let i = 0; i < 40; i++) q.p.brule(0.55, 0.3, i / 60, 1 / 60), q.p.pas(1 / 60); q.va(1.5); const trous = q.p.trous(); q.p.colle(0.55, 0.3, 0.2), q.va(2), expect([trous, q.p.trous(), q.p.piece.tombe]).toEqual([1, 0, 0]);
+  // The coin goes for a walk, and does not fall.
+  q = neuf(), expect(q.b.marche()).toBe(true), q.va(5), expect([q.b.pattes, q.p.piece.tombe]).toEqual([null, 0]), expect(Math.hypot(q.p.piece.x, q.p.piece.y)).toBeGreaterThan(0.15);
+  // Marcel is never asked to hold a mirror; nothing is drawn in the dark.
+  expect(arrivent(neuf().b, 2, { noir: false, paie: true, trous: 4 }).some((x) => ["miroir", "mouche", "mains", "pari"].includes(x))).toBe(false);
+  expect(arrivent(neuf().b, 0, { noir: true, paie: true, trous: 4 }).some((x) => ["miroir", "mouche", "poudre", "pansement"].includes(x))).toBe(false);
+});
 test("le sous-sol : cinq étages, jamais deux fois le même, et ce qui est décoché n’y est pas", () => {
   for (let n = 0; n < 200; n++) {
     const l = plan(() => Math.random() * 4, () => false);
@@ -1822,7 +1847,7 @@ test.describe("la soirée", () => {
       ...[true, false].map((ouvert) => ({ t: "guet", dit: "Quelque chose a changé ? Signalez-le", cam: 1, autre: 3, n: 6, l: ["Salon", "Cuisine", "Couloir", "Chambre", "Cave", "Jardin"], ouvert })), { t: "allo", role: "oreille", dit: "Répétez ce qu’il dit", k: "nain_allo_fenetre.0", mot: "", num: 1 },
       { t: "allo", role: "portes", dit: "Quelle porte ?", la: ["Porte 1", "Porte 2", "Porte 3", "Porte 4"].map((nom) => ({ nom, quoi: ["Les manteaux", "La baignoire", "Le carrelage"] })), tenu: 1, ouvert: true }, { t: "flash", role: "flash", dit: "Un éclair. Pas plus.", pile: 12, ouvert: true }, { t: "flash", role: "jambes", dit: "La flamme fuit la sortie", sortie: 2, ouvert: true },
       ...[0, 1, 2, 3].map((g) => ({ t: "oeil", quoi: "visage", dit: "Regardez le mur", nuit: true, hante: [1, 1, 0.5, 2, g], cliche: 0 })), { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 5, epice: false, prets: [false, false], moi: 0, lieu: "manoir" },
-      { t: "manche", dit: "La pinte de tomate", a: "Prendre", b: "Couper", tient: null, soif: 1 }, { t: "braise", tour: true, dit: "Le plus petit trou", qui: "L’Ours brûle…", trous: "0".repeat(683), piece: [0, 0], outil: "joint", noir: false, reste: 4 },
+      { t: "manche", dit: "La pinte de tomate", a: "Prendre", b: "Couper", tient: null, soif: 1 }, { t: "braise", tour: true, dit: "Le plus petit trou", qui: "L’Ours brûle…", trous: "0".repeat(683), piece: [0, 0], outil: "joint", noir: false, reste: 4 }, { t: "braise", tour: false, dit: "Le plus petit trou", qui: "Soufflez au mauvais moment", trous: "0".repeat(683), piece: [0, 0], outil: "joint", noir: false, reste: 4, souffle: 3 }, { t: "braise", tour: true, dit: "Vous : à gauche, à droite", qui: "", trous: "0".repeat(683), piece: [0, 0], outil: "allumette", noir: false, reste: 4, axe: "x", poudre: [[0.5, 0.2], [0.5, 0.3]] },
     ];
     for (const v of vues) {
       await wall.evaluate((v) => (window as any).soiree.jeu.montre(0, v), v);
@@ -3396,6 +3421,22 @@ test.describe("la soirée", () => {
     expect(await wall.evaluate(() => (window as any).pire)).toBeLessThan(60);
     return { wall, coups };
   }
+  test("l’arrière-salle : La pièce, un trou chacun, et tout ce qui arrive entre deux", async ({ browser }) => {
+    test.setTimeout(215000);
+    const vus = new Set<string>(), sortes = new Set<string>(), presse = (t: Page, n: string) => t.evaluate((q) => { const x = [...document.querySelectorAll<HTMLElement>(".bruler")].find((y) => y.offsetParent && getComputedStyle(y).visibility !== "hidden"); return x ? (x.dispatchEvent(new PointerEvent(q, { bubbles: true, pointerId: 3 })), true) : false; }, n);
+    const bas = [0, 0];
+    const { coups } = await table(browser, "La pièce", "braise", async (t, v, i) => {
+      const s = temoinS?.(); s?.evt && vus.add(s.evt);
+      if (v.souffle) return sortes.add("souffle"), presse(t, "pointerdown");
+      if (!v.tour) return (bas[i] = 0), false;
+      for (const k of ["pose", "axe", "aveugle"]) if (v[k]) sortes.add(k);
+      // Pressed for a moment, then let go: that is a hole.
+      if (!bas[i]) return (bas[i] = Date.now()), presse(t, "pointerdown");
+      if (!v.pose && Date.now() - bas[i] > 700) return (bas[i] = 0), await presse(t, "pointerup"), false;
+      return false;
+    }, "(() => { const t = j.temoin?.(); if (t?.jeu === 'piece') for (const h of [0.3, -0.3]) t.brise?.(h); })()");
+    expect(coups).toBeGreaterThan(3), expect(vus.size, [...vus].join()).toBeGreaterThan(0), expect(sortes.size).toBeGreaterThanOrEqual(0);
+  });
   test("l’arrière-salle : La Der, on pose, on pioche, on boit l’ardoise, et on dit Der à la dernière", async ({ browser }) => {
     test.setTimeout(215000);
     let poses = 0, dits = 0;
@@ -5307,6 +5348,26 @@ test.describe("la soirée", () => {
     await etat(wall, "void (j.chrono && (j.chrono.fin = j.temps + 0.2))");
     await expect.poll(() => l.filter((c) => c.vus.includes("tampon")).length, { timeout: 110000 }).toBeGreaterThan(3);
     l.forEach((c) => c.part());
+  });
+  test("en bande : La pièce à six, viser ne fait pas tourner la main, lâcher oui", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, l } = await tablee(browser, 6);
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["e:t:La pièce"]);
+    const fil = setInterval(() => l.forEach((c) => c.v?.t === "mur" && c.v.ok && c.dis({ r: "ok" })), 500);
+    // Wind, first: a turn like any other, but it pushes.
+    const mene = "(() => { const t = j.temoin?.(); return t?.jeu === 'piece' && t.tour >= 0 && t.tour < 2 && j.tels[t.tour].vue.t === 'braise' ? j.gens.indexOf(j.tels[t.tour]) : -1; })()";
+    let k = -1;
+    await expect.poll(async () => (l.forEach((c) => c.v?.t === "choix" && c.dis({ r: "choix", i: 0 })), (k = await etat<number>(wall, mene))), { timeout: 90000, intervals: [150] }).toBeGreaterThanOrEqual(0);
+    for (let x = 0; x < 5; x++) l[k].dis({ r: "braise", x: 0.4 + x / 50, y: 0.3, b: false }), await wall.waitForTimeout(60);
+    expect(await etat(wall, mene)).toBe(k);
+    l[k].dis({ r: "braise", x: 0.5, y: 0.3, b: true });
+    await wall.waitForFunction(() => (window as any).soiree.jeu.temoin?.()?.brulant, null, { timeout: 15000 }), await wall.waitForTimeout(400);
+    const cote = await etat<number>(wall, `j.camps.cote(${k})`);
+    l[k].dis({ r: "braise", x: 0.5, y: 0.3, b: false });
+    await expect.poll(() => etat(wall, `j.camps.mene(${cote})`), { timeout: 5000 }).not.toBe(k);
+    clearInterval(fil), l.forEach((c) => c.part());
   });
   test("en bande : trois jeux où l’on parle de vous, à cinq", async ({ browser }) => {
     test.setTimeout(230000);

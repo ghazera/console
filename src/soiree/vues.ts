@@ -242,7 +242,7 @@ export type Vue =
   | { t: "bluff"; tour: boolean; qui: string; des: number[]; pari: { n: number; v: number; qui: string } | null; total: number; reste: number }
   | { t: "grue"; tour: boolean; qui: string }
   /** A sheet of paper and something hot. `trous`: 64 by 64 places, six to a letter; `piece`: where it lies; `reste`: a match does not last. */
-  | { t: "braise"; tour: boolean; dit: string; qui: string; trous: string; piece: [number, number]; outil: "allumette" | "joint" | "encens"; noir: boolean; reste: number }
+  | { t: "braise"; tour: boolean; dit: string; qui: string; trous: string; piece: [number, number]; outil: "allumette" | "joint" | "encens"; noir: boolean; reste: number; /** A line not to touch; only one way to go; the sheet is hidden; breaths left; a plaster in the hand. */ poudre?: [number, number][]; axe?: "x" | "y"; aveugle?: true; souffle?: number; pose?: true }
   /** The same crowd on both telephones. `porte`: which outfit each one wears; `ou`: the one that does not belong. */
   | { t: "foule"; dit: string; qui: Tete; motif: Motif; seed: number; looks: number[][]; porte: number[]; ou: number; modele: boolean; aide: boolean }
   /** Four racers, and three dirty tricks, once each. */
@@ -377,6 +377,8 @@ export type Reponse =
   | { r: "hanche"; n: number; d: -1 | 1 }
   /** Where the hot end is, and whether it is down. */
   | { r: "braise"; n: number; x: number; y: number; b: boolean }
+  /** One breath. */
+  | { r: "vent"; n: number }
   | { r: "pari"; n: number; a: "monte" | "menteur"; c: number; v: number }
   /** How much has been done, 1 for what is usually enough. */
   | { r: "rouleau"; n: number; p: number }

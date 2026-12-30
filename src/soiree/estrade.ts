@@ -63,7 +63,7 @@ export class Estrade {
   dit(id: string, humeur: "joie" | "choc" | "fier" | "doute" = "joie") {
     if (this.parle) return;
     this.parle = true;
-    void this.j.dire(this.j.une(id as never), humeur, "montre").catch(() => 0).then(() => (this.parle = false));
+    void this.j.dire(id.includes(".") ? id : this.j.une(id as never), humeur, "montre").catch(() => 0).then(() => (this.parle = false));
   }
   async silence(s = 5) {
     await this.j.jusqua(() => !this.parle, s);

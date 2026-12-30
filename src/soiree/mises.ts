@@ -1,5 +1,6 @@
 // What is at stake: sips, puffs, and now and then a number that multiplies them.
 import { box, clamp, cos, disc, lerp, max, min, pick, random, shuffle, sin, write, type G } from "./pinceau";
+import { roule, volutes } from "./joint";
 import type { Mode } from "./textes";
 
 /** How many, and how many times. */
@@ -32,45 +33,10 @@ export function tireMises(mode: Mode, combien: number): Mise[] {
 }
 /** Rolled, and burning: `u` is what is left of it. */
 export function joint(g: G, x: number, y: number, l: number, u: number, t: number, turn = -0.42, tire = 0) {
-  const a = lerp(0.2, 1, clamp(u)) * l, w = l * 0.075;
-  g.save();
-  g.translate(x, y);
-  g.rotate(turn);
-  g.translate(-l / 2, 0);
-  g.fillStyle = "#d9a45b";
-  box(g, 0, -w * 0.72, l * 0.2, w * 1.44, w * 0.4);
-  g.fill();
-  g.fillStyle = "#fbf6ea";
-  g.beginPath();
-  g.moveTo(l * 0.17, -w * 0.74);
-  g.lineTo(a, -w * 1.15);
-  g.lineTo(a, w * 1.15);
-  g.lineTo(l * 0.17, w * 0.74);
-  g.fill();
-  g.strokeStyle = "rgba(120,100,70,.28)";
-  g.lineWidth = max(1, w * 0.12);
-  g.beginPath();
-  for (let q = 0.24 * l; q < a - w; q += w * 1.5) g.moveTo(q, -w * 0.8), g.lineTo(q + w * 0.8, w * 0.8);
-  g.stroke();
-  const chaud = 0.5 + 0.5 * tire + 0.12 * sin(t * 7);
-  g.fillStyle = `rgba(255,140,50,${0.4 * chaud})`;
-  disc(g, a + w * 0.2, 0, w * (2 + 1.4 * tire));
-  g.fill();
-  g.fillStyle = "#6b6468";
-  box(g, a - w * 0.3, -w * 1.12, w * 0.9, w * 2.24, w * 0.4);
-  g.fill();
-  g.fillStyle = tire > 0.3 ? "#ffd23f" : "#ff6a2b";
-  disc(g, a + w * 0.55, 0, w * 0.55, w * 0.95);
-  g.fill();
-  g.restore();
+  const a = lerp(0.26, 1, clamp(u)) * l;
+  g.save(), g.translate(x, y), g.rotate(turn), g.translate(-l / 2, 0), roule(g, l, l * 0.038, l * 0.068, { t, u: lerp(0, 1, clamp(u)), chaud: tire }), g.restore();
   // Smoke goes up, whichever way it is held.
-  const bx = x + cos(turn) * (a - l / 2 + w), by = y + sin(turn) * (a - l / 2 + w);
-  for (let i = 0; i < 7; i++) {
-    const v = (t * 0.32 + i / 7) % 1;
-    g.fillStyle = `rgba(233,255,246,${0.26 * (1 - v)})`;
-    disc(g, bx + sin(v * 7 + i) * l * 0.05 * (1 + v), by - v * l * 0.55, w * (0.5 + v * 1.7));
-    g.fill();
-  }
+  volutes(g, x + cos(turn) * (a - l / 2 + l * 0.07), y + sin(turn) * (a - l / 2 + l * 0.07), l * 0.62, t, 0.8 + 0.4 * tire);
 }
 /** A glass, `u` full. */
 export function gobelet(g: G, x: number, y: number, h: number, u: number, t: number, color: string, agite = 0) {

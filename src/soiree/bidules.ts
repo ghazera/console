@@ -1,4 +1,5 @@
 // More screens for the hand: a tape recorder, a telephone that hides, a finger that dawdles, a paper to roll.
+import { herbe, roule } from "./joint";
 import type { Capteurs } from "./capteurs";
 import type { Main } from "./mallette";
 import { surZone } from "./manettes";
@@ -185,29 +186,29 @@ export function rouleau(k: Main, v: Dit<"rouleau">): Enfants {
   let pas = v.pas, p = 0, der = 0, sent = -1, y0: number | null = null, a0: number | null = null, tour = 0, cran = 0;
   const h1 = titre(k, v.dit), z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
     if (t - der > 0.05 && abs(p - sent) > 0.002) (der = t), (sent = p), k.dis({ r: "rouleau", p: mil(p) });
-    const cx = w / 2, cy = h / 2, R = min(w * (pas === "tortille" ? 0.32 : 0.42), 190), q = exp(-p * 1.3), r = 26 + 62 * q;
-    // The paper turns under the thumb.
-    g.fillStyle = "rgba(0,0,0,.3)", box(g, cx - R + 4, cy - r + 10, R * 2, r * 2, r), g.fill(), (g.fillStyle = "#fffaf0"), box(g, cx - R, cy - r, R * 2, r * 2, r), g.fill();
-    g.save(), box(g, cx - R, cy - r, R * 2, r * 2, r), g.clip();
-    for (let i = 0; i < 7; i++) {
-      const u = (((i / 7 + tour * 0.35) % 1) + 1) % 1, yy = cy - r + (1 - cos(u * PI)) * r;
-      g.fillStyle = `rgba(43,18,48,${0.05 + 0.1 * sin(u * PI)})`, g.fillRect(cx - R, yy, R * 2, 5);
+    const cx = w / 2, cy = h / 2, R = min(w * (pas === "tortille" ? 0.34 : 0.42), 190), q = pas === "roule" ? exp(-p * 1.3) : 0.12, r0 = 13 + 15 * q, r1 = 22 + 32 * q, L = R * 2, o0 = L * 0.17, rr = (x: number) => lerp(r0, r1, x / L);
+    g.save(), g.translate(cx - R, cy), (g.fillStyle = "rgba(0,0,0,.28)"), box(g, 0, r1 + 12, L, 12, 6), g.fill();
+    // The sheet behind, what is in it, and the gum that has to be licked.
+    const pan = pas === "roule" ? 16 + 70 * q : pas === "colle" ? 16 * (1 - p * 0.7) : 0, bord = (x: number) => -rr(x) - pan - 3 * sin(x * 0.02 + t);
+    if (pan) {
+      const f = g.createLinearGradient(0, -r1 - pan, 0, 0); f.addColorStop(0, "#fffdf6"), f.addColorStop(1, "#d6caac"), (g.fillStyle = f), g.beginPath(), g.moveTo(o0, 0);
+      for (let i = 0; i <= 12; i++) { const x = lerp(o0, L, i / 12); g.lineTo(x, bord(x)); } g.lineTo(L, 0), g.fill();
+      for (let i = 0; i < 16; i++) { const a = lerp(o0, L, i / 16), b = lerp(o0, L, (i + 1) / 16), m = pas === "colle" && (i + 0.5) / 16 < p; g.strokeStyle = m ? "#78cdff" : "rgba(196,160,96,.8)", (g.lineWidth = m ? 8 : 5), g.beginPath(), g.moveTo(a, bord(a) + 4), g.lineTo(b, bord(b) + 4), g.stroke(); }
+      if (pas === "roule") for (let i = 0; i < 34; i++) { const x = o0 + 10 + ((i * 53) % (L - o0 - 20)); herbe(g, x, -rr(x) * 0.8 - 40 * q * (((i * 37) % 10) / 10), 7 + (i % 4) * 2, i); }
     }
-    if (pas === "roule") for (let i = 0; i < 26; i++) {
-      const u = (((i * 0.37 + tour * 0.35) % 1) + 1) % 1;
-      if (u < 0.6 * q + 0.1) (g.fillStyle = i % 3 ? "#6fae4e" : "#93cf62"), disc(g, cx - R + ((i * 53) % (R * 2)), cy - r + u * r * 1.5, 5 + (i % 4)), g.fill();
-    }
-    if (pas === "colle") (g.fillStyle = "rgba(255,201,77,.35)"), g.fillRect(cx - R, cy - 16, R * 2, 32), (g.fillStyle = "rgba(120,210,255,.75)"), g.fillRect(cx - R, cy - 16, R * 2 * clamp(p), 32);
+    roule(g, L, r0, r1, { t, feu: false, tortillon: pas === "tortille" ? clamp(p) : 0, filtre: 0.16, carton: min(r0, 15) });
+    // It turns under the thumb.
+    if (pas === "roule") { g.strokeStyle = "rgba(120,96,60,.4)", (g.lineWidth = 2); for (let i = 0; i < 4; i++) { const u = (((i / 4 + tour * 0.35) % 1) + 1) % 1, z = cos(u * PI); g.globalAlpha = sin(u * PI), g.beginPath(), g.moveTo(o0, rr(o0) * z), g.lineTo(L, r1 * z), g.stroke(); } g.globalAlpha = 1; }
     g.restore();
-    if (pas === "tortille") g.save(), g.translate(cx + R, cy), g.rotate(p * 9), (g.fillStyle = "#fffaf0"), g.beginPath(), g.moveTo(-8, -r * (1 - p * 0.8)), g.lineTo(34, -8), g.lineTo(34, 8), g.lineTo(-8, r * (1 - p * 0.8)), g.fill(), g.restore(), (g.strokeStyle = "#ffc94d"), (g.lineWidth = 9), (g.lineCap = "round"), g.beginPath(), g.arc(cx, cy + r + 82, 44, 0.4 + t * 3, 5 + t * 3), g.stroke();
+    if (pas === "tortille") { const a = p * 9 + t * 2, z = min(R * 0.95, h * 0.42); (g.globalAlpha = 0.75), (g.strokeStyle = g.fillStyle = "#ffc94d"), (g.lineWidth = 8), (g.lineCap = "round"), g.beginPath(), g.arc(cx, cy, z, a, a + 1.5), g.stroke(), g.beginPath(), g.arc(cx + z * cos(a + 1.5), cy + z * sin(a + 1.5), 11, 0, TAU), g.fill(), (g.globalAlpha = 1); }
     else {
       g.fillStyle = "#ffc94d";
       for (let i = 0; i < 3; i++) {
         const u = (t * 0.9 + i / 3) % 1;
         g.globalAlpha = sin(u * PI) * 0.8;
         g.beginPath();
-        if (pas === "roule") g.moveTo(cx, cy - r - 30 - u * 60 - 18), g.lineTo(cx - 18, cy - r - 30 - u * 60), g.lineTo(cx + 18, cy - r - 30 - u * 60);
-        else g.moveTo(cx - 60 + u * 120 + 18, cy + r + 44), g.lineTo(cx - 60 + u * 120, cy + r + 26), g.lineTo(cx - 60 + u * 120, cy + r + 62);
+        if (pas === "roule") g.moveTo(cx, cy - r1 - pan - 22 - u * 60 - 18), g.lineTo(cx - 18, cy - r1 - pan - 22 - u * 60), g.lineTo(cx + 18, cy - r1 - pan - 22 - u * 60);
+        else g.moveTo(cx - 60 + u * 120 + 18, cy + r1 + 44), g.lineTo(cx - 60 + u * 120, cy + r1 + 26), g.lineTo(cx - 60 + u * 120, cy + r1 + 62);
         g.fill();
       }
       g.globalAlpha = 1;

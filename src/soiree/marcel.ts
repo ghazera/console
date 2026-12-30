@@ -1,5 +1,6 @@
 // Marcel: a flamingo on springs. He is told what to feel; how it moves is decided here, how it looks in `marcel-corps.ts`.
-import { aile, boule, buste, cou, noeud, OMBRE, patte, peintCou, queue, VIF, visage, type P } from "./marcel-corps";
+import { roule, volutes } from "./joint";
+import { aile, bec, boule, buste, cou, noeud, OMBRE, patte, peintCou, queue, VIF, visage, type P, type Tete } from "./marcel-corps";
 import { coiffe, micro, pull, ronde } from "./marcel-habits";
 import { abs, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, random, Ressort, sin, smooth, TAU, type G } from "./pinceau";
 import { pot, pousse, Rejet, tige } from "./plante";
@@ -12,6 +13,7 @@ export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon
 const DURE: Record<Geste, number> = { rote: 1.5, vomit: 4.2, salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 /** The body does not wait for its turn: these start at once, as their noises do. */
 const CORPS: Partial<Record<Geste, true>> = { vomit: true, rote: true, tousse: true, pete: true, hoquet: true };
+const JOINT = 112;
 /** Where the far hand goes while he speaks. */
 const PAROLES: P[] = [[-150, -70], [-120, 16], [-168, -20], [-104, -118], [-138, 40]];
 type Objet = "verre" | "tel" | null;
@@ -282,7 +284,7 @@ export class Marcel {
     this.suie = max(0, this.suie - dt / 11);
     if (this.suie > 0.35 && random() < dt * 9) this.smoke.push({ x: h.x - 30 + random() * 40, y: h.y - 60, vx: 10 - random() * 20, vy: -70, r: 7, age: 0, life: 1.7 });
     // The joint burns by itself.
-    if (this.mode === "nuage" && ge !== "tombe" && this.tient === "verre" && random() < dt * 5) { const b = this.hand; this.smoke.push({ x: b[0] + 34, y: b[1] - 12, vx: 6 - random() * 12, vy: -46, r: 3, age: 0, life: 1.6 }); }
+    if (this.mode === "nuage" && ge !== "tombe" && this.tient === "verre" && random() < dt * 5) { const b = this.hand, [bx, by, br] = this.braise; this.smoke.push({ x: b[0] + bx + cos(br) * (JOINT + 10), y: b[1] + by + sin(br) * (JOINT + 10), vx: 6 - random() * 12, vy: -46, r: 3, age: 0, life: 1.6 }); }
   }
   /** Tip of the neck, seen from the feet. */
   get head() {
@@ -295,7 +297,7 @@ export class Marcel {
     return [h.x + cos(r) * x - sin(r) * y, h.y + sin(r) * x + cos(r) * y];
   }
   private get mouth() {
-    const [x, y] = this.surTete(68, 44);
+    const [x, y] = this.surTete(62, 40);
     return { x, y };
   }
   /** Where a wing starts, wherever the body leans. */
@@ -312,7 +314,7 @@ export class Marcel {
   private get hand(): P {
     const { s } = this, [x, y] = this.epaule("b"), lx = x + s.bx.x, ly = y + s.by.x, k = clamp(s.colle.x);
     if (k < 0.01) return [lx, ly];
-    const m = this.mouth, p = this.penche, [cx, cy]: P = this.tient === "tel" ? this.surTete(-4, 34) : this.mode === "nuage" ? [m.x + 40, m.y + 12] : [m.x - 72 * sin(p) + 9, m.y + 72 * cos(p) + 15];
+    const m = this.mouth, p = this.penche, [cx, cy]: P = this.tient === "tel" ? this.surTete(-4, 34) : this.mode === "nuage" ? [m.x + 22, m.y + 18] : [m.x - 72 * sin(p) + 9, m.y + 72 * cos(p) + 15];
     return [lerp(lx, cx, k), lerp(ly, cy, k)];
   }
   draw(g: G) {
@@ -410,6 +412,8 @@ export class Marcel {
     const mix = (a: number, b: number) => Math.round(lerp(a, b, u));
     return `rgb(${mix(n >> 16, 44)},${mix((n >> 8) & 255, 34)},${mix(n & 255, 42)})`;
   };
+  /** Where the joint starts from the hand, and which way it points. */
+  private get braise(): [number, number, number] { const k = clamp(this.s.colle.x); return [lerp(-20, -30, k), lerp(20, -22, k), lerp(-0.95, 0.1 + this.s.headR.x * 0.5, k)]; }
   /** What the far hand holds. */
   private objet(g: G, x: number, y: number) {
     if (!this.tient || this.present <= 0.01 || (this.geste === "tombe" && this.mode === "nuage")) return;
@@ -422,11 +426,10 @@ export class Marcel {
       for (const d of [-1, 1]) (g.fillStyle = "#17948b"), box(g, -12, d * 50 - 21, 45, 42, 14), g.fill(), (g.fillStyle = "#1fb5a8"), box(g, -14, d * 50 - 22, 42, 39, 14), g.fill(), (g.fillStyle = "#127f78"), box(g, 27, d * 50 - 15, 8, 28, 4), g.fill();
       g.fillStyle = "#1fb5a8", box(g, -15, -56, 22, 112, 11), g.fill(), (g.fillStyle = "rgba(255,255,255,.3)"), box(g, -11, -42, 5, 84, 3), g.fill();
     } else if (this.mode === "nuage") {
-      const chaud = this.geste === "tire" && this.depuis > 0.7 && this.depuis < 1.9, k2 = clamp(this.s.colle.x);
-      g.rotate(lerp(-0.35, 0.1, k2)), g.translate(-14 * k2, -6), g.scale(k, k);
-      g.fillStyle = "#e6d3ad", g.beginPath(), g.moveTo(-22, -3), g.lineTo(-6, -5), g.lineTo(-6, 5), g.lineTo(-22, 4), g.fill(), (g.fillStyle = "#fff6e2"), g.beginPath(), g.moveTo(-7, -5), g.lineTo(40, -9), g.lineTo(40, 7), g.lineTo(-7, 5), g.fill();
-      g.fillStyle = "#b9b2b0", disc(g, 41, -1, 7.5), g.fill(), (g.fillStyle = chaud ? "#ffb347" : "#e2572b"), disc(g, 43, -1, chaud ? 9 : 5.5), g.fill();
-      if (chaud) (g.globalAlpha = 0.35), disc(g, 43, -1, 26), g.fill(), (g.globalAlpha = 1);
+      // Between two feathers; when he pulls, the tip is in the beak and all of it can be seen.
+      const k2 = clamp(this.s.colle.x), chaud = this.geste === "tire" ? clamp((this.depuis - 0.7) * 4) * clamp((2 - this.depuis) * 4) : 0, [bx, by, br] = this.braise;
+      g.translate(bx, by), g.rotate(br), g.scale(k, k), roule(g, JOINT, 5.6, 10.5, { t: this.t, chaud }), g.restore(), g.save();
+      if (k > 0.9) { const q = JOINT + 8; volutes(g, x + bx + cos(br) * q, y + by + sin(br) * q - 4, 96, this.t, 1 - 0.5 * k2); }
     } else this.verre(g, k, u);
     g.restore();
   }
@@ -455,9 +458,11 @@ export class Marcel {
     g.save();
     g.translate(x, y);
     g.rotate(s.headR.x);
-    visage(g, this.teinte, { t, n, mode, coup, ouvert: clamp(s.beak.x), sourire: s.smile.x, joues: clamp(s.puff.x), lid: [max(clamp(s.lid.x) + n * 0.12, this.cil), this.tard], sourcil: s.brow.x, vers: [s.px.x, s.py.x], large: s.wide.x, huppe: s.huppe.x });
+    const f: Tete = { t, n, mode, coup, ouvert: clamp(s.beak.x), sourire: s.smile.x, joues: clamp(s.puff.x), lid: [max(clamp(s.lid.x) + n * 0.12, this.cil), this.tard], sourcil: s.brow.x, vers: [s.px.x, s.py.x], large: s.wide.x, huppe: s.huppe.x };
+    visage(g, this.teinte, f);
     pousse(g, -4, -44, this.vert, t);
     coiffe(g, porte);
+    bec(g, f);
     g.restore();
     if (this.geste !== "tombe") ronde(g, porte, x, y);
   }

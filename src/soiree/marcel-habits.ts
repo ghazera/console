@@ -35,32 +35,21 @@ export function coiffe(g: G, m: Porte) {
   g.save();
   g.translate(0, (1 - k) * -90);
   if (tenue === "lunettes") {
-    g.scale(pop, pop);
-    g.strokeStyle = "#e8c15a";
-    g.lineWidth = 4;
-    for (const [x, y, r] of [[-23, -26, 21], [21, -28, 23]] as const) {
-      const glass = g.createLinearGradient(x, y - r, x, y + r);
-      glass.addColorStop(0, "#1c2b4a");
-      glass.addColorStop(0.6, "#4a86c8");
-      glass.addColorStop(1, "#ffb36b");
-      g.fillStyle = glass;
-      g.beginPath();
-      g.moveTo(x - r, y - r * 0.7);
-      g.quadraticCurveTo(x, y - r, x + r, y - r * 0.7);
-      g.bezierCurveTo(x + r * 1.05, y + r * 0.6, x + r * 0.4, y + r * 1.15, x, y + r);
-      g.bezierCurveTo(x - r * 0.7, y + r, x - r * 1.05, y + r * 0.2, x - r, y - r * 0.7);
-      g.fill();
-      g.stroke();
-      g.fillStyle = "rgba(255,255,255,.55)";
-      disc(g, x - r * 0.35, y - r * 0.35, r * 0.28, r * 0.1, -0.6);
-      g.fill();
-    }
-    g.beginPath();
-    g.moveTo(-4, -36);
-    g.lineTo(0, -37);
-    g.moveTo(-43, -38);
-    g.lineTo(-54, -32);
-    g.stroke();
+    // Resting on the beak: two big lenses, one bridge, and an arm that goes behind the head.
+    g.translate(0, -30), g.rotate(0.03), g.scale(pop, pop), g.translate(0, 30), (g.lineJoin = "round");
+    const verre = (x0: number, x1: number, d: number) => { const w = x1 - x0; g.beginPath(), g.moveTo(x0 + 5, -53 + d), g.lineTo(x1 - 5, -54 + d), g.quadraticCurveTo(x1 + 1, -54 + d, x1, -46 + d), g.bezierCurveTo(x1 - 1, -14 + d, x1 - w * 0.1, d, x0 + w * 0.5, d), g.bezierCurveTo(x0 + w * 0.1, d, x0 + 1, -14 + d, x0, -46 + d), g.quadraticCurveTo(x0 - 1, -53 + d, x0 + 5, -53 + d), g.closePath(); };
+    g.strokeStyle = "#1a0f22", (g.lineWidth = 7), g.beginPath(), g.moveTo(-41, -44), g.quadraticCurveTo(-50, -43, -57, -34), g.stroke();
+    g.lineWidth = 6.5, g.beginPath(), g.moveTo(-6, -40), g.quadraticCurveTo(1, -48, 8, -40), g.stroke();
+    [[-43, -2], [3, 45]].forEach(([a, b], i) => {
+      const q = g.createLinearGradient(0, -54, 0, 0); q.addColorStop(0, "#241238"), q.addColorStop(0.5, "#7a2a72"), q.addColorStop(0.82, "#ff6f61"), q.addColorStop(1, "#ffc25e");
+      g.fillStyle = q, verre(a, b, 0), g.fill();
+      g.save(), verre(a, b, 0), g.clip(), (g.fillStyle = "rgba(255,255,255,.3)");
+      const z = a + 6 + i * 2; g.beginPath(), g.moveTo(z + 9, -58), g.lineTo(z + 19, -58), g.lineTo(z + 3, 2), g.lineTo(z - 7, 2), g.fill(), g.beginPath(), g.moveTo(z + 23, -58), g.lineTo(z + 27, -58), g.lineTo(z + 11, 2), g.lineTo(z + 7, 2), g.fill();
+      // Now and then, light runs across.
+      const l = ((t * 0.28 + i * 0.06) % 1) * 5; if (l < 1) (g.fillStyle = "rgba(255,255,255,.45)"), g.beginPath(), g.moveTo(a - 20 + l * 70, -58), g.lineTo(a - 8 + l * 70, -58), g.lineTo(a - 24 + l * 70, 2), g.lineTo(a - 36 + l * 70, 2), g.fill();
+      g.restore(), (g.strokeStyle = "#1a0f22"), (g.lineWidth = 6), verre(a, b, 0), g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.28)", (g.lineWidth = 1.8), g.beginPath(), g.moveTo(a + 6, -55), g.lineTo(b - 7, -56), g.stroke(), (g.fillStyle = "#f2c14e"), disc(g, i ? b - 1 : a + 1, -47, 2.6), g.fill();
+    });
   }
   if (tenue === "bleu") {
     for (let i = 0; i < 11; i++) {
@@ -133,8 +122,7 @@ export function coiffe(g: G, m: Porte) {
     }
   }
   if (tenue === "pharaon") {
-    // In front, it stops above the beak.
-    for (const d of [-1, 1]) for (let i = 0; i < (d > 0 ? 2 : 6); i++) {
+    for (const d of [-1, 1]) for (let i = 0; i < 6; i++) {
       g.fillStyle = i % 2 ? "#2456b8" : "#ffcf3f";
       g.beginPath();
       g.moveTo(d * 40 + 2, -36 + i * 17);

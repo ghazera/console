@@ -4,6 +4,7 @@ import { DEUX, type Jeu, type Qui } from "./jeu";
 import { battement, CAMP } from "./joute";
 import { PENSEES } from "./mots-fumette";
 import { PLUIE } from "./pluie";
+import { herbe, roule as peau, volutes } from "./joint";
 import { choisir, CX, electeurs, maj, nomDe, points, revele, son, type Manche } from "./outils";
 import { abs, back, box, clamp, cos, disc, exp, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { tete } from "./tetes";
@@ -95,45 +96,40 @@ export const roule: Manche["joue"] = async (j) => {
         miettes.push([CX + (i ? 330 : -330), 430, (i ? 1 : -1) * random() * 4, -random() * 4, random() * 6]), (tombe += dt);
       }
       write(g, m.mot, CX, 110, { size: 80, color: j.tons.or, shade: "rgba(0,0,0,.5)" });
-      const forme = (y: number, a: number, b: number, s: number, plein: boolean) => {
-        const L = 330 * s, ra = 104 * s * epais(a), rb = 104 * s * epais(b);
-        g.beginPath(), g.moveTo(CX - L, y - ra), g.lineTo(CX + L, y - rb), g.quadraticCurveTo(CX + L + 24 * s, y, CX + L, y + rb), g.lineTo(CX - L, y + ra), g.quadraticCurveTo(CX - L - 24 * s, y, CX - L, y - ra), g.closePath();
-        plein ? g.fill() : g.stroke();
-      };
-      // What it should look like.
-      g.save(), (g.fillStyle = "rgba(255,255,255,.12)"), box(g, CX - 190, 168, 380, 120, 30), g.fill(), (g.fillStyle = "#fffaf0"), forme(228, m.a, m.b, 0.42, true), g.restore();
-      const y = 470 + 4 * sin(u * 2);
-      g.save();
-      g.fillStyle = "rgba(0,0,0,.35)", g.translate(6, 14), forme(y, vu[0], vu[1], 1, true), g.translate(-6, -14);
-      g.fillStyle = "#fffaf0", forme(y, vu[0], vu[1], 1, true);
-      g.clip();
-      // It turns: lines on the paper, green inside while it is open.
-      for (let i = 0; i < 6; i++) {
-        const q = (((i / 6 + (vu[0] + vu[1]) * 1.6) % 1) + 1) % 1;
-        g.strokeStyle = `rgba(43,18,48,${0.05 + 0.09 * sin(q * PI)})`, (g.lineWidth = 5), g.beginPath(), g.moveTo(CX - 360, y - 104 * epais(vu[0]) * cos(q * PI)), g.lineTo(CX + 360, y - 104 * epais(vu[1]) * cos(q * PI)), g.stroke();
-      }
-      const ouvert = pas === "roule" ? clamp(1 - (vu[0] + vu[1]) / (m.a + m.b)) : 0;
-      for (let i = 0; i < 60; i++) if (i / 60 < ouvert + 0.02) (g.fillStyle = i % 3 ? "#6fae4e" : "#93cf62"), disc(g, CX - 320 + ((i * 97) % 640), y - 50 + ((i * 37) % 80), 8 + (i % 5)), g.fill();
-      if (pas === "colle") (g.fillStyle = "rgba(120,210,255,.7)"), g.fillRect(CX - 340, y - 9, 340 * clamp(etape[0]), 18), g.fillRect(CX + 340 - 340 * clamp(etape[1]), y - 9, 340 * clamp(etape[1]), 18);
-      g.restore();
-      // The ends: a filter on one side, a twist on the other.
-      if (pas !== "roule" || fini) {
-        const rb = 104 * epais(vu[1]), ra = 104 * epais(vu[0]), q = pas === "tortille" || fini ? clamp((etape[0] + etape[1]) / 2) : 0;
-        g.fillStyle = "#e8b36a", box(g, CX - 352, y - ra, 46, ra * 2, 10), g.fill();
-        g.fillStyle = "#fffaf0", g.beginPath(), g.moveTo(CX + 326, y - rb), g.quadraticCurveTo(CX + 370, y - rb * (1 - q * 0.85), CX + 420, y - 9), g.lineTo(CX + 420, y + 9), g.quadraticCurveTo(CX + 370, y + rb * (1 - q * 0.85), CX + 326, y + rb), g.fill();
-      }
+      // What it should look like, once done.
+      const X0 = CX - 330, X1 = CX + 330, D = X1 - X0, large = (q: number, i: Qui) => (i ? 128 : 78) * epais(q), serre = (i: Qui) => { const but = large(cible[i], i), r = large(vu[i], i); return r > but ? but + (r - but) * 0.6 : r; };
+      g.save(), (g.fillStyle = "rgba(255,255,255,.1)"), box(g, CX - 200, 168, 400, 120, 30), g.fill(), g.translate(CX - 160, 228), peau(g, 280, 0.42 * large(m.a, 0), 0.42 * large(m.b, 1), { t: u, feu: false }), g.restore();
+      const y = 470 + 4 * sin(u * 2), ra = serre(0), rb = serre(1), carton = min(ra, large(m.a, 0)), R = (x: number) => lerp(ra, rb, (x - X0) / D);
+      // A tray, for what falls.
+      g.fillStyle = "rgba(0,0,0,.28)", box(g, CX - 420, y + 100, 840, 24, 12), g.fill();
+      const ferme = pas === "roule" ? 0 : pas === "colle" ? 1 : 2, ouvre = (i: Qui) => (ferme === 2 || fini ? 0 : ferme ? 1 - clamp(etape[i]) : clamp(1 - vu[i] / cible[i], 0, 1) * 1.9 + 1), pa = 34 * ouvre(0), pb = 34 * ouvre(1), tors = ferme === 2 || fini ? clamp((etape[0] + etape[1]) / 2) : 0;
       if (allume) {
         const v = j.temps - allume, k = clamp(v * 2);
-        g.fillStyle = "#ff7a2a", disc(g, CX + 420, y, 15 * k + 3 * sin(u * 14)), g.fill(), (g.fillStyle = "#ffe36b"), disc(g, CX + 420, y, 7 * k), g.fill();
-        for (let i = 0; i < 9; i++) {
-          const q = (v * 0.34 + i / 9) % 1;
-          g.fillStyle = `rgba(230,240,235,${0.32 * (1 - q) * k})`, disc(g, CX + 420 + 46 * sin(q * 7 + i), y - 20 - q * 330, 14 + q * 46), g.fill();
+        g.save(), g.translate(X0 - 30, y), peau(g, D + 60, ra, rb, { t: u, chaud: 0.5 + 0.5 * sin(v * 3) * k, filtre: 0.17 }), g.restore(), volutes(g, X1 + 60, y - 20, 330, u, k * 1.4);
+      } else {
+        // The sheet, standing up behind: thin, see-through, with a strip of gum along the top.
+        const o0 = X0 + 74, bord = (x: number) => { const q = (x - o0) / (X1 - o0); return y - R(x) * 0.55 - R(x) * 0.45 - lerp(pa, pb, q) - 5 * sin(q * 7 + u) * min(1, lerp(pa, pb, q) / 60); };
+        if (pa + pb > 1) {
+          const q = g.createLinearGradient(0, y - 190, 0, y); q.addColorStop(0, "rgba(255,253,246,.96)"), q.addColorStop(1, "rgba(214,202,172,.96)");
+          const feuille = () => { g.beginPath(), g.moveTo(o0, y); for (let i = 0; i <= 16; i++) { const x = lerp(o0, X1, i / 16); g.lineTo(x, bord(x)); } g.lineTo(X1, y), g.closePath(); };
+          g.fillStyle = q, feuille(), g.fill(), g.save(), feuille(), g.clip(), (g.strokeStyle = "rgba(140,120,80,.16)"), (g.lineWidth = 2), g.beginPath();
+          for (let i = 1; i < 14; i++) { const x = lerp(o0, X1, i / 14); g.moveTo(x, y), g.lineTo(x + 6 * sin(i * 4), y - 260); } g.stroke(), g.restore();
+          // The gum: it shines once licked, from both ends at once.
+          for (let i = 0; i < 16; i++) { const a = lerp(o0, X1, i / 16), b = lerp(o0, X1, (i + 1) / 16), z = (i + 0.5) / 16, mouille = ferme === 1 && (z < etape[0] / 2 || z > 1 - etape[1] / 2); g.strokeStyle = mouille ? "rgba(120,205,255,.95)" : "rgba(196,160,96,.75)", (g.lineWidth = mouille ? 11 : 7), g.beginPath(), g.moveTo(a, bord(a) + 7), g.lineTo(b, bord(b) + 7), g.stroke(); }
         }
+        // What goes in: a long heap, lower and lower as the paper closes on it.
+        const plein = pas === "roule" ? clamp(1.1 - (vu[0] + vu[1]) / (m.a + m.b)) : 0;
+        if (plein > 0.02) for (let i = 0; i < 64; i++) { const x = o0 + 14 + ((i * 97) % (X1 - o0 - 28)), z = R(x); herbe(g, x, y - z * 0.8 - (14 + 46 * plein) * (((i * 37) % 10) / 10), 13 + (i % 4) * 4, i); }
+        // The roll itself, turning under the thumbs: its tip, its paper, its open end.
+        g.save(), g.translate(X0, y), peau(g, D, ra, rb, { t: u, feu: false, tortillon: tors, filtre: 0.15, carton });
+        g.strokeStyle = "rgba(120,96,60,.3)", (g.lineWidth = 3);
+        if (pas === "roule") for (let i = 0; i < 4; i++) { const q = (((i / 4 + (vu[0] + vu[1]) * 1.6) % 1) + 1) % 1, z = -cos(q * PI); g.globalAlpha = sin(q * PI), g.beginPath(), g.moveTo(D * 0.16, lerp(ra, rb, 0.16) * z), g.quadraticCurveTo(D * 0.5, lerp(ra, rb, 0.5) * z + 5, D, rb * z), g.stroke(); }
+        g.restore();
       }
       for (const c of miettes) (c[3] += 0.35), (c[0] += c[2]), (c[1] += c[3]), c[1] < 860 && ((g.fillStyle = "#6fae4e"), disc(g, c[0], c[1], 7 + (c[4] % 4)), g.fill());
       // One gauge each: where it is, where to stop.
       DEUX.forEach((i) => {
-        const x = CX + (i ? 410 : -410), ok = pas === "roule" ? ecart(i) < 0.07 : etape[i] >= 0.98;
+        const x = CX + (i ? 490 : -490), ok = pas === "roule" ? ecart(i) < 0.07 : etape[i] >= 0.98;
         tete(g, j.nom(i), x, 282, 50, { t: u, joie: ok ? 1 : 0.1 });
         const H = 250, y0 = 590, val = pas === "roule" ? clamp(p[i] / 1.6) : clamp(etape[i]);
         g.fillStyle = "rgba(0,0,0,.4)", box(g, x - 15, y0 - H, 30, H, 15), g.fill();

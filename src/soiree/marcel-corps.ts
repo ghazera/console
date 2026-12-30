@@ -143,56 +143,56 @@ export function visage(g: G, c: Teinte, f: Tete) {
   const { t, n, mode, coup } = f;
   // Hair: opinions, in the shape of feathers.
   for (let i = 0; i < 5; i++) (g.fillStyle = c(i % 2 ? VIF : i ? OMBRE : CREUX)), plume(g, -26 + i * 9, -34, [50, 60, 66, 58, 42][i], 11.5, -2.35 + i * 0.27 + 0.05 * sin(t * 2.2 + i) + f.huppe * (1.25 - i * 0.12) - n * 0.4);
-  // The head: round behind; in front, the brow runs down into the beak, and the jaw comes back under it.
+  // The head: round behind; in front, the brow runs down into the beak and moves with it, so nothing ever shows behind.
   const peau = g.createRadialGradient(-2, -34, 8, 0, -8, 66); peau.addColorStop(0, c("#ffa3b9")), peau.addColorStop(0.55, c(ROSE)), peau.addColorStop(1, c("#f0648a"));
-  g.fillStyle = peau, g.beginPath(), g.moveTo(-56, 0), g.bezierCurveTo(-58, -34, -38, -61, 2, -61), g.bezierCurveTo(27, -61, 41, -47, 42, -30), g.bezierCurveTo(43, -20, 47, -15, 58, -13), g.lineTo(52, 14), g.bezierCurveTo(38, 20, 30, 28, 22, 35), g.bezierCurveTo(12, 44, 2, 48, -10, 48), g.bezierCurveTo(-38, 48, -55, 28, -56, 0), g.fill();
+  const [a, b, d] = [[45, -8], [51, -3], [30, 11]].map(([x, y]) => tourne(x, y, -f.ouvert * HAUSSE));
+  g.fillStyle = peau, g.beginPath(), g.moveTo(-55, 0), g.bezierCurveTo(-57, -36, -38, -62, 0, -62), g.bezierCurveTo(28, -62, 41, -48, 42, -29), g.bezierCurveTo(42.5, -18, a[0], a[1], b[0], b[1]), g.lineTo(d[0], d[1]), g.bezierCurveTo(31, 22, 29, 31, 20, 38), g.bezierCurveTo(11, 45, 1, 48, -10, 48), g.bezierCurveTo(-38, 48, -54, 28, -55, 0), g.fill();
   // Cheeks redden with the evening.
   const J = f.joues; g.save(), g.translate(-19, 17), g.scale(1 + J * 0.5, 1 + J * 0.4);
   if (J > 0.05) (g.fillStyle = c(CLAIR)), disc(g, 0, 0, 25 * J, 21 * J), g.fill();
   g.globalAlpha = clamp((mode === "eau" ? 0.14 : 0.2 + n * 0.55) + (mode === "verre" ? coup * 0.3 : 0)), (g.fillStyle = mode === "eau" ? "#5cc9ff" : "#ff1f4b"), disc(g, 2, 0, 16 + n * 5, 10 + n * 3), g.fill(), (g.globalAlpha = 1), g.restore();
-  // The beak is in front of the eyes.
   yeux(g, c, f);
-  bec(g, f);
 }
-/** Thick at the root, broken in the middle, black at the end; the lower half fits into the upper one. */
-function bec(g: G, { n, mode, coup, ouvert, sourire }: Tete) {
+/** How far each half of the beak turns, wide open, and around what. */
+const HAUSSE = 0.17, BAISSE = 0.6, tourne = (x: number, y: number, r: number): P => [20 + cos(r) * (x - 20) - sin(r) * (y - 15), 15 + sin(r) * (x - 20) + cos(r) * (y - 15)];
+/** Drawn last, in front of the eyes and of whatever he wears. Thick at the root, broken in the middle, black at the end; the lower half is thin, and fits into the upper one. */
+export function bec(g: G, { n, mode, coup, ouvert, sourire }: Tete) {
   const charniere = (r: number) => (g.translate(20, 15), g.rotate(r), g.translate(-20, -15));
-  const haut = () => (g.beginPath(), g.moveTo(21, -10), g.bezierCurveTo(46, -19, 78, -12, 89, 14), g.bezierCurveTo(96, 32, 92, 53, 82, 57), g.bezierCurveTo(75, 59, 73, 50, 70, 42), g.bezierCurveTo(64, 27, 48, 22, 19, 20), g.bezierCurveTo(12, 12, 13, -4, 21, -10), g.closePath());
-  const bas = () => (g.beginPath(), g.moveTo(17, 13), g.bezierCurveTo(44, 16, 63, 24, 71, 42), g.bezierCurveTo(74, 52, 73, 57, 65, 56), g.bezierCurveTo(44, 54, 26, 46, 16, 31), g.bezierCurveTo(11, 24, 12, 16, 17, 13), g.closePath());
+  const haut = () => (g.beginPath(), g.moveTo(20, -5), g.bezierCurveTo(44, -13, 72, -10, 84, 12), g.bezierCurveTo(92, 30, 89, 54, 79, 57), g.bezierCurveTo(72, 58, 71, 48, 66, 40), g.bezierCurveTo(58, 28, 44, 24, 19, 22), g.bezierCurveTo(13, 15, 13, 0, 20, -5), g.closePath());
+  const bas = () => (g.beginPath(), g.moveTo(19, 18), g.bezierCurveTo(38, 21, 56, 27, 65, 40), g.bezierCurveTo(66, 45, 63, 46, 59, 44), g.bezierCurveTo(46, 39, 32, 35, 20, 29), g.bezierCurveTo(16, 26, 16, 19, 19, 18), g.closePath());
   const noir = (x: number) => ((g.fillStyle = ENCRE), g.beginPath(), g.moveTo(x + 25, -30), g.bezierCurveTo(x + 14, 0, x - 2, 14, x - 5, 70), g.lineTo(130, 70), g.lineTo(130, -30), g.fill());
-  // Inside: dark, and a tongue.
-  if (ouvert > 0.06) {
-    g.fillStyle = "#6e1435", g.beginPath(), g.moveTo(17, 8), g.quadraticCurveTo(50, 8 - 6 * ouvert, 70, 34), g.lineTo(70 - 34 * ouvert, 42 + 26 * ouvert), g.quadraticCurveTo(34, 34 + 10 * ouvert, 16, 26), g.fill();
-    g.save(), charniere(ouvert * 0.42), (g.fillStyle = "#f2557f"), disc(g, 37, 21, 19, 6.5 * min(1, ouvert * 1.6), 0.32), g.fill(), g.restore();
+  // Inside: it hangs between the two halves, hollow towards the throat. It cannot stick out.
+  if (ouvert > 0.04) {
+    const h = tourne(62, 31, -ouvert * HAUSSE), b = tourne(57, 36, ouvert * BAISSE), m = tourne(46, 28, ouvert * 0.2), l = tourne(33, 27, ouvert * 0.5);
+    g.save(), (g.fillStyle = "#6e1435"), g.beginPath(), g.moveTo(20, 12), g.lineTo(h[0], h[1]), g.quadraticCurveTo(m[0], m[1], b[0], b[1]), g.lineTo(20, 25), g.closePath(), g.fill(), g.clip(), (g.fillStyle = "#b52a55"), disc(g, l[0], l[1], 15, 4 + ouvert, 0.35 + 0.5 * ouvert), g.fill(), g.restore();
   }
-  g.save(), charniere(ouvert * 0.6);
-  const dessous = g.createLinearGradient(20, 16, 34, 52); dessous.addColorStop(0, "#f0b48c"), dessous.addColorStop(1, "#cf8763"), (g.fillStyle = dessous), bas(), g.fill(), g.save(), bas(), g.clip(), noir(56), g.restore(), g.restore();
-  g.save(), charniere(-ouvert * 0.17);
-  const corne = g.createLinearGradient(30, -14, 40, 28); corne.addColorStop(0, "#fff4e2"), corne.addColorStop(0.5, "#ffe2c4"), corne.addColorStop(1, "#f3b98f"), (g.fillStyle = corne), haut(), g.fill();
+  g.save(), charniere(ouvert * BAISSE);
+  const dessous = g.createLinearGradient(20, 16, 30, 46); dessous.addColorStop(0, "#f0b48c"), dessous.addColorStop(1, "#cf8763"), (g.fillStyle = dessous), bas(), g.fill(), g.save(), bas(), g.clip(), noir(53), g.restore(), g.restore();
+  g.save(), charniere(-ouvert * HAUSSE);
+  const corne = g.createLinearGradient(30, -10, 40, 30); corne.addColorStop(0, "#fff4e2"), corne.addColorStop(0.5, "#ffe2c4"), corne.addColorStop(1, "#f3b98f"), (g.fillStyle = corne), haut(), g.fill();
   g.save(), haut(), g.clip();
   // The redness of whoever drinks; then the tip, and the light on it.
   if (mode === "verre" && n * 1.1 + coup > 0.05) { const z = g.createRadialGradient(46, 0, 2, 46, 0, 32); z.addColorStop(0, "rgba(255,30,60,.85)"), z.addColorStop(1, "rgba(255,30,60,0)"), (g.globalAlpha = clamp(n * 1.1 + coup * 0.35)), (g.fillStyle = z), disc(g, 46, 0, 32), g.fill(), (g.globalAlpha = 1); }
-  noir(66), g.restore();
-  g.strokeStyle = "rgba(255,255,255,.42)", (g.lineWidth = 4), g.beginPath(), g.moveTo(80, 9), g.quadraticCurveTo(88, 22, 87, 36), g.stroke();
-  g.strokeStyle = "rgba(255,255,255,.8)", (g.lineWidth = 3.5), g.beginPath(), g.moveTo(30, -7), g.quadraticCurveTo(46, -11, 60, -6), g.stroke();
-  g.strokeStyle = "rgba(43,18,48,.55)", (g.lineWidth = 3.2), g.beginPath(), g.moveTo(41, 3), g.quadraticCurveTo(48, 1, 54, 6), g.stroke(), g.restore();
+  noir(62), g.restore();
+  g.strokeStyle = "rgba(255,255,255,.42)", (g.lineWidth = 4), g.beginPath(), g.moveTo(76, 11), g.quadraticCurveTo(84, 24, 83, 37), g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.8)", (g.lineWidth = 3.5), g.beginPath(), g.moveTo(30, -3), g.quadraticCurveTo(43, -7, 55, -3), g.stroke();
+  g.strokeStyle = "rgba(43,18,48,.55)", (g.lineWidth = 3.2), g.beginPath(), g.moveTo(39, 7), g.quadraticCurveTo(46, 5, 52, 10), g.stroke(), g.restore();
   // Where the two halves meet, there is a smile, or the opposite.
   g.strokeStyle = "rgba(110,24,60,.75)", (g.lineWidth = 4), g.beginPath(), g.moveTo(21, 18), g.quadraticCurveTo(12, 18 - sourire * 2, 7, 12 - sourire * 10), g.stroke();
 }
-const HAUT = 1.24;
+const HAUT = 1.34;
 function yeux(g: G, c: Teinte, f: Tete) {
   // Red after a puff, crossed after a glass.
-  const { n, mode, coup } = f, fume = mode === "nuage", large = min(1.09, 1 + f.large * 0.07 + (fume ? 0.02 + n * 0.04 : 0)), iris = 1 - clamp(f.large) * 0.2, rouge = clamp(fume ? 0.24 + n * 0.85 + coup * 0.6 : mode === "verre" ? n * 0.4 + coup * 0.18 : 0), louche = mode === "verre" ? smooth((n - 0.2) / 0.5) * 5.5 + coup * 1.8 : 0, libre = 1 - clamp(louche / 7);
-  for (const [k, ex, ey, r] of [[0, -22, -27, 16.5], [1, 18, -29, 17.8]] as const) {
-    const R = r * large, lid = clamp(f.lid[k]), px = ex + 2 + f.vers[0] * 0.72 * libre + (k ? -louche : louche * 0.9), py = ey + 1 + f.vers[1] * 0.8 + lid * R * 0.5;
-    // Tall, side by side, and never one over the other.
+  const { n, mode, coup } = f, fume = mode === "nuage", iris = 1 - clamp(f.large) * 0.2, rouge = clamp(fume ? 0.24 + n * 0.85 + coup * 0.6 : mode === "verre" ? n * 0.4 + coup * 0.18 : 0), louche = mode === "verre" ? smooth((n - 0.2) / 0.5) * 5.5 + coup * 1.8 : 0, libre = 1 - clamp(louche / 7);
+  for (const [k, ex, ey, r] of [[0, -18, -29, 18], [1, 18, -29, 18]] as const) {
+    const R = r, lid = clamp(f.lid[k]), px = ex + 2 + f.vers[0] * 0.72 * libre + (k ? -louche : louche * 0.9), py = ey + 1 + f.vers[1] * 0.8 + lid * R * 0.5;
+    // Tall, side by side, touching, and never one over the other.
     g.save(), g.translate(0, ey), g.scale(1, HAUT), g.translate(0, -ey);
     if (fume) {
       // Luggage for a long trip.
       g.strokeStyle = `rgba(150,20,80,${0.25 + n * 0.4})`, (g.lineWidth = 4);
-      for (let i = 0; i < (n > 0.45 ? 2 : 1); i++) g.beginPath(), g.arc(ex, ey + 2, R + 5 + i * 7, 0.7, PI - 0.7), g.stroke();
+      for (let i = 0; i < (n > 0.45 ? 2 : 1); i++) g.beginPath(), g.arc(ex, ey + 2, R + 5 + i * 7, k ? 0.7 : 1.15, PI - (k ? 1.15 : 0.7)), g.stroke();
     }
-    g.fillStyle = c("#e2527c"), disc(g, ex, ey, R + 1.8), g.fill();
     g.save(), (g.fillStyle = `rgb(255,${floor(250 - rouge * 128)},${floor(246 - rouge * 132)})`), disc(g, ex, ey, R), g.fill(), g.clip();
     if (rouge > 0.3) {
       // Every little vein, from the edge towards the pupil.
@@ -203,16 +203,17 @@ function yeux(g: G, c: Teinte, f: Tete) {
       }
       g.stroke();
     }
-    g.fillStyle = ENCRE, disc(g, px, py, iris * R * (fume ? 0.5 + n * 0.12 + coup * 0.06 : 0.52)), g.fill();
+    g.fillStyle = ENCRE, disc(g, px, py, iris * R * (fume ? 0.42 + n * 0.14 + coup * 0.06 : 0.4)), g.fill();
     g.fillStyle = "#fff", disc(g, px + 3.4, py - 4, R * (0.17 + (mode === "verre" ? n * 0.06 : 0))), g.fill(), (g.globalAlpha = 0.6), disc(g, px - 3, py + 4, R * 0.08), g.fill(), (g.globalAlpha = 1);
     // Under the brow, always a little shade; then the lid, which is round like the rest.
     const y = ey + lerp(-1.02, 0.12, lid) * R, z0 = 2 * (ey + lerp(-1.02, 0.6, lid ** 0.9) * R) - y;
-    g.fillStyle = "rgba(90,20,70,.16)", g.beginPath(), g.rect(ex - R - 2, ey - R - 2, 2 * R + 4, y - ey + R + 2), g.quadraticCurveTo(ex, z0 + 7, ex - R - 2, y + 6), g.fill();
+    g.fillStyle = "rgba(90,20,70,.16)", g.beginPath(), g.moveTo(ex - R - 2, ey - R - 2), g.lineTo(ex + R + 2, ey - R - 2), g.lineTo(ex + R + 2, y + 6), g.quadraticCurveTo(ex, z0 + 7, ex - R - 2, y + 6), g.fill();
     if (lid > 0.02) {
       const pau = () => (g.beginPath(), g.moveTo(ex - R - 3, ey - R - 3), g.lineTo(ex + R + 3, ey - R - 3), g.lineTo(ex + R + 3, y), g.quadraticCurveTo(ex, z0, ex - R - 3, y), g.closePath());
       g.fillStyle = c("#f2698f"), pau(), g.fill(), (g.strokeStyle = c("#8e1d4a")), (g.lineWidth = 4), g.beginPath(), g.moveTo(ex + R + 3, y), g.quadraticCurveTo(ex, z0, ex - R - 3, y), g.stroke();
     }
-    const bas = max(0, f.sourire - 0.55) * 0.5; g.fillStyle = c(ROSE), disc(g, ex, ey + R * 1.95 - bas * R * 1.2, R * 1.35, R), g.fill(), g.restore(), g.restore();
+    const bas = max(0, f.sourire - 0.55) * 0.5; if (bas > 0.02) (g.fillStyle = c(ROSE)), disc(g, ex, ey + R * 1.95 - bas * R * 1.2, R * 1.35, R), g.fill();
+    g.restore(), g.restore();
     // Brows: two small feathers, and most of what he thinks.
     const s = clamp(f.sourcil, -9, 22), h = ey - R * HAUT - 5 - max(0, s) * 0.6, z = k ? 1 : -1, tour = min(0, s) * 1.1 * z;
     g.strokeStyle = c("#a3204d"), (g.lineWidth = 7.5), g.beginPath(), g.moveTo(ex - 14, h + 3 + tour * 0.8 + (k ? 0 : max(0, s) * 0.12)), g.quadraticCurveTo(ex, h - 9 - max(0, s) * 0.2, ex + 15, h + 3 - tour * 0.8), g.stroke();

@@ -1,4 +1,5 @@
 // The faces on the wall: photographs of people who had not planned on it.
+import { roule, volutes } from "./joint";
 import { a as aDe, planche, TRAITS, type Perso, type Trait } from "./cestqui";
 import { back, box, cos, disc, floor, min, PI, sin, TAU, write, type G } from "./pinceau";
 import type { Mode } from "./textes";
@@ -168,8 +169,7 @@ const sparadrap = (g: G) => [-0.32, 0.42].forEach((r, i) => {
 const bec = (g: G, mode: Mode, c: readonly string[]) => {
   g.save(), g.translate(11, 41), g.rotate(mode === "nuage" ? 0.2 : 0.32);
   if (mode === "nuage") {
-    g.beginPath(), g.moveTo(0, -3), g.lineTo(42, -5.5), g.lineTo(42, 5.5), g.lineTo(0, 3), g.closePath(), peint(g, "#fbf4e4", "#8a7a5a", 2), pave(g, "#d9b77a", 0, -3, 11, 6, 1), disc(g, 43, 0, 4.5, 5.6), peint(g, "#ff7a2a", "#7a2410", 2), rond(g, "#ffe08a", 43, -1, 2);
-    g.globalAlpha = 0.5, courbe(g, "#efe9f4", 4, 47, -6, 60, -20, 48, -32, 38, -44, 52, -58), (g.globalAlpha = 1);
+    g.save(), g.translate(-2, 0), roule(g, 46, 3, 5.6, { t: 0 }), g.restore(), volutes(g, 47, -4, 48, 1);
   } else if (mode === "eau") courbe(g, "#fbf4e4", 4, 0, 0, 14, 0, 26, 0), disc(g, 33, 0, 12), peint(g, c[0], mele(c[0], NOIR, 0.5), 2.2), courbe(g, "rgba(255,255,255,.8)", 2.4, 27, -3, 33, -9, 38, -3, 38, 4, 32, 4);
   else {
     courbe(g, mele(c[0], NOIR, 0.5), 8.6, 0, 0, 14, 0, 26, 0, 32, 0, 36, -20), courbe(g, "#fffaf2", 5.4, 0, 0, 14, 0, 26, 0, 32, 0, 36, -20);

@@ -1,4 +1,5 @@
 // What a burnt sheet looks like, lit by one lamp: computed point by point, because nothing else shows how it sags.
+import { roule } from "./joint";
 import { Papier, NB, NF, type Matiere } from "./papier-feu";
 import { cos, ECONOME, exp, floor, hypot, max, min, PI, random, sin, TAU, write, type G } from "./pinceau";
 import { rond, toileDe, trait } from "./traits";
@@ -183,18 +184,17 @@ export function feu(g: G, quoi: "allumette" | "joint" | "encens", x: number, y: 
     const r = 1 - (o.reste ?? 1);
     seg("#6d4a22", 17, 14, L), seg("#e8c080", 12, 14, L), seg("rgba(255,255,255,.4)", 3, 20, L), seg("#2a1a1a", 13, 8, 14 + 130 * r);
   } else if (quoi === "joint") {
-    const N = (c: string, k: number, q0: number, q1: number, w0: number, w1: number) => { const [a0, b0] = P(q0), [a1, b1] = P(q1), nx = -dy, ny = dx * s * s; g.fillStyle = c, g.beginPath(), g.moveTo(a0 + nx * w0 * k, b0 + ny * w0 * k), g.lineTo(a1 + nx * w1 * k, b1 + ny * w1 * k), g.lineTo(a1 - nx * w1, b1 - ny * w1), g.lineTo(a0 - nx * w0, b0 - ny * w0), g.fill(); };
-    N("#b9ab90", 1, 10, 190, 17, 12), N("#fbf5e6", 0.6, 10, 190, 17, 12), N("#d49a4e", 1, 188, 262, 12, 11), N("#efbb74", 0.5, 188, 262, 12, 11), seg("#5b5358", 26, 4, 12);
-    for (let q = 30; q < 180; q += 24) seg("rgba(120,100,70,.2)", 2, q, q + 12);
+    // Held by its cardboard end, the ember down.
+    const [ex, ey] = P(300); g.save(), g.translate(ex, ey), g.rotate(Math.atan2(-dy, -dx)), roule(g, 288, 11, 19, { t, chaud: o.bas ? 1 : 0.25, haut: dx > 0 ? -1 : 1 }), g.restore();
   } else seg("#4b2a1c", 8, 0, 250), seg("#8b5a34", 4, 6, 250), seg("#7c7478", 9, 0, 22);
   // The end of it, and what rises.
   const f = o.bas ? 1 : 0.62 + 0.1 * sin(t * 8), l = g.createRadialGradient(x, py, 0, x, py, 90 * f);
-  l.addColorStop(0, `rgba(255,170,60,${0.65 * f})`), l.addColorStop(1, "rgba(255,110,30,0)");
+  l.addColorStop(0, `rgba(255,170,60,${(quoi === "joint" ? 0.34 : 0.65) * f})`), l.addColorStop(1, "rgba(255,110,30,0)");
   g.globalCompositeOperation = "lighter", (g.fillStyle = l), g.fillRect(x - 90, py - 90, 180, 180), (g.globalCompositeOperation = "source-over");
   if (quoi === "allumette") {
     const k = 1 + 0.12 * sin(t * 23) + 0.08 * sin(t * 37);
     for (const [c, w, H] of [["rgba(255,120,30,.85)", 17, 74], ["rgba(255,205,80,.95)", 11, 50], ["#fff6d8", 6, 26]] as const) g.fillStyle = c, g.beginPath(), g.moveTo(x - w, py - 6), g.quadraticCurveTo(x - w * 0.9, py - H * 0.5 * k, x + 5 * sin(t * 11), py - H * k), g.quadraticCurveTo(x + w * 1.1, py - H * 0.45 * k, x + w, py - 6), g.arc(x, py - 4, w, 0, PI), g.fill();
-  } else rond(g, "#ff6a24", x, py, 8 + 3 * f, 7 + 2 * f), rond(g, "#ffd87a", x - 1, py - 1, 5 * f, 4 * f);
+  } else if (quoi === "encens") rond(g, "#ff6a24", x, py, 8 + 3 * f, 7 + 2 * f), rond(g, "#ffd87a", x - 1, py - 1, 5 * f, 4 * f);
   for (let i = 0; i < 7; i++) {
     const v = (t * (o.bas ? 0.6 : 0.36) + i / 7) % 1;
     rond(g, `rgba(226,222,236,${(o.bas ? 0.2 : 0.12) * (1 - v) * min(1, v * 6)})`, x + sin(v * 6 + i * 1.7 + t) * 22 * v, py - 20 - v * 220, 7 + v * 34);

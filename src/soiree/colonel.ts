@@ -1,10 +1,11 @@
 // A round under the orders of Colonel Toncar: fourteen of them, shouted, and three lives.
+import { roule } from "./joint";
 import { abs, back, box, clamp, disc, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write } from "./pinceau";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { CX, son, vies } from "./outils";
 import { chanvre } from "./pictos";
 import { tete } from "./tetes";
-import { KAKI, PAPIER } from "./toncar";
+import { KAKI } from "./toncar";
 import type { Consigne } from "./vues";
 
 const DITS: Record<Consigne, string> = { secoue: "Secouez !", statue: "Plus un geste !", retourne: "Face contre terre !", debout: "Garde à vous !", coups: "", rien: "Ne touchez à rien !", feuille: "Trouvez la feuille !", roule: "Roulez !", tourne: "Faites tourner !", boulettes: "Boulettes !", chips: "Des chips !" };
@@ -85,10 +86,7 @@ export async function colonel(j: Jeu) {
       g.save();
       g.translate(CX + x * 300, 560 - sin(v * PI) * 170);
       g.rotate(-0.5 + v * TAU);
-      g.fillStyle = "#d9a45b", box(g, -62, -8, 34, 16, 4), g.fill();
-      g.fillStyle = PAPIER, g.beginPath(), g.moveTo(-30, -8), g.lineTo(54, -13), g.lineTo(54, 13), g.lineTo(-30, 8), g.fill();
-      g.fillStyle = "#ff6a2b", disc(g, 56, 0, 9, 13), g.fill();
-      g.fillStyle = "#ffd23f", disc(g, 58, 0, 5, 7), g.fill();
+      g.translate(-66, 0), roule(g, 124, 7, 13, { t: T });
       g.restore();
     }
   });

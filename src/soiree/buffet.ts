@@ -1,7 +1,7 @@
 // « Touche pas au buffet », on the wall: a lawn, a path, a tablecloth, and what is coming.
 import { DEUX, type Qui } from "./jeu";
 import { Nuage } from "./asterion";
-import { CX, nomDe, regardezLeMur, son, type Manche } from "./outils";
+import { CX, maj, nomDe, regardezLeMur, son, type Manche } from "./outils";
 import { bete, noix, pelouse, piege, plat, pop, sentier } from "./pieges";
 import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, pick, random, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
 import { ASSIETTES, BETES, HAUT, LARGE, LETTRES, ou, PIEGES, PLACES, Siege, SUPERS, VAGUES, type Bete, type Piege } from "./siege";
@@ -55,7 +55,7 @@ export const buffet: Manche["joue"] = async (j) => {
       box(g, -222, -290, 444, 600, 30);
       g.fill();
       tete(g, j.nom(i), 0, -290, 74, { t: j.scene.t, joie: 1 });
-      write(g, nomDe(j, i), 0, -186, { size: 46, color: j.tons.or });
+      write(g, maj(nomDe(j, i)), 0, -186, { size: 46, color: j.tons.or });
       mien.forEach((m, q) => {
         const y = -78 + q * 158;
         piege(g, m, -142, y + 6, 54, { t: u, tir: (u * 0.7 + q * 0.4) % 1.4, vise: 0.3 });

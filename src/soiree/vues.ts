@@ -57,7 +57,7 @@ export type Vue =
   /** `choisi`: the door has been chosen, what is left is what one does behind it. `menu`: what has been ordered, in that order. */
   | ({ t: "reglages"; mode: Mode; duree: number; epice: boolean; prets: boolean[]; moi: number; choisi?: boolean; jeux?: Jeux } & Partial<Armoire>)
   | { t: "pret"; ronde: Ronde; titre: string; regle: string; enjeu: string; fait?: boolean; tordu?: string; /** 1: a shrimp may be seen; 0: one has already cried out. */ crevette?: 0 | 1; interdit?: string }
-  | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean }
+  | { t: "choix"; dit: string; options: string[]; pris?: number; tetes?: Tete[]; oui?: boolean; ruban?: string }
   | { t: "penche"; cote: "gauche" | "droite" }
   | { t: "calme"; mot: string; non?: string }
   /** `seul`: nothing to answer, only to do. */
@@ -167,7 +167,7 @@ export type Vue =
   /** More than two: one telephone each, and everybody at the same table. `gens`: who, and what they are called. */
   | { t: "bande"; ph: "salle"; gens: [Tete, string][]; hote: boolean; lieu: LieuB; mode: Mode; duree: number; epice: boolean; gages: boolean; min: number; /** It has begun: one comes in with the next round. */ attend?: true }
   /** Heads to touch: one, or as many as there are sips to give. `pris`: already chosen. */
-  | { t: "bande"; ph: "vote"; dit: string; gens: [number, Tete, string][]; pris?: number; reste?: number; moi?: number }
+  | { t: "bande"; ph: "vote"; dit: string; gens: [number, Tete, string][]; pris?: number; reste?: number; moi?: number; /** Two of them, and then it goes. */ paire?: true; fini?: boolean }
   | { t: "bande"; ph: "donne"; dit: string; gens: [number, Tete, string][]; n: number; mode: Mode; reste: number }
   | { t: "bande"; ph: "nombre"; dit: string; sous?: string; de: number; a: number; pris?: number; reste?: number }
   /** Those who watch: they bet first, then they throw things. */

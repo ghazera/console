@@ -20,7 +20,7 @@ const POT: Pos = [862, 764, 182, 0.06], PIOCHE: Pos = [662, 772, 146, -0.05], TR
 const siege = (p: Place): [number, number, number] => (p === 2 ? [800, 616, 84] : [TETE_X[p] + (p ? -30 : 30), 700, 112]);
 type Acte = Idee | { a: "garde" };
 export async function der(j: Jeu, salle: Salle, premier: Place, maison: Maison): Promise<Place> {
-  const t = donne(premier), dt = battement(j), fume = j.mode === "nuage", vols: Vol[] = [];
+  const t = donne(premier, undefined, j.camps ? 4 : undefined), dt = battement(j), fume = j.mode === "nuage", vols: Vol[] = [];
   let mots = "", motDe = -9, couleur = "#ffe36b", debut = j.temps, flash = -9, fini = false, sens = 1, dette = 0;
   let bulle: { p: Place; mot: string; de: number; fort?: boolean } | null = null, mouv: { de: number; depuis: Place[] } | null = null, dodo: { p: Place; de: number } | null = null;
   /** The card he has just put away, and since when. */

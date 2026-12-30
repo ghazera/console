@@ -23,7 +23,9 @@ export type PoseT = keyof typeof POSES;
 const SOIR = new Map<string, Trombine>();
 const cleT = (who: Tete, p: PoseT) => `${who}:${p}`, cle = (j: Jeu, i: Qui, p: PoseT) => cleT(j.nom(i), p);
 /** The one asked for; failing that, any other of the same person. */
-export const trombineDe = (j: Jeu, i: Qui, p: PoseT = "normale") => trombineT(j.nom(i), p);
+export const trombineDe = (j: Jeu, i: Qui, p: PoseT = "normale") => trombineT(modele(j, i), p);
+/** Whose face it is: the one who sat for it, whoever holds the scissors now. */
+export const modele = (j: Jeu, i: Qui): Tete => (j.camps?.acteurs && j.gens[j.camps.acteurs[i]].id) || j.nom(i);
 function trombineT(who: Tete, p: PoseT): Trombine | null {
   const la = SOIR.get(cleT(who, p));
   if (la) return la;
@@ -135,7 +137,9 @@ const jpeg = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 /** Both of you in front of the camera, one face after the other. True when everybody has at least one. */
 export async function pose(j: Jeu, voulues: PoseT[], titre: string, fond = "#241038"): Promise<boolean> {
   const manque = DEUX.map((i) => voulues.filter((p) => !SOIR.has(cle(j, i, p)))), n = [0, 0], fini = DEUX.map((i) => !manque[i].length), pris: { i: Qui; T: Trombine; de: number; p: PoseT }[] = [], bits: Record<string, string[]> = {}, mines: Record<string, number[]> = {}; let demande = -1; const dit = DEUX.map((i) => manque[i].map((p) => { const l = POSES[p]; return l[floor(random() * l.length)]; })), rate = [0, 0];
+  const c = j.camps; if (c) c.acteurs = [c.mene(0), c.mene(1)];
   if (fini[0] && fini[1]) return true;
+  if (c) c.prive = true;
   const total = max(manque[0].length, manque[1].length), vue = (i: Qui) => (fini[i] ? { t: "mur" as const, mot: "Dans la boîte" } : { t: "photo" as const, dit: dit[i][n[i]], pose: n[i], encore: rate[i] });
   j.tableau((g, u) => {
     const T = j.scene.t;
@@ -177,7 +181,7 @@ export async function pose(j: Jeu, voulues: PoseT[], titre: string, fond = "#241
     });
     img.src = url;
   };
-  const s = 30 + 22 * total;
+  const s = c ? 30 + 12 * total : 30 + 22 * total;
   j.compte(s), await j.jusqua(() => fini[0] && fini[1], s), j.compte(null), (j.ecoute = null), (j.fait = [false, false]);
   await j.attendre(pris.length ? 1.1 : 0.2);
   // Asked once: the wardrobe can change it later.
@@ -189,6 +193,7 @@ export async function pose(j: Jeu, voulues: PoseT[], titre: string, fond = "#241
     j.compte(14), await j.jusqua(() => rep.every((x) => x !== null), 14), j.compte(null), (j.ecoute = null), (j.fait = [false, false]);
     neufs.forEach((i) => rep[i] === null && vraieTete(j, i, false, true)), await j.attendre(0.5);
   }
+  if (c) c.prive = false, (c.acteurs = [c.mene(0), c.mene(1)]);
   // Somebody without a camera plays with the animal: nobody is left out.
   return DEUX.every((i) => trombineDe(j, i) !== null || trombineDe(j, autre(i)) !== null);
 }

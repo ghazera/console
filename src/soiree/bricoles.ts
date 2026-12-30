@@ -210,7 +210,7 @@ export const ardoise: Manche["joue"] = async (j) => {
       if (!secoue) (g.fillStyle = "#2f3440"), disc(g, x, y, baisse ? 9 : 12), g.fill(), (g.strokeStyle = "#ff5d8f"), (g.lineWidth = 4), disc(g, x, y, 20 + 2 * sin(u * 6)), g.stroke();
       g.restore();
       if (fini) write(g, `${Math.round(notes[n] * 100)} %`, CX, 384, { size: 170 * back((j.temps - fini) * 2.6) * (1 - sable), color: notes[n] > 0.7 ? "#12806c" : "#d8264f", shade: "rgba(255,255,255,.5)" });
-      else if (!baisse) write(g, "Au point rose, tous les deux", CX, 64, { size: 46, color: j.tons.texte, shade: "rgba(0,0,0,.5)" });
+      else if (!baisse) write(g, j.camps ? "Au point rose, tout le monde" : "Au point rose, tous les deux", CX, 64, { size: 46, color: j.tons.texte, shade: "rgba(0,0,0,.5)" });
       else g.fillStyle = "rgba(0,0,0,.35)", box(g, CX - 260, 52, 520, 24, 12), g.fill(), (g.fillStyle = part > 0.7 ? j.tons.frais : j.tons.or), box(g, CX - 256, 56, 512 * part, 16, 8), g.fill();
       echange(g, CX, 384, 110, j.temps - mue, "#ff5d8f");
       points(g, j, [0, 1, 2].map((k) => (notes[k] === undefined ? null : notes[k] > 0.7)), 806);

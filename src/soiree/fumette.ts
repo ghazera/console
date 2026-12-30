@@ -4,7 +4,7 @@ import { DEUX, type Jeu, type Qui } from "./jeu";
 import { battement, CAMP } from "./joute";
 import { PENSEES } from "./mots-fumette";
 import { PLUIE } from "./pluie";
-import { choisir, CX, maj, nomDe, points, revele, son, type Manche } from "./outils";
+import { choisir, CX, electeurs, maj, nomDe, points, revele, son, type Manche } from "./outils";
 import { abs, back, box, clamp, cos, disc, exp, floor, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
 import { tete } from "./tetes";
 import { echange, est } from "./versions";
@@ -50,7 +50,7 @@ export const philo: Manche["joue"] = async (j) => {
         const x = CX + (c ? 230 : -230), bon = vote && !!q.qui === !c, z = vote ? (bon ? 1.16 + 0.03 * sin(u * 8) : 0.86) : 1;
         (c ? perche : buste)(g, x, 580, 104 * z, u, vote && !bon ? 0.4 : 1);
         write(g, c ? "Perché" : "Philosophe", x, 750, { size: 44, color: bon ? j.tons.frais : j.tons.texte, shade: "rgba(0,0,0,.5)" });
-        if (vote) DEUX.forEach((i) => vote![i] === c && tete(g, j.nom(i), x + (i ? 116 : -116), 660, 44 * back(v * 3), { t: u, joie: bon ? 1 : -0.6 }));
+        if (vote && j.camps) electeurs(g, j, c, x, 652, v, { joie: bon ? 1 : -0.6 }); else if (vote) DEUX.forEach((i) => vote![i] === c && tete(g, j.nom(i), x + (i ? 116 : -116), 660, 44 * back(v * 3), { t: u, joie: bon ? 1 : -0.6 }));
       });
     });
     j.tous({ t: "mur", mot: "Écoutez le sage" });

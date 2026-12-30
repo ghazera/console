@@ -117,14 +117,14 @@ export const MONTEES: Record<string, string> = {
   "La chorale": "Ils chantent, vous répétez.", "La pile": "On empile. Qui fait tomber paie.", "Dés menteurs": "On annonce, on monte, on crie menteur.", "Le Tromblon": "De la crème, ou du vent. Sur vous, ou sur quelqu’un.", "Menteur !": "Des cartes cachées, un crocodile.",
 };
 /** One game, at one table, and back upstairs: who has won? */
-export async function monte(j: Jeu, h: Pick<Hote, "bu" | "marcel" | "sobre" | "taffe" | "fond">, nom: string): Promise<Place | Ensemble> {
+export async function monte(j: Jeu, h: Pick<Hote, "bu" | "marcel" | "sobre" | "taffe" | "fond">, nom: string, sorte = 0): Promise<Place | Ensemble> {
   const table = TABLES[nom], salle = new Salle(j), vide = (g: G, u: number) => (salle.joueurs(g, {}, u + 2), salle.table(g), salle.bras(g, {}, 0.016), salle.ombre(g));
   j.tous({ t: "mur", mot: nom }), h.fond(null), await passe(j, true, null), salle.entre(), j.sono.jouer("trappe", { vol: 0.7 }), h.fond("salle");
   try {
     await passe(j, false, vide), j.tableau(vide), (j.seuls = true);
     // What is said below may speak of a longer game.
-    await j.dire(nom === "Dés menteurs" ? j.une(table.dit[1] as Occasion) : table.dit[0], "fier", "montre");
-    const roi = await table.joue(j, salle, 0, (random() < 0.5 ? 0 : 1) as Place, tient(salle, h, j.mode === "nuage", true), 0);
+    await j.dire(nom === "Dés menteurs" || sorte ? j.une(table.dit[1] as Occasion) : table.dit[0], "fier", "montre");
+    const roi = await table.joue(j, salle, 0, (random() < 0.5 ? 0 : 1) as Place, tient(salle, h, j.mode === "nuage", true), sorte);
     await j.attendre(0.6), await passe(j, true, vide);
     return roi;
   } finally {

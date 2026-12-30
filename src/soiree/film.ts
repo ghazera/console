@@ -8,13 +8,13 @@ import { back, floor, random, write } from "./pinceau";
 import type { Occasion } from "./textes";
 import { questions, tourne } from "./tirages";
 import { INK, pave, rond } from "./traits";
-import { cause, pose, trombine, trombineDe } from "./trombines";
+import { cause, modele, pose, trombine, trombineDe } from "./trombines";
 
 const LENT: [Plan, Occasion | null, number][] = [["monde", "affiche_monde", 4.4], ["heros", "affiche_heros", 5.4], ["danger", "affiche_danger", 4.6], ["cuisine", null, 6.6], ["fuite", "affiche_fuite", 5], ["boum", "affiche_boum", 5.6], ["amour", "affiche_amour", 5.6], ["vide", "affiche_vide", 4.8], ["presse", "affiche_presse", 6], ["titre", "affiche_titre", 3.6], ["bientot", "affiche_bientot", 2.6]];
 export const film: Manche["joue"] = async (j) => {
   textesDuFilm((n) => DIALOGUES_FILM[n], (n) => CRITIQUES_FILM[n], (n) => TITRES_FILM[n]);
   await pose(j, ["normale", "peur", "amour", "colere"], "Essais caméra", "#1c0f22");
-  const f = tourne(), noms: [string, string] = [maj(nomDe(j, 0)), maj(nomDe(j, 1))], p: Plateau = { f, noms, camp: CAMP, tete: (g, i, mine, x, y, r, o = {}) => trombine(g, trombineDe(j, i, mine), j.nom(i), x, y, r, { t: j.scene.t, joie: mine === "amour" ? 1 : mine === "peur" ? -1 : 0, ...o }) };
+  const f = tourne(), noms: [string, string] = [maj(j.camps?.prenom(0) ?? nomDe(j, 0)), maj(j.camps?.prenom(1) ?? nomDe(j, 1))], p: Plateau = { f, noms, camp: CAMP, tete: (g, i, mine, x, y, r, o = {}) => trombine(g, trombineDe(j, i, mine), modele(j, i), x, y, r, { t: j.scene.t, joie: mine === "amour" ? 1 : mine === "peur" ? -1 : 0, ...o }) };
   // What the voice says is chosen before the pictures: they have to agree.
   const dites: Partial<Record<Plan, string>> = {};
   for (const [k, o] of LENT) if (o) { const id = j.une(o), n = Number(id.split(".")[1]); (dites[k] = id), k === "monde" && (f.monde = n), k === "danger" && (f.danger = n), k === "titre" && (f.titre = n); }

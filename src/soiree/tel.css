@@ -1189,6 +1189,6 @@ header.tete:has(+ .v-manoir) > * { pointer-events: auto; }
 #bords { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
 /* Several of us hold the same thing: whose turn it is. */
-.barre { position: fixed; z-index: 30; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); transform: translateX(-50%); max-width: 92vw; padding: 7px 18px; border-radius: 99px; background: rgba(20, 8, 24, .86); color: #fff3df; font: 700 15px/1.2 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.barre.moi { background: #ffd23f; color: #2b1230; font-size: 17px; animation: barre .5s cubic-bezier(.2, 1.8, .4, 1); }
-@keyframes barre { from { transform: translateX(-50%) scale(.6); } }
+.amain { position: fixed; z-index: 30; left: calc(50% - 28px); top: calc(env(safe-area-inset-top, 0px) + 17px); transform: translateX(-50%); max-width: calc(100vw - 205px); padding: 7px 14px; border-radius: 99px; background: rgba(20, 8, 24, .86); color: #fff3df; font: 700 14px/1.2 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.amain.moi { background: #ffd23f; color: #2b1230; font-size: 16px; animation: amain .5s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes amain { from { transform: translateX(-50%) scale(.6); } }

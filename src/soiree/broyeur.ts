@@ -6,7 +6,7 @@ import { autre, deNom, maj, nomDe, son, type Manche } from "./outils";
 import { abs, back, clamp, floor, lerp, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
 import { melee, recolle, TOURS, type Bande } from "./tirages";
 import { forme, INK, pave, rond, toileDe, trait } from "./traits";
-import { cause, pose, trombine, trombineDe, type PoseT } from "./trombines";
+import { cause, modele, pose, trombine, trombineDe, type PoseT } from "./trombines";
 
 const LARGE = 640, HAUT = 440, X = [60, 900], Y = 392;
 export const broyeur: Manche["joue"] = async (j) => {
@@ -21,7 +21,7 @@ export const broyeur: Manche["joue"] = async (j) => {
     for (let a = 0; a < 14; a += 2) g.beginPath(), g.moveTo(LARGE / 2, HAUT / 2), g.arc(LARGE / 2, HAUT / 2, 600, (a * TAU) / 14, ((a + 1) * TAU) / 14), g.fill();
     if (q === 2) return marcelRond(g, LARGE / 2, HAUT / 2 + 20, 190, 1);
     // Wide, so that every strip has something of theirs on it.
-    g.save(), g.translate(LARGE / 2, HAUT / 2 + 6), g.scale(1.62, 1), trombine(g, trombineDe(j, q, p), j.nom(q), 0, 0, 204, { t: 1, bouche: p === "peur" ? 0.5 : 0 }), g.restore();
+    g.save(), g.translate(LARGE / 2, HAUT / 2 + 6), g.scale(1.62, 1), trombine(g, trombineDe(j, q, p), modele(j, q), 0, 0, 204, { t: 1, bouche: p === "peur" ? 0.5 : 0 }), g.restore();
   });
   const place = (i: Qui, s: number, m: number) => ({ x: X[i] + (LARGE * (s + 0.5)) / m, y: Y + HAUT / 2 });
   const bande = (g: G, b: Bande, w: number) => {

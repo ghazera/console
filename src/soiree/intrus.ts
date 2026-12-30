@@ -17,7 +17,7 @@ const jumeaux = (qui: Tete) => (a: number, b: number) => {
 const TAILLES = [PELAGES, FONDS, CHAPEAUX, LUNETTES, BOUCHES, COUS].map((l) => l.length), NOMS = ["pelage", "", "chapeau", "lunettes", "bouche", "cou"], X = 452, Y = 176, W = 1096, H = 640;
 export const intrus: Manche["joue"] = async (j) => {
   const joute = new Joute(j, 3), suite: Motif[] = ["damier", ...shuffle(["files", "billard", "manege", "nuit", "pluie"] as Motif[])], vus: string[] = [j.nom(0), j.nom(1)];
-  j.sono.musique("fete");
+  j.sono.musique("fete"), (j.seuls = !!j.camps);
   for (let tour = 0; tour < 6 && !joute.fini; tour++) {
     // --- Who, how, and what is wrong ------------------------------------------------------------------------
     const motif = suite[tour], n = NIVEAUX[motif].n, cherche = tour % 2 === 1, qui = pick(TETES.filter((t) => !vus.includes(t.id))).id, base = tenue(TAILLES, random), etage = cherche ? 2 : pick([...ETAGERES]);

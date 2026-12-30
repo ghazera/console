@@ -7,6 +7,7 @@ import type { Reponse, Vue } from "./vues";
 export interface Partage {
   /** What only one of the camp can have in hand: the others watch, until it is their turn. */ seul?: Vue["t"][];
   /** What everybody sees, but only one of the camp steers. */ mene?: Reponse["r"][];
+  /** Even without the hand, anybody may do that. */ libre?: (r: Reponse) => boolean;
   /** Every so many seconds, it goes to the next one. */ relais?: number;
   /** After that has been said, it goes to the next one. */ tour?: (r: Reponse) => boolean;
   /** One ballot box for everybody: the two camps give the same answer. */ uni?: true;
@@ -14,6 +15,8 @@ export interface Partage {
 export const EQUIPES = ["L’équipe rose", "L’équipe bleue"] as const, TEINTE = ["#ff5d8f", "#5cc9ff"] as const;
 type Mesure = Extract<Reponse, { r: "penche" | "molette" | "flot" | "garcon" | "curseur" }>;
 const ATTENTE = 4;
+/** Those who only look, or tell: there is nothing to steer on there. */
+const SANS_MAIN = (v: Vue) => v.t === "plan" || (v.t === "judas" && v.role === "carnet") || (v.t === "flash" && v.role === "jambes");
 export class Camps {
   readonly l: [number[], number[]];
   readonly p: Partage;
@@ -24,6 +27,10 @@ export class Camps {
   readonly dits = new Map<number, number>();
   readonly juste = new Map<number, number>();
   readonly faux = new Map<number, number>();
+  /** The last ballot, as long as it is on the wall: who wanted what. */ readonly urne = new Map<number, number>();
+  /** A photograph, a private question: only for the one the wall shows, and nobody takes their place meanwhile. */ prive = false;
+  /** Whose faces are being played with: the scissors may go round, they stay. */ acteurs: [number, number] | null = null;
+  prenom = (i: Qui) => this.nom(this.acteurs?.[i] ?? this.mene(i));
   private votes: [Map<number, number>, Map<number, number>] = [new Map(), new Map()];
   /** This camp has spoken: too late for the others. */ private clos = [false, false];
   /** From when on a majority is enough. */ private des = [Infinity, Infinity];
@@ -50,15 +57,16 @@ export class Camps {
   cote = (k: number): Qui | -1 => (this.l[0].includes(k) ? 0 : this.l[1].includes(k) ? 1 : -1);
   /** The chair of the one the wall shows. */
   mene = (i: Qui) => this.j.gens.indexOf(this.j.tels[i]);
-  /** Only one of them holds it, at the moment. */ seul = (i: Qui) => !!this.p.seul?.includes(this.j.tels[i].vue.t);
+  /** Only one of them holds it, at the moment. */ seul = (i: Qui) => this.prive || !!this.p.seul?.includes(this.j.tels[i].vue.t);
   mains = (i: Qui): number[] => (this.seul(i) ? [this.mene(i)] : this.l[i]);
   /** Has already answered. */ a = (i: Qui, k: number) => this.votes[i].has(k);
   tient = (k: number) => { const i = this.cote(k); return i >= 0 && this.mains(i as Qui).includes(k); };
   montre(i: Qui, vue: Vue) {
+    if (vue.t === "choix") this.l[i].forEach((k) => this.urne.delete(k));
     this.votes[i].clear(), (this.clos[i] = false), (this.des[i] = Infinity), this.assez[i].clear(), this.mesures[i].clear(), this.pouces[i].clear(), (this.bas[i] = false);
     this.portes[i].clear(), (this.porte[i] = "");
     if (!this.j.tels[i].la) this.passe(i, false);
-    const un = !!this.p.seul?.includes(vue.t), m = this.mene(i);
+    const un = this.prive || !!this.p.seul?.includes(vue.t), m = this.mene(i);
     this.l[i].forEach((k) => (!un || k === m ? this.j.montreA(this.tel(k), vue) : this.repos(k)));
   }
   change(i: Qui, part: Partial<Vue>) {
@@ -67,7 +75,7 @@ export class Camps {
   }
   /** Who steers, for that telephone: nobody in particular, oneself, or somebody. */
   barre(t: Tel): string | undefined {
-    const k = this.j.gens.indexOf(t), i = this.cote(k); if (i === -1 || !this.p.mene || t.vue.t === "mur" || t.vue.t === "choix" || t.vue.t === "bande" || this.la(i).length < 2) return;
+    const k = this.j.gens.indexOf(t), i = this.cote(k); if (i === -1 || !this.p.mene || this.prive || t.vue.t === "mur" || t.vue.t === "choix" || t.vue.t === "bande" || SANS_MAIN(t.vue) || this.la(i).length < 2) return;
     return this.j.tels[i] === t ? "" : this.nom(this.mene(i));
   }
   /** It goes to the next one of that camp. `donne`: with what was on it. */
@@ -91,12 +99,12 @@ export class Camps {
   recoit(i: Qui, k: number, r: Reponse) {
     if (this.seul(i)) return this.dit(i, r);
     if (r.r === "marche") r.b ? this.tenus.add(k) : this.tenus.delete(k);
-    if (this.p.mene?.includes(r.r) && this.mene(i) !== k) return;
+    if (this.p.mene?.includes(r.r) && this.mene(i) !== k && !this.p.libre?.(r)) return;
     const n = max(1, this.la(i).length);
     switch (r.r) {
       case "choix": {
         const v = this.votes[i]; if (this.clos[i] || v.has(k)) return;
-        v.set(k, r.i), this.dits.set(k, r.i), this.j.changeA(this.tel(k), { pris: r.i } as Partial<Vue>), this.j.sono.jouer("pop", { vol: 0.6, rate: 0.9 + 0.05 * v.size, pan: i ? 0.35 : -0.35 });
+        v.set(k, r.i), this.dits.set(k, r.i), this.urne.set(k, r.i), this.j.changeA(this.tel(k), { pris: r.i } as Partial<Vue>), this.j.sono.jouer("pop", { vol: 0.6, rate: 0.9 + 0.05 * v.size, pan: i ? 0.35 : -0.35 });
         if (this.tous(i)) this.tranche(i); else if (this.compte(i)[1] > this.votants(i).length / 2) this.des[i] = Math.min(this.des[i], this.j.temps + ATTENTE);
         return;
       }
@@ -160,6 +168,7 @@ export class Camps {
       if (!this.clos[i] && this.compte(i)[1] && (tard || j.temps > this.des[i] || this.tous(i))) this.tranche(i);
       if (!j.tels[i].la && this.la(i).length) this.passe(i);
     }
+    if (this.prive) this.main = j.temps;
     if (this.p.relais && j.temps - this.main > this.p.relais) (this.main = j.temps), this.tourne();
   }
 }

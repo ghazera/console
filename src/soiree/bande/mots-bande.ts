@@ -419,6 +419,63 @@ Interdit de regarder quelqu'un et de sourire.`.split("\n").map((dit) => ({ dit }
   { dit: "Interdit de dire « briquet ».", m: "nuage" }, { dit: "On passe à gauche. Et on dit « tenez, cher ami ».", m: "nuage" }, { dit: "Interdit de dire « j'ai faim ».", m: "nuage" },
 ];
 
+/** Two of them, always. */
+export const DUOS_B: { dit: string; epice?: true }[] = [
+  ...`Quel duo finirait au poste avant minuit ?
+Quel duo cambriolerait une boulangerie, pour les chouquettes ?
+Quel duo ouvrirait un restaurant, et le fermerait le lendemain ?
+Quel duo se perdrait dans un magasin de meubles ?
+Quel duo tiendrait le moins longtemps sous la même tente ?
+Quel duo monterait un canapé au cinquième, sans se parler ?
+Quel duo se moque de quelqu'un, ici, depuis tout à l'heure ?
+Quel duo commanderait beaucoup trop, et finirait tout ?
+Quel duo ferait le pire groupe de musique ?
+Quel duo survivrait à la fin du monde, en se disputant ?
+Quel duo achèterait un bateau, sans savoir nager ?
+Quel duo aurait un fou rire à l'enterrement ?
+Quel duo fonderait une secte, par politesse ?
+Quel duo élèverait très mal un hamster ?
+Quel duo se battrait pour la place de devant ?
+Quel duo raterait un avion, en étant déjà à l'aéroport ?
+Quel duo ferait peur à un ours ?
+Quel duo s'endormirait avant le dessert ?
+Quel duo monterait un meuble à l'envers, et le garderait comme ça ?
+Quel duo donnerait un faux nom au restaurant ?
+Quel duo reviendrait de vacances avec un âne ?
+Quel duo peut parler une heure de fromage ?
+Quel duo se ferait refouler d'un mariage ?
+Quel duo mentirait le mieux à la police ?
+Quel duo a déjà un plan pour ce soir, et ne nous le dit pas ?
+Quel duo devrait arrêter le karaoké ?
+Quel duo casserait un musée, sans courir ?
+Quel duo tiendrait une émission de cuisine, sans savoir cuire un œuf ?`.split("\n").map((dit) => ({ dit })),
+  { dit: "Quel duo se tourne autour depuis l'apéro ?", epice: true }, { dit: "Quel duo ferait le plus beau baiser de cinéma ?", epice: true }, { dit: "Quel duo s'est déjà embrassé ? Ou y a pensé.", epice: true }, { dit: "Quel duo se marierait à Las Vegas, et l'apprendrait au réveil ?", epice: true },
+];
+/** A line to finish for one's neighbour. Nothing that hurts. */
+export const BILLETS: { dit: string; epice?: true }[] = [
+  ...`Sans toi, cette soirée serait...
+En prison, ton surnom serait...
+Ton vrai métier, en secret, c'est...
+Si tu étais un fromage, tu serais...
+Ton superpouvoir inutile, c'est...
+Si on t'arrête un jour, ce sera pour...
+Au vide-grenier, je te vendrais comme...
+Le titre du film de ta vie...
+Si tu avais un parfum, il sentirait...
+Ton cri de guerre, c'est...
+Ce que tu fais mieux que tout le monde, ici...
+Quand tu entres dans une pièce, on pense...
+Ton pire ennemi, c'est...
+Sur ta boîte, il serait écrit : attention...
+Dans vingt ans, je te vois...
+Les pigeons disent de toi...
+Ton excuse préférée, c'est...
+Merci d'avoir, un jour...
+Si tu ouvrais un restaurant, il s'appellerait...
+Ta statue, sur la place, tiendra dans la main...`.split("\n").map((dit) => ({ dit })),
+  { dit: "Ton arme de séduction, c'est...", epice: true }, { dit: "Un rendez-vous avec toi finit toujours par...", epice: true },
+];
+
 /** « One sip for those who… » On one's honour. */
 export const TOURNEES = `portent du noir
 ont des chaussettes dépareillées
@@ -476,6 +533,15 @@ export const DIT_BANDE = {
   b_infiltre_vote: ["Alors ? Qui a dit n'importe quoi ? À part moi.", "Montrez le traître. Regardez comme tout le monde sue."],
   b_infiltre_oui: ["C'était bien ce traître-là ! Vous n'êtes pas si bêtes. C'est vexant."],
   b_infiltre_non: ["Un innocent ! Vous avez condamné un innocent. Comme d'habitude."],
+  b_connu: ["L'un de vous répond en secret. Les autres devinent. On va voir qui écoute, ici.", "Vous dites que vous êtes amis. On va vérifier."],
+  b_connu_tous: ["Tout le monde a trouvé. Plus aucun mystère. Une vitre.", "Tous ! C'est touchant. C'est un peu inquiétant."],
+  b_connu_rien: ["Personne ne vous connaît. Qui vous a laissé entrer ?", "Zéro. Il y a un inconnu à table depuis le début."],
+  b_duo: ["Je décris un duo. Vous montrez deux personnes. Les élus sont menottés.", "Deux noms, à chaque fois. Choisissez bien. Ou mal. Surtout mal."],
+  b_duo_clic: ["Clic. Ne tirez pas, ça serre.", "Menottés. La clé ? Quelle clé ?", "Vous êtes liés. C'est beau. C'est du métal."],
+  b_duo_chaine: ["Ah, ça tire sur la chaîne ! Tout le monde vient.", "Ils étaient déjà attachés. Eh bien, la famille s'agrandit."],
+  b_billet: ["Un petit mot pour quelqu'un. Sans signer. Le courage, c'est surfait.", "Écrivez à la personne que je vous donne. Elle devinera. Ou elle accusera n'importe qui."],
+  b_billet_voir: ["J'ai le courrier. J'ai tout lu avant vous.", "Distribution ! J'ai ouvert les enveloppes. Par conscience professionnelle."],
+  b_billet_su: ["Démasqué ! On a reconnu le style. Ce n'est pas un compliment.", "Trouvé. La prochaine fois, changez d'écriture. Et de pays."],
   bande_duel: ["Il me faut deux volontaires. Ne levez pas la main. Je choisis.", "Deux noms. Pas le vôtre, j'espère. Si. Le vôtre.", "Que les autres parient ! C'est moins fatigant."],
   bande_duo: ["Deux d'entre vous vont jouer pour leur honneur. Les autres, pariez. Contre eux, c'est permis.", "Un petit couple de hasard. Faites-leur confiance. Ou de l'argent."],
   bande_paris: ["Les paris sont fermés !", "Rien ne va plus.", "Trop tard pour changer d'avis. C'est comme pour les tatouages.", "On ne touche plus à rien. Surtout vous."],

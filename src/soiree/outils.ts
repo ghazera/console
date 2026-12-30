@@ -1,11 +1,11 @@
 // What every round needs: the two of you, a question at the top, points, a vote, a belly that laughs.
-import { back, box, clamp, disc, lerp, max, min, sin, smooth, write, type G } from "./pinceau";
+import { back, box, clamp, disc, floor, lerp, max, min, sin, smooth, write, type G } from "./pinceau";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import type { Trait } from "./objets";
 import { tete } from "./tetes";
 import { BLAGUES, TETES, type Occasion, type Tete } from "./textes";
 import { avecDe, LOOKS } from "./garde-robe";
-import { EQUIPES } from "./camps";
+import { EQUIPES, TEINTE } from "./camps";
 
 /** Middle of the place where things are played. */
 export const CX = 1000;
@@ -26,15 +26,27 @@ export interface Manche {
   joue: (j: Jeu, garde: (s: Souvenir) => void) => Promise<{ ok: boolean; note: number; fois?: number; annule?: boolean; duel?: Qui | -1; dette?: [number, number] }>;
 }
 export const autre = (i: Qui): Qui => (i ? 0 : 1);
-export const nomDe = (j: Jeu, i: Qui) => (j.camps && !j.camps.seul(i) ? EQUIPES[i] : null) ?? ((j.bande && j.tels[i].prenom) || (LOOKS[j.nom(i)]?.nom ?? TETES.find((t) => t.id === j.nom(i))!.nom));
+export const nomDe = (j: Jeu, i: Qui) => (j.camps && !j.camps.seul(i) ? EQUIPES[i].replace("L", "l") : null) ?? ((j.bande && j.tels[i].prenom) || (LOOKS[j.nom(i)]?.nom ?? TETES.find((t) => t.id === j.nom(i))!.nom));
 export const deNom = (j: Jeu, i: Qui) => avecDe(nomDe(j, i));
 export const maj = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const son = (i: Qui) => ({ pan: i ? 0.35 : -0.35, rate: i ? 1.12 : 1 });
 /** A question at the top of the wall. */
 export const enonce = (g: G, j: Jeu, text: string, u: number, y = 190, size = 62) => {
+  // A long one would climb over the little bulbs.
+  if (text.length > 50 && size > 52 && y < 230) (size = 52), (y += 8);
   g.globalAlpha = smooth(u * 3);
   write(g, text, CX, y + (1 - smooth(u * 3)) * -30, { w: 860, size, rows: 3, color: j.tons.texte, shade: "rgba(0,0,0,.4)" });
   g.globalAlpha = 1;
+};
+/** Who chose that one, when there are more than two: everybody, in the colour of their camp. `v`: how far they have come out; `haut`: the next row goes above. */
+export const electeurs = (g: G, j: Jeu, o: number, x: number, y: number, v: number, { r = 26, par = 6, joie = 0.4, haut = false } = {}) => {
+  const c = j.camps; if (!c) return;
+  const l = [...c.urne].filter(([, a]) => a === o).map(([k]) => k);
+  l.forEach((k, a) => {
+    const b = back(clamp(v * 3 - a * 0.16)), rang = floor(a / par), n = min(par, l.length - rang * par); if (b <= 0 || !j.gens[k].id) return;
+    const X = x + ((a % par) - (n - 1) / 2) * r * 2.12, Y = y + rang * r * 1.95 * (haut ? -1 : 1);
+    (g.fillStyle = TEINTE[c.cote(k) === 1 ? 1 : 0]), disc(g, X, Y, r * b), g.fill(), tete(g, j.gens[k].id!, X, Y, r * 0.84 * b, { t: j.scene.t + a, joie });
+  });
 };
 /** Points won so far, as little bulbs. */
 export const points = (g: G, j: Jeu, got: (boolean | null)[], y = 84) =>
@@ -88,7 +100,7 @@ export function reponses(g: G, j: Jeu, choix: readonly string[], u: number, got:
       write(g, c, 0, 2, { w: 390, size: c.length > 32 ? 35 : 42, rows: 3, color: hot ? j.tons.nuit : j.tons.texte });
       g.globalAlpha = 1;
     }, (i - 1.5) * 0.012 + (hot ? 0.03 * sin((u - depuis) * 9) : 0));
-    here.forEach((k) => {
+    if (j.camps && got) electeurs(g, j, i, x, at - 76, u - depuis, { r: 23, par: 8, joie: hot ? 1 : -0.4, haut: true }); else here.forEach((k) => {
       const b = back((u - depuis) * 3 - k * 0.5);
       if (b > 0) tete(g, j.nom(k), x + (k ? 188 : -188), at - 88, 42 * b, { t: j.scene.t, joie: hot ? 1 : -0.4 });
     });

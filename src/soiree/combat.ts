@@ -52,7 +52,7 @@ async function choisit(j: Jeu, f: Famille, ensemble: boolean, prepare: (() => bo
   j.tableau((g) => {
     const t = j.temps, u = t - quand, n = floor(u / 3.6), dernier = revele ? t - revele : -1;
     if (prepare?.()) prepare = null;
-    g.drawImage(affiche(), 0, 0), write(g, revele ? "À table !" : ensemble ? "Vos cartes, contre les siennes" : "Huit cartes chacun", 800, 66, { size: 74 * back(clamp(u * 2)), color: "#fff6e2", shade: ENCRE });
+    g.drawImage(affiche(), 0, 0), write(g, revele ? "À table !" : ensemble ? "Vos cartes, contre les siennes" : j.camps ? "Huit cartes par équipe" : "Huit cartes chacun", 800, 66, { size: 74 * back(clamp(u * 2)), color: "#fff6e2", shade: ENCRE });
     if (!revele) vitrine(g, f, file[n % file.length], u - n * 3.6, t);
     DEUX.forEach((i) => {
       const x = i ? 1330 : 270, on = pret[i], ouvert = ensemble || revele > 0, z = 104;
@@ -147,7 +147,7 @@ async function combat(j: Jeu, ensemble: boolean) {
     const w_ = b.fini as Camp | -1 | null, roi = fin && w_ !== null && w_ >= 0 ? b.tours.find((q) => q.roi && q.camp !== w_) : null, zoom = roi?.mort ? 1 + 0.55 * smooth((j.temps - fin) * 1.6) * (1 - smooth((j.temps - fin - 1.7) * 2)) : 1;
     g.save(); if (zoom > 1.001 && roi) { const x = roi.camp ? 1500 : 100; g.translate(x, 470), g.scale(zoom, zoom), g.translate(-x, -470); }
     champ(g, b, s), g.restore(), bandeau(g, b, s);
-    if (!parti) (g.fillStyle = "rgba(14,4,18,.5)"), box(g, 0, 600, 1600, 170, 0), g.fill(), write(g, ensemble ? "Vous deux contre Marcel" : `${maj(nomDe(j, 0))} contre ${nomDe(j, 1)}`, 800, 688, { size: 92, w: 1500, rows: 1, color: "#fff6e2", shade: "rgba(0,0,0,.6)" });
+    if (!parti) (g.fillStyle = "rgba(14,4,18,.5)"), box(g, 0, 600, 1600, 170, 0), g.fill(), write(g, ensemble ? `${j.camps ? "Vous tous" : "Vous deux"} contre Marcel` : `${maj(nomDe(j, 0))} contre ${nomDe(j, 1)}`, 800, 688, { size: 92, w: 1500, rows: 1, color: "#fff6e2", shade: "rgba(0,0,0,.6)" });
     if (fin) {
       const u = j.temps - fin - (roi?.mort ? 2.1 : 0.7);
       if (u > 0) {

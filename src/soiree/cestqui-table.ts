@@ -291,7 +291,7 @@ export async function cestqui(j: Jeu, salle: Salle, premier: Place, maison: Mais
     const q = laMeme(t);
     if (q < 0) return;
     etape = "rien", doute = null, idee = null, tous = [null, null], (bulle = null);
-    demande = { de: 2, a: 1, q, le: j.temps, r: null, rle: 0, tous: [] }, crie("Pour vous deux !", "#ff9ac0"), j.sono.jouer("revele"), salle.secoue(0.5), etape = "repond";
+    demande = { de: 2, a: 1, q, le: j.temps, r: null, rle: 0, tous: [] }, crie(j.camps ? "Pour tout le monde !" : "Pour vous deux !", "#ff9ac0"), j.sono.jouer("revele"), salle.secoue(0.5), etape = "repond";
     DEUX.forEach((i) => j.signe(i, "toc")), envoie();
     const lu = parle(`cest_${TRAITS[q]}` as Occasion);
     j.compte(14), await j.jusqua(() => tous[0] !== null && tous[1] !== null, 14), j.compte(null);

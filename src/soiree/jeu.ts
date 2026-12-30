@@ -334,7 +334,8 @@ export class Jeu {
   une(o: Occasion): string {
     const all = DIT[o] as readonly string[];
     // Those he has a voice for first.
-    const n = all.map((_, k) => k), dites = n.filter((k) => this.sono.dite(`${o}.${k}`)), l = dites.length ? dites : n;
+    const seuls = this.bande ? all.map((s, k) => [s, k] as const).filter(([s]) => !/couple|vous deux|tous les deux|à deux|même lit|à la maison/i.test(s)).map(([, k]) => k) : [];
+    const n = seuls.length ? seuls : all.map((_, k) => k), dites = n.filter((k) => this.sono.dite(`${o}.${k}`)), l = dites.length ? dites : n;
     return `${o}.${l.length < 2 ? l[0] : this.pioche(this.dits, "soiree.dits", o, l)}`;
   }
   /** `avec`: another line, said at the same time. */
@@ -385,7 +386,7 @@ export class Jeu {
   private dessus(g: G) {
     const { tons, temps, scene: { t } } = this;
     if (this.montreTetes) for (const i of DEUX) {
-      const x = 1392 + i * 118, y = 826 + this.bas * 150, id = this.nom(i);
+      const x = 1392 + i * 118, y = 826 + this.bas * (this.camps ? 200 : 150), id = this.nom(i);
       g.globalAlpha = this.tels[i].la ? 1 : 0.35;
       g.fillStyle = this.fait[i] ? tons.frais : "rgba(0,0,0,.35)";
       disc(g, x, y, 54 + (this.fait[i] ? 3 * sin(t * 6) : 0));

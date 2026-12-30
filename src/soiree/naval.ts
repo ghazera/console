@@ -30,7 +30,7 @@ async function guerre(j: Jeu, ensemble: boolean, maison: Maison | null): Promise
   let p: Flotte | null = null;
   const peauDe = (c: Camp, k: Navire): Peau => (ensemble ? (c ? 2 : miens[0].includes(k) ? 0 : 1) : c), visage = (qui: Place, joie = 0.4) => (g: G, x: number, y: number, r: number) => { rond(g, ENCRE, x, y, r + r * 0.09), qui === 2 ? marcelRond(g, x, y, r, j.scene.t, 0.2) : tete(g, j.nom(qui as Qui), x, y, r, { t: j.scene.t, joie }), casquette(g, x, y, r); };
   /** Whoever stands on that boat. */
-  const equipage = (c: Camp, k: Navire): Place => (ensemble ? (c ? 2 : miens[0].includes(k) ? 0 : 1) : c), nom = (c: Camp) => (ensemble ? (c ? "Marcel" : "Vous deux") : maj(nomDe(j, c)));
+  const equipage = (c: Camp, k: Navire): Place => (ensemble ? (c ? 2 : miens[0].includes(k) ? 0 : 1) : c), nom = (c: Camp) => (ensemble ? (c ? "Marcel" : j.camps ? "Vous tous" : "Vous deux") : maj(nomDe(j, c)));
   // --- What the wall knows: a little later than what is true.
   const su = [0, 1].map(() => ({ m: Array(N * N).fill(0) as number[], de: Array(N * N).fill(-9) as number[], vus: [] as { x: number; y: number; n: number }[], morts: [] as Bateau[], flotte: [] as Bateau[] })), cache = new Set<number>();
   let kaisse: { x: number; y: number } | null = null, sable: HTMLCanvasElement | null = null, bois: HTMLCanvasElement | null = null, bande: Bandeau | null = null, tour = 0;
@@ -83,7 +83,7 @@ async function guerre(j: Jeu, ensemble: boolean, maison: Maison | null): Promise
     if (etape === "ordre" || etape === "place" || etape === "fuis") qui.forEach((q, i) => { if (q < 2 && pret[q]) mot(g, "PRÊT", x + a * (w / 2 - 74 - (qui.length > 1 ? i * 88 - 6 : 0)), y + 50, (qui.length > 1 ? 34 : 46) * back(clamp((t - pop[q]) * 4)), "#ffcf3f", -0.12); });
   };
   /** Whose sea. */
-  const noms = (g: G) => ([0, 1] as const).forEach((c) => { const x = BX[c] + 306; write(g, p ? `La mer ${ensemble ? (c ? "de Marcel" : "à vous deux") : deQui(nomDe(j, c))}` : nom(c), x, 46, { size: 46, w: 590, rows: 1, color: "#fff6e2", shade: ENCRE }); });
+  const noms = (g: G) => ([0, 1] as const).forEach((c) => { const x = BX[c] + 306; write(g, p ? `La mer ${ensemble ? (c ? "de Marcel" : j.camps ? "à vous tous" : "à vous deux") : deQui(nomDe(j, c))}` : nom(c), x, 46, { size: 46, w: 590, rows: 1, color: "#fff6e2", shade: ENCRE }); });
   let gel = false, plaque: HTMLCanvasElement | null = null;
   j.tableau((g) => {
     const t = j.temps, u = t - debut, k = fin ? smooth(u * 3) * (1 - smooth((t - fin + 0.3) * 3.4)) : 0;

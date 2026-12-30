@@ -66,11 +66,25 @@ function tetes(k: Main, gens: [number, Tete, string][], act: (n: number, b: HTML
   return k.el("div", { class: `b-gens ${gens.length < 10 ? "gros-t" : ""}` }, ...gens.map(([n, id, nom]) => { const b = k.el("button", { "aria-label": nom, onclick: () => act(n, b) }, visage(k, id), k.el("span", {}, nom), k.el("b", {})); return b; }));
 }
 function vote(k: Main, v: P<"vote">): Enfants {
+  if (v.paire) return paire(k, v);
   let pris = v.pris;
   const l = tetes(k, v.gens, (n) => { if (pris !== undefined) return; k.vibre(20), k.dis({ r: "bande", a: "vote", v: n }), pose(n); });
   const pose = (n?: number) => { pris = n, l.classList.toggle("fini", n !== undefined), [...l.children].forEach((b, i) => b.classList.toggle("pris", v.gens[i][0] === n)); };
   pose(pris), suis(k, "vote", (x) => pose(x.pris));
   return [k.el("h2", {}, v.dit), l];
+}
+/** Two of them: the first one stays lit, the second one closes the bracelet. */
+function paire(k: Main, v: P<"vote">): Enfants {
+  let l: number[] = [], fini = !!v.fini;
+  const sous = k.el("p", { style: "text-align:center" }), grille = tetes(k, v.gens, (n) => {
+    if (fini) return;
+    l = l.includes(n) ? l.filter((x) => x !== n) : [...l, n], k.vibre(l.length > 1 ? 40 : 15), k.bip(420 + 160 * l.length);
+    if (l.length > 1) (fini = true), k.dis({ r: "bande", a: "donne", l });
+    pose();
+  });
+  const pose = () => { grille.classList.toggle("fini", fini), [...grille.children].forEach((b, i) => b.classList.toggle("pris", l.includes(v.gens[i][0]))), (sous.textContent = fini ? "C’est noté" : l.length ? "Et avec qui ?" : "Montrez deux personnes"); };
+  pose(), suis(k, "vote", (x) => (x.fini && (fini = true), pose()));
+  return [k.el("h2", {}, v.dit), sous, grille];
 }
 function donne(k: Main, v: P<"donne">): Enfants {
   let l: number[] = [], parti = false;

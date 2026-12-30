@@ -95,7 +95,7 @@ export async function gout(j: Jeu, salle: Salle, premier: Place, maison: Maison,
     j.marcel.regard = ph === "secret" ? { x: 700, y: -500 } : { x: -900, y: sert === 2 ? 200 : -200 };
     salle.table(g), salle.ombre(g), g.drawImage((bois ??= toileDe(1230, 640, etageres)), 0, 0);
     ([0, 1] as const).forEach((q) => rangee(g, q, now, T)), comptoir(g, now, T), ph !== "fini" && legende(g);
-    if (ph === "secret") write(g, duel ? "Chacun cache son verre" : "Cachez votre recette", 640, 640, { size: 46, w: 900, rows: 1, color: "#ffe36b", shade: "rgba(0,0,0,.6)" });
+    if (ph === "secret") write(g, duel ? (j.camps ? "Chaque équipe cache son verre" : "Chacun cache son verre") : "Cachez votre recette", 640, 640, { size: 46, w: 900, rows: 1, color: "#ffe36b", shade: "rgba(0,0,0,.6)" });
     if (fini > 0 && bar?.gagne !== null && bar) { const w = now - fini - 1.2, q = bar.gagne!, i = bar.l[q].length - 1; if (w > 0) rayons(g, SX, BASE[q] - 90, 300 * min(1, w * 2), T * 2, "#ffcf3f", 0.35), verre(g, SX, BASE[q], SW, SH, bar.code[q], T), verre(g, X0 + i * PAS, BASE[q], GW * 1.12, GH * 1.12, bar.l[q][i].v, T); }
     salle.verre(g, u), claque(g, mots, 640, 400, now - motDe, 116, couleur);
   };

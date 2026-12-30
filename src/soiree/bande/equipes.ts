@@ -15,7 +15,7 @@ import type { Regie } from "./fete";
 import { LOIS } from "./mots-bande";
 import { CX, type Fete, type Table } from "./table";
 
-interface Epreuve extends Partage { /** What it becomes, with that many hands. */ regle: string; min?: number }
+interface Epreuve extends Partage { /** What it becomes, with that many hands. */ regle: string; min?: number; /** Its name, when the old one counts to two. */ titre?: string }
 /** Asked, answered, accused: the next one's turn. */
 const QUI = (r: Reponse) => r.r === "cestqui" && ["demande", "accuse", "repond", "passe"].includes(r.a);
 /** The rounds for two, and how they are shared. */
@@ -31,7 +31,7 @@ export const EN_CAMPS: Partial<Record<Ronde, Epreuve>> = {
   flash: { regle: "Une équipe a l’éclair, et se le passe. L’autre choisit où aller. Parlez-vous.", mene: ["toc"], tour: (r) => r.r === "toc" },
   judas: { regle: "Trois visiteurs. Une équipe a la lampe, l’autre sait quoi regarder.", mene: ["torche"], relais: 12 },
   service: { regle: "Deux en cuisine, et on se relaie. Les autres commandent.", seul: ["manche"], relais: 14 },
-  alliance: { regle: "Toutes vos mains, contre toute sa famille.", seul: ["deck"] },
+  alliance: { titre: "Tous contre Marcel", regle: "Toutes vos mains, contre toute sa famille.", seul: ["deck"] },
   armada: { regle: "Une flotte pour vous tous. Le canon tourne. Et lui, il ment.", mene: ["flotte"], tour: (r) => r.r === "flotte" && r.a !== "vise" },
   telepathie: { regle: "Deux équipes, la même réponse. Et sans parler à ceux d’en face." },
   flan: { regle: "Vrai, ou n’importe quoi ? Chacun vote. Qui se trompe paie.", uni: true },
@@ -60,8 +60,12 @@ export const EN_CAMPS: Partial<Record<Ronde, Epreuve>> = {
   film: { regle: "Une bande-annonce avec vos têtes. Regardez tout : après, on interroge tout le monde.", uni: true },
 };
 /** The tables of the back room that come up for everybody. */
-export const TABLES_C: Record<string, Partage & { min?: number }> = {
-  "Sous-entendus": {}, "Goûte-moi ça": {}, "La Der": {}, "C’est qui ?": { mene: ["cestqui"], tour: QUI }, "Tous au fond": { mene: ["flotte"], tour: (r) => r.r === "flotte" && r.a !== "vise" }, "La pièce": {}, "La baston": { seul: ["deck"] }, "Contre Marcel": { seul: ["deck"] }, "Les vannes": {},
+export const TABLES_C: Record<string, Partage & { regle: string; min?: number; /** Which way to play it, when there are two. */ sorte?: number }> = {
+  "Sous-entendus": { regle: "Une équipe dit un mot et un chiffre. L’autre trouve lesquels. Puis on échange.", mene: ["sous"], tour: (r) => r.r === "sous" && r.a !== "vise" && r.a !== "aide" },
+  "Goûte-moi ça": { regle: "Chaque équipe cache sa recette, chacun son étage. Retrouvez celle d’en face.", mene: ["gout"], tour: (r) => r.r === "gout" && r.a !== "vide", sorte: 1 },
+  // The hand of cards goes round; slapping the pile and shouting are for everybody.
+  "La Der": { regle: "Même couleur, ou même chiffre. Une main par équipe, et on pose à tour de rôle.", mene: ["der"], tour: (r) => r.r === "der" && ["joue", "pioche", "garde"].includes(r.a), libre: (r) => r.r === "der" && ["der", "pris", "tape", "boit"].includes(r.a) },
+  "La pièce": { regle: "Un trou de braise chacun son tour. L’équipe qui fait tomber la pièce a perdu.", mene: ["braise"], tour: (r) => r.r === "braise" && !r.b },
 };
 /** The law of the moment, stuck in a corner. */
 export function ruban(j: Jeu, f: Fete) {
@@ -76,7 +80,7 @@ export const montee = (j: Jeu, t: Table, o: Regie, nom: string, de: () => [numbe
     const c = (i: 0 | 1) => t.convive(de()[i]), roi = await monte(j, {
       bu: (i) => void c(i).bu++, taffe: () => [0, 1].forEach((i) => (c(i as 0 | 1).taffe = Date.now())), sobre: () => Date.now() - max(c(0).taffe, c(1).taffe) < 150e3, fond: o.fond,
       marcel: async (n) => { for (let i = 0; i < min(2, n); i++) j.marcel.fait(j.mode === "verre" ? "boit" : j.mode === "nuage" ? "tire" : "eau"), j.sono.jouer(j.mode === "nuage" ? "taffe" : "glou", { apres: 0.4 }), await j.attendre(1.7); },
-    }, nom);
+    }, nom, TABLES_C[nom]?.sorte && j.camps ? TABLES_C[nom].sorte : 0);
     return { ok: roi !== 2, note: roi === 2 ? 0 : 1, ...(roi < 2 ? { duel: roi as 0 | 1 } : {}) };
   },
 });
@@ -95,7 +99,7 @@ export async function equipes(j: Jeu, f: Fete, t: Table, o: Regie, r: string): P
   if (!p || t.jeu.length < (p.min ?? 3)) return false;
   const l = partage(t.jeu), cote = (k: number) => (l[0].includes(k) ? 0 : 1) as Qui, logo = logoDe(j, r);
   let c: Camps | null = null;
-  const m = salle ? montee(j, t, o, salle, () => (c ? [c.mene(0), c.mene(1)] : [l[0][0], l[1][0]])) : MANCHES[r as Ronde], regle = p.regle ?? MONTEES[salle], n = min(2, vaut(tireMises(j.mode, 4)[1]));
+  const m = salle ? montee(j, t, o, salle, () => (c ? [c.mene(0), c.mene(1)] : [l[0][0], l[1][0]])) : MANCHES[r as Ronde], titre = (p as Epreuve).titre ?? m.titre, regle = p.regle ?? MONTEES[salle], n = min(2, vaut(tireMises(j.mode, 4)[1]));
   ruban(j, f), o.fond("duel"), j.sono.jouer("roule");
   // --- Who is with whom.
   const colonne = (g: G, i: Qui, u: number, y0: number, h: number) => {
@@ -114,14 +118,14 @@ export async function equipes(j: Jeu, f: Fete, t: Table, o: Regie, r: string): P
   await j.attendre(2.6), await j.jusqua(() => !j.sono.parole, 4);
   // --- What to do.
   const vus = new Set<number>(); let autre = false;
-  (t.fait = []), t.montre((k) => ({ t: "mur", mot: m.titre, ok: "Prêt", ...(k === j.hote ? { non: "Autre chose" } : {}) }));
+  (t.fait = []), t.montre((k) => ({ t: "mur", mot: titre, ok: "Prêt", ...(k === j.hote ? { non: "Autre chose" } : {}) }));
   j.entend = (k, x) => {
     if (x.r === "ok" && !vus.has(k)) vus.add(k), (t.fait[k] = true), (t.saut[k] = j.temps), j.sono.jouer("pop", { vol: 0.6, rate: 0.9 + 0.04 * k }), j.montreA(t.tel(k), { t: "mur", mot: EQUIPES[cote(k)] });
     else if (x.r === "passe" && k === j.hote) autre = true;
   };
   t.pose((g, u) => {
     carte(g, CX, 304, 900, 456, u, j.tons.carte, () => {
-      logo(g, 0, -108, 100, u), write(g, m.titre, 0, 46, { w: 820, size: 84, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.35)" }), write(g, regle, 0, 146, { w: 800, size: 35, rows: 3, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
+      logo(g, 0, -108, 100, u), write(g, titre, 0, 46, { w: 820, size: 84, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.35)" }), write(g, regle, 0, 146, { w: 800, size: 35, rows: 3, family: TEXTE, weight: 600, color: j.tons.texte, lead: 1.2 });
       DEUX.forEach((i) => l[i].slice(0, 6).forEach((k, a) => tete(g, t.id(k), (i ? 1 : -1) * (386 - (a % 2) * 62), -168 + floor(a / 2) * 62, 27, { t: j.scene.t + a, joie: t.fait[k] ? 1 : 0.2 })));
     });
   });
@@ -129,7 +133,7 @@ export async function equipes(j: Jeu, f: Fete, t: Table, o: Regie, r: string): P
   if (autre || DEUX.some((i) => !l[i].some(t.ici))) return false;
   j.sono.jouer("cloche"), (t.fait = []), (t.bulle = []);
   // --- All of them on stage. The round believes there are two.
-  o.fond("apero"), t.gradin.ouvre([], m.titre, [l[0][0], l[1][0]]), (j.tablee = false), (j.montreTetes = true), (j.joie = [0.4, 0.4]), (j.fait = [false, false]), (j.version = "");
+  o.fond("apero"), t.gradin.ouvre([], titre, [l[0][0], l[1][0]]), (j.tablee = false), (j.montreTetes = true), (j.joie = [0.4, 0.4]), (j.fait = [false, false]), (j.version = "");
   j.camps = c = new Camps(j, l, p, (k) => t.gradin.pour(k), (k) => t.nom(k)), (j.entend = (k, x) => void t.gradin.recoit(k, x)), (j.scene.place = { x: 300, y: 812, k: 0.98 });
   let manque = 0, res: Awaited<ReturnType<typeof m.joue>> | null = null, lache = false;
   const veille = setInterval(() => { if (j.absent) manque++; else manque = 0; if (manque > 25) j.arrete(() => new Lache()); }, 1000);

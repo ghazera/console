@@ -16,13 +16,14 @@ import { meteo, pub } from "../imprevus";
 import { CORPS_B, lampe } from "./jeux-corps";
 import { type EpreuveB, MOTS_B } from "./jeux-mots";
 import { COUR_B } from "./jeux-cour";
+import { NOUS_B } from "./jeux-nous";
 import { SALON_B } from "./jeux-salon";
 import { EN_CAMPS, equipes, logoDe, montee, ruban, TABLES_C } from "./equipes";
 import { DISCRETS, LOIS, TITRES, TOURNEES } from "./mots-bande";
 import { CX, Table, type Fete } from "./table";
 
 /** What everybody plays. */
-export const EPREUVES: Record<string, EpreuveB> = { ...MOTS_B, ...CORPS_B, ...SALON_B, ...COUR_B };
+export const EPREUVES: Record<string, EpreuveB> = { ...MOTS_B, ...NOUS_B, ...CORPS_B, ...SALON_B, ...COUR_B };
 /** One against the other, while the others watch: those one can follow from the back of the room. */
 const FACES: Ronde[] = ["western", "sumo", "colle", "saucisson", "boites", "patate", "barbichette", "goutte", "garcon", "pong", "enchere", "photo", "limbo", "jacques", "piou", "escargots", "vannes", "doublage", "proces", "rot", "caddie", "traite", "sourcils", "hante", "foot"];
 /** Two of you against Marcel. */
@@ -48,7 +49,7 @@ export function programme(n: number, gens: number, regie: Pick<Regie, "sans" | "
   const nat = () => shuffle(Object.keys(EPREUVES).filter((r) => EPREUVES[r].min <= gens)), faces = neuf<string>([...FACES.filter((r) => !regie.sans.has(r)), ...Object.keys(MONTEES).map((x) => `t:${x}`)]), paires = neuf(PAIRES_B.filter((r) => !regie.sans.has(r)));
   const camps = neuf<string>([...(Object.keys(EN_CAMPS) as Ronde[]).filter((r) => !regie.sans.has(r) && gens >= (EN_CAMPS[r]!.min ?? 3)), ...Object.keys(TABLES_C).filter((x) => gens >= (TABLES_C[x].min ?? 3)).map((x) => `t:${x}`)]).map((r) => `e:${r}`);
   let pile = nat();
-  const out: string[] = [], calme = new Set(["infiltre", "replique", "quiz"]);
+  const out: string[] = [], calme = new Set(["infiltre", "replique", "quiz", "billet"]);
   for (let i = 0; i < n; i++) {
     // One warms up all together, and that is how it ends too.
     const deux = i % 6 === 5 && i < n - 1;

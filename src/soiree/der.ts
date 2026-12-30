@@ -35,9 +35,9 @@ export function paquet(): CarteD[] {
   for (const [k, n] of [["joker", 4], ["cuite", 3], ["echange", 3]] as const) for (let i = 0; i < n; i++) l.push({ c: -1, k, n: 0 });
   return l.map((x, id) => ({ ...x, id }));
 }
-export function donne(premier: Place, cartes = shuffle(paquet())): Der {
+export function donne(premier: Place, cartes = shuffle(paquet()), chacun = MAIN): Der {
   const mains: Der["mains"] = [[], [], []];
-  for (let i = 0; i < MAIN; i++) for (const m of mains) m.push(cartes.pop()!);
+  for (let i = 0; i < chacun; i++) for (const m of mains) m.push(cartes.pop()!);
   // The first one on the table is an ordinary one: nobody is hit before having played.
   const i = cartes.findIndex((c) => c.k === "n"), [d] = cartes.splice(i, 1);
   return { mains, pioche: cartes, pot: [d], couleur: d.c as Robe, sens: 1, tour: premier, dette: 0, dit: [false, false, false], tiree: -1, roi: -1 };

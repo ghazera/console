@@ -28,7 +28,8 @@ import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
 import { FLAN, LEGENDES, MONSTRES, repliques, TETES } from "../src/soiree/textes";
-import { COMBIEN, DESIGNE, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
+import { BILLETS as BILLETS_B, COMBIEN, DESIGNE, DUOS_B, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
+import { Camps, type Partage } from "../src/soiree/camps";
 import { MESSAGES, MIMES } from "../src/soiree/bande/mots-salon";
 import { MORCEAU } from "../src/soiree/couteau";
 import { Morceaux } from "../src/soiree/morceaux";
@@ -1545,7 +1546,7 @@ test.describe("la soirée", () => {
     await gone;
   });
   const faults: string[] = [];
-  const watch = (p: Page) => p.on("pageerror", (e) => faults.push(e.message));
+  const watch = (p: Page) => p.on("pageerror", (e) => faults.push(`${e.message} ${(e.stack ?? "").split("\n").slice(1, 5).join(" ")}`));
   test.beforeEach(() => void (faults.length = 0));
   // Nobody stays behind: a page of an earlier test would go on drawing, and slow down all the others.
   const ferme = async (browser: Browser) => { for (const c of browser.contexts()) await c.close(); };
@@ -4449,6 +4450,9 @@ test.describe("la soirée", () => {
     // Marcel sells: a sip, and there is one more.
     await tels[eau].getByRole("button", { name: /Marcel vend/ }).tap();
     await wall.waitForFunction((n) => (window as any).soiree.jeu.temoin().a.eau === n, avant, { timeout: 8000 });
+    // Marcel drinks too, and he has no hands: the picture must not mind.
+    await tels[eau].locator(".convive", { hasText: "Marcel" }).tap();
+    await wall.waitForFunction((n) => (window as any).soiree.jeu.temoin().a.eau === n - 1, avant, { timeout: 8000 }), await wall.waitForTimeout(700), expect(faults).toEqual([]);
     await vite(wall, 4);
     // From now on, whatever comes: the phases answer, and the last day arrives.
     const vus = new Set<string>();
@@ -5202,7 +5206,7 @@ test.describe("la soirée", () => {
       const neuf = o.n !== this.n || o.v.t !== this.v?.t;
       (this.n = o.n), (this.v = o.v), this.vus.push(o.v.t + (o.v.ph ? `:${o.v.ph}` : ""));
       const v = o.v, r = this.fait(v, this) ?? (v.t === "plein" ? { r: "place", i: -1 } : v.t === "tete" ? { r: "tete", id: this.id } : v.t === "gorgees" && v.bu < v.n ? { r: "gorgee" } : !neuf ? null : v.t === "pret" || (v.t === "mur" && v.ok) ? { r: "ok" } : v.t === "stop" ? { r: "stop" } : v.t === "choix" ? { r: "choix", i: 0 }
-        : v.ph === "salle" && !v.gens.some((g: [string, string]) => g[1] === this.nom) ? { r: "bande", a: "nom", s: this.nom } : v.ph === "vote" ? { r: "bande", a: "vote", v: v.gens[0][0] } : v.ph === "nombre" ? { r: "bande", a: "nombre", v: v.de } : v.ph === "donne" ? { r: "bande", a: "donne", l: Array(v.n).fill(v.gens[0][0]) } : null);
+        : v.ph === "salle" && !v.gens.some((g: [string, string]) => g[1] === this.nom) ? { r: "bande", a: "nom", s: this.nom } : v.paire ? { r: "bande", a: "donne", l: [v.gens[0][0], v.gens[1][0]] } : v.ph === "vote" ? { r: "bande", a: "vote", v: v.gens[0][0] } : v.ph === "nombre" ? { r: "bande", a: "nombre", v: v.de } : v.ph === "donne" ? { r: "bande", a: "donne", l: Array(v.n).fill(v.gens[0][0]) } : null);
       if (r) setTimeout(() => this.dis(r), 450);
     }
   }
@@ -5223,12 +5227,89 @@ test.describe("la soirée", () => {
   const programmeB = (wall: Page, l: string[]) => wall.evaluate((o) => void ((window as any).soiree.soiree.p.fete.ordre = o), l);
 
   test("en bande : ce qui se demande tient debout", () => {
-    for (const [l, k] of [[MOUTONS.map((x) => x.join()), 50], [DESIGNE.map((x) => x.dit), 50], [COMBIEN.map((x) => x.dit), 40], [GAGES_B.map((x) => x.dit), 60], [MESSAGES, 50], [MIMES.map((x) => x.dit), 70], [LOIS.map((x) => x.dit), 20], [QUIZ.map((x) => x[0]), 50]] as [string[], number][]) {
+    for (const [l, k] of [[MOUTONS.map((x) => x.join()), 50], [DESIGNE.map((x) => x.dit), 50], [COMBIEN.map((x) => x.dit), 40], [GAGES_B.map((x) => x.dit), 60], [MESSAGES, 50], [MIMES.map((x) => x.dit), 70], [LOIS.map((x) => x.dit), 20], [QUIZ.map((x) => x[0]), 50], [DUOS_B.map((x) => x.dit), 30], [BILLETS_B.map((x) => x.dit), 20]] as [string[], number][]) {
       expect(new Set(l).size).toBe(l.length);
       expect(l.length).toBeGreaterThanOrEqual(k);
     }
     for (const q of QUIZ) expect([q.length, new Set(q.slice(1)).size], q[0]).toEqual([5, 4]);
     for (const g of GAGES_B) expect(g.dit.length, g.dit).toBeLessThan(120);
+  });
+  test("en bande : à plusieurs derrière le même siège, une seule réponse", () => {
+    const partage = (n: number, p: Partage = {}) => {
+      const dits: [number, any][] = [], gens = Array.from({ length: n }, (_, k) => ({ la: true, id: `t${k}`, vue: { t: "mur" } as any })), repos: number[] = [];
+      const j = { gens, tels: [] as any[], temps: 0, reste: 9, chrono: null, sono: { jouer: () => 0, tais: () => 0 }, ecoute: (i: number, r: any) => void dits.push([i, r]), montreA: (t: any, v: any) => void (t.vue = v), changeA: (t: any, v: any) => void (t.vue = { ...t.vue, ...v }), envoieA: () => 0, signeA: () => 0 };
+      const l = [[], []] as [number[], number[]]; gens.forEach((_, k) => l[k % 2].push(k));
+      const c = new Camps(j as any, l, p, (k) => (repos.push(k), (gens[k].vue = { t: "bande", ph: "gradin" })), (k) => `Convive ${k}`);
+      return { c, j, gens, dits, repos, dit: (k: number, r: any) => c.recoit((k % 2) as 0 | 1, k, r) };
+    };
+    // Four in the pink camp (0, 2, 4, 6), four in the blue one: what most of them want, and only once.
+    let p = partage(8); p.c.montre(0, { t: "choix", dit: "", options: ["a", "b"] });
+    p.dit(0, { r: "choix", i: 1 }), p.dit(0, { r: "choix", i: 0 }), p.dit(2, { r: "choix", i: 0 }), p.dit(4, { r: "choix", i: 1 });
+    expect(p.dits).toEqual([]);
+    p.dit(6, { r: "choix", i: 1 }), p.dit(6, { r: "choix", i: 0 });
+    expect(p.dits.map(([i, r]) => [i, r.r, r.i])).toEqual([[0, "choix", 1]]);
+    // Who was right is known, one by one.
+    p.c.juge(1), expect([[0, 2, 4, 6].map((k) => p.c.juste.get(k) ?? 0), p.c.faux.get(2)]).toEqual([[1, 0, 1, 1], 1]);
+    // And who wanted what is on the wall, until the next question.
+    expect([...p.c.urne].sort()).toEqual([[0, 1], [2, 0], [4, 1], [6, 1]]), p.c.montre(0, { t: "choix", dit: "", options: ["a", "b"] }), expect(p.c.urne.size).toBe(0);
+    // One ballot box: both camps say the same thing.
+    p = partage(6, { uni: true }), p.c.montre(0, { t: "choix", dit: "", options: ["a", "b"] }), p.c.montre(1, { t: "choix", dit: "", options: ["a", "b"] });
+    [1, 0, 1, 1, 0, 1].forEach((i, k) => p.dit(k, { r: "choix", i }));
+    expect(p.dits.map(([i, r]) => [i, r.i]).sort()).toEqual([[0, 1], [1, 1]]);
+    // A thing for one pair of hands: the others wait, it goes round, and nobody is skipped.
+    p = partage(6, { seul: ["tampon"], tour: (r) => r.r === "ok" }), p.c.montre(0, { t: "tampon", dit: "", actif: true } as any);
+    const mains = [p.c.mene(0)]; for (let n = 0; n < 3; n++) p.dit(p.c.mene(0), { r: "ok" }), mains.push(p.c.mene(0));
+    expect([[...mains.slice(0, 3)].sort(), mains[3]]).toEqual([[0, 2, 4], mains[0]]);
+    expect(p.gens.filter((t) => t.vue.t === "tampon").length).toBe(1);
+    // Everybody sees it, one steers: the others are not listened to, except for what is anybody's.
+    p = partage(6, { mene: ["der"], tour: (r: any) => r.a === "joue", libre: (r: any) => r.a === "tape" }), p.c.montre(0, { t: "der" } as any);
+    const main = p.c.mene(0), autre = [0, 2, 4].find((k) => k !== main)!;
+    p.dit(autre, { r: "der", a: "joue" }), expect(p.dits.length).toBe(0);
+    p.dit(autre, { r: "der", a: "tape" }), p.dit(main, { r: "der", a: "joue" }), expect(p.dits.map(([, r]) => r.a)).toEqual(["tape", "joue"]);
+    expect([p.c.mene(0) === main, p.c.barre(p.gens[main] as any), p.c.barre(p.gens[p.c.mene(0)] as any)]).toEqual([false, `Convive ${p.c.mene(0)}`, ""]);
+    // A photograph, and what to do with it: one person, however long it takes, and nobody else.
+    p = partage(6, { mene: ["bandes"], relais: 8 }), (p.c.prive = true), p.c.montre(0, { t: "photo", dit: "" } as any);
+    const pose = p.c.mene(0); (p.j as any).temps = 60, p.c.tic(), expect([p.c.mene(0), p.gens.filter((t) => t.vue.t === "photo").length, p.c.tient(2) || p.c.tient(4) ? [2, 4].includes(pose) : pose === 0]).toEqual([pose, 1, true]);
+    p.c.montre(0, { t: "choix", dit: "", options: ["a", "b"] }), expect(p.gens.filter((t) => t.vue.t === "choix").length).toBe(1);
+    (p.c.prive = false), ((p.j as any).temps = 70), p.c.tic(), expect(p.c.mene(0)).not.toBe(pose);
+    p = partage(6, { mene: ["der"], tour: (r: any) => r.a === "joue" }), p.c.montre(0, { t: "der" } as any);
+    // Whoever had it goes to bed: somebody else has it at once.
+    const part = p.c.mene(0); p.gens[part].la = false, p.c.tic(), expect(p.c.mene(0)).not.toBe(part);
+    // Six thumbs do not walk six times as fast; and the loudest is heard.
+    p = partage(8), p.c.montre(0, { t: "pas" } as any), [0, 2, 4, 6].forEach((k) => p.dit(k, { r: "pas", d: 1 })), expect(p.dits.reduce((s, [, r]) => s + r.d, 0)).toBeCloseTo(1);
+    p = partage(6), p.c.montre(1, { t: "micro" } as any), p.dit(3, { r: "son", v: 0.9 }), p.dit(1, { r: "son", v: 0.1 }), p.dit(3, { r: "son", v: 0.9 }), expect(Math.max(...p.dits.map(([, r]) => r.v))).toBe(0.9);
+  });
+  test("en bande : deux équipes, tout le monde joue, et l’on sait à qui c’est, à neuf", async ({ browser }) => {
+    test.setTimeout(200000);
+    const { wall, salle, l } = await tablee(browser, 8, (v) => (v.t === "tampon" && v.actif ? { r: "ok" } : null));
+    // The ninth one has a real telephone.
+    const tel = await (await browser.newContext({ viewport: { width: 393, height: 700 }, hasTouch: true, isMobile: true })).newPage(); watch(tel);
+    await tel.goto(`http://${base}/soiree/t#${salle}`), await tel.getByRole("button", { name: "Le Requin" }).tap({ timeout: 20000 });
+    await expect.poll(() => etat(wall, "j.gens.filter((t) => t.id && t.vue.t === 'bande').length"), { timeout: 20000 }).toBe(9);
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["e:labyrinthe", "e:coussin"]);
+    // One side has the legs, and they go round. The other side has the map, and nothing to steer.
+    await tel.getByRole("button", { name: "Prêt", exact: true }).tap({ timeout: 60000 });
+    await expect.poll(() => etat(wall, "[j.camps?.l.flat().length, j.gens.some((t) => t.vue.t === 'plan'), j.gens.some((t) => t.vue.t === 'fleches')]"), { timeout: 40000 }).toEqual([9, true, true]);
+    expect(await etat(wall, "[...new Set(j.gens.filter((t) => t.vue.t === 'plan').map((t) => String(j.camps.barre(t))))]")).toEqual(["undefined"]);
+    expect(await etat(wall, "j.gens.filter((t) => t.vue.t === 'fleches').map((t) => j.camps.barre(t)).filter((x) => x === '').length")).toBe(1);
+    if ((await etat(wall, "j.gens[8].vue.t")) === "fleches") await expect(tel.locator(".amain")).toHaveText(/À vous la main|a la main/, { timeout: 15000 }); else await expect(tel.locator(".amain")).toHaveCount(0);
+    // Out of time; then a word each, and the cushion goes from one pair of hands to another.
+    await etat(wall, "void (j.chrono && (j.chrono.fin = j.temps + 0.2))");
+    await expect.poll(() => l.filter((c) => c.vus.includes("tampon")).length, { timeout: 110000 }).toBeGreaterThan(3);
+    l.forEach((c) => c.part());
+  });
+  test("en bande : trois jeux où l’on parle de vous, à cinq", async ({ browser }) => {
+    test.setTimeout(230000);
+    const { wall, l } = await tablee(browser, 5, (v) => (v.t === "ecrit" ? { r: "ecrit", mot: "un ragondin" } : null));
+    l[0].dis({ r: "salle", part: true });
+    await wall.waitForFunction(() => (window as any).soiree.soiree.p?.fete?.lance);
+    await programmeB(wall, ["connu", "duo", "billet"]);
+    await expect.poll(() => etat(wall, "s.p?.fete?.n"), { timeout: 210000 }).toBe(3);
+    // Everybody guessed, tied two others, and wrote.
+    for (const q of ["bande:vote", "ecrit", "choix"]) expect(l.every((c) => c.vus.includes(q)), q).toBe(true);
+    l.forEach((c) => c.part());
   });
   test("en bande : on est plus de deux, chacun son prénom, et l’on revient à deux", async ({ browser }) => {
     test.setTimeout(120000);

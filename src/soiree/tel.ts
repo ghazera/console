@@ -298,8 +298,8 @@ let ruban: HTMLElement | null = null;
 function tient(b: string | undefined) {
   if (b === undefined) return void (ruban?.remove(), (ruban = null));
   if (!ruban) document.body.append((ruban = el("div", {}) as HTMLElement));
-  const dit = b ? `${b} a la main. Aidez !` : "À vous la main !";
-  ruban.className = `barre${b ? "" : " moi"}`, ruban.textContent !== dit && (ruban.textContent = dit);
+  const dit = b ? `${b} a la main` : "À vous la main !";
+  ruban.className = `amain${b ? "" : " moi"}`, ruban.textContent !== dit && (ruban.textContent = dit);
 }
 let doigt = false, remise = false, leve = 0;
 const relache = () => {
@@ -504,7 +504,7 @@ const vues: { [K in Vue["t"]]: (v: Extract<Vue, { t: K }>) => Enfant[] } = {
   },
   choix: (v) => {
     const done = v.pris !== undefined;
-    return [el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 16 ? "deux tas" : v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
+    return [v.ruban ? el("p", { class: "tordu" }, v.ruban) : null, el("h2", {}, v.dit), el("div", { class: `choix ${done ? "fini" : ""} ${v.options.length > 16 ? "deux tas" : v.options.length > 6 ? "deux" : ""}` }, ...v.options.map((o, i) => el("button", { class: v.pris === i ? "pris" : v.oui ? (i ? "rose" : "vert") : "", onclick: () => !done && dis({ r: "choix", i }) }, v.tetes?.[i] && toile((g, w) => tete(g, v.tetes![i], w / 2, w / 2, w / 2, { t: 3.3, joie: 0.8 })), o)))];
   },
   penche: (v) => {
     let y = 0, held = false, zero = sens.penche, sent = 0;

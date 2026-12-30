@@ -29,7 +29,7 @@ import { LIGNES_LOGIS } from "./mots-logis.ts";
 import { LIGNES_RECRE } from "./mots-recre.ts";
 import { DIT_ACCUEIL } from "./mots-accueil.ts";
 import { DIT_ENQUETE } from "./mots-enquete.ts";
-import { COMBIEN, DESIGNE, DIT_BANDE, GAGES_B, LOIS, MOUTONS, QUIZ, TOURNEES } from "./bande/mots-bande.ts";
+import { BILLETS, COMBIEN, DESIGNE, DIT_BANDE, DUOS_B, GAGES_B, LOIS, MOUTONS, QUIZ, TOURNEES } from "./bande/mots-bande.ts";
 import { MESSAGES } from "./bande/mots-salon.ts";
 import { DIT_DER } from "./mots-der.ts";
 import { DIT_FLOTTE } from "./mots-flotte.ts";
@@ -722,7 +722,7 @@ export function repliques(): Record<string, string> {
   list("gps_vers", VILLAGES.map((v) => `Suivez le panneau ${v}.`));
   list("garniture", GARNITURES), list("interdit_mot", INTERDITS), list("souvenir", SOUVENIRS);
   // What is asked of a whole table.
-  list("mouton_q", MOUTONS.map(([a, b]) => `${a}, ou ${/^No/.test(b) ? b : b[0].toLowerCase() + b.slice(1)} ?`)), list("designe_q", DESIGNE), list("combien_q", COMBIEN.map(({ dit }) => `Combien, ici, ont déjà ${dit} ?`)), list("quiz_q", QUIZ.map(([q]) => q));
+  list("mouton_q", MOUTONS.map(([a, b]) => `${a}, ou ${/^No/.test(b) ? b : b[0].toLowerCase() + b.slice(1)} ?`)), list("designe_q", DESIGNE), list("duo_q", DUOS_B), list("billet", BILLETS), list("combien_q", COMBIEN.map(({ dit }) => `Combien, ici, ont déjà ${dit} ?`)), list("quiz_q", QUIZ.map(([q]) => q));
   list("message_q", MESSAGES), list("gage_b", GAGES_B), list("loi_b", LOIS), list("tournee_b", TOURNEES.map((x) => `Pour ceux qui ${x} !`));
   for (const [id, dit] of repliquesDialogues()) out[id] = dit;
   return out;

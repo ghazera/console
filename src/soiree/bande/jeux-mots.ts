@@ -1,6 +1,7 @@
 // Those where everybody answers at the same time: the flock, the finger, the jar, the exam, the cloakroom, the line, the traitor.
 import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, shuffle, sin, smooth, TEXTE, write, type G } from "../pinceau";
 import type { Tete } from "../textes";
+import { marcelRond } from "../arsenal";
 import { carte } from "../jeu";
 import { claque, rayons } from "../joute";
 import { VANNES } from "../mots-vannes";
@@ -274,11 +275,12 @@ async function vestiaire(t: Table) {
 
 // --- The line ----------------------------------------------------------------------------------------------------------
 async function replique(t: Table) {
-  const { j } = t, i = j.tire("vannes", VANNES, (x) => x.k === "mot" && (j.epice || !x.epice) && (j.mode === "nuage" || !x.nuage)), v = VANNES[i], du = new Map<number, number>();
+  const { j } = t, genre = random(), i = j.tire("vannes", VANNES, (x) => (genre < 0.5) === (x.k === "mot") && (j.epice || !x.epice) && (j.mode === "nuage" || !x.nuage)), v = VANNES[i], du = new Map<number, number>();
+  const dit = v.k === "sms" ? `${v.de} : « ${v.q} »` : v.k === "avis" ? `Une étoile pour ${v.q}` : v.k === "sigle" ? `${v.q} Ça veut dire quoi ?` : v.q, figure = (g: G, k: number, x: number, y: number, r: number, joie: number) => (k < 0 ? marcelRond(g, x, y, r, j.scene.t, joie) : tete(g, t.id(k), x, y, r, { t: j.scene.t, joie }));
   let cartes: { k: number; mot: string; voix: number[] }[] = [], de = 0, fin = 9e9, vues_ = 0;
   t.pose((g, u) => {
     const now = j.scene.t, n = cartes.length, haut = n ? 78 : 230;
-    write(g, v.q, CX, haut, { size: n ? 50 : 84, w: n ? 980 : 900, rows: n ? 1 : 4, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
+    write(g, dit, CX, haut, { size: n ? 50 : 84, w: n ? 980 : 900, rows: n ? 1 : 4, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
     if (!n) return void [0, 1, 2].forEach((q) => rond(g, j.tons.texte, CX + (q - 1) * 46, 470 + 12 * sin(u * 6 - q * 0.7), 12));
     const col = n < 4 ? 1 : n < 7 ? 2 : 3, L = Math.ceil(n / col), w = 1040 / col - 16, h = min(150, 440 / L - 12);
     cartes.forEach((c, m) => {
@@ -286,26 +288,28 @@ async function replique(t: Table) {
       const x = CX - 520 + (1040 / col) * ((m % col) + 0.5), y = 122 + (h + 12) * (floor(m / col) + 0.5), top = max(1, ...cartes.map((z) => z.voix.length)), ouvert = j.temps > fin, bon = ouvert && c.voix.length === top;
       carte(g, x, y, w, h, j.temps - de - 0, bon ? "#ffd23f" : "#fffaf0", () => {
         write(g, c.mot, ouvert ? 34 : 0, 0, { size: 42, w: w - (ouvert ? 130 : 44), rows: 3, color: INK });
-        if (ouvert) tete(g, t.id(c.k), -w / 2 + 44, 0, 34, { t: now, joie: bon ? 1 : c.voix.length ? 0.4 : -0.8 });
+        if (ouvert) figure(g, c.k, -w / 2 + 44, 0, 34, bon ? 1 : c.voix.length ? 0.4 : -0.8);
       }, ((m * 37) % 7 - 3) * 0.004);
       if (ouvert) c.voix.forEach((z, q) => { const b = back((j.temps - fin) * 3 - q * 0.2); b > 0 && tete(g, t.id(z), x + w / 2 - 22 - q * 32, y + h / 2 - 4, 19 * b, { t: now, joie: 0.9 }); });
     });
   });
-  void j.dire(v.voix === undefined ? t.une("bande_suite") : `vanne.${v.voix}`, "doute", "montre").catch(() => 0);
-  const got = await t.demande<string>(() => ({ t: "ecrit", dit: v.q, reste: 75 } as never), (_, r) => (r.r === "ecrit" && r.mot.trim() ? r.mot.replace(/\s+/g, " ").trim().slice(0, 90) : undefined), 75);
+  void j.dire(v.voix === undefined ? j.une("vannes_sigle") : `vanne.${v.voix}`, "doute", "montre").catch(() => 0);
+  const got = await t.demande<string>(() => ({ t: "ecrit", dit, reste: 75 } as never), (_, r) => (r.r === "ecrit" && r.mot.trim() ? r.mot.replace(/\s+/g, " ").trim().slice(0, 90) : undefined), 75);
   t.jeu.forEach((k) => !got.has(k) && plus(du, k, 1));
   if (!got.size) return t.sert(du);
-  cartes = shuffle([...got]).map(([k, mot]) => ({ k, mot, voix: [] })), t.mur("Lisez le mur");
+  // He plays too. Laughing at his costs something.
+  cartes = shuffle<[number, string]>([...got, [-1, v.r[floor(random() * v.r.length)].replace(/^« | »$/g, "")]]).map(([k, mot]) => ({ k, mot, voix: [] })), t.mur("Lisez le mur");
   for (let n = 1; n <= cartes.length; n++) (vues_ = n), (de = n === 1 ? j.temps : de), j.sono.jouer("carte", { rate: 0.9 + 0.04 * n }), await j.attendre(1.1 + cartes[n - 1].mot.length * 0.03);
   if (cartes.length > 1) {
-    void j.dire(t.une("b_replique_vote"), "fier", "montre").catch(() => 0);
+    void j.dire(random() < 0.6 ? "vannes_vote.2" : t.une("b_replique_vote"), "fier", "montre").catch(() => 0);
     const pour = (k: number) => cartes.map((_, n) => n).filter((n) => cartes[n].k !== k), votes = await t.demande<number>((k) => ({ t: "choix", dit: "La plus drôle ?", options: pour(k).map((n) => cartes[n].mot), reste: 28 } as never), (k, r) => (r.r === "choix" ? pour(k)[r.i] : undefined), 28, { change: (k, n) => ({ pris: pour(k).indexOf(n) }) });
     votes.forEach((n, k) => cartes[n].voix.push(k));
     t.mur("Qui a écrit quoi ?"), j.sono.jouer("rouleau", { vol: 0.5 }), await j.attendre(1), (fin = j.temps), j.sono.jouer("rires", { vol: 0.7 });
     const top = max(...cartes.map((c) => c.voix.length));
-    cartes.forEach((c) => ((t.joie[c.k] = c.voix.length === top && top ? 1 : c.voix.length ? 0.4 : -0.8), t.points(c.k, min(4, c.voix.length)), c.voix.length || plus(du, c.k, 1)));
+    cartes.forEach((c) => c.k >= 0 && ((t.joie[c.k] = c.voix.length === top && top ? 1 : c.voix.length ? 0.4 : -0.8), t.points(c.k, min(4, c.voix.length)), c.voix.length || plus(du, c.k, 1)));
     await j.attendre(3.4 + cartes.length * 0.35);
-    const rois = cartes.filter((c) => top && c.voix.length === top);
+    const rois = cartes.filter((c) => top && c.k >= 0 && c.voix.length === top), lui = cartes.find((c) => c.k < 0)!;
+    if (lui.voix.length) lui.voix.forEach((k) => (plus(du, k, 1), t.dis(k, "+1", j.tons.vif))), await j.dire(j.une("vannes_marcel"), "joie", "rit");
     await t.sert(du);
     if (rois.length) await t.donne(rois[floor(random() * rois.length)].k, 3);
   } else await t.sert(du);
@@ -361,6 +365,6 @@ export const MOTS_B: Record<string, EpreuveB> = {
   combien: { titre: "Le bocal", regle: "Avouez en secret. Puis devinez combien ont dit oui.", min: 3, dit: "b_combien", joue: combien, logo: (g, u) => (g.scale(0.5, 0.5), bocal(g, 0, 6, u, [true, false, true, true, false].map((oui) => ({ oui, de: -9 })), 0)) },
   quiz: { titre: "Culture générale", regle: "Cinq questions. Les derniers de la classe paient.", min: 3, dit: "b_quiz", joue: quiz, logo: (g, u) => (g.rotate(0.03 * sin(u * 2)), (g.fillStyle = INK), g.beginPath(), g.moveTo(-118, -20), g.lineTo(0, -70), g.lineTo(118, -20), g.lineTo(0, 30), g.fill(), pave(g, INK, -62, 0, 124, 56, 10), trait(g, "#ffc94d", 6, 0, -20, 92, 4, 92, 52), rond(g, "#ffc94d", 92, 60, 13, 17)) },
   vestiaire: { titre: "Le vestiaire", regle: "Un crochet chacun. Le plus petit gagne, s’il y est seul.", min: 3, dit: "b_vestiaire", joue: vestiaire, logo: (g, u) => (pave(g, "#8d5c38", -150, -84, 300, 26, 8), manteau(g, "renard", -78, -60, 0.8, 0.06 * sin(u * 2)), manteau(g, "grenouille", 78, -60, 0.8, 0.06 * sin(u * 2 + 2))) },
-  replique: { titre: "La réplique", regle: "Finissez la phrase. La salle vote, les bides paient.", min: 3, dit: "b_replique", joue: replique, logo: (g, u) => (pave(g, "#fffaf0", -120, -70, 190, 106, 26), pave(g, "#ff9fc4", -30, -14, 170, 84, 24), [0, 1, 2].forEach((i) => rond(g, INK, -65 + i * 40, -18 + 5 * sin(u * 6 - i), 9)), write(g, "Ha !", 56, 28, { size: 46, color: INK })) },
+  replique: { titre: "La réplique", regle: "Une question, une bêtise chacun. On vote. Les bides paient, et Marcel joue aussi.", min: 3, dit: "b_replique", joue: replique, logo: (g, u) => (pave(g, "#fffaf0", -120, -70, 190, 106, 26), pave(g, "#ff9fc4", -30, -14, 170, 84, 24), [0, 1, 2].forEach((i) => rond(g, INK, -65 + i * 40, -18 + 5 * sin(u * 6 - i), 9)), write(g, "Ha !", 56, 28, { size: 46, color: INK })) },
   infiltre: { titre: "L’infiltré", regle: "Tous le même mot, sauf quelqu’un. Un indice chacun, puis on vote.", min: 4, dit: "b_infiltre", joue: infiltre, logo: (g, u) => (tete(g, "raton", 0, 10, 70, { t: u, joie: 0.2, rond: false, oeil: sin(u * 2) }), (g.fillStyle = INK), disc(g, 0, -46, 104, 17), g.fill(), pave(g, INK, -56, -112, 112, 66, 16), pave(g, "#ff5d8f", -56, -66, 112, 13, 2)) },
 };

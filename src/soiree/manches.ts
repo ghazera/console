@@ -38,7 +38,7 @@ import { jacques, limbo, statues } from "./silhouettes";
 import { chante, louvre } from "./bruits";
 import { carte, DEUX, type Jeu, type Qui } from "./jeu";
 import { bouteille, embleme, recoitTrait, traits, type Trait } from "./objets";
-import { autre, blague, choisir, compteur, CX, enonce, feuille, nomDe, points, regardezLeMur, reponses, revele, son, Ventres, type Manche, type Souvenir } from "./outils";
+import { autre, blague, choisir, compteur, CX, electeurs, enonce, feuille, nomDe, points, regardezLeMur, reponses, revele, son, Ventres, type Manche, type Souvenir } from "./outils";
 import { page } from "./recette";
 import { tete } from "./tetes";
 import { DESSINS, FLAN, LEGENDES, MIMES, MONSTRES, MOTS, NOUS, QUESTIONS, TELEPATHIE, type Duel, type Ronde } from "./textes";
@@ -766,7 +766,7 @@ async function flans(j: Jeu) {
           write(g, f.dit, 44, 0, { w: 700, size: 44, rows: 3, color: "#2b1230" });
         }
         g.restore();
-        if (vote) DEUX.filter((w) => vote![w] === i).forEach((w, a) => tete(g, j.nom(w), CX + 470 + a * 26, y - 28 + a * 60, 40, { t: j.scene.t, joie: montre > 0 ? (i === faux ? 1 : -0.7) : 0.4 }));
+        if (vote && j.camps) electeurs(g, j, i, CX + 410, y - 62, 9, { r: 21, par: 4, joie: montre > 0 ? (i === faux ? 1 : -0.7) : 0.4 }); else if (vote) DEUX.filter((w) => vote![w] === i).forEach((w, a) => tete(g, j.nom(w), CX + 470 + a * 26, y - 28 + a * 60, 40, { t: j.scene.t, joie: montre > 0 ? (i === faux ? 1 : -0.7) : 0.4 }));
       });
     });
     regardezLeMur(j, "Deux vraies, un flan");
@@ -810,6 +810,8 @@ async function flan(j: Jeu) {
       }, -0.015);
       g.restore();
       if (flip < 0.5) embleme(g, "flan", CX + 360, 620, 62, u);
+      // Everybody voted: it shows.
+      else if (j.camps) ["Vrai", "Flan"].forEach((s, i) => { const x = CX + (i ? 60 : -270); write(g, s, x, 684, { size: 34, color: j.tons.texte, shade: "rgba(0,0,0,.5)" }), electeurs(g, j, i, x, 734, u - shown - 0.3, { joie: i === (f.vrai ? 0 : 1) ? 1 : -0.6 }); });
     });
     await j.dire(`fait.${q}`, pick(["fier", "calme", "doute"] as const));
     let r = await choisir(j, f.dit, ["Vrai", "Flan"], 25, { oui: true });
@@ -969,7 +971,7 @@ async function question(j: Jeu) {
         write(g, camps[camp[i]], 0, 100, { w: 370, size: 50, rows: 2, color: on || votes === 2 ? j.tons.nuit : j.tons.texte });
         g.globalAlpha = 1;
       }, (i ? 0.02 : -0.02) + (on ? 0.015 * sin(u * 5) : 0));
-      if (got) DEUX.filter((v) => got![v] === camp[i]).forEach((v, k, l) => tete(g, j.nom(v), x + (k - (l.length - 1) / 2) * 96, 726, 42 * back((u - shown) * 3), { t: j.scene.t, joie: 0.8 }));
+      if (got && j.camps) electeurs(g, j, camp[i], x, 716, u - shown, { r: 30, joie: 0.8 }); else if (got) DEUX.filter((v) => got![v] === camp[i]).forEach((v, k, l) => tete(g, j.nom(v), x + (k - (l.length - 1) / 2) * 96, 726, 42 * back((u - shown) * 3), { t: j.scene.t, joie: 0.8 }));
     });
     echange(g, CX, 530, 88, j.temps - mue, j.tons.vif);
   });

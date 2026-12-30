@@ -295,6 +295,7 @@ FAMILLES["[quiet, uneasy]"] = (FAMILLES.get("[quiet, uneasy]", "") + " och_criti
 # Western Heist : assis sur la locomotive, la casquette de travers.
 FAMILLES["[laid-back western narrator, deadpan, dry]"] = "lieu_train wh_choix wh_desert wh_bande wh_monte wh_regle wh_place wh_garde wh_manche wh_gare wh_double wh_retour wh_potence wh_frein wh_seconde wh_poches wh_otage wh_fin wh_tireur wh_attend wh_robot"
 FAMILLES["[conspiratorial, whispering in the dark]"] = "wh_tunnel"
+FAMILLES["[weary train conductor, deadpan, unimpressed by a disaster]"] = "wh_sable wh_pont wh_canyon wh_cheval wh_gang wh_feu_w wh_arret wh_orage wh_mine wh_attelage wh_embuscade wh_coop wh_coup_ok wh_coup_ko wh_bandes wh_train2 wh_train3"
 FAMILLES["[deadpan sports commentator, amused]"] = "wh_action wh_feu wh_poing wh_poing_rien wh_vise_rien wh_vide wh_vole wh_bijou wh_mallette wh_vole_rien wh_deux_balles wh_bois wh_souffle"
 FAMILLES["[grave, dry, slow]"] = "wh_marshal wh_rencontre wh_patience wh_revolte wh_vengeance"
 FAMILLES["[loud, cheerful host]"] += " wh_gagne"

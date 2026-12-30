@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { A_PART, BANDITS, LISTE_B, type BanditId } from "../src/soiree/heist/bandits";
-import { BOURSES, laManche, MANCHES, WAGONS } from "../src/soiree/heist/manches";
-import { BALLES, cachable, compte, equipes, frappes, joue, MODES_H, NEUTRES, nouvelle, options, peutPasser, peutPiocher, queue, qui, viseurs, type Acte, type Etat, type Evt, type ModeH } from "../src/soiree/heist/regles";
+import { BOURSES, BUTS, EVENEMENTS, laManche, MANCHES, SURPRISES, WAGONS, type EvenementId } from "../src/soiree/heist/manches";
+import { amis, ATOUTS, BALLES, barillet, BUTIN_COOP, cachable, complete, compte, gardesVus, magot, tenu, tours, equipes, frappes, joue, MODES_H, NEUTRES, nouvelle, options, peutPasser, peutPiocher, queue, qui, viseurs, type Acte, type Etat, type Evt, type ModeH } from "../src/soiree/heist/regles";
 import { robot } from "../src/soiree/heist/robot";
 
 const des = (s: number) => () => ((s = (s * 1103515245 + 12345) & 0x7fffffff), s / 0x7fffffff);
@@ -17,6 +17,7 @@ function agit(e: Etat, pile: [number, Acte][], dit: number[] = []): Evt[] {
 const ou = (e: Etat, b: number) => [e.gars[b].w, e.gars[b].toit], cibles = (e: Etat, b: number) => viseurs(e, b).sort(), wagons = (e: Etat, b: number, a: Acte) => options(e, b, a).map((o) => (o.k === "wagon" ? `${o.w}${o.toit ? "^" : ""}` : o.k));
 /** What must always be true. */
 function sain(e: Etat, butins: number) {
+  const R = MODES_H[e.mode]; if (R.surprise || R.coop) { const l = [...e.gars.flatMap((g) => g.sac), ...e.train.flatMap((w) => w.sol.flat())]; expect(new Set(l.map((x) => x.id)).size).toBe(l.length); for (const p of e.joueurs) { const c = [...p.pioche, ...p.main, ...(p.tient ? [p.tient] : []), ...e.pile.filter((x) => p.gars.includes(x.b))]; expect(c.filter((x) => x.a !== "balle" && !(ATOUTS as readonly string[]).includes(x.a)).length).toBe(p.gars.length > 1 ? 11 : 10); } for (const g of e.gars) expect(g.w >= 0 && g.w < e.train.length).toBe(true); for (const g of e.gardes) expect(g.w >= 0 && g.w < e.train.length).toBe(true); return; }
   const gars = e.gars.flatMap((g) => g.sac), sol = e.train.flatMap((w) => w.sol.flat()); expect(new Set([...gars, ...sol].map((x) => x.id)).size).toBe(gars.length + sol.length); expect(gars.length + sol.length).toBe(butins + e.mallettes - 1);
   const cartes = [...e.joueurs.flatMap((p) => [...p.pioche, ...p.main, ...(p.tient ? [p.tient] : [])]), ...e.pile]; expect(cartes.filter((c) => c.a !== "balle").length).toBe(e.joueurs.length * (e.joueurs[0].gars.length > 1 ? 11 : 10));
   const balles = cartes.filter((c) => "de" in c); expect(balles.filter((c) => "de" in c && c.de < 0).length).toBe(NEUTRES - e.neutres); expect(balles.length).toBe(e.gars.reduce((a, g) => a + g.recu, 0)); e.gars.forEach((g, b) => { expect(g.tirs).toBeLessThanOrEqual(BALLES), expect(balles.filter((c) => "de" in c && c.de === b).length).toBe(g.tirs); expect(g.w >= 0 && g.w <= queue(e)).toBe(true); });
@@ -112,3 +113,50 @@ test("des parties entières : trois à six joueurs, les deux variantes à deux, 
   for (let g = 0; g < 126; g++) { const n = 3 + (g % 4), l: [ModeH, BanditId[][]] = g % 7 === 0 ? ["classique", equipes(des(g + 1)).slice(0, 2)] : g % 7 === 1 ? ["duel", gang(2, g)] : g % 7 === 2 ? ["express", gang(n, g)] : ["classique", gang(n, g)], { e, f } = partie(l[0], l[1], g * 977 + 3, g % 9 !== 0); f.forEach((x) => (x.k === "evenement" && ev.add(x.id), x.k === "rate" && rates.add(x.r))); expect(f.filter((x) => x.k === "bilan").length).toBe(MODES_H[l[0]].manches); expect(e.scores!.some((s) => s.gagne)).toBe(true); gagne += Math.max(...e.scores!.map((s) => s.total)); }
   expect(ev.size).toBe(8), expect([...rates].sort()).toEqual(["personne", "rien", "vide"].filter((x) => rates.has(x))), expect(rates.has("rien") && rates.has("personne")).toBe(true); expect(gagne / 126).toBeGreaterThan(900);
 });
+
+// --- Ours: chaos, two gangs, the big job, the last three trains -------------------------------------------------------------------
+/** The same little train, in another way of playing. */
+const autre = (mode: ModeH, l: BanditId[], ou: [number, boolean][], marshal = 0, camps?: number[]): Etat => { const e = nouvelle({ mode, joueurs: l.map((h) => [h]), graine: 5, camps }); while (e.train.length < 5) e.train.push({ id: 0, sol: [[], []] }); e.train.length = 5; e.train.forEach((w) => (w.sol = [[], []])); (e.marshal = marshal), (e.gardes = []), e.gars.forEach((g, i) => ([g.w, g.toit] = ou[i])); return e; };
+/** That event, just before the first card. */
+const frappe = (e: Etat, id: EvenementId): Evt[] => { (e.pile = [{ b: 0, a: "marshal", cache: false }]), (e.i = 0), (e.etape = "action"), (e.attend = []), (e.surprise = { id, i: 0 }); return joue(e, -1, { a: "suite" }); };
+const lieux = (e: Etat) => e.gars.map((g) => `${g.w}${g.toit ? "^" : ""}`);
+test("le classique ne connaît ni garde, ni imprévu, ni carte spéciale", () => {
+  for (const m of ["classique", "express", "duel"] as ModeH[]) for (let g = 0; g < 8; g++) { const { e, f } = partie(m, gang(m === "duel" ? 2 : 4, g), g * 13 + 1); expect([e.gardes.length, e.but, e.camps, e.contrats.length, e.vues.length]).toEqual([0, null, null, 0, 0]); expect(f.some((x) => (x.k === "evenement" && (SURPRISES as readonly string[]).includes(x.id)) || (x.k === "pose" && (ATOUTS as readonly string[]).includes(x.a)))).toBe(false); }
+});
+test("les onze imprévus font ce qui est écrit", () => {
+  const T: [number, boolean][] = [[2, true], [4, false], [4, true]], H: BanditId[] = ["docteur", "tireur", "dame"]; let e = autre("chaos", H, T); frappe(e, "sable"), expect(lieux(e)).toEqual(["3^", "4", "4^"]); e = autre("chaos", H, T); frappe(e, "pont"), expect(e.gars.map((g) => g.sac.length)).toEqual([0, 1, 0]); e = autre("chaos", H, T, 2); frappe(e, "canyon"), expect(lieux(e)).toEqual(["2^", "4", "4"]), expect(e.gars.map((g) => g.recu)).toEqual([1, 0, 0]);
+  e = autre("chaos", H, T); frappe(e, "cheval"), expect(lieux(e)).toEqual(["2^", "1^", "1^"]); e = autre("chaos", H, T); e.train[4].sol = [[{ id: 90, k: "bourse", v: 300 }, { id: 91, k: "mallette", v: 1000 }], [{ id: 92, k: "bijou", v: 500 }]]; frappe(e, "gang"), expect(e.train[4].sol.flat().map((x) => x.id)).toEqual([91]), expect(e.gars.map((g) => g.recu)).toEqual([0, 1, 1]);
+  e = autre("chaos", H, T); frappe(e, "gare"), expect(e.train.map((w) => w.sol[0].length)).toEqual([0, 1, 1, 1, 1]); e = autre("chaos", H, [[2, true], [2, true], [4, true]]); frappe(e, "orage"), expect(e.gars.map((g) => g.recu)).toEqual([1, 1, 0]); e = autre("chaos", H, [[2, false], [2, false], [4, true]]); frappe(e, "embuscade"), expect(e.gars.map((g) => g.recu)).toEqual([0, 0, 1]);
+  // The dark is for the next round; the fire goes on until the end of it.
+  e = autre("chaos", H, T); e.manches[1] = "p3"; frappe(e, "mine"), expect(tours(e)).toEqual(laManche(e.manches[0]).tours); e.n = 1; expect(tours(e)).toEqual(["tunnel", "tunnel", "tunnel", "tunnel"]);
+  e = autre("chaos", H, [[1, false], [2, false], [3, false]]); frappe(e, "feu"); expect(e.feu).toBeGreaterThan(0); e.feu = 2; e.gars[1].toit = false; const f = agit(e, [[0, "va"]], [1]); expect(lieux(e)[0]).toBe("2^"), expect(f.some((x) => x.k === "fuite")).toBe(true), expect(e.gars[0].recu).toBe(0);
+  // The last car goes, with what lies in it; people and suitcases stay.
+  e = autre("chaos", H, T, 3); e.train[4].sol[0] = [{ id: 90, k: "bourse", v: 300 }, { id: 91, k: "mallette", v: 1000 }]; frappe(e, "attelage"); expect(e.train.length).toBe(4), expect(lieux(e)).toEqual(["2^", "3^", "3^"]), expect(e.gars[1].recu).toBe(1), expect(e.train[3].sol[0].map((x) => x.id)).toEqual([91]);
+  for (const x of SURPRISES) expect(EVENEMENTS[x].dit.length).toBeGreaterThan(10);
+});
+test("le chaos : une carte spéciale par manche, qui ne revient pas ; dynamite, lasso, poches", () => {
+  let e = nouvelle({ mode: "chaos", joueurs: gang(3), graine: 8 }); joue(e, -1, { a: "suite" }); for (const p of e.joueurs) expect(p.main.filter((c) => (ATOUTS as readonly string[]).includes(c.a)).length).toBe(1); expect(e.surprise).not.toBe(null);
+  e = autre("chaos", ["docteur", "tireur", "dame"], [[2, false], [3, false], [3, false]]); agit(e, [[0, "dynamite"]], [1]); expect(lieux(e)).toEqual(["2", "3^", "3^"]), expect(e.gars.map((g) => g.sac.length)).toEqual([1, 0, 0]), expect(e.train[3].sol[0].length).toBe(2);
+  e = autre("chaos", ["docteur", "tireur", "dame"], [[1, true], [4, true], [3, false]]); expect(options(e, 0, "lasso")).toEqual([{ k: "cible", b: 1 }]); agit(e, [[0, "lasso"]]); expect(lieux(e)[1]).toBe("1^"); agit(e, [[0, "poche"]]); expect(e.gars.map((g) => g.sac.length)).toEqual([2, 0, 1]);
+});
+test("les équipes : on ne vise pas les siens, et c’est le magot de la bande qui compte", () => {
+  const e = autre("equipes", ["docteur", "tireur", "corbeau", "cogneur"], [[2, false], [3, false], [3, false], [2, false]], 0, [0, 0, 1, 1]); expect(cibles(e, 0)).toEqual([2]), expect(frappes(e, 0)).toEqual([3]), expect(amis(e, 0, 1)).toBe(true); (e.gars[0].sac = [{ id: 90, k: "mallette", v: 1000 }]), (e.gars[2].sac = [{ id: 91, k: "bijou", v: 500 }]); expect(compte(e).map((s) => s.gagne)).toEqual([true, true, false, false]); (e.gars[3].tirs = 2), expect(compte(e).map((s) => s.gagne)).toEqual([false, false, true, true]);
+});
+test("le Grand Braquage : gardes, marshal qui recule, balles comptées, gagné ou perdu ensemble", () => {
+  const n = nouvelle({ mode: "braquage", joueurs: gang(4), graine: 3 }); expect([n.gardes.length, n.mallettes, n.but!.somme, n.neutres]).toEqual([3, 3, ...BUTIN_COOP[2]]); expect(n.train.flatMap((w) => w.sol.flat()).filter((x) => x.k === "mallette").length).toBe(3);
+  const e = autre("braquage", ["docteur", "tireur", "corbeau", "voltige"], [[2, false], [4, false], [3, true], [2, false]], 1); e.gardes = [{ w: 3, ko: 0 }]; expect(gardesVus(e, 0)).toEqual([0, -1]), expect(viseurs(e, 0)).toEqual([]), expect(gardesVus(e, 2)).toEqual([0]); agit(e, [[1, "tir"]]); expect(e.gardes[0].ko).toBe(2); agit(e, [[0, "tir"]]); expect([e.marshal, barillet(e, 0)]).toEqual([0, 5]);
+  // A friend is thrown, not robbed.
+  agit(e, [[0, "poing"]], [1]); expect(lieux(e)[3]).toBe("3"), expect(e.gars[3].sac.length).toBe(1);
+  const g = autre("braquage", ["docteur", "dame", "cogneur", "fantome"], [[2, false], [2, false], [2, true], [2, true]], 4); g.gardes = [{ w: 3, ko: 0 }]; const b0 = g.neutres; agit(g, [[0, "va"]], [1]); expect([lieux(g)[0], g.gars[0].recu, g.neutres]).toEqual(["3^", 1, b0 - 1]); agit(g, [[1, "va"]], [1]); expect([lieux(g)[1], g.gars[1].recu]).toEqual(["3^", 0]); (g.gars[2].w = 3), agit(g, [[2, "etage"]]); expect([lieux(g)[2], g.gars[2].recu, g.gardes[0].ko]).toEqual(["3", 0, 1]); (g.gars[3].w = 4), agit(g, [[3, "etage"]]); expect([lieux(g)[3], g.gars[3].recu]).toEqual(["4^", 0]);
+  // The last bullet ends it for everybody.
+  (g.neutres = 1), (g.gardes[0].ko = 0), (g.gars[2].toit = true), (g.gars[0].toit = true); agit(g, [[0, "etage"], [0, "va"]]); joue(g, -1, { a: "suite" }); expect([g.etape, g.perdu, g.scores!.some((s) => s.gagne)]).toEqual(["fin", "balles", false]);
+});
+test("Dernier Train : trois trains, des gardes en plus, des balles comptées, un contrat secret chacun", () => {
+  const { e, f } = partie("dernier", gang(3), 21); expect(f.filter((x) => x.k === "train").length).toBe(2), expect(f.filter((x) => x.k === "contrat").length).toBe(9), expect([e.voie, e.gardes.length]).toEqual([2, 2]); const a = nouvelle({ mode: "dernier", joueurs: gang(4), graine: 6 }); expect(barillet(a, 0)).toBe(3), expect(new Set(a.contrats).size).toBe(4), expect(a.contrats.every((c) => BUTS[c])).toBe(true);
+  a.contrats[0] = "tete"; a.gars[0].w = 0; expect(tenu(a, 0)).toBe(true); a.contrats[0] = "propre"; expect(tenu(a, 0)).toBe(true); a.gars[0].recu++; expect(tenu(a, 0)).toBe(false); joue(a, -1, { a: "suite" }); const j = qui(a), m = a.joueurs[j].main.length; joue(a, j, { a: "pioche" }); expect(a.joueurs[j].main.length).toBe(m + 2);
+});
+test("des parties entières dans les quatre modes en plus : rien ne se bloque, rien ne se perd en route", () => {
+  test.setTimeout(120_000); const vus = new Set<string>(), issues = new Set<string>(); for (let g = 0; g < 96; g++) { const m = (["chaos", "equipes", "braquage", "dernier"] as ModeH[])[g % 4], n = m === "equipes" ? 4 + 2 * (g % 3 ? 0 : 1) : 2 + (Math.floor(g / 4) % 5), { e, f } = partie(m, m === "chaos" && n === 2 ? equipes(des(g + 1)).slice(0, 2) : gang(n, g), g * 911 + 5, g % 3 === 0); for (const x of f) if (x.k === "evenement") vus.add(x.id); if (m === "braquage") issues.add(e.perdu || "ok"), expect(e.scores!.every((s) => s.gagne === !e.perdu)).toBe(true); if (e.perdu === "") expect(m !== "braquage" || magot(e) >= e.but!.somme).toBe(true); }
+  expect(SURPRISES.filter((x) => !vus.has(x))).toEqual([]), expect(issues.size).toBeGreaterThan(1);
+});
+test("une partie rangée avant ces modes se rouvre", () => { const e = nouvelle({ mode: "classique", joueurs: gang(3), graine: 4 }), v = JSON.parse(JSON.stringify(e)); for (const k of ["gardes", "feu", "feuN", "mine", "surprise", "vues", "camps", "but", "perdu", "voie", "contrats", "depuis"]) delete v[k]; expect(complete(v)).toEqual(e); });

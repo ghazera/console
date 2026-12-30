@@ -2,19 +2,29 @@
 import type { G } from "../pinceau";
 import { coin } from "../oubliettes/signes";
 import { BANDITS, LISTE_B, type BanditId } from "./bandits";
-import type { Acte, Carte } from "./regles";
+import type { Acte, Atout, Carte } from "./regles";
 
 export const TITRE = "Rye, 'Rockwell', Georgia, serif", TEXTE = "'Bitter', Georgia, serif";
 export const PAPIER = "#f0dcb0", PAPIER2 = "#e2c48c", ENCRE = "#3a1c12", ROUGE = "#a32c1c", OR = "#e6b04a", CUIR = "#4a2416", NUIT = "#1c0f0c";
 export const ACTES: Record<Acte, { nom: string; dit: string }> = {
   va: { nom: "Courir", dit: "Un wagon. Sur le toit : jusqu’à trois." }, etage: { nom: "Grimper", dit: "Du wagon au toit, ou l’inverse." }, tir: { nom: "Tirer", dit: "Dans un wagon voisin ; sur le toit, aussi loin que l’on voit." },
   poing: { nom: "Cogner", dit: "Quelqu’un au même endroit : il lâche un butin et change de wagon." }, vole: { nom: "Ramasser", dit: "Un butin, là où vous êtes." }, marshal: { nom: "Marshal", dit: "Vous le déplacez d’un wagon." },
+  dynamite: { nom: "Dynamite", dit: "Le wagon d’à côté : tous changent d’étage et perdent une bourse." }, lasso: { nom: "Lasso", dit: "Vous tirez quelqu’un jusqu’à vous." }, poche: { nom: "Faire les poches", dit: "Vous prenez une bourse à quelqu’un au même endroit." },
 };
+const A3 = ["dynamite", "lasso", "poche"];
+/** The three odd cards, drawn by hand: they belong to nobody. */
+function atoutG(g: G, a: Atout, x: number, y: number, w: number, H: number) {
+  const q = g.createLinearGradient(0, y, 0, y + H); q.addColorStop(0, a === "dynamite" ? "#ffb04a" : a === "lasso" ? "#7fc0b4" : "#6b4a78"), q.addColorStop(1, a === "dynamite" ? "#b8361e" : a === "lasso" ? "#e8b468" : "#d8786a"), (g.fillStyle = q), g.fillRect(x, y, w, H); g.save(), g.translate(x + w / 2, y + H / 2), g.scale(w / 100, w / 100); (g.fillStyle = "rgba(255,240,200,.16)"); for (let i = 0; i < 12; i++) g.beginPath(), g.moveTo(0, 0), g.arc(0, 0, 90, i * 0.5236, i * 0.5236 + 0.26), g.closePath(), g.fill(); (g.strokeStyle = "#2a120c"), (g.lineWidth = 3.4), (g.lineJoin = g.lineCap = "round");
+  if (a === "dynamite") { g.rotate(-0.22); for (const [dx, dy] of [[-17, 4], [17, 4], [0, 8]]) (g.fillStyle = "#d23a26"), coin(g, dx - 10, dy - 30, 20, 58, 4), g.fill(), g.stroke(), (g.fillStyle = "#ff8a6a"), g.fillRect(dx - 6, dy - 25, 4, 46), (g.fillStyle = "#f0dcb0"), g.fillRect(dx - 10, dy - 34, 20, 7), g.strokeRect(dx - 10, dy - 34, 20, 7); (g.fillStyle = "#5a2e18"), g.fillRect(-31, 4, 62, 12), g.strokeRect(-31, 4, 62, 12); g.beginPath(), g.moveTo(0, -27), g.bezierCurveTo(2, -46, 22, -36, 25, -50), g.stroke(); etoile(g, 26, -53, 15, "#ffe28a", 8), etoile(g, 26, -53, 8, "#ffffff", 8); }
+  else if (a === "lasso") { const c = (l: number, s: string) => { (g.lineWidth = l), (g.strokeStyle = s), g.beginPath(), g.ellipse(4, -16, 33, 17, -0.12, 0, 7), g.stroke(), g.beginPath(), g.moveTo(-27, -8), g.bezierCurveTo(-46, 12, 18, 12, -2, 30), g.bezierCurveTo(-12, 42, 18, 46, 34, 40), g.stroke(); }; c(9.5, "#2a120c"), c(5, "#e8c07a"), (g.lineWidth = 1.4), (g.strokeStyle = "#a8763a"); for (let i = 0; i < 22; i++) { const u = i * 0.2856, X = 4 + 33 * Math.cos(u), Y = -16 + 17 * Math.sin(u); g.beginPath(), g.moveTo(X - 2, Y - 2), g.lineTo(X + 2, Y + 2), g.stroke(); } }
+  else { butinG(g, "bourse", 8, -8, 25); (g.fillStyle = "#e8b08a"), (g.strokeStyle = "#2a120c"), (g.lineWidth = 3.4); coin(g, -46, 14, 42, 22, 9), g.fill(), g.stroke(); for (let i = 0; i < 4; i++) coin(g, -12, 2 + i * 8.6, 36 - Math.abs(i - 1) * 4, 9, 4.5), g.fill(), g.stroke(); coin(g, -22, -5, 27, 10, 5), g.fill(), g.stroke(), (g.fillStyle = "#3d3a4a"), g.fillRect(-60, 10, 22, 30), g.strokeRect(-60, 10, 22, 30); }
+  g.restore();
+}
 const RANG: readonly Acte[] = ["va", "etage", "tir", "poing", "vole"];
-let lettres: Promise<unknown> | null = null, ca: HTMLImageElement | null = null, ge: HTMLImageElement | null = null;
+let gd: HTMLImageElement | null = null, lettres: Promise<unknown> | null = null, ca: HTMLImageElement | null = null, ge: HTMLImageElement | null = null;
 export const fontes = () => (lettres ??= Promise.all(([["Rye", new URL("./fontes/rye.woff2", import.meta.url).href, "400"], ["Bitter", new URL("./fontes/bitter.woff2", import.meta.url).href, "400"], ["Bitter", new URL("./fontes/bitter-g.woff2", import.meta.url).href, "700"]] as const).map(([n, u, weight]) => new FontFace(n, `url(${u})`, { weight }).load().then((f) => (document.fonts as unknown as { add(f: FontFace): void }).add(f)).catch(() => 0))));
-const image = (u: string) => { const i = new Image(); i.src = u; return i; }, uCa = new URL("./images/cartes.webp", import.meta.url).href, uGe = new URL("./images/gens.webp", import.meta.url).href;
-export const images = () => ((ca ??= image(uCa)), (ge ??= image(uGe)), Promise.all([ca, ge].map((i) => (i.complete ? 0 : new Promise((r) => (i.addEventListener("load", r), i.addEventListener("error", r)))))));
+const image = (u: string) => { const i = new Image(); i.src = u; return i; }, uCa = new URL("./images/cartes.webp", import.meta.url).href, uGe = new URL("./images/gens.webp", import.meta.url).href, uGd = new URL("./images/garde.webp", import.meta.url).href;
+export const images = () => ((ca ??= image(uCa)), (ge ??= image(uGe)), (gd ??= image(uGd)), Promise.all([ca, ge, gd].map((i) => (i.complete ? 0 : new Promise((r) => (i.addEventListener("load", r), i.addEventListener("error", r)))))));
 export const rye = (g: G, n: number) => (g.font = `400 ${n}px ${TITRE}`), bit = (g: G, n: number, gras = false) => (g.font = `${gras ? 700 : 400} ${n}px ${TEXTE}`);
 /** A word that fits: smaller, if it must be. */
 export const tient = (g: G, s: string, n: number, w: number, f: (g: G, n: number) => unknown = rye) => { f(g, n); const l = g.measureText(s).width; if (l > w) f(g, (n * w) / l); };
@@ -22,8 +32,8 @@ export const tient = (g: G, s: string, n: number, w: number, f: (g: G, n: number
 /** The middle of a picture, whatever the frame. */
 function coupe(g: G, im: HTMLImageElement, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number, haut = 0.5) { if (!im.complete || !im.naturalWidth) return; const k = Math.min(sw / w, sh / h), a = w * k, b = h * k; g.drawImage(im, sx + (sw - a) / 2, sy + (sh - b) * haut, a, b, x, y, w, h); }
 /** 0 to 6: them; 7: the marshal; 8: the marshal, aiming. */
-export function portrait(g: G, h: BanditId | "marshal" | "arme", x: number, y: number, w: number, H: number) { ge ??= image(uGe); const n = ge.naturalWidth / 9, i = h === "marshal" ? 7 : h === "arme" ? 8 : LISTE_B.indexOf(h); coupe(g, ge, i * n, 0, n, ge.naturalHeight, x, y, w, H, 0.35); }
-function vignette(g: G, a: Acte, h: BanditId, x: number, y: number, w: number, H: number) { if (a === "marshal") return portrait(g, "arme", x, y, w, H); ca ??= image(uCa); const n = ca.naturalWidth / 7, m = ca.naturalHeight / 5; coupe(g, ca, LISTE_B.indexOf(h) * n, RANG.indexOf(a) * m, n, m, x, y, w, H, 0.4); }
+export function portrait(g: G, h: BanditId | "marshal" | "arme" | "garde", x: number, y: number, w: number, H: number) { if (h === "garde") return (gd ??= image(uGd)), coupe(g, gd, 0, 0, gd.naturalWidth, gd.naturalHeight, x, y, w, H, 0.35); ge ??= image(uGe); const n = ge.naturalWidth / 9, i = h === "marshal" ? 7 : h === "arme" ? 8 : LISTE_B.indexOf(h); coupe(g, ge, i * n, 0, n, ge.naturalHeight, x, y, w, H, 0.35); }
+function vignette(g: G, a: Acte, h: BanditId, x: number, y: number, w: number, H: number) { if (a === "marshal") return portrait(g, "arme", x, y, w, H); if (A3.includes(a)) return atoutG(g, a as Atout, x, y, w, H); ca ??= image(uCa); const n = ca.naturalWidth / 7, m = ca.naturalHeight / 5; coupe(g, ca, LISTE_B.indexOf(h) * n, RANG.indexOf(a) * m, n, m, x, y, w, H, 0.4); }
 
 /** Old paper: worn corners, a double line, four little hooks. */
 export function papier(g: G, x: number, y: number, w: number, h: number, r = 8, c = PAPIER, filet = "rgba(90,40,20,.65)") {
@@ -39,7 +49,7 @@ export function carteG(g: G, c: Carte | null, h: BanditId | null, x: number, y: 
   if (c.a === "balle") {
     (g.fillStyle = "#231512"), coin(g, 0, 0, w, H, r), g.fill(), papier(g, w * 0.03, w * 0.03, w * 0.94, H - w * 0.06, r, "#8d7f76", "rgba(30,12,8,.7)"); for (const [a, b, s] of [[0.5, 0.52, 0.17], [0.27, 0.3, 0.07], [0.73, 0.86, 0.06]]) trou(g, w * a, w * b, w * s); balleG(g, w * 0.5, H * 0.66, w * 0.3); tient(g, "Une balle", w * 0.15, w * 0.8), (g.fillStyle = "#1e0d08"), g.fillText("Une balle", w / 2, H * 0.83), bit(g, w * 0.085), g.fillText(de ? BANDITS[de].nom : "Le marshal", w / 2, H * 0.92), g.restore(); return;
   }
-  const B = BANDITS[h!], ma = c.a === "marshal", col = ma ? "#2c4680" : B.c, m = w * 0.075, haut = H * 0.60; (g.fillStyle = "#2a120c"), coin(g, 0, 0, w, H, r), g.fill(), papier(g, w * 0.018, w * 0.018, w * 0.964, H - w * 0.036, r); g.save(), coin(g, m, m, w - 2 * m, haut, r * 0.6), g.clip(), vignette(g, c.a, h!, m, m, w - 2 * m, haut), g.restore(), (g.strokeStyle = "#2a120c"), (g.lineWidth = w * 0.022), coin(g, m, m, w - 2 * m, haut, r * 0.6), g.stroke();
+  const B = BANDITS[h!], ma = c.a === "marshal", col = ma ? "#2c4680" : A3.includes(c.a) ? "#2a120c" : B.c, m = w * 0.075, haut = H * 0.60; (g.fillStyle = "#2a120c"), coin(g, 0, 0, w, H, r), g.fill(), papier(g, w * 0.018, w * 0.018, w * 0.964, H - w * 0.036, r); g.save(), coin(g, m, m, w - 2 * m, haut, r * 0.6), g.clip(), vignette(g, c.a, h!, m, m, w - 2 * m, haut), g.restore(), (g.strokeStyle = "#2a120c"), (g.lineWidth = w * 0.022), coin(g, m, m, w - 2 * m, haut, r * 0.6), g.stroke();
   // The ribbon.
   const y0 = m + haut - w * 0.02, hb = H * 0.155; (g.fillStyle = "#2a120c"), ruban(g, w * 0.03, y0 - w * 0.012, w * 0.94, hb + w * 0.024), g.fill(), (g.fillStyle = col), ruban(g, w * 0.045, y0, w * 0.91, hb), g.fill(), (g.fillStyle = "#fff0cc"), tient(g, ACTES[c.a].nom, w * 0.165, w * 0.76), g.fillText(ACTES[c.a].nom, w / 2, y0 + hb * 0.54); (g.fillStyle = ENCRE), tient(g, B.nom, w * 0.095, w * 0.78, (q, n) => bit(q, n, true)), g.fillText(B.nom, w / 2, H * 0.905); g.restore();
 }

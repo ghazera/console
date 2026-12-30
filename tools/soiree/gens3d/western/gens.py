@@ -204,10 +204,25 @@ def cheval2(): return cheval((214, 198, 170), (120, 92, 70))
 def cheval3(): return cheval((70, 56, 58), (30, 24, 28))
 
 
+def garde():
+    """Payé à la journée. Ça se voit."""
+    s = Bandit(1.80, 1.20, ventre=0.55, m=1.10, jambe=0.95, tete=1.45, tris=9000); P, B1, B2, M = (222, 158, 124), (58, 92, 84), (38, 62, 58), (96, 58, 34)
+    s.tronc(B1, gros=1.02); s.bras_(B1, r=(0.066, 0.054, 0.052, 0.046), manche=(0.054, 0.062)); s.mains(P, g=1.2); s.jambes((196, 178, 142)); s.bottes((44, 32, 30), 0.66); s.visage(P, "rond", 1.05, 1.0, sourcil=M, epais=1.6); s.moustache(M, 1.05, 0.055, 1.25); s.tignasse(M, 0.01, 0.0)
+    q, c = s.kt, s.t0; w = lambda *a: c + V(0, 0.088, -0.004) * q + V(*a) * q; s.avec("chapeau", B2, "tissu", 0.006, 7); s.cone(w(0, 0, 0), w(0, 0.092, 0.020), 0.106 * q, 0.086 * q, r=0.012); s.cone(w(0, 0.002, 0), w(0, 0.026, 0.002), 0.109 * q, 0.108 * q, t=(206, 158, 62), k=0.002); s.boule(w(0, -0.006, 0.098), V(0.074, 0.007, 0.060) * q, rot(18), t=(28, 22, 26), k=0.002); s.boule(w(0, 0.055, 0.098), V(0.020, 0.022, 0.008) * q, t=OR, k=0.002)
+    s.avec("torse", OR, "or", 0.003, 8); [s.boule(V(0.055, y, 0.205 - 0.03 * abs(y - 1.2)), 0.013, deux=True) for y in (1.34, 1.24, 1.14)]; s.avec("torse", (122, 74, 42), "cuir", 0.006, 9); s.tige(V(-0.17, 1.46, 0.10), V(0.16, 1.02, 0.225), 0.018, 0.018); s.etui(1); s.revolver(k=1.4); return s
+
+
+def rival():
+    """Une autre bande. Mêmes horaires."""
+    s = Bandit(1.82, 1.08, ventre=0.15, m=1.10, jambe=1.0, tete=1.40, tris=8000); P, N, R = (196, 140, 106), (58, 46, 50), (170, 44, 38)
+    s.tronc((150, 118, 82)); s.bras_((150, 118, 82), r=(0.060, 0.050, 0.047, 0.042), manche=(0.050, 0.058)); s.mains(P, g=1.2); s.jambes((74, 66, 78)); s.bottes((56, 38, 30), 0.66); s.visage(P, "long", 0.9, 0.9, sourcil=(26, 20, 22), epais=2.0); s.tignasse((26, 20, 22), 0.03, 0.0); s.chapeau(N, R, 0.265, 0.135, 1.0, 0.03, incline=(-2, 0, 0))
+    s.avec("torse", N, "cuir", 0.02, 3); s.jupe(V(0, 1.42, 0), V(0, 0.98, 0.02), 0.150, 0.225, 0.016, 0, 0, 50, 0.94); q, c = s.kt, s.t0; s.avec("tete", R, "tissu", 0.006, 6); s.boule(c + V(0, -0.052, 0.040) * q, V(0.098, 0.060, 0.078) * q, k=0.006); s.cone(c + V(0, -0.085, 0.060) * q, c + V(0, -0.185, 0.085) * q, 0.075 * q, 0.008 * q); s.foulard(R); s.etui(1); s.revolver(k=1.4); return s
+
+
 def vautour():
     s = Forme(0.012, 6000); s.souple = 0.03; N = (58, 46, 48); s.bone("torse", "racine", 0, 0.52, 0).bone("cou", "torse", 0, 0.70, 0.14).bone("tete", "cou", 0, 0.86, 0.26); s.paire("aile", "torse", 0.13, 0.62, 0.02, seul=True).paire("bout", "aile", 0.60, 0.62, 0.0)
     s.avec("torse", N, "plume", 0.05, 0); s.boule(V(0, 0.52, 0), V(0.16, 0.20, 0.20), rot(-20), rug=0.012, fq=20); s.lame(V(0, 0.45, -0.12), V(0, 0.30, -0.42), 0.22, 0.04, 0.2); s.tore(V(0, 0.68, 0.12), 0.085, 0.05, R=rot(30), t=(226, 214, 190), rug=0.012, fq=30); s.avec("cou", (214, 130, 116), "peau", 0.02, 1); s.courbe([V(0, 0.68, 0.12), V(0, 0.80, 0.21), V(0, 0.86, 0.25)], [0.045, 0.034, 0.036], 4); s.boule(V(0, 0.875, 0.27), V(0.05, 0.052, 0.062), os="tete"); s.courbe([V(0, 0.87, 0.31), V(0, 0.865, 0.385), V(0, 0.815, 0.40)], [0.027, 0.022, 0.004], 4, os=["tete"] * 2, t=(226, 178, 88), mat="os", k=0.006); s.boule(V(0.035, 0.89, 0.30), 0.017, os="tete", t=(250, 240, 200), mat="verre", k=0.002, deux=True); s.boule(V(0.043, 0.89, 0.312), 0.008, os="tete", t=(20, 14, 14), mat="verre", k=0.001, deux=True)
     s.avec("aile", N, "plume", 0.02, 3); s.lame(V(0.10, 0.62, 0.0), V(0.62, 0.64, 0.0), 0.34, 0.035, 0, deux=True, vers_=(0, 1, 0)); [s.lame(V(0.56, 0.63, 0.11 - 0.075 * i), V(1.08 - 0.05 * i, 0.64, 0.12 - 0.13 * i), 0.085, 0.024, 0.3, os="bout", deux=True, vers_=(0, 1, 0)) for i in range(5)]; s.avec("torse", (200, 140, 90), "ecaille", 0.01, 0); s.tige(V(0.06, 0.38, 0), V(0.07, 0.03, 0.02), 0.024, 0.017, deux=True); [s.tige(V(0.07, 0.02, 0.02), V(0.07 + x, 0.012, 0.11), 0.014, 0.007, deux=True) for x in (-0.04, 0, 0.04)]; return s
 
 
-TOUS = {f.__name__: f for f in (fantome, tireur, dame, corbeau, cogneur, voltige, docteur, marshal, marcel, voyageur, voyageuse, mecano, cheval, cheval2, cheval3, vautour)}
+TOUS = {f.__name__: f for f in (fantome, tireur, dame, corbeau, cogneur, voltige, docteur, marshal, marcel, voyageur, voyageuse, mecano, cheval, cheval2, cheval3, vautour, garde, rival)}

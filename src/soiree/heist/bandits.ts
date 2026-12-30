@@ -10,6 +10,9 @@ export const BANDITS: Record<BanditId, Bandit> = {
   voltige: { nom: "La Voltige", c: "#d49a1f", clair: "#ffd25e", dit: "Renvoyée du cirque : elle montait plus haut que le chapiteau.", don: "En changeant d’étage, vous pouvez passer au wagon d’à côté.", mot: "Change d’étage en diagonale", prime: "Vive, si on l’attrape", h: 1.66 },
   docteur: { nom: "Le Docteur", c: "#3f62a8", clair: "#7fa6f0", dit: "Il a perdu son diplôme au poker. Il en a gagné trois autres.", don: "Vous commencez chaque manche avec une carte de plus.", mot: "Une carte de plus", prime: "Vif : il a encore des patients", h: 1.8 },
 };
+/** Where everybody is on the same side, three of them need another talent. */
+export const DONS_COOP: Partial<Record<BanditId, string>> = { fantome: "Le marshal ne vous tire pas dessus : il ne vous a pas vu.", dame: "Les gardes ne vous tirent pas dessus.", cogneur: "Un garde sur votre chemin finit au tapis, sans une balle.", tireur: "Un garde que vous touchez reste au tapis une manche de plus." };
+export const MOTS_COOP: Partial<Record<BanditId, string>> = { fantome: "Le marshal le rate toujours", dame: "Les gardes la saluent", cogneur: "Assomme les gardes", tireur: "Endort les gardes longtemps" };
 export const LISTE_B = Object.keys(BANDITS) as BanditId[];
 /** The official game for two sets these three apart, and gives each of them one of the others. */
 export const A_PART: readonly BanditId[] = ["fantome", "docteur", "dame"], AVEC: readonly BanditId[] = ["corbeau", "tireur", "cogneur"];

@@ -1,6 +1,6 @@
 # Western Heist : suivi
 
-Mode de « La Nuit du Flamant » (`train` dans le code). Mêmes salons, même code, mêmes téléphones ; Marcel raconte.
+Mode de « Furamingo » (`train` dans le code). Mêmes salons, même code, mêmes téléphones ; Marcel raconte.
 
 ## Fait
 

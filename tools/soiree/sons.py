@@ -1,4 +1,4 @@
-"""Fabrique toute la musique et tous les bruits de La Nuit du Flamant, sans aucun enregistrement.
+"""Fabrique toute la musique et tous les bruits de Furamingo, sans aucun enregistrement.
 
   python tools/soiree/sons.py [DOSSIER_WAV]      (numpy, scipy et ffmpeg)
 

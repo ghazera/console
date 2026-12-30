@@ -3,7 +3,7 @@
 
 export const DIT_PLUS: Record<string, string[]> = {
   ouverture_verre: [
-    "Mesdames, messieurs, et ce coussin ! Bienvenue à la Nuit du Flamant. Je suis Marcel. Vous gagnez, je bois. Vous perdez, vous buvez. Personne ne rentre en voiture.",
+    "Mesdames, messieurs, et ce coussin ! Bienvenue à Furamingo. Je suis Marcel. Vous gagnez, je bois. Vous perdez, vous buvez. Personne ne rentre en voiture.",
     "Ah, vous voilà ! J'ai repassé mon gilet, j'ai ciré mon bec. Ce soir, on joue, on rit, on trinque. Dans cet ordre. Enfin, au début.",
     "Bonsoir ! On m'a dit : Marcel, fais court. Alors voilà. Vous deux. Moi. Des gorgées. Que la fête commence !",
     "Encore vous ? Magnifique ! J'ai changé toutes mes blagues. Enfin, j'ai changé l'ordre. Santé !",

@@ -38,7 +38,7 @@ const morceaux = (): Plugin => ({
     })
   },
 })
-// La Nuit du Flamant: npm run build:soiree. The wall may be an old browser in a projector.
+// Furamingo: npm run build:soiree. The wall may be an old browser in a projector.
 export default defineConfig({
   base: '/soiree/',
   publicDir: 'src/soiree/app',

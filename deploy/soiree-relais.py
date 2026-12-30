@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""La Nuit du Flamant : relie l'écran du mur et les téléphones, jusqu'à douze.
+"""Furamingo : relie l'écran du mur et les téléphones, jusqu'à douze.
 
 Ne garde rien et ne lit rien : chaque message passe d'un écran à l'autre, puis est oublié.
 Python seul, sans rien à installer.   python3 soiree-relais.py [PORT] [DOSSIER_À_SERVIR]
@@ -247,7 +247,7 @@ async def oublier():
 async def main():
     serveur = await asyncio.start_server(venir, "127.0.0.1", PORT, limit=65536)
     menage = asyncio.create_task(oublier())
-    print(f"La Nuit du Flamant écoute sur 127.0.0.1:{PORT}", flush=True)
+    print(f"Furamingo écoute sur 127.0.0.1:{PORT}", flush=True)
     async with serveur:
         await serveur.serve_forever()
     menage.cancel()

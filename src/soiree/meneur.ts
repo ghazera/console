@@ -753,7 +753,7 @@ export class Soiree {
     if (ready()) return;
     j.tableau((g, u) => {
       const q = 400;
-      write(g, "La Nuit du Flamant", 1050, 132, { size: 92, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
+      write(g, "Furamingo", 1050, 132, { size: 92, color: j.tons.or, shade: "rgba(0,0,0,.45)" });
       carte(g, 900, 470, q + 60, q + 60, u, "#fff", () => {
         const c = q / n;
         g.fillStyle = "#1d0a22";
@@ -2220,7 +2220,7 @@ function peinsAffiche(g: G, j: Jeu, p: Partie, prix: (keyof typeof PRIX)[], show
   g.strokeStyle = tons.or;
   g.lineWidth = 8;
   g.strokeRect(20, 20, W - 40, H - 40);
-  write(g, "La Nuit du Flamant", W / 2, 96, { size: 92, color: tons.or, shade: "rgba(0,0,0,.4)" });
+  write(g, "Furamingo", W / 2, 96, { size: 92, color: tons.or, shade: "rgba(0,0,0,.4)" });
   const date = new Date(Date.now() - 6 * 3600e3).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   write(g, date, W / 2, 166, { size: 30, family: TEXTE, weight: 600, color: tons.texte });
   DEUX.forEach((i) => tete(g, j.nom(i), W / 2 + (i ? 84 : -84), 290, 88, { t: 3.3, joie: 1 }));

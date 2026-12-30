@@ -202,6 +202,6 @@ export function souvenirs(): string {
   for (let i = 0; i < 9; i++) rond(g, "rgba(255,200,120,.05)", (i * 331) % W, (i * 173) % H, 150);
   write(g, "On a survécu au sous-sol", W / 2, 70, { size: 68, color: "#ffcf3f" });
   l.forEach((p, i) => tirage(g, p, W / 2 + (i - (l.length - 1) / 2) * (l.length > 2 ? 282 : 440), 440 + (i % 2) * 20, l.length > 2 ? 300 : 430, (i % 2 ? 1 : -1) * 0.035, 9, p.ou, devant(p)));
-  write(g, `${new Date(Date.now() - 6 * 3600e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}  ·  La Nuit du Flamant`, W / 2, 846, { size: 34, color: "#fff1d6" }), griffe(g, 1130, 890, 200);
+  write(g, `${new Date(Date.now() - 6 * 3600e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}  ·  Furamingo`, W / 2, 846, { size: 34, color: "#fff1d6" }), griffe(g, 1130, 890, 200);
   return c.toDataURL("image/jpeg", 0.84);
 }

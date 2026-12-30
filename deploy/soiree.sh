@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# La Nuit du Flamant, posée à côté de Monolith sur le même serveur : https://NOM/soiree
+# Furamingo, posé à côté de Monolith sur le même serveur : https://NOM/soiree
 #   installer ou mettre à jour :  sudo bash soiree.sh
 #   tout retirer               :  sudo bash soiree.sh retirer
 # Ajoute un dossier dans /var/www, un petit programme (Python, déjà présent) et une ligne au site de
@@ -7,7 +7,7 @@
 set -euo pipefail
 SOURCE="${SOURCE:-https://github.com/ghazera/console/raw/refs/heads/homeconsole-refonte/downloads/Nuit-du-Flamant.tar.gz}"
 MORCEAUX="${MORCEAUX:-5}"
-SOMME="${SOMME:-063589ce679e536159ed5c5871290c131378078e35cfd2fdb4853ddb20c6227a}"
+SOMME="${SOMME:-99db9e8f8766d1c18dc77eed106917095a0f342f0346786b3b0e714aa74e34b0}"
 DOSSIER=/var/www/soiree
 MONOLITH=/etc/nginx/conf.d/monolith-telephone.conf
 PLUS=/etc/nginx/xeeron.d
@@ -29,7 +29,7 @@ if [ "${1:-}" = retirer ]; then
   rmdir "$PLUS" 2>/dev/null || true
   rm -rf "$DOSSIER"
   nginx -t -q && recharger
-  dire "La Nuit du Flamant est retirée. Monolith et vos autres sites n'ont pas bougé."
+  dire "Furamingo est retiré. Monolith et vos autres sites n'ont pas bougé."
   exit 0
 fi
 
@@ -103,7 +103,7 @@ chmod a+rx "$DOSSIER"
 # --- Le relais : il ne garde rien, n'écoute que ce serveur, et n'a droit à rien d'autre
 cat > "$SERVICE" <<FIN
 [Unit]
-Description=La Nuit du Flamant, entre le mur et les telephones
+Description=Furamingo, entre le mur et les telephones
 After=network.target
 [Service]
 ExecStart=/usr/bin/env python3 -I $DOSSIER/jeu/relais.py $PORT
@@ -142,7 +142,7 @@ done
 # --- Une ligne chez Monolith, et l'adresse /soiree
 mkdir -p "$PLUS"
 cat > "$CONF" <<FIN
-# La Nuit du Flamant. Pour la retirer : bash soiree.sh retirer
+# Furamingo. Pour le retirer : bash soiree.sh retirer
 location = /soiree { add_header Cache-Control "no-store"; return 302 http${SUR:+s}://\$host/soiree/; }
 location = /soiree/ws {
   proxy_pass http://127.0.0.1:$PORT;
@@ -172,7 +172,7 @@ done
 # --- Est-ce que ça répond vraiment, de bout en bout ?
 ADRESSE="http${SUR:+s}://$NOM/soiree"
 vu() { curl -sk --noproxy '*' -m 15 --resolve "$NOM:443:127.0.0.1" --resolve "$NOM:80:127.0.0.1" "$@"; }
-vu "$ADRESSE/" | grep -q 'La Nuit du Flamant' || { revenir; non "la page ne répond pas. Tout est remis comme avant."; }
+vu "$ADRESSE/" | grep -q 'Furamingo' || { revenir; non "la page ne répond pas. Tout est remis comme avant."; }
 LIEN=$(vu -o /dev/null -w '%{http_code}' --http1.1 -m 3 -H 'Upgrade: websocket' -H 'Connection: Upgrade' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==' "$ADRESSE/ws?salle=verification&jeton=verification" || true)
 [ "$LIEN" = 101 ] || { revenir; non "le lien avec les téléphones ne passe pas ($LIEN). Tout est remis comme avant."; }
 VOIX=$(cd "$DOSSIER/jeu/soiree/s" && ls voix-*-000.bin)

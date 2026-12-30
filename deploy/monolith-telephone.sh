@@ -17,7 +17,7 @@ recharger() { systemctl reload nginx 2>/dev/null || nginx -s reload; }
 command -v nginx >/dev/null || non "nginx n'est pas installé directement sur ce serveur."
 
 if [ "${1:-}" = retirer ]; then
-  [ ! -f /etc/nginx/xeeron.d/soiree.conf ] || non "La Nuit du Flamant passe par ce site. Retirez-la d'abord : bash soiree.sh retirer"
+  [ ! -f /etc/nginx/xeeron.d/soiree.conf ] || non "Furamingo passe par ce site. Retirez-le d'abord : bash soiree.sh retirer"
   # Le certificat n'est retiré que si c'est ce script qui l'a demandé.
   CERTIFICAT=$(sed -n 's/^CERTIFICAT=//p' "$CLES" 2>/dev/null || true)
   rm -f "$CONF" "$CLES"

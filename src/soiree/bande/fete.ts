@@ -420,7 +420,7 @@ async function fin(j: Jeu, f: Fete, t: Table, o: Regie) {
 function affiche(g: G, j: Jeu, t: Table, l: number[], noms: Map<number, string>) {
   const { tons } = j, n = l.length, col = n < 5 ? n : n < 9 ? 4 : 4, L = Math.ceil(n / col), w = 1120 / col, h = 624 / L, r = min(w * 0.27, h * 0.3);
   (g.fillStyle = tons.fond), g.fillRect(0, 0, 1200, 900), g.save(), g.translate(600, 480), rayons(g, 0, 0, 900, 0.3, tons.vif, 0.14), g.restore();
-  (g.strokeStyle = tons.or), (g.lineWidth = 10), g.strokeRect(24, 24, 1152, 852), write(g, "La Nuit du Flamant", 600, 96, { size: 88, color: tons.or, shade: "rgba(0,0,0,.45)" });
+  (g.strokeStyle = tons.or), (g.lineWidth = 10), g.strokeRect(24, 24, 1152, 852), write(g, "Furamingo", 600, 96, { size: 88, color: tons.or, shade: "rgba(0,0,0,.45)" });
   write(g, `${n} à table. ${maj(new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}.`, 600, 164, { size: 34, family: TEXTE, weight: 650, color: tons.texte });
   l.forEach((k, i) => {
     const m = floor(i / col), dans = m === L - 1 ? n - m * col : col, x = 600 + ((i % col) - (dans - 1) / 2) * w, y = 196 + h * (m + 0.36);

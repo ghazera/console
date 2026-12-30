@@ -1,5 +1,5 @@
 // Curtain up: a neon flamingo draws itself, the name lights up, and the evening is behind.
-import { abs, back, clamp, cos, exp, font, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
+import { abs, clamp, cos, exp, font, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
 import type { Sono } from "./sono";
 
 /** One line, or nearly: beak, crest, neck, belly, tail; then the wing, and a leg he does not need. Also in `soiree-tel.html`. */
@@ -8,7 +8,7 @@ const TRAITS: [string, number, number][] = [
   ["M152 92 C141 86 138 74 121 74 C110 74 103 71 99 64", 0.75, 0.3],
   ["M50 160 C68 180 96 178 107 158", 0.8, 0.3], ["M90 191 L95 230 L89 270 L113 270", 0.85, 0.35], ["M74 190 L54 214 L88 226", 0.95, 0.3],
 ];
-const FIN = 4.5, OUVRE = 3.05, LETTRES = [..."du Flamant"];
+const FIN = 4.5, OUVRE = 3.05, LETTRES = [..."Furamingo"];
 interface Trait { p: Path2D; l: number; de: number; dure: number; at: (l: number) => { x: number; y: number } }
 interface Grain { x: number; y: number; vx: number; vy: number; a: number; d: number }
 export class Lever {
@@ -63,10 +63,9 @@ export class Lever {
     g.fillStyle = "#ffd36b"; for (const p of this.grains) (p.a += dt), (p.vy += 260 * dt), (p.x += p.vx * dt), (p.y += p.vy * dt), (g.globalAlpha = max(0, 1 - p.a / p.d)), g.fillRect(p.x - 1.3, p.y - 1.3, 2.6, 2.6);
     this.grains = this.grains.filter((p) => p.a < p.d);
     g.restore(), g.save(), g.translate(0, mont * 420);
-    // The name: small, then letter after letter.
-    const l1 = back((t - 1.85) * 3); if (l1 > 0.02) (g.globalAlpha = a), g.save(), g.translate(800, 676), g.scale(l1, l1), write(g, "La Nuit", 0, 0, { size: 58, color: "#ffd36b", shade: "rgba(0,0,0,.45)" }), g.restore();
-    font(g, 118); const nom = "du Flamant", large = g.measureText(nom).width, L = LETTRES.map((c, i) => g.measureText(nom.slice(0, i)).width + g.measureText(c).width / 2);
-    LETTRES.forEach((c, i) => { const u = t - 2 - i * 0.045, k = clamp(u * 6); if (u <= 0 || c === " ") return; const saute = -90 * exp(-u * 7) * abs(cos(u * 13)); g.save(), (g.globalAlpha = a * k), g.translate(800 + L[i] - large / 2, 786 + saute), g.rotate(0.05 * sin(t * 3 + i)), g.scale(lerp(1.5, 1, k), lerp(1.5, 1, k)), write(g, c, 0, 0, { size: 118, color: i < 2 ? "#ffd36b" : "#fff1d6", shade: "rgba(0,0,0,.5)" }), g.restore(); });
+    // The name, letter after letter.
+    font(g, 150); const nom = "Furamingo", large = g.measureText(nom).width, L = LETTRES.map((c, i) => g.measureText(nom.slice(0, i)).width + g.measureText(c).width / 2);
+    LETTRES.forEach((c, i) => { const u = t - 1.9 - i * 0.045, k = clamp(u * 6); if (u <= 0) return; const saute = -90 * exp(-u * 7) * abs(cos(u * 13)); g.save(), (g.globalAlpha = a * k), g.translate(800 + L[i] - large / 2, 756 + saute), g.rotate(0.05 * sin(t * 3 + i)), g.scale(lerp(1.5, 1, k), lerp(1.5, 1, k)), write(g, c, 0, 0, { size: 150, color: "#fff1d6", shade: "rgba(0,0,0,.5)" }), g.restore(); });
     g.restore();
   }
 }

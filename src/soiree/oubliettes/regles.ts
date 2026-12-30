@@ -61,10 +61,10 @@ export type Evt =
   | { k: "ouvre"; q: number } | { k: "salle"; id: string } | { k: "gardien"; b: string } | { k: "recit"; s: string; fx?: true } | { k: "choisi"; i: number; dit: string }
   | { k: "va"; q: number } | { k: "repos"; q: number; n: number } | { k: "des"; l: [number, Face][]; pour: "combat" | "jet" } | { k: "relance"; q: number; f: Face } | { k: "change"; q: number; f: Face }
   | { k: "combat"; l: Adv[]; boss: boolean } | { k: "tour"; n: number } | { k: "frappe"; q: number; b: number; t: Trait; o?: string } | { k: "esquive"; b: number; q: number } | { k: "tombe"; b: number } | { k: "victoire" }
-  | { k: "riposte"; b: number; l: [q: number, n: number, pare: boolean][] } | { k: "pare"; q: number } | { k: "don"; b: number; d: Don; q?: number; t?: Trait } | { k: "pousse"; b: number; t: Trait } | { k: "arrive"; b: number }
+  | { k: "riposte"; b: number; l: [q: number, n: number, pare: boolean][] } | { k: "pare"; q: number } | { k: "don"; b: number; d: Don; q?: number; t?: Trait; /** What it shows now. */ s?: Trait[] } | { k: "pousse"; b: number; t: Trait } | { k: "arrive"; b: number; l: Adv }
   | { k: "pv"; q: number; n: number } | { k: "mal"; q: number; m: Mal; n: number } | { k: "objet"; q: number; o: string; sur?: number } | { k: "use"; q: number; o: string }
   | { k: "butin"; l: string[] } | { k: "prend"; q: number; o: string } | { k: "perd"; q: number; o: string } | { k: "donne"; q: number; sur: number; o: string } | { k: "su"; s: string }
-  | { k: "essai"; ok: boolean; n: number; l: number[] } | { k: "fuite" } | { k: "phase" } | { k: "avance"; n: number } | { k: "fin"; issue: "libre" | "mort"; q?: number };
+  | { k: "essai"; ok: boolean; n: number; l: number[] } | { k: "fuite" } | { k: "phase"; s: Trait[] } | { k: "avance"; n: number } | { k: "fin"; issue: "libre" | "mort"; q?: number };
 
 // --- Chance, that one can save ------------------------------------------------------------------------------
 export const hasard = (e: { r: number }): number => { e.r = (e.r + 0x6d2b79f5) | 0; let t = Math.imul(e.r ^ (e.r >>> 15), 1 | e.r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -201,7 +201,7 @@ function tour(e: Etat, l: Evt[]) {
     if (b.dons.includes("interdit")) (c.nul = deCh(e)), l.push({ k: "don", b: i, d: "interdit", t: c.nul });
     // It wears what you did last time.
     if (b.dons.includes("visages") && b.mot) (c.nul = b.mot), l.push({ k: "don", b: i, d: "visages", t: b.mot });
-    if (b.dons.includes("mue") && c.tour > 1) (b.s = ordre(b.s.map(() => deCh(e)))), l.push({ k: "don", b: i, d: "mue" });
+    if (b.dons.includes("mue") && c.tour > 1) (b.s = ordre(b.s.map(() => deCh(e)))), l.push({ k: "don", b: i, d: "mue", s: [...b.s] });
   });
   e.gens.forEach((p, q) => { if (a(p, "fievre")) p.maux = p.maux.filter((m) => m.k !== "fievre"), l.push({ k: "mal", q, m: "fievre", n: 0 }), perdPv(e, q, 1, l); });
 }
@@ -249,8 +249,8 @@ function riposte(e: Etat, l: Evt[]) {
     if (b.dons.includes("repousse") && b.s.length < b.max && c.tour % 3 === 0) { const t = deCh(e); (b.s = ordre([...b.s, t])), l.push({ k: "don", b: i, d: "repousse" }, { k: "pousse", b: i, t }); }
   });
   if (e.issue) return;
-  c.l.forEach((b, i) => { if (!b.mort && b.dons.includes("releve") && c.tour % 2 === 0 && c.l.filter((x) => !x.mort).length < 4) { const s = dresse(e, "servant"); c.l.push(s), l.push({ k: "don", b: i, d: "releve" }, { k: "arrive", b: c.l.length - 1 }); } });
-  const g = c.l[0]; if (c.boss && c.phase === 1 && MODES_O[e.mode].des && g.s.length <= g.max / 2 && !g.mort) { c.phase = 2; const plus = Array.from({ length: Math.ceil(e.gens.length / 2) + 1 }, () => deCh(e)); (g.s = ordre([...g.s, ...plus])), (g.max = Math.max(g.max, g.s.length)), l.push({ k: "phase" }); }
+  c.l.forEach((b, i) => { if (!b.mort && b.dons.includes("releve") && c.tour % 2 === 0 && c.l.filter((x) => !x.mort).length < 4) { const s = dresse(e, "servant"); c.l.push(s), l.push({ k: "don", b: i, d: "releve" }, { k: "arrive", b: c.l.length - 1, l: { ...s, s: [...s.s] } }); } });
+  const g = c.l[0]; if (c.boss && c.phase === 1 && MODES_O[e.mode].des && g.s.length <= g.max / 2 && !g.mort) { c.phase = 2; const plus = Array.from({ length: Math.ceil(e.gens.length / 2) + 1 }, () => deCh(e)); (g.s = ordre([...g.s, ...plus])), (g.max = Math.max(g.max, g.s.length)), l.push({ k: "phase", s: [...g.s] }); }
   tour(e, l);
 }
 
@@ -293,7 +293,7 @@ function emploie(e: Etat, q: number, i: number, x: Extract<Action, { a: "objet" 
       case "coup": for (let k = 0; k < f.n; k++) if (!touche(e, f.t ?? (x.t && c!.l.some((b) => !b.mort && exposes(b).includes(x.t!)) ? x.t : null), l, q, o.id, x.b !== undefined && !c!.l[x.b]?.mort && c!.l[x.b] && exposes(c!.l[x.b]).some((y) => !f.t || y === f.t) ? x.b : -1)) break; break;
       case "pare": (f.sur === "tous" ? e.gens.map((_, k) => k) : [q]).forEach((k) => { if (k !== c!.repos && !c!.pare[k]) (c!.pare[k] = true), l.push({ k: "pare", q: k }); }); break;
       case "fige": c!.fige = true; break;
-      case "rebat": c!.l.forEach((b) => { if (!b.mort) b.s = ordre(b.s.map(() => deCh(e))); }), l.push({ k: "don", b: c!.l.findIndex((b) => !b.mort), d: "mue" }); break;
+      case "rebat": c!.l.forEach((b, k) => { if (!b.mort) (b.s = ordre(b.s.map(() => deCh(e)))), l.push({ k: "don", b: k, d: "mue", s: [...b.s] }); }); break;
       case "fuite": { const g = c!.fuite; l.push({ k: "fuite" }), (e.combat = null), use(e, q, t, l), g ? entre(e, g, l) : sort(e, l); return; }
       case "regarde": (e.su = e.pile[0] ? chapitre(e.pile[0]).cat : "gardien"), l.push({ k: "su", s: e.su }); break;
     }

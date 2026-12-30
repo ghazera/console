@@ -66,7 +66,7 @@ void main(){
  // The burin: the same distance between two lines on the screen, wherever one stands.
  float fq=pxm/max(d,.3)/5.2,k=log2(fq),k0=exp2(floor(k)),kt=smoothstep(.35,.65,fract(k));float h=dot(B,dir)+dh+(g.b-.5)*.035+dot(n,vec3(.02,.03,.01));
  float lt=.06+lv*1.02;float ink=mix(raies(h,k0,lt),raies(h,k0*2.,lt),kt);if(leger<.5){float h2=dot(B,vec3(dir.x+.5,-dir.y*.8,dir.z-.4))+dh;float l2=.10+lv*2.3;if(l2<1.){float i2=mix(raies(h2,k0,l2),raies(h2,k0*2.,l2),kt);ink=max(ink,i2*.8);}}
- vec3 clair=a*mix(vec3(1.),lc_,.72)*(.30+1.28*lv),noir=a*mix(vec3(1.),lc_,.5)*(.035+.34*lv);vec3 z=mix(clair,noir,ink*trait);z+=R*brille*mix(vec3(.55),a*1.5,K==21||K==4?.75:.2);
+ vec3 clair=a*mix(vec3(1.),lc_,.72)*(.30+1.28*lv),noir=a*mix(vec3(1.),lc_,.5)*(.035+.34*lv);vec3 z=mix(clair,noir,ink*trait*(K==30?.16:1.));z+=R*brille*mix(vec3(.55),a*1.5,K==21||K==4?.75:.2);
  z+=a*em*(1.25+.25*sin(temps*3.1+P.x*4.));if(K==13)z=a*(.55+em*1.5)*(.9+.1*sin(temps*7.+P.x*9.+P.y*5.));
  if(fant>0.){z=mix(z,z*.6+vec3(.42,.62,.68)*(fr*1.1+.10),fant);}
  z+=fr*lv*lc_*a*.35;

@@ -45,6 +45,7 @@ export interface Regie {
   manoir: (neuve: boolean, dedans: () => void) => Promise<boolean>;
   /** The castle, the same way. */
   donjon: (neuve: boolean, dedans: () => void) => Promise<boolean>;
+  train: (neuve: boolean, dedans: () => void) => Promise<boolean>;
   /** The end of the world, the same way. */
   abri: (neuve: boolean, dedans: () => void) => Promise<boolean>;
 }
@@ -80,7 +81,7 @@ export async function fete(j: Jeu, f: Fete, o: Regie) {
     if (!f.lieu || f.lieu === "soiree") break;
     const l = f.lieu;
     // One comes back from there among the chairs, and chooses again.
-    f.vue = (k) => j.gens[k].vue.t === (l === "abri" ? "minute" : l) || (l === "abri" ? j.montreA(j.gens[k], { t: "minute", ph: "regarde", mot: "Vous arrivez en pleine fin du monde.", bande: true }) : l === "manoir" ? j.montreA(j.gens[k], { t: "manoir" }) : j.montreA(j.gens[k], { t: "donjon", ph: "film", hote: false })), (f.entre = () => void j.sono.jouer("porte", { vol: 0.4 })), (f.change = () => 0);
+    f.vue = (k) => j.gens[k].vue.t === (l === "abri" ? "minute" : l) || (l === "abri" ? j.montreA(j.gens[k], { t: "minute", ph: "regarde", mot: "Vous arrivez en pleine fin du monde.", bande: true }) : l === "manoir" ? j.montreA(j.gens[k], { t: "manoir" }) : j.montreA(j.gens[k], { t: l as "donjon" | "train", ph: "film", hote: false })), (f.entre = () => void j.sono.jouer("porte", { vol: 0.4 })), (f.change = () => 0);
     await o[l](!f.n, () => (f.n = 1)), (f.lance = false), (f.n = 0), o.garde();
   }
   const attend = (k: number) => (t.gradin.pour(k), j.gens[k].vue.t === "bande" && (j.gens[k].vue as { ph: string }).ph === "gradin") || j.montreA(j.gens[k], salon(j, f, t, k, true));
@@ -136,14 +137,14 @@ async function salle(j: Jeu, f: Fete, t: Table, o: Regie) {
     }
     const mot = l.length < MIN ? `Encore ${MIN - l.length}` : `${l.length} à table`;
     pastille(g, mot, 1280, 790, l.length < MIN ? "rgba(0,0,0,.45)" : j.tons.frais, l.length < MIN ? j.tons.texte : j.tons.nuit, 44);
-    g.save(), g.translate(706, 790), dessineMode(g, j.mode, -110, 0, 44, u), write(g, `${NOMS[j.mode][0]} · ${f.lieu === "manoir" ? "L’enquête" : f.lieu === "donjon" ? "Les Oubliettes" : f.lieu === "abri" ? `${JOURS_M[f.duree] ?? 12} jours` : f.duree}`, 26, 2, { size: 40, w: 230, rows: 1, color: j.tons.texte }), g.restore();
+    g.save(), g.translate(706, 790), dessineMode(g, j.mode, -110, 0, 44, u), write(g, `${NOMS[j.mode][0]} · ${f.lieu === "manoir" ? "L’enquête" : f.lieu === "donjon" ? "Les Oubliettes" : f.lieu === "train" ? "Western Heist" : f.lieu === "abri" ? `${JOURS_M[f.duree] ?? 12} jours` : f.duree}`, 26, 2, { size: 40, w: 230, rows: 1, color: j.tons.texte }), g.restore();
   });
   j.entend = (k, r) => {
     if (r.r !== "salle" || k !== j.hote) return;
     if (r.deux) return void (deux = true);
     if (r.mode && r.mode !== j.mode && r.mode in NOMS) (j.ambiance = r.mode), o.fond("apero"), j.sono.jouer("glisse");
     if (r.duree && DUREES.includes(r.duree)) f.duree = r.duree;
-    if (r.lieu === "soiree" || r.lieu === "manoir" || r.lieu === "donjon" || r.lieu === "abri") f.lieu = r.lieu;
+    if (r.lieu === "soiree" || r.lieu === "manoir" || r.lieu === "donjon" || r.lieu === "train" || r.lieu === "abri") f.lieu = r.lieu;
     if (r.epice !== undefined) j.epice = !!r.epice;
     if (r.gages !== undefined) j.gages = !!r.gages;
     if (r.part && t.tous.length >= MIN) part = true;

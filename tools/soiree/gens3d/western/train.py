@@ -11,7 +11,7 @@ OR, FER, NOIR, BOIS, BOIS2, CREME, LAITON = (226, 172, 66), (112, 112, 118), (46
 C, Si, PI = np.cos, np.sin, np.pi
 
 
-def f(tris=15000, res=0.030):
+def f(tris=11000, res=0.030):
     s = Forme(res, tris); s.large = 2.2; return s
 
 
@@ -27,7 +27,7 @@ def echelle(s, x, z=-1.12):
     s.avec(t=BOIS2, mat="bois", k=0.01, g=6); [s.tige((x + a * 0.24, SOL, z), (x + a * 0.24, TOIT + 0.42, z), 0.038) for a in (-1, 1)]; [s.tige((x - 0.24, y, z), (x + 0.24, y, z), 0.030) for y in np.arange(SOL + 0.32, TOIT + 0.35, 0.36)]
 
 
-def caisse(mur, lambris, bas, toiture, bord=OR, fen=((-1.75, 0.42), (-0.55, 0.42), (0.65, 0.42)), papier=None, tris=15000):
+def caisse(mur, lambris, bas, toiture, bord=OR, fen=((-1.75, 0.42), (-0.55, 0.42), (0.65, 0.42)), papier=None, tris=11000):
     """La coque : châssis, plancher, mur du fond, deux bouts percés, toit."""
     s = f(tris); s.avec(t=(64, 54, 54), mat="metal", k=0.02, g=0); s.bloc((0, 0.93, 0), (L, 0.10, 1.22), 0.03); s.avec(t=bas, mat="planches", k=0.01); s.bloc((0, 0.86, 1.30), (L + 0.03, 0.27, 0.055), 0.03, g=1); s.bloc((0, 0.86, -1.33), (L + 0.03, 0.27, 0.055), 0.03, g=1); s.avec(t=bord, mat="or", k=0.004); s.bloc((0, 1.105, 1.345), (L + 0.04, 0.030, 0.035), 0.012, g=1); s.bloc((0, 0.63, 1.345), (L + 0.04, 0.024, 0.035), 0.012, g=1)
     s.avec(t=(150, 104, 66), mat="planches", k=0.01, g=0); s.bloc((0, SOL - 0.045, 0), (L, 0.05, 1.30), 0.015)
@@ -156,7 +156,7 @@ def loco():
     s.avec(t=FER, mat="metal", g=31); s.bloc((-1.88, 0.80, 0), (0.17, 0.07, 0.10), 0.03); s.avec(t=(104, 78, 60), mat="planches", g=0); s.bloc((-1.86, SOL - 0.06, 0), (0.17, 0.05, 1.10), 0.02); s.avec(t=(246, 226, 180), mat="os", k=0.002, g=32); s.boule((1.0, 0.86, 1.36), (0.22, 0.15, 0.03), t=OR, mat="or"); return s
 
 
-def roue(r, t, n, res=0.018, tris=2600, moyeu=0.09, contre=False):
+def roue(r, t, n, res=0.018, tris=1500, moyeu=0.09, contre=False):
     s = Forme(res, tris); s.large = 1.2; s.avec(t=(92, 88, 94), mat="metal", k=0.006, g=0); s.cone((0, 0, -0.07), (0, 0, 0.045), r, r, r=0.012); s.cone((0, 0, -0.075), (0, 0, -0.045), r * 1.08, r * 1.08, r=0.01); s.cone((0, 0, -0.2), (0, 0, 0.2), r * 0.84, r * 0.84, creux=True); s.avec(t=t, k=0.02, g=1); s.cone((0, 0, -0.06), (0, 0, 0.075), moyeu, moyeu * 0.8); [s.tige((0, 0, 0), (r * 0.88 * C(a), r * 0.88 * Si(a), 0), 0.034, 0.028) for a in np.arange(n) * 2 * PI / n]
     if contre: s.bloc((0, -r * 0.62, 0), (r * 0.42, r * 0.16, 0.045), 0.03); s.avec(t=OR, mat="or", g=2); s.cone((0, r * 0.45, 0), (0, r * 0.45, 0.14), 0.055, 0.055)
     return s

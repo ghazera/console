@@ -420,5 +420,14 @@
   "ab_respire": [4, "Someone breathing slowly very close in the dark, wet nose whistle, stops suddenly"],
   "ab_volant": [2.4, "A valve wheel slowly turning by itself, one squeak at a time, stops"],
   "ab_oeil": [1.6, "A wet eye blinking and rolling behind a hole in a brick wall, tiny squelch, a small breath"],
-  "ab_etranger": [2.4, "Horror sting for a stranger sitting calmly in your bunker: slow bowed metal, soft choir cluster, one wrong music box note"]
+  "ab_etranger": [2.4, "Horror sting for a stranger sitting calmly in your bunker: slow bowed metal, soft choir cluster, one wrong music box note"],
+  "revolver": [1.0, "Single loud western revolver gunshot, old six shooter, dry with short canyon echo, close"],
+  "sifflet_loco": [2.4, "Old steam locomotive whistle, two long hoots, western, clean"],
+  "loco": [4, "Steam locomotive running at steady speed, heard from the roof of a wooden wagon: chugging, rails clicking, wind, constant, no whistle"],
+  "pas_toit": [0.5, "Single quick cowboy boot step running on a wooden and tin roof"],
+  "chute": [0.9, "Heavy body falls flat on wooden planks, comic thud with a rattle"],
+  "poing": [0.6, "Old western movie fist punch to the jaw, single exaggerated smack"],
+  "eperons": [1.0, "Cowboy boots with jingling spurs, three slow steps on wooden floor"],
+  "barillet": [0.8, "Revolver cylinder spin and hammer cock click"],
+  "frein_loco": [2.2, "Steam train emergency brake, long metal wheels screech on rails"]
 }

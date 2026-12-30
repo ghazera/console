@@ -292,6 +292,12 @@ FAMILLES["[hushed storyteller, deadpan, slow]"] = "och_orage och_descend och_cel
 FAMILLES["[grave, theatrical, low voice]"] = (FAMILLES.get("[grave, theatrical, low voice]", "") + " och_mort och_g_archiviste och_g_bourreau och_g_devoreur och_g_dragon och_g_peste och_g_porte och_g_reine och_g_roi").strip()
 FAMILLES["[deadpan, dry, holding a lantern]"] = "lieu_donjon och_choix och_regle och_combat och_porte och_doubles och_vaincu och_bois och_libre"
 FAMILLES["[quiet, uneasy]"] = (FAMILLES.get("[quiet, uneasy]", "") + " och_critique").strip()
+# Western Heist : assis sur la locomotive, la casquette de travers.
+FAMILLES["[laid-back western narrator, deadpan, dry]"] = "lieu_train wh_choix wh_desert wh_bande wh_monte wh_regle wh_place wh_garde wh_manche wh_gare wh_double wh_retour wh_potence wh_frein wh_seconde wh_poches wh_otage wh_fin wh_tireur wh_attend wh_robot"
+FAMILLES["[conspiratorial, whispering in the dark]"] = "wh_tunnel"
+FAMILLES["[deadpan sports commentator, amused]"] = "wh_action wh_feu wh_poing wh_poing_rien wh_vise_rien wh_vide wh_vole wh_bijou wh_mallette wh_vole_rien wh_deux_balles wh_bois wh_souffle"
+FAMILLES["[grave, dry, slow]"] = "wh_marshal wh_rencontre wh_patience wh_revolte wh_vengeance"
+FAMILLES["[loud, cheerful host]"] += " wh_gagne"
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}
 
 

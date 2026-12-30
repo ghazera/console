@@ -13,6 +13,7 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
   { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. Marcel raconte." },
+  { id: "train", nom: "Western Heist", dit: "Un train, un marshal, vos cartes. De deux à douze." },
   { id: "donjon", nom: "Les Oubliettes", dit: "Un château, des dés, un gardien. Seul, ou jusqu’à douze." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
@@ -28,6 +29,8 @@ export const place = (l: Lieu) => PLACES.find((p) => p.id === l) ?? PLACES[0];
 type Dessin = (g: G, t: number, L: number) => void;
 let plan: HTMLImageElement | null = null;
 /** Fetched the first time the poster is hung. */
+let voie: HTMLImageElement | null = null;
+const convoi = () => { if (!voie) (voie = new Image()), (voie.src = new URL("./heist/images/affiche.webp", import.meta.url).href); return voie.complete && voie.naturalWidth ? voie : null; };
 const manoir = () => { if (!plan) (plan = new Image()), (plan.src = new URL("./images/affiche-manoir.webp", import.meta.url).href); return plan.complete && plan.naturalWidth ? plan : null; };
 const poly = (g: G, c: string | CanvasGradient, ...p: number[]) => {
   g.fillStyle = c, g.beginPath();
@@ -153,6 +156,12 @@ const SCENES: Record<Affiche, Dessin> = {
     const im = manoir(), w = 2 * (L + 16), h = (w * 9) / 16, H = max(h, 216), W = (H * 16) / 9; if (im) g.drawImage(im, -W / 2 + 5 * sin(t * 0.21), -H / 2 + 3 * cos(t * 0.17), W, H);
     const v = 0.1 + 0.05 * sin(t * 7.3) * sin(t * 2.1); (g.globalCompositeOperation = "lighter"), rond(g, lueur(g, 0, 0, 90, `rgba(255,150,60,${v})`, "rgba(255,150,60,0)"), 0, 0, 90), (g.globalCompositeOperation = "source-over");
     pave(g, haut(g, [[0, "rgba(8,4,12,.5)"], [0.3, "rgba(8,4,12,0)"], [0.7, "rgba(8,4,12,0)"], [1, "rgba(8,4,12,.75)"]]), -L, -100, 2 * L, 200);
+  },
+  train: (g, t, L) => {
+    // The train itself; it never quite stands still, and the lamp in front is lit.
+    pave(g, haut(g, [[0, "#f4874a"], [1, "#a8452e"]]), -L, -100, 2 * L, 200); const im = convoi(), w = 2 * (L + 14), H = max((w * 9) / 16, 212), W = (H * 16) / 9, k = 0.5 * sin(t * 13); if (im) g.drawImage(im, -W / 2 + 4 * sin(t * 0.23), -H / 2 + k, W, H);
+    if (im) { const x = 0.223 * W + 4 * sin(t * 0.23), y = -0.012 * H + k, v = 0.5 + 0.12 * sin(t * 9); (g.globalCompositeOperation = "lighter"), rond(g, lueur(g, x, y, 34, `rgba(255,214,120,${v})`, "rgba(255,190,90,0)"), x, y, 34), (g.globalCompositeOperation = "source-over"); }
+    pave(g, haut(g, [[0, "rgba(60,16,8,.35)"], [0.3, "rgba(60,16,8,0)"], [0.72, "rgba(40,10,6,0)"], [1, "rgba(40,10,6,.72)"]]), -L, -100, 2 * L, 200);
   },
   donjon: (g, t, L) => {
     // The tower, the storm; one window is lit, and somebody goes by with a lantern.

@@ -77,6 +77,9 @@ MUSIQUES = {
     "crepuscule": (45, 0.095, "Two old friends playing marbles at sunset, one must lose: solo nylon guitar, melodica, soft upright piano, distant children, bittersweet and quiet, small tension underneath. 72 bpm, D major to B minor."),
     "guet": (60, 0.065, "Realistic horror ambience, a lonely security room at three in the morning: low electrical hum of old monitors, slow sub bass swell, a barely audible high tone, faint radio static, dread. No melody, no rhythm, no percussion."),
     "sourd": (60, 0.05, "Realistic horror ambience, holding your breath in a pitch black house: almost silence, very low rumble, slow muffled heartbeat far away, air moving in a long corridor. No melody, no percussion."),
+    "ouest": (60, 0.105, "Original spaghetti western main theme: lone human whistle melody, galloping nylon guitar, twangy tremolo baritone electric guitar, whip cracks, church bell, jaw harp, a wordless harmonica answer, snare brushes like a train on rails. 116 bpm, D minor, epic, dusty and slightly mocking."),
+    "braquage": (60, 0.12, "Original western train robbery chase: galloping banjo and acoustic guitar, train rhythm on snare and washboard, tuba, twangy electric guitar riff, harmonica stabs, castanets, trumpet mariachi bursts, funny and tense. 152 bpm, E minor."),
+    "calcul": (45, 0.085, "Original western poker table tension: ticking pocket watch, slow muted nylon guitar arpeggio, low harmonica drone, jaw harp, rattlesnake shaker, distant whistle, everybody is hiding something, sly humour, sparse. 84 bpm, A minor."),
 }
 # (secondes, ce qu'on veut entendre)
 BRUITS = json.loads((pathlib.Path(__file__).parent / "bruits.json").read_text())

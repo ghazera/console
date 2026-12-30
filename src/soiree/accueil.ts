@@ -55,14 +55,14 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
     const l = x.lieu ?? "soiree", s = l === "soiree", c = l === "carte", jours = l === "abri", recre = l === "recre";
     (rangD.hidden = !s && !jours && !recre), (rangC.hidden = !s), (duo.hidden = !(s || c)), (jeux.hidden = c), (carte.hidden = !c);
     durees.forEach(([d, b]) => (b.setAttribute("aria-pressed", String(d === x.duree)), (b.firstChild!.textContent = String(jours ? JOURS_M[d] : recre ? JEUX_M[d] : d)), (b.lastChild!.textContent = jours ? "jours" : MOTS_D[d]))), camps.forEach(([q, b]) => b.setAttribute("aria-pressed", String(q === (x.camp ?? "melange"))));
-    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "donjon" || l === "chezvous" || recre || jours), (epice.b.hidden = l === "manoir" || l === "donjon" || l === "horreurs" || l === "chezvous" || recre || jours);
+    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "donjon" || l === "train" || l === "chezvous" || recre || jours), (epice.b.hidden = l === "manoir" || l === "donjon" || l === "train" || l === "horreurs" || l === "chezvous" || recre || jours);
     gages.s.textContent = x.gages === false ? (x.mode === "nuage" ? "Aucun : on perd, on fume." : "Aucun : on perd, on boit.") : `Parfois, à la place d’une ${x.mode === "nuage" ? "taffe" : "gorgée"}`;
     const on = (x.jeux ?? []).filter((j) => j[2] !== 2 && !(x.sans ?? []).includes(j[0])).length, m = x.menu ?? [];
     (nJeux.textContent = String(on)), (nClips.textContent = x.clips?.length ? `${x.clips.length} / ${MAX_CLIPS}` : "＋"), (nMenu.textContent = m.length ? String(m.length) : "");
     liste.replaceChildren(...m.map((id, i) => el("button", { "aria-label": `Enlever ${x.jeux?.find((j) => j[0] === id)?.[1] ?? id}`, onclick: () => regle({ menu: m.filter((_, q) => q !== i) }) }, el("i", {}, String(i + 1)), x.jeux?.find((j) => j[0] === id)?.[1] ?? id, el("u", {}, "✕"))));
   });
   const note = el("small", { class: "note-m" }), page1 = el("div", { class: "derriere" }, bandeau, el("div", { class: "modes" }, ...modes), rangD, rangC, carte, epice.b, gages.b, duo, note);
-  suit.push((x) => (note.textContent = x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : x.lieu === "donjon" ? "Rien à boire, rien à fumer. Il fait froid, c’est tout." : "Aucun alcool, aucun joint : seulement des gages.") : "Réservé aux majeurs. On peut toujours passer son tour."));
+  suit.push((x) => (note.textContent = x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : x.lieu === "donjon" ? "Rien à boire, rien à fumer. Il fait froid, c’est tout." : x.lieu === "train" ? "Rien à boire, rien à fumer. Du plomb, en revanche." : "Aucun alcool, aucun joint : seulement des gages.") : "Réservé aux majeurs. On peut toujours passer son tour."));
 
   // --- Ready -------------------------------------------------------------------------------------------------
   let quand = 0;

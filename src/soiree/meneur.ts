@@ -53,7 +53,8 @@ import { vice } from "./vice-jeu";
 import { palier } from "./horreurs";
 import { logis } from "./logis-jeu";
 import { programmeR } from "./recre";
-import { donjon } from "./donjon-jeu";
+import { donjon, type AppelO } from "./donjon-jeu";
+import { train } from "./heist-jeu";
 import { recre, type SuiteR } from "./recre-jeu";
 import { PAROLE, type Camp, type Jeux, type Lieu, type Reponse, type Suivi, type Vue } from "./vues";
 
@@ -126,7 +127,7 @@ interface Partie {
   /** Nor this one, least of all. */
   maison?: (Maison & { fini?: true }) | null;
   /** Somewhere else altogether: which place, how many times, and how it went. */
-  ailleurs?: { l: "abri" | "horreurs" | "chezvous" | "recre" | "manoir" | "donjon"; n: number; /** Only one person tonight. */ seul?: true; fini?: true; recre?: SuiteR } | null;
+  ailleurs?: { l: "abri" | "horreurs" | "chezvous" | "recre" | "manoir" | "donjon" | "train"; n: number; /** Only one person tonight. */ seul?: true; fini?: true; recre?: SuiteR } | null;
   /** More than two of you: everything is kept in there. */
   fete?: Fete;
   /** What comes back all evening long. */
@@ -451,7 +452,7 @@ export class Soiree {
     if (p.ailleurs?.l === "chezvous") return this.salon(p, p.ailleurs);
     if (p.ailleurs?.l === "recre") return this.cour(p, p.ailleurs);
     if (p.ailleurs?.l === "manoir") return this.corbelune(p.ailleurs);
-    if (p.ailleurs?.l === "donjon") return this.oubliettes(p.ailleurs);
+    if (p.ailleurs?.l === "donjon" || p.ailleurs?.l === "train") return this.oubliettes(p.ailleurs);
     if (p.ailleurs) return this.dernieres(p, p.ailleurs);
     while (p.n < p.ordre.length) {
       if (p.n && p.n % (p.duree > 12 ? 5 : 4) === 0) await this.pause();
@@ -478,12 +479,14 @@ export class Soiree {
     if (!j.gens[0].id) j.gens.reverse(), j.monte(0, 1);
     this.p.tetes = [j.gens[0].id!, j.gens[0].id!], this.garde();
   }
-  /** Down, with a lantern. Then one chooses a door again. */
+  /** Down, with a lantern; or aboard, with a mask. Then one chooses a door again. */
   private async oubliettes(m: NonNullable<Partie["ailleurs"]>) {
-    await this.chateau(!m.n, () => (m.n = max(1, m.n)));
+    await (m.l === "train" ? this.wagons : this.chateau)(!m.n, () => (m.n = max(1, m.n)));
     this.oublie();
   }
-  private chateau = (neuve: boolean, dedans: () => void) => donjon(this.j, { neuve, dedans: () => (dedans(), this.garde()), fond: (x) => this.j.sono.musique(x), bu: (k, n) => { const p = this.p; if (!p) return; if (p.fete) p.fete.gens[k] && (p.fete.gens[k].bu += n); else if (k < 2) p.nous[k] += n; this.score(), this.garde(); }, marcel: async (n) => { if (this.p) (this.p.marcel += n), this.score(); this.j.sono.jouer(this.j.mode === "nuage" ? "taffe" : "glou", { apres: 1 }); } });
+  private chateau = (neuve: boolean, dedans: () => void) => donjon(this.j, this.appel(neuve, dedans));
+  private wagons = (neuve: boolean, dedans: () => void) => train(this.j, this.appel(neuve, dedans));
+  private appel = (neuve: boolean, dedans: () => void): AppelO => ({ neuve, dedans: () => (dedans(), this.garde()), fond: (x) => this.j.sono.musique(x), bu: (k, n) => { const p = this.p; if (!p) return; if (p.fete) p.fete.gens[k] && (p.fete.gens[k].bu += n); else if (k < 2) p.nous[k] += n; this.score(), this.garde(); }, marcel: async (n) => { if (this.p) (this.p.marcel += n), this.score(); this.j.sono.jouer(this.j.mode === "nuage" ? "taffe" : "glou", { apres: 1 }); } });
   /** An evening with nothing in it yet but chairs. */
   private neuve(): Partie {
     const { j } = this, duree = DUREES.find((d) => d >= Number(kept("soiree.duree"))) ?? 10;
@@ -517,6 +520,7 @@ export class Soiree {
       deux: () => this.resserre(),
       manoir: (neuve, dedans) => this.entre(neuve, this.url, dedans),
       donjon: (neuve, dedans) => this.chateau(neuve, dedans),
+      train: (neuve, dedans) => this.wagons(neuve, dedans),
       abri: (_, dedans) => (dedans(), this.famille(p, f)),
     };
   }
@@ -859,9 +863,9 @@ export class Soiree {
         const k = back(v * 2.2 - 0.3);
         if (k > 0) {
           g.save(), g.translate(1310, 236), g.scale(k, k), g.rotate(0.014), carte(g, 0, 0, 380, 212, 9, j.tons.or, () => { dessineMode(g, j.mode, -108, 0, 72, u), write(g, NOMS[j.mode][0], 62, -18, { size: 62, w: 210, rows: 1, color: j.tons.nuit }), write(g, NOMS[j.mode][1], 62, 44, { size: 24, w: 210, rows: 2, family: TEXTE, weight: 650, color: j.tons.nuit }); }), g.restore();
-          const l = lieu === "soiree" ? [`${duree} épreuves`, maj(CAMPS[camp])] : lieu === "manoir" ? ["De deux à douze"] : lieu === "donjon" ? ["De un à douze"] : lieu === "abri" ? [`${JOURS_DE[duree]} jours`] : lieu === "recre" ? [`${JEUX_M[duree]} épreuves`] : [];
-          if (j.epice && !["manoir", "donjon", "horreurs", "abri", "chezvous", "recre"].includes(lieu)) l.push("Un peu épicé");
-          if (j.sansGage && !["manoir", "donjon", "abri", "chezvous", "recre"].includes(lieu)) l.push("Sans gages");
+          const l = lieu === "soiree" ? [`${duree} épreuves`, maj(CAMPS[camp])] : lieu === "manoir" ? ["De deux à douze"] : lieu === "donjon" ? ["De un à douze"] : lieu === "train" ? ["De deux à douze"] : lieu === "abri" ? [`${JOURS_DE[duree]} jours`] : lieu === "recre" ? [`${JEUX_M[duree]} épreuves`] : [];
+          if (j.epice && !["manoir", "donjon", "train", "horreurs", "abri", "chezvous", "recre"].includes(lieu)) l.push("Un peu épicé");
+          if (j.sansGage && !["manoir", "donjon", "train", "abri", "chezvous", "recre"].includes(lieu)) l.push("Sans gages");
           l.forEach((mot, i) => { const b = back(v * 2.2 - 0.5 - i * 0.12); if (b > 0) g.save(), g.translate(1310, 400 + i * 74), g.scale(b, b), pastille(g, mot, 0, 0, j.tons.carte, j.tons.texte, 38), g.restore(); });
           // What has been ordered, in order.
           if (lieu === "carte") {
@@ -955,9 +959,9 @@ export class Soiree {
     let ordre: Ronde[] = camp === "duel" ? shuffle(joutes.slice(0, duree)) : espace([first, ...shuffle(rest.slice(0, duree - 1 - k))]);
     // A round only comes back once all the others have been played.
     while (ordre.length < duree - k) ordre = [...ordre, ...ordre.slice(0, duree - k - ordre.length)];
-    ordre = lieu === "carte" ? [...menu] : ["salle", "horreurs", "manoir", "donjon", "abri", "chezvous", "recre"].includes(lieu) ? [] : mele(ordre, shuffle(joutes.slice(0, k)));
+    ordre = lieu === "carte" ? [...menu] : ["salle", "horreurs", "manoir", "donjon", "train", "abri", "chezvous", "recre"].includes(lieu) ? [] : mele(ordre, shuffle(joutes.slice(0, k)));
     this.tordue = 0;
-    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["horreurs", "donjon", "abri", "chezvous", "recre", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: null, maison: null, ailleurs: lieu === "abri" || lieu === "manoir" || lieu === "donjon" || lieu === "horreurs" || lieu === "chezvous" || lieu === "recre" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
+    this.p = { mode: j.mode, epice: j.epice, gages: j.gages, duree, ordre, n: 0, mises: tireMises(j.mode, ordre.length), marcel: 0, nous: [0, 0], notes: [], souvenirs: [], taffe: 0, quitte: -9, farces: [], fils: "", force: false, tetes: [j.tels[0].id!, j.tels[1].id!], camp: lieu === "salle" ? "duel" : ["horreurs", "donjon", "train", "abri", "chezvous", "recre", "carte"].includes(lieu) ? "melange" : camp, duels: [0, 0], salle: lieu === "salle" ? { score: [0, 0, 0], parties: {} } : null, cave: null, maison: null, ailleurs: lieu === "abri" || lieu === "manoir" || lieu === "donjon" || lieu === "train" || lieu === "horreurs" || lieu === "chezvous" || lieu === "recre" ? { l: lieu, n: 0 } : null, ...(lieu !== "soiree" && !(lieu === "carte" && menu.length > 4) ? {} : { gags: trame(memoire, ordre.length, this.coupe) }), vu: 0 };
     this.garde();
     this.score();
     this.refus.clear();

@@ -172,7 +172,8 @@ class Forme:
         g = max(s.res * 3.2, 0.03); F = s.grille(lo, hi, g); I = np.argwhere(F < g * 1.8)
         if len(I): lo2 = lo + (I.min(0) - 2) * g; hi2 = lo + (I.max(0) + 2) * g; lo, hi = np.maximum(lo, lo2), np.minimum(hi, hi2)
         F = s.grille(lo, hi, s.res); F = np.pad(F, 1, constant_values=1.0); v, f, _, _ = marching_cubes(F, 0.0, spacing=(s.res,) * 3); v = v.astype(np.float32) + lo - s.res; f = f.astype(np.int32)
-        if len(f) > s.tris: v, f = fs.simplify(v, f, target_count=s.tris, agg=4)
+        n = int(s.tris * getattr(s, "part", 1.0))
+        if len(f) > n: v, f = fs.simplify(v, f, target_count=n, agg=4)
         # Les miettes, trop petites pour être quelque chose.
         from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
         _, q = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False); c = np.bincount(q[f[:, 0]], minlength=q.max() + 1); f = f[c[q[f[:, 0]]] >= 14]

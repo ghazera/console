@@ -16,10 +16,11 @@ class Bandit(Gens):
         x["jambe"] = x.get("jambe", 1.0) * 0.90; super().__init__(h, l, tete=tete * 1.27, tris=tris, res=res, **x); q, c = s.kt, s.t0 + V(0, 0.045 * s.kt, 0); s.t0 = c; s.souple = 0.018
         A = V(0, 0, AILLEURS); s.bone("chapeau", "tete", *(c + V(0, 0.085, 0) * q)); s.paire("sourcil", "tete", *(c + V(0.036, 0.048, 0.088) * q), seul=True); s.bone("cils", "tete", *(c + V(0, 0.012, 0.07) * q + A)).bone("bouche", "tete", *(c + V(0, -0.075, 0.075) * q)).bone("rire", "tete", *(c + V(0, -0.075, 0.075) * q + A)).bone("oh", "tete", *(c + V(0, -0.075, 0.075) * q + A * 1.5))
     def cuit(s, fin=0.0085, tt=7200):
-        """La tête à part, bien plus fine que le reste ; le tout dans une seule peau."""
-        TETE = {"tete", "sourcilD", "sourcilG", "cils", "bouche", "rire", "oh", "chapeau", "natteD", "natteG"}; tous, res, tris = s.l, s.res, s.tris; V_, F_ = [], []; n = 0
-        for l, r, t in (([m for m in tous if m.os not in TETE], res, tris - 4200), ([m for m in tous if m.os in TETE], fin, tt)): s.l, s.res, s.tris = l, r, t; v, f = s.maille(); V_.append(v); F_.append(f + n); n += len(v)
-        s.l, s.res, s.tris = tous, 0.007, tris; s.net = 0.0018; v, f = np.concatenate(V_), np.concatenate(F_); return (v, f, *s.sommets(v), [list(o) for o in s.os])
+        """La tête à part, bien plus fine que le reste ; les bras à part aussi, sinon une main au repos se colle à la jupe."""
+        TETE = {"tete", "sourcilD", "sourcilG", "cils", "bouche", "rire", "oh", "chapeau", "natteD", "natteG"}; BRAS = {"brasD", "brasG", "avantD", "avantG", "mainD", "mainG", "arme"}; tous, res, tris = s.l, s.res, s.tris; V_, F_, S_ = [], [], []; n = 0
+        for l, r, t, net in (([m for m in tous if m.os not in TETE | BRAS], res, tris - 5700, 0.004), ([m for m in tous if m.os in BRAS], 0.009, 2300, 0.003), ([m for m in tous if m.os in TETE], fin, tt, 0.0018)):
+            if l: s.l, s.res, s.tris, s.net = l, r, t, net; v, f = s.maille(); V_.append(v); F_.append(f + n); n += len(v); s.res = 0.007; S_.append(s.sommets(v))
+        s.l, s.res, s.tris = tous, res, tris; return (np.concatenate(V_), np.concatenate(F_), *[np.concatenate(x) for x in zip(*S_)], [list(o) for o in s.os])
     # --- Un visage de caricature
     def visage(s, t, nez="rond", joue=1.0, menton=1.0, oeil=(40, 26, 20), sourcil=(60, 40, 30), epais=1.0, rose=True, cernes=0, grand=1.0, levres=None):
         q, c = s.kt, s.t0; o = lambda *a: c + V(*a) * q; f = lambda k: tuple(int(max(0, min(255, x * k))) for x in t); A = V(0, 0, AILLEURS)

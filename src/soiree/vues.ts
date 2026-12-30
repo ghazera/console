@@ -26,15 +26,16 @@ import type { Plan } from "./etages";
 import type { Habitant, Lubie } from "./mots-palais";
 import type { Piege } from "./siege";
 import type { Vu } from "./signes";
+import type { DitT, VueT } from "./heist/vue";
 import type { DitO, VueO } from "./oubliettes/vue";
 import type { Mode, Ronde, Tete } from "./textes";
 
 /** Against Marcel, against each other, or a little of both. */
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
-export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "donjon" | "abri" | "chezvous" | "recre" | "carte";
+export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "donjon" | "train" | "abri" | "chezvous" | "recre" | "carte";
 /** Where one may go when there are more than two. */
-export type LieuB = "soiree" | "manoir" | "donjon" | "abri";
+export type LieuB = "soiree" | "manoir" | "donjon" | "train" | "abri";
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -280,6 +281,7 @@ export type Vue =
   /** The investigation: another page, inside this one. */
   | { t: "manoir" }
   | VueO
+  | VueT
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
@@ -440,6 +442,7 @@ export type Reponse =
   | { r: "guette"; n: number }
   /** Down in the castle: for which prisoner, at which moment, and what. */
   | { r: "donjon"; n: number; q?: number; tour?: string; a: DitO }
+  | { r: "train"; n: number; tour?: string; a: DitT }
   | { r: "seul"; n: number }
   | { r: "quitte"; n: number }
   /** `qui`: the same from one visit to the next, whatever the relay calls it. `v`: what it speaks. */

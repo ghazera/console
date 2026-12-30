@@ -208,6 +208,9 @@ export class Jeu {
   film(i: Qui, o: Extract<Ordre, { film: number[] }>) {
     this.dis(i, o);
   }
+  filmA(t: Tel, o: Extract<Ordre, { film: number[] }>) {
+    if (t.lettre) this.envoi(t.lettre, JSON.stringify(o));
+  }
   signe(i: Qui, signe: "oui" | "non" | "toc") {
     this.dis(i, { signe });
   }

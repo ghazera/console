@@ -671,7 +671,7 @@ function pille(j: mf.Fouille, dt = 1 / 30) {
 const dé = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 test("la dernière minute : la maison se fouille à deux comme à quatre, et chaque journée laisse un choix", () => {
   const issues: Record<string, number> = {}, faits = new Set<string>(), pris: Record<number, number> = { 2: 0, 4: 0 }; let sauves: mi.Truc[] = [], dehors = 0;
-  for (let n = 0; n < 150; n++) {
+  for (let n = 0; n < 600; n++) {
     // One minute, two pairs of arms or four, and nobody carries more than they can.
     if (n < 10) {
       const m = n % 2 ? 4 : 2, r = new mf.Fouille(m, dé(7919 * (n + 1))), va = pille(r); let trop = 0, perdu = 0; expect(r.plan.contenants.length).toBeGreaterThan(20), expect(r.objets.length).toBeGreaterThan(24);
@@ -5405,6 +5405,35 @@ test.describe("la soirée", () => {
     for (const [i, t] of tels.entries()) await t.locator(".dj-b.heros").nth(i).tap({ timeout: 30000 }), await t.getByRole("button", { name: "On descend" }).tap(); await tels[0].getByRole("button", { name: "Passer" }).tap({ timeout: 30000 }); await expect.poll(() => dedans<string[][]>(wall, "e && t.mains.map((x) => x.length).sort()"), { timeout: 30000 }).toEqual([1, 2, 2, 2]); expect(await dedans(wall, "e.gens.map((p) => p.max)")).toEqual([12, 12, 12, 12]);
     await chateau(wall, 90); const va = async (n: number) => { for (let i = 0; i < 300 && (await dedans<number>(wall, "e.n")) < n; i++) { for (const t of tels) await geste(t); await wall.waitForTimeout(80); } expect(await dedans(wall, "e.n")).toBeGreaterThanOrEqual(n); }; await va(2);
     l[0].dis({ r: "quitte" }); const lou = new Convive(salle, "requin", "Lou", joueur(1)); await expect.poll(() => (lou.v?.t === "donjon" ? lou.v.moi?.length : 0), { timeout: 20000 }).toBe(1); await va(4); for (const c of [...l, lou]) c.part();
+  });
+  test("en bande : la dernière minute à six, quatre dans la maison, tout le monde vote, et quelqu’un prend la place des morts", async ({ browser }) => {
+    test.setTimeout(150000);
+    const vus = new Set<string>(), { wall, l } = await tablee(browser, 6, (v, c) => {
+      if (v.t === "choix") return v.pris === undefined ? { r: "choix", i: 1 } : null;
+      if (v.t !== "minute") return null; vus.add(v.ph);
+      if (v.ph === "regarde") return { r: "minute", a: "passe" };
+      if (v.ph === "ration") return v.pret ? null : { r: "minute", a: "pret" };
+      if (v.ph === "vote") return v.moi === -1 ? { r: "minute", a: "vote", x: v.choix.findIndex((q: any) => !q.non) } : null;
+      if (v.ph === "tiens") return { r: "minute", a: "pousse" };
+      return void c, null;
+    });
+    await etat(wall, "void j.entend(j.hote, { r: 'salle', lieu: 'abri', duree: 5 })"), await expect.poll(() => etat(wall, "s.p.fete.lieu")).toBe("abri"), l[0].dis({ r: "salle", part: true });
+    await attend(wall, "minute", 'm.etape === "course"', 60000);
+    // Four run, each with a window; the two others have the map, with everything on it.
+    expect(await etat(wall, "[j.temoin().f.gens.length, j.gens.filter((t) => t.vue.ph === 'course').length, j.gens.filter((t) => t.vue.ph === 'guide' && t.vue.obj.length > 20).length]")).toEqual([4, 4, 2]);
+    await wall.evaluate(() => { const { f } = (window as any).soiree.jeu.temoin(); f.sauves.push("eau", "conserve", "conserve", "marcel"), (f.t = 5); for (const g of f.gens) (g.dedans = true), (g.charge = []); });
+    await vite(wall, 4), await attend(wall, "minute", 'm.etape === "ration" && m.a.jour === 1', 90000);
+    expect(await etat(wall, "[...new Set(j.gens.map((t) => t.vue.tient.join()))].sort()")).toEqual(["eau", "vivres"]);
+    // Both die of thirst that night. Two others climb down, and it goes on.
+    const noms = await etat<string[]>(wall, "j.gens[0].vue.gens.slice(0, 2).map((g) => g.nom)");
+    await wall.evaluate(() => { const { a } = (window as any).soiree.jeu.temoin(); a.gens.slice(0, 2).forEach((p: any) => (p.soif = 4)), (a.eau = 0); });
+    await attend(wall, "minute", 'm.a.jour >= 2 && m.etape === "ration"', 60000);
+    const apres = await etat<string[]>(wall, "j.gens[0].vue.gens.slice(0, 2).map((g) => g.nom)"); expect(apres.length).toBe(2), expect(apres.some((n) => noms.includes(n))).toBe(false);
+    await attend(wall, "minute", 'm.etape === "vote"', 60000), expect(await etat(wall, "j.gens.every((t) => t.vue.t !== 'minute' || t.vue.ph !== 'vote' || t.vue.total === 6)")).toBe(true);
+    await wall.evaluate(() => { const m = (window as any).soiree.jeu.temoin(); (m.a.jour = 7), m.a.gens.forEach((p: any) => (p.soif = p.faim = p.blues = 0)); });
+    // The end, one round for whoever fell, and back among the chairs.
+    await expect.poll(async () => { await wall.evaluate(() => { const m = (window as any).soiree.jeu.temoin?.(); if (m?.f?.retour) for (const g of m.f.gens) g.dedans = true; }); return etat(wall, "[s.p.fete.lance, j.gens.every((t) => t.vue.t === 'bande')]"); }, { timeout: 60000 }).toEqual([false, true]);
+    expect([...vus]).toEqual(expect.arrayContaining(["course", "guide", "volant", "ration", "vote", "regarde"])), l.forEach((c) => c.part());
   });
   test("en bande : une soirée entière à cinq, du premier vote à l’affiche", async ({ browser }) => {
     test.setTimeout(170000);

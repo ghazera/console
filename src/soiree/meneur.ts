@@ -517,6 +517,7 @@ export class Soiree {
       deux: () => this.resserre(),
       manoir: (neuve, dedans) => this.entre(neuve, this.url, dedans),
       donjon: (neuve, dedans) => this.chateau(neuve, dedans),
+      abri: (_, dedans) => (dedans(), this.famille(p, f)),
     };
   }
   /** Back to two chairs: the first two, or those who are still there. */
@@ -666,6 +667,22 @@ export class Soiree {
       },
     }, !m.n);
     m.fini = true, this.retour(), this.garde(), await this.finale(p);
+  }
+  /** The same, all of them: up to four in the house, two on the bench, and everybody votes. */
+  private async famille(p: Partie, f: Fete): Promise<boolean> {
+    const { j } = this, chacun = () => j.gens.flatMap((t, k) => (t.id && !t.parti ? [k] : []));
+    for (;;) {
+      const no = Number(kept("soiree.minutes") ?? 0) + 1; j.montreTetes = false, (j.tablee = true);
+      await minute(j, { no, jours: JOURS_DE[f.duree] ?? 12, bande: { marcel: (n) => ((p.marcel += n), this.score(), j.sono.jouer(j.mode === "nuage" ? "taffe" : "glou", { apres: 1 })) }, bu: (k, n) => { f.gens[k] && (f.gens[k].bu += n); }, fond: (x) => j.sono.musique(x) });
+      keep("soiree.minutes", String(no)), this.fond("velours"), this.garde(), (j.tablee = true);
+      const voix = new Map<number, number>(), vue = (k: number) => ({ t: "choix" as const, dit: "Une autre maison ?", options: ["On y va", "On rentre"], pris: voix.get(k) }), vus = new Set<number>();
+      j.tableau((g) => { chacun().forEach((k) => vus.has(k) || (vus.add(k), j.montreA(j.gens[k], vue(k)))); write(g, "Une autre maison ?", 1024, 300, { size: 96, w: 1000, rows: 1, color: j.tons.or, shade: "rgba(0,0,0,.45)" }), write(g, `${voix.size} sur ${chacun().filter((k) => j.gens[k].la).length}`, 1024, 430, { size: 52, color: j.tons.texte }); });
+      j.entend = (k, r) => { if (r.r === "choix" && !voix.has(k)) voix.set(k, r.i), j.changeA(j.gens[k], { pris: r.i } as Partial<Vue>), j.sono.jouer("pop", { vol: 0.5 }); };
+      j.scene.pose(300), void j.dire(j.une("min_encore"), "doute", "phone").catch(() => 0);
+      await j.jusqua(() => { const la = chacun().filter((k) => j.gens[k].la); return la.length > 0 && la.every((k) => voix.has(k)); }, 45), (j.entend = null), j.tableau(null);
+      if ([...voix.values()].filter((x) => !x).length * 2 <= voix.size) break;
+    }
+    j.tablee = false; return true;
   }
   /** The end of the world, as many times as you like. */
   private async dernieres(p: Partie, m: NonNullable<Partie["ailleurs"]>) {

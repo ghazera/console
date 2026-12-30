@@ -1,6 +1,7 @@
 // The show itself: time, the two phones, Marcel's lines, and what is hung in front of the decor.
 import { back, box, clamp, disc, font, lines, max, min, PI, pick, sin, smooth, TAU, TEXTE, write, type G } from "./pinceau";
 import { keep, kept } from "./fil";
+import type { Dit } from "./corbelune/table";
 import { Ecran } from "./ecran";
 import type { Geste, Humeur } from "./marcel";
 import { H, Scene, W } from "./scene";
@@ -200,10 +201,10 @@ export class Jeu {
   accuse(lettre: string, recu: number) {
     this.envoi(lettre, JSON.stringify({ recu } satisfies Ordre));
   }
-  /** Everybody next door. */
-  /** The evening is next door: this page only shows the way. */
-  ailleurs = false;
-  demenage() { this.ailleurs = true; this.gens.forEach((t) => t.lettre && this.envoi(t.lettre, JSON.stringify({ va: "manoir" } satisfies Ordre))); }
+  /** For the page that is open inside theirs. */
+  manoir(t: Tel, manoir: Dit) { if (t.lettre) this.envoi(t.lettre, JSON.stringify({ manoir } satisfies Ordre)); }
+  /** Something else covers the whole wall: no need to paint behind it. */
+  cache = false;
   recharge(lettre: string) {
     this.envoi(lettre, JSON.stringify({ recharge: true } satisfies Ordre));
   }
@@ -244,6 +245,8 @@ export class Jeu {
   }
   /** Whoever says it, wherever they sit. */
   recoitDe(k: number, r: Reponse) {
+    // Everybody may be somewhere else than on stage: whoever may stop the evening still can.
+    if (r.r === "quitte") return this.quitte?.();
     const t = this.gens[k], q = this.tablee ? -1 : this.tels.indexOf(t);
     if (q >= 0) return this.recoit(q as Qui, r);
     if (r.r === "capteurs") t.capteurs = r.ok;
@@ -349,7 +352,7 @@ export class Jeu {
     if (this.chrono && !this.chrono.cache && left < 6 && left > 0 && left !== this.tick) this.sono.jouer("tic", { vol: 0.7, rate: left % 2 ? 1 : 0.84 });
     this.tick = left;
     // While a film is on, the projector needs its strength for the film.
-    if (this.ecran.etat === "vide" || ++this.image_ % 3 === 0) this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
+    if (!this.cache && (this.ecran.etat === "vide" || ++this.image_ % 3 === 0)) this.scene.draw((g) => this.devant(g), (g) => this.dessus(g));
   }
   private devant(g: G) {
     g.save();

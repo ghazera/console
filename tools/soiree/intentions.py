@@ -41,6 +41,14 @@ FAMILLES = {
     "[theatrical, sing-song, slow]": "soleil_un soleil_deux soleil_trois soleil_bonjour",
     "[shouting, theatrical, delighted]": "soleil_la",
     "[theatrical, overly polite, amused]": "soleil_vu soleil_foule soleil_canard soleil_arrive soleil_tard",
+    # L'enquête : il raconte le crime comme on lit un menu.
+    "[deadpan, dry, dinner host at a crime scene]": "mn_route mn_reprise mn_bonsoir mn_choix mn_deux mn_encore mn_regle mn_double mn_maison mn_fin mn_retour mn_soi mn_deja mn_acharne",
+    "[deadpan, noir narrator, slow]": "mn_intro1 mn_intro2 mn_nuit mn_parti",
+    "[calling a guest, dry, polite]": "mn_tour0 mn_tour1 mn_tour2 mn_tour3 mn_tour4 mn_tour5",
+    "[noir narrator, steady, grave]": "mn_s0 mn_s1 mn_s2 mn_s3 mn_s4 mn_s5 mn_p0 mn_p1 mn_p2 mn_p3 mn_p4 mn_p5 mn_p6 mn_p7 mn_p8 mn_a0 mn_a1 mn_a2 mn_a3 mn_a4 mn_a5",
+    "[quiet, dry, sly]": "mn_passage mn_personne mn_montre mn_patience mn_relance",
+    "[grave, theatrical, hushed]": "mn_accuse mn_ouvre mn_minuit mn_trois",
+    "[satisfied, dry]": "mn_juste", "[flat, dry, unimpressed]": "mn_faux mn_tousfaux",
     # « Chez vous » : il visite, il mesure, il ne juge pas.
     "[deadpan, dry, estate agent visiting a flat]": "log_entre log_mire log_qui log_coins log_plafond log_tour log_bas log_calcule log_voila log_voila_faux log_choix log_encore log_salue lieu_chezvous",
     "[alarmed, deadpan, municipal announcement]": "log_voisins log_echange log_syndic log_syndic_part",

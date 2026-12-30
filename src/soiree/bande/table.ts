@@ -2,7 +2,7 @@
 import { back, box, clamp, disc, lerp, max, min, PI, pick, random, shuffle, sin, smooth, TEXTE, write, type G } from "../pinceau";
 import type { Occasion, Tete } from "../textes";
 import { TETES } from "../mots-tetes";
-import type { Reponse, Vue } from "../vues";
+import type { LieuB, Reponse, Vue } from "../vues";
 import { LOOKS } from "../garde-robe";
 import { carte, type Jeu, type Tel } from "../jeu";
 import { gobelet, joint, unite } from "../mises";
@@ -39,6 +39,8 @@ export interface Fete {
   n: number;
   duree: number;
   ordre: string[];
+  /** Where they go: a night of rounds, or the manor, all of them. */
+  lieu?: LieuB;
   loi?: number | null;
   /** The last round after which there was water. */
   eau?: number;

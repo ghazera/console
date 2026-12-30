@@ -28,6 +28,7 @@ import { LIGNES_VICE } from "./mots-vice.ts";
 import { LIGNES_LOGIS } from "./mots-logis.ts";
 import { LIGNES_RECRE } from "./mots-recre.ts";
 import { DIT_ACCUEIL } from "./mots-accueil.ts";
+import { DIT_ENQUETE } from "./mots-enquete.ts";
 import { COMBIEN, DESIGNE, DIT_BANDE, GAGES_B, LOIS, MOUTONS, QUIZ, TOURNEES } from "./bande/mots-bande.ts";
 import { MESSAGES } from "./bande/mots-salon.ts";
 import { DIT_DER } from "./mots-der.ts";
@@ -73,6 +74,7 @@ export const DIT = {
   ...DIT_CESTQUI,
   ...DIT_SOUS,
   ...DIT_ACCUEIL,
+  ...DIT_ENQUETE,
   ...DIT_BANDE,
   ...LIGNES_ABRI,
   ...LIGNES_BOBINE,

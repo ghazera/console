@@ -1,4 +1,4 @@
-// What is heard in the house: a butler, six guests, a few noises, a little music. All of it was made beforehand and comes in one pack.
+// What is heard in the house: six guests, a few noises, a little music. All of it was made beforehand and comes in one pack. Marcel tells the rest: he speaks from the evening, with the voice he has there.
 import url from "./corbelune.bin?url";
 import table from "./corbelune.json";
 import paroles from "./paroles.json";
@@ -49,9 +49,11 @@ export class Son {
     if (old) old.g.gain.setTargetAtTime(0, a.currentTime, 0.7), old.s.stop(a.currentTime + 4); if (!nom) return;
     void this.son(`m_${nom}`).then((b) => { if (!b || this.veut !== nom || this.piste) return; const s = a.createBufferSource(), g = a.createGain(), [, , de, fin] = T[`m_${nom}`]; (s.buffer = b), (s.loop = true), (s.loopStart = de), (s.loopEnd = fin), (g.gain.value = 0), g.gain.setTargetAtTime(1, a.currentTime, 0.8), s.connect(g), g.connect(this.musique), s.start(0, de), (this.piste = { nom, g, s }); });
   }
+  /** Marcel speaks: the music steps back. */
+  baisse(oui: boolean) { this.a && this.musique.gain.setTargetAtTime(oui ? 0.2 : 0.5, this.a.currentTime, oui ? 0.08 : 0.4); }
   /** Says it, and ends with it. Read at the same speed where nothing can be heard. */
   async dit(id: string): Promise<void> {
-    const p = PAROLES[id]; if (!p) return; const n = ++this.ligne, lu = Math.max(1100, 500 + p[2].length * 58); this.tais(false), /^[spa]\d$/.test(id) || this.sousTitre(p[2], p[0]);
+    const p = PAROLES[id]; if (!p) return; const n = ++this.ligne, lu = Math.max(1100, 500 + p[2].length * 58); this.tais(false), this.sousTitre(p[2], p[0]);
     const b = this.entend ? await Promise.race([this.son(`v_${id}`), new Promise<null>((y) => setTimeout(() => y(null), 2500))]) : null; if (n !== this.ligne) return;
     const { a } = this;
     if (b && a) { const s = a.createBufferSource(); (s.buffer = b), s.connect(this.voix), s.start(), (this.parle = s), this.musique.gain.setTargetAtTime(0.2, a.currentTime, 0.08), this.musique.gain.setTargetAtTime(0.5, a.currentTime + b.duration, 0.5); }

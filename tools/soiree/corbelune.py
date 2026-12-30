@@ -14,7 +14,7 @@ import onze, voix
 
 ICI = pathlib.Path(__file__).resolve().parents[2] / "src/soiree/corbelune"
 PAROLES = json.loads((ICI / "paroles.json").read_text())
-# Le majordome, puis les six invités. L'horloger et la docteure sont prêtés par une autre maison.
+# Les six invités ; Marcel raconte, et ses répliques sont dans mots-enquete.ts, avec les autres. L'horloger et la docteure sont prêtés par une autre maison.
 QUI = json.loads((pathlib.Path(__file__).parent / "corbelune-voix.json").read_text())
 FIN = " Instrumental only, no vocals. Starts immediately, perfectly steady tempo, no intro, no fade out, seamless loop."
 MUSIQUES = {

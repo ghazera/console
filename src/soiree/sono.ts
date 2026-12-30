@@ -424,6 +424,8 @@ export class Sono {
       this.track = { name, gain, source, sort: 0 };
     });
   }
+  /** Not a sound, but everything goes on. */
+  coupe(oui: boolean) { if (this.a) this.master.gain.setTargetAtTime(oui ? 0 : 0.95, this.a.currentTime, 0.05); }
   /** Nobody looks at this wall, or another one has taken its place: it keeps quiet. */
   dort(oui: boolean) {
     this.eteint = oui;

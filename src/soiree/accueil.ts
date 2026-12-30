@@ -62,7 +62,7 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
     liste.replaceChildren(...m.map((id, i) => el("button", { "aria-label": `Enlever ${x.jeux?.find((j) => j[0] === id)?.[1] ?? id}`, onclick: () => regle({ menu: m.filter((_, q) => q !== i) }) }, el("i", {}, String(i + 1)), x.jeux?.find((j) => j[0] === id)?.[1] ?? id, el("u", {}, "✕"))));
   });
   const note = el("small", { class: "note-m" }), page1 = el("div", { class: "derriere" }, bandeau, el("div", { class: "modes" }, ...modes), rangD, rangC, carte, epice.b, gages.b, duo, note);
-  suit.push((x) => (note.textContent = x.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Réservé aux majeurs. On peut toujours passer son tour."));
+  suit.push((x) => (note.textContent = x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : "Aucun alcool, aucun joint : seulement des gages.") : "Réservé aux majeurs. On peut toujours passer son tour."));
 
   // --- Ready -------------------------------------------------------------------------------------------------
   let quand = 0;

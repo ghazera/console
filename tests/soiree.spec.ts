@@ -27,7 +27,7 @@ import { double, PLAFOND, vaut as pese, type Mise } from "../src/soiree/mises";
 import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
 import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
-import { FLAN, LEGENDES, MONSTRES, repliques } from "../src/soiree/textes";
+import { FLAN, LEGENDES, MONSTRES, repliques, TETES } from "../src/soiree/textes";
 import { COMBIEN, DESIGNE, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
 import { MESSAGES, MIMES } from "../src/soiree/bande/mots-salon";
 import { MORCEAU } from "../src/soiree/couteau";
@@ -414,10 +414,10 @@ test("l’enquête : mille parties de trois à six, jusqu’au bout, et personne
   }
   expect(Math.max(...tours)).toBeLessThan(400);
 });
-test("l’enquête : des tables entières, de un à six téléphones : on part, on revient, la page se recharge, et aucune carte ne fuit", async () => {
-  const R = graine(5); let repris = 0, bus = 0, revenus = 0, vues_ = 0;
+test("l’enquête : des tables entières, de un à douze téléphones : on part, on revient, on arrive en retard, la page se recharge, et aucune carte ne fuit", async () => {
+  const R = graine(5); let repris = 0, bus = 0, revenus = 0, vues_ = 0, tard = 0, paires = 0;
   for (let g = 0; g < 60; g++) {
-    const n = 1 + (g % 6), L = "abcdef".slice(0, n).split(""), vues = new Map<string, VueTel>(), dehors = new Set<string>(), file: (() => void)[] = []; let garde: string | null = null, heure = 0, t: Tablee;
+    const n = 1 + (g % 12), L = "abcdefghijkl".slice(0, n).split(""), vues = new Map<string, VueTel>(), dehors = new Set<string>(), file: (() => void)[] = []; let garde: string | null = null, heure = 0, t: Tablee;
     const dit = (l: string, d: DitM) => {
       if (!("v" in d)) return; vues.set(l, d.v), vues_++; const p = d.v.p, e = t.etat; if (!p || !e) return; const s = JSON.stringify(d.v);
       if (!p.fini && !p.elimine && p.vrai) throw new Error("l’enveloppe");
@@ -425,26 +425,32 @@ test("l’enquête : des tables entières, de un à six téléphones : on part, 
       if (p.montree && e.q !== p.moi) throw new Error("la carte montrée");
     };
     const neuve = () => new Tablee({ dit, hasard: R, maintenant: () => heure, attends: (ms) => new Promise((y) => file.push(() => ((heure += ms), y()))), garde: (x) => void (garde = x), scene: { salon() {}, debut: async () => {}, montre: async () => {}, bois: (l) => void l.forEach((x) => (bus += x.n * x.q.length)), attend() {}, son() {}, soiree() {} } });
-    const dis = (l: string, x: object) => t.recoit(l, JSON.stringify(x)), qui = (l: string) => ({ a: "moi", qui: `telephone${l}` });
-    t = neuve(); L.forEach((l, i) => (dis(l, qui(l)), dis(l, { a: "nom", nom: `J${i}` }), dis(l, { a: "perso", s: i })));
-    dis("a", { a: "places", n: 3 + (g % 4) }), dis("a", { a: "boire", m: g % 3 ? "verre" : "nuage" }), dis("a", { a: "commence" });
-    // Never fewer than three, whoever is really there.
-    await new Promise((y) => setImmediate(y)), expect(t.etat!.sieges.length).toBe(Math.max(n, 3 + (g % 4)));
+    const dis = (l: string, x: Parameters<Tablee["recoit"]>[1]) => t.recoit(l, x), gens = () => t.gens(L.map((l, i) => ({ qui: `telephone${l}`, lettre: dehors.has(l) ? null : l, nom: `J${i}`, tete: TETES[i % TETES.length].id }))), assis = (l: string) => t.siege(t.joueurs.findIndex((j) => j.qui === `telephone${l}`));
+    // The last one of a big table comes once it has begun.
+    const retard = g % 3 === 0 && n > 2 && n < 12 ? L[n - 1] : ""; if (retard) L.pop();
+    t = neuve(), (t.boire = g % 3 ? "verre" : "nuage"), gens(); L.forEach((l, i) => dis(l, { a: "perso", s: i % 6 })), expect(t.manque()).toBe("");
+    // A third on the same character: no.
+    if (n > 7) dis(L[1], { a: "perso", s: 0 }), expect(t.joueurs[1].s).toBe(1);
+    dis("a", { a: "places", n: 3 + (g % 4) }), dis("a", { a: "commence" });
+    // Never fewer than three, whoever is really there; beyond six, two by two.
+    await new Promise((y) => setImmediate(y)), expect(t.etat!.sieges.length).toBe(Math.max(Math.min(L.length, 6), 3 + (g % 4))), expect(t.sieges.flatMap((p) => p.l)).toHaveLength(L.length);
+    paires += t.sieges.filter((p) => p.l.length === 2).length;
+    if (retard) { L.push(retard), gens(), expect(vues.get(retard)!.e).toBe("plein"), expect(vues.get(retard)!.p).toBeNull(); const q = t.sieges.findIndex((p) => p.l.length === 1); dis(retard, { a: "avec", q }), expect(vues.get(retard)!.p!.moi).toBe(q), tard++; }
     for (let k = 0; k < 6000 && !t.etat?.fini; k++) {
       await new Promise((y) => setImmediate(y));
-      if (R() < 0.004 && dehors.size < n - 1) { const l = L[Math.floor(R() * n)]; if (!dehors.has(l)) dehors.add(l), t.part(l); }
-      if (R() < 0.02 && dehors.size) { const l = [...dehors][0], s = t.etat!.sieges.map((x) => x.main.join()).join("|"); dehors.delete(l), dis(l, qui(l)), revenus++, expect(t.etat!.sieges.map((x) => x.main.join()).join("|")).toBe(s), expect(vues.get(l)!.p).toBeTruthy(); }
-      if (R() < 0.002) { const u = neuve(), avant = t.etat!.tour; if (u.reprend(garde)) (t = u), repris++, (file.length = 0), expect(t.etat!.tour).toBe(avant), L.forEach((l) => !dehors.has(l) && dis(l, qui(l))); }
+      if (R() < 0.004 && dehors.size < n - 1) { const l = L[Math.floor(R() * n)]; if (!dehors.has(l)) dehors.add(l), gens(); }
+      if (R() < 0.02 && dehors.size) { const l = [...dehors][0], s = t.etat!.sieges.map((x) => x.main.join()).join("|"); dehors.delete(l), gens(), revenus++, expect(t.etat!.sieges.map((x) => x.main.join()).join("|")).toBe(s), expect(vues.get(l)!.p).toBeTruthy(); }
+      if (R() < 0.002) { const u = neuve(), avant = t.etat!.tour; if (u.reprend(garde)) (t = u), repris++, (file.length = 0), expect(t.etat!.tour).toBe(avant), gens(); }
       let fait = false;
       for (const l of L) {
-        const v = vues.get(l); if (dehors.has(l) || !v?.p || v.regarde || t.occupe) continue; if (v.don) dis(l, { a: "donne", q: (v.toi + 1) % v.gens.length });
+        const v = vues.get(l); if (dehors.has(l) || !v?.p || v.regarde || t.occupe) continue; expect(v.toi).toBe(assis(l)); if (v.don) dis(l, { a: "donne", q: (v.toi + 1) % v.gens.length });
         const x = reflechit(v.p, R, 0.1); if (x && x.a !== "rien") { dis(l, { a: "jeu", x }), (fait = true); break; }
       }
       if (!fait && file.length) file.shift()!();
     }
     expect(t.etat?.fini, `table ${g}`).toBe(true);
   }
-  expect(repris).toBeGreaterThan(3), expect(revenus).toBeGreaterThan(10), expect(bus).toBeGreaterThan(100), expect(vues_).toBeGreaterThan(5000);
+  expect(repris).toBeGreaterThan(3), expect(revenus).toBeGreaterThan(10), expect(bus).toBeGreaterThan(100), expect(vues_).toBeGreaterThan(5000), expect(tard).toBeGreaterThan(10), expect(paires).toBeGreaterThan(50);
 });
 test("la pension : cinquante portes par nuit, chacune s’ouvre, tout s’atteint, et chaque chose qui rôde dit comment on s’en sort", () => {
   expect(Object.values(FILP)).toEqual(Object.values(FILP).map((_, k) => k)), expect(BILLETS.length).toBeGreaterThan(20);
@@ -4045,14 +4051,12 @@ test.describe("la soirée", () => {
     await visages(wall, "((f) => (!f ? {} : f.k === 0 ? { l: 0.6 * f.cote } : f.k === 1 ? { c: 0.95 } : f.k === 3 ? { la: false } : {}))(i || !m.la ? null : m.la[0])");
     await expect.poll(() => etat(wall, "s.p.duels"), { timeout: 110000 }).toEqual([1, 0]);
   });
-  /** A telephone at the manor. */
-  const invite = async (browser: Browser, code: string, nom: string, s: number, page?: Page) => {
-    const p = page ?? await (await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })).newPage();
-    if (!page) watch(p), await p.goto(`http://${base}/soiree/m`), await p.locator(".lettres").fill(code);
-    await expect(p.locator(".six")).toBeVisible({ timeout: 30000 }), await p.locator("input").first().fill(nom), await p.locator(".six button").nth(s).tap();
-    // Whatever has to be drunk is drunk at once.
-    await p.evaluate(() => new MutationObserver(() => document.querySelector<HTMLElement>(".bois")?.click()).observe(document.getElementById("tel")!, { childList: true }));
-    return p;
+  /** What a telephone shows of the manor; the wall has its own. */
+  const la = (p: Page) => p.frameLocator(".v-manoir iframe"), salon = (wall: Page) => wall.waitForFunction(() => (window as any).manoir?.ecran === "salon", null, { timeout: 45000 });
+  /** A telephone at the manor: it takes a character, and whatever has to be drunk is drunk at once. */
+  const invite = async (p: Page, s: number) => {
+    await expect(la(p).locator(".six")).toBeVisible({ timeout: 30000 }), await la(p).locator(".six button").nth(s).tap();
+    await p.evaluate(() => { const d = document.querySelector<HTMLIFrameElement>(".v-manoir iframe")!.contentDocument!; new MutationObserver(() => d.querySelector<HTMLElement>(".bois")?.click()).observe(d.getElementById("tel")!, { childList: true }); });
   };
   const manoir = <T>(p: Page, lis: string) => p.evaluate((r) => new Function("m", `return ${r}`)((window as any).manoir), lis) as Promise<T>;
   /** Small pictures, and no waiting between two scenes. */
@@ -4063,33 +4067,33 @@ test.describe("la soirée", () => {
     await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[1].getByRole("button", { name: "L'Ours" }).tap(), await porte(tels[0], "L’enquête");
     await tels[0].getByRole("button", { name: "Alcool" }).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
-    // The wall goes there, and the telephones follow it.
-    await wall.waitForURL(/\/manoir\?/, { timeout: 40000 }); for (const t of tels) await t.waitForURL(/\/m#/, { timeout: 30000 });
-    await wall.waitForFunction(() => (window as any).manoir?.ecran === "salon", null, { timeout: 40000 });
-    for (const [i, t] of tels.entries()) await invite(browser, "", ["Alix", "Sacha"][i], i, t);
-    expect(await manoir(wall, "m.table.boire")).toBe("verre");
-    // Whoever got there first lays the table.
-    const chef = (await manoir<boolean>(tels[0], "m.v.hote")) ? tels[0] : tels[1]; await chef.getByRole("button", { name: /Commencer/ }).tap(), await chef.getByText("Passer").tap({ timeout: 30000 });
+    // Nobody goes anywhere: same pages, same telephones, same names, and no code to type.
+    const ou = [wall, ...tels].map((p) => p.url()); await salon(wall); for (const [i, t] of tels.entries()) await invite(t, i);
+    expect([wall, ...tels].map((p) => p.url())).toEqual(ou), expect(await manoir(wall, "[m.table.boire, m.table.joueurs.map((j) => [j.nom, j.tete])]")).toEqual(["verre", [["La Loutre", "loutre"], ["L'Ours", "ours"]]]); for (const t of tels) await expect(la(t).locator("input")).toHaveCount(0);
+    // It is Marcel who tells it, with his own voice.
+    await expect.poll(() => etat(wall, "j.sono.parole && j.sono.parole.id"), { timeout: 30000, intervals: [60] }).toMatch(/^mn_/);
+    // The one who invites lays the table.
+    const chef = (await manoir<boolean>(tels[0], "m.v.hote")) ? tels[0] : tels[1]; await la(chef).getByRole("button", { name: /Commencer/ }).tap(), await la(chef).getByText("Passer").tap({ timeout: 30000 });
     // Two telephones, and the house on the other chairs.
-    await expect.poll(() => manoir(wall, "m.table.sieges.map((p) => p.j).sort()"), { timeout: 20000 }).toEqual([-1, -1, 0, 1]);
+    await expect.poll(() => manoir(wall, "m.table.sieges.map((p) => p.l.join()).sort()"), { timeout: 20000 }).toEqual(["", "", "0", "1"]);
     /** Each does what the telephone offers, by touching it. */
     const joue = async (p: Page) => {
-      const v = await manoir<string>(p, "m.v && m.v.p && !m.regarde ? [m.v.p.phase, m.v.p.doit, !!m.v.p.montree, m.v.p.peut.join()].join('|') : ''"), [ph, doit, montree, peut] = v.split("|"), tape = async (q: string) => { const l = p.locator(q).first(); if (!(await l.count())) return false; return l.tap({ timeout: 1500 }).then(() => true, () => false); };
+      const v = await manoir<string>(p, "m.v && m.v.p && !m.regarde ? [m.v.p.phase, m.v.p.doit, !!m.v.p.montree, m.v.p.peut.join()].join('|') : ''"), [ph, doit, montree, peut] = v.split("|"), tape = async (q: string) => { const l = la(p).locator(q).first(); if (!(await l.count())) return false; return l.tap({ timeout: 1500 }).then(() => true, () => false); };
       // A telephone that has started again no longer drinks by itself.
       if (await tape(".bois")) return true;
       if (doit === "true") return await tape(".main .carte"), tape(".b.or"); if (montree === "true") return await tape(".double"), await p.waitForTimeout(700), tape(".b.or"); if (await manoir(p, "!!(m.v && m.v.don)")) return tape(".qui");
       if (ph === "des" && peut.includes("des")) return tape(".lancer"); if (ph === "marche") return (await tape(".pieces button")) || (await tape(".case"), tape(".b.or"));
-      if (ph === "piece") return await tape(".choix.s button"), await tape(".choix.a button"), tape(".b.or"); if (ph === "fin") return p.getByText("Finir mon tour").first().tap({ timeout: 1500 }).then(() => true, () => false);
+      if (ph === "piece") return await tape(".choix.s button"), await tape(".choix.a button"), tape(".b.or"); if (ph === "fin") return la(p).getByText("Finir mon tour").first().tap({ timeout: 1500 }).then(() => true, () => false);
       return false;
     };
     const jusqua = async (lis: string, ms: number) => { const fin = Date.now() + ms; while (Date.now() < fin && !(await manoir(wall, lis))) { for (const t of tels) await joue(t); await wall.waitForTimeout(150); }
       // Where it stopped, if it did: whose turn, which phase, and what each telephone was offering.
-      const ou = async (p: Page) => manoir<string>(p, "JSON.stringify([m.v && m.v.p && { ph: m.v.p.phase, q: m.v.p.q, doit: m.v.p.doit, montree: !!m.v.p.montree, peut: m.v.p.peut }, m.regarde, m.v && m.v.don, document.body.innerText.slice(0, 160)])"), bon = await manoir(wall, lis);
+      const ou = async (p: Page) => manoir<string>(p, "JSON.stringify([m.v && m.v.p && { ph: m.v.p.phase, q: m.v.p.q, doit: m.v.p.doit, montree: !!m.v.p.montree, peut: m.v.p.peut }, m.regarde, m.v && m.v.don, document.querySelector('.v-manoir iframe').contentDocument.body.innerText.slice(0, 160)])"), bon = await manoir(wall, lis);
       expect(bon, bon ? lis : `${lis} — ${await manoir<string>(wall, "JSON.stringify({ tour: m.table.etat.tour, q: m.table.etat.q, phase: m.table.etat.phase, occupe: m.table.occupe })")} — ${await ou(tels[0])} — ${await ou(tels[1])}`).toBeTruthy(); };
     await jusqua("m.table.etat.tour > 1", 40000);
     // The page of the wall starts again: everybody finds their cards.
     const mains = await manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), tour = await manoir<number>(wall, "m.table.etat.tour");
-    await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 40000 });
+    await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 40000 }), await rapide(wall);
     expect(await manoir(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))")).toBe(mains), expect(await manoir<number>(wall, "m.table.etat.tour")).toBeGreaterThanOrEqual(tour);
     // So does a telephone that comes back from nothing.
     await tels[1].reload(), await tels[1].waitForFunction(() => (window as any).manoir?.v?.p, null, { timeout: 30000 });
@@ -4098,36 +4102,38 @@ test.describe("la soirée", () => {
     await jusqua(`m.table.etat.tour > ${tour + 1}`, 60000);
     // What a telephone was told holds nothing of the others.
     const secret = await manoir<{ vrai: unknown; autres: string[]; sien: string }>(tels[0], "({ vrai: m.v.p.vrai, sien: JSON.stringify(m.v), autres: [] })"); expect(secret.vrai).toBeNull(); for (const l of JSON.parse(mains).slice(1)) expect(secret.sien).not.toContain(JSON.stringify(l));
-    // Enough of it: the wall goes home, and the telephones find the evening again.
-    await wall.locator(".sort").click(), await expect(wall.locator(".sort")).toHaveText("Vraiment ?"), await wall.locator(".sort").click(), await wall.waitForURL(/\/soiree\/$/, { timeout: 20000 });
-    for (const t of tels) await t.waitForURL(/\/t#/, { timeout: 40000 }); await expect(tels[0].getByRole("button", { name: "L'Ours" }).or(tels[0].getByText("L’enquête")).first()).toBeVisible({ timeout: 20000 });
+    // Enough of it: the table is cleared, one goes back to the evening, and everybody finds its doors again.
+    await tels[0].evaluate(() => (window as any).manoir.dis({ a: "salon" })), await salon(wall), await la(tels[0]).getByText("Retour à la soirée").tap({ timeout: 20000 });
+    await expect(wall.locator("iframe.manoir")).toHaveCount(0, { timeout: 20000 }); for (const t of tels) await expect(t.locator(".porte").first()).toBeVisible({ timeout: 40000 }), await expect(t.locator(".v-manoir")).toHaveCount(0);
+    expect(await wall.evaluate(() => [(window as any).pontMur, (window as any).manoir])).toEqual([undefined, undefined]);
   });
-  test("l’enquête : trois téléphones et un code : on se trompe, on répond encore, on accuse juste, l’enveloppe s’ouvre, et l’on rejoue", async ({ browser }) => {
+  test("l’enquête : à deux, on se trompe, on répond encore, on accuse juste, l’enveloppe s’ouvre, l’on rejoue, et l’on arrête tout", async ({ browser }) => {
     test.setTimeout(170000);
-    const wall = await (await browser.newContext({ viewport: { width: 640, height: 360 } })).newPage(); watch(wall), await leste(wall), await wall.goto(`http://${base}/soiree/manoir`);
-    await wall.waitForFunction(() => (window as any).manoir?.ecran === "accueil", null, { timeout: 40000 }), await wall.keyboard.press("Enter"), await wall.waitForFunction(() => (window as any).manoir.code, null, { timeout: 20000 });
-    const code = await manoir<string>(wall, "m.code"); expect(code).toMatch(/^[A-Z]{4}$/);
-    // Nobody at that address: it says so, and asks again.
-    const perdu = await (await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })).newPage(); await perdu.goto(`http://${base}/soiree/m`), await perdu.locator(".lettres").fill(code === "ZZZZ" ? "YYYY" : "ZZZZ"), await expect(perdu.locator("body")).toContainText(/Aucune|Personne|Pas de/i, { timeout: 15000 });
-    const tels = [await invite(browser, code, "Alix", 0), await invite(browser, code, "Sacha", 1), await invite(browser, code, "Noa", 2)];
-    // A character is only worn once.
-    await expect(tels[1].locator(".six button").nth(0)).toBeDisabled(), await tels[0].getByRole("button", { name: "3", exact: true }).tap();
-    await tels[0].getByRole("button", { name: /Commencer/ }).tap(), await tels[0].getByText("Passer").tap({ timeout: 30000 });
+    const { wall, tels } = await ouvre(browser, { prepare: leste });
+    await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[1].getByRole("button", { name: "L'Ours" }).tap(), await porte(tels[0], "L’enquête");
+    await tels[0].getByRole("button", { name: "Joint" }).tap(); for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
+    await salon(wall), await invite(tels[0], 0), await invite(tels[1], 1);
+    // Three characters: the two of them, and one for the house.
+    await la(tels[0]).getByRole("button", { name: "3", exact: true }).tap(), await la(tels[0]).getByRole("button", { name: /Commencer/ }).tap(), await la(tels[0]).getByText("Passer").tap({ timeout: 30000 });
     await expect.poll(() => manoir(wall, "m.table.etat && !m.table.occupe && m.table.sieges.length"), { timeout: 30000 }).toBe(3);
-    const vrai = await manoir<number[]>(wall, "m.table.etat.vrai"), q = await manoir<number>(wall, "m.table.etat.q"), a = tels[q], b = tels[(q + 1) % 3];
-    const accuse = async (p: Page, h: number[]) => {
-      await p.getByText("Accuser", { exact: true }).tap({ timeout: 30000 }); for (const [i, k] of ["s", "p", "a"].entries()) await p.locator(`.choix.${k} button`).nth(h[i]).tap();
+    const vrai = await manoir<number[]>(wall, "m.table.etat.vrai"), siege = (i: number) => manoir<number>(wall, `m.table.siege(${i})`), aqui = (i: number) => async () => (await manoir<number>(wall, "m.table.occupe ? -1 : m.table.etat.phase === 'refute' ? -1 : m.table.etat.q")) === (await siege(i));
+    // What one of them has to do before it is the turn of the other: as little as possible.
+    const tour = async (i: number) => { for (const fin = Date.now() + 60000; !(await aqui(i)()); ) { expect(Date.now()).toBeLessThan(fin); for (const [k, t] of tels.entries()) await t.evaluate((moi) => { const m = (window as any).manoir, x = m?.v, p = x?.p; if (!p || m.regarde || p.fini) return; const l = p.peut as string[], dis = (y: object) => m.dis({ a: "jeu", x: y }); if (p.doit) return dis({ a: "montre", c: p.choix[0] }); if (moi) return; if (l.includes("vu")) dis({ a: "vu" }); else if (l.includes("des")) dis({ a: "des" }); else if (l.includes("va") && p.cases.length) dis({ a: "va", c: p.cases[0] }); else if (l.includes("fin")) dis({ a: "fin" }); else if (l.includes("reste")) dis({ a: "reste" }); else if (l.includes("suppose")) dis({ a: "suppose", s: 0, w: 0 }); }, k === i); await wall.waitForTimeout(120); } };
+    const accuse = async (p: Page, h: number[], avant: number) => {
+      await la(p).getByText("Accuser", { exact: true }).tap({ timeout: 30000 }); for (const [i, k] of ["s", "p", "a"].entries()) await la(p).locator(`.choix.${k} button`).nth(h[i]).tap();
       // One more question before it counts.
-      await p.getByText("Continuer").tap(), expect(await manoir(wall, "m.table.etat.fautes.length + +m.table.etat.fini")).toBe(p === a ? 0 : 1), await p.getByText("J’accuse", { exact: true }).last().tap();
+      await la(p).getByText("Continuer").tap(), expect(await manoir(wall, "m.table.etat.fautes.length + +m.table.etat.fini")).toBe(avant), await la(p).getByText("J’accuse", { exact: true }).last().tap();
     };
-    await accuse(a, [(vrai[0] + 1) % 6, vrai[1], vrai[2]]), await expect.poll(() => manoir(wall, "!m.table.occupe && m.table.etat.fautes.length"), { timeout: 40000 }).toBe(1);
-    expect(await manoir(wall, `[m.table.etat.fini, m.table.etat.sieges[${q}].elimine, m.table.etat.q]`)).toEqual([false, true, (q + 1) % 3]);
-    await expect.poll(() => manoir(a, "JSON.stringify(m.v.p.vrai)")).toBe(JSON.stringify(vrai)), expect(await manoir(b, "m.v.p.vrai")).toBeNull();
-    await accuse(b, vrai), await wall.waitForFunction(() => (window as any).manoir.ecran === "fin" && !(window as any).manoir.table.occupe, null, { timeout: 60000 });
-    expect(await manoir(wall, "m.table.etat.gagnant")).toBe((q + 1) % 3);
-    // Everybody may turn the sound off, and it stays off.
-    await tels[0].getByText("Rejouer").tap(), await wall.waitForFunction(() => { const t = (window as any).manoir.table; return t.etat && !t.etat.fini; }, null, { timeout: 30000 });
+    await tour(0), await accuse(tels[0], [(vrai[0] + 1) % 6, vrai[1], vrai[2]], 0), await expect.poll(() => manoir(wall, "!m.table.occupe && m.table.etat.fautes.length"), { timeout: 40000 }).toBe(1);
+    expect(await manoir(wall, "[m.table.etat.fini, m.table.etat.sieges[m.table.siege(0)].elimine, m.table.sieges[m.table.siege(0)].bu >= 5]")).toEqual([false, true, true]);
+    await expect.poll(() => manoir(tels[0], "JSON.stringify(m.v.p.vrai)")).toBe(JSON.stringify(vrai)), expect(await manoir(tels[1], "m.v.p.vrai")).toBeNull();
+    await tour(1), await accuse(tels[1], vrai, 1), await wall.waitForFunction(() => (window as any).manoir.ecran === "fin" && !(window as any).manoir.table.occupe, null, { timeout: 60000 });
+    expect(await manoir(wall, "m.table.etat.gagnant === m.table.siege(1)")).toBe(true);
+    await la(tels[0]).getByText("Rejouer").tap(), await wall.waitForFunction(() => { const t = (window as any).manoir.table; return t.etat && !t.etat.fini; }, null, { timeout: 30000 });
     expect(await manoir(wall, "m.table.etat.fautes.length")).toBe(0);
+    // The button of the evening works from inside the manor.
+    await tels[1].getByRole("button", { name: "Menu" }).tap(), await tels[1].getByRole("button", { name: "Tout arrêter" }).tap();
+    await expect(wall.locator("iframe.manoir")).toHaveCount(0, { timeout: 30000 }); for (const t of tels) await expect(t.locator(".porte").first()).toBeVisible({ timeout: 30000 });
   });
   test("la dernière bobine : l’un voit, l’autre ferme, on gomme à deux, on ne bouge plus, et on se fait prendre", async ({ browser }) => {
     test.setTimeout(200000);
@@ -4822,10 +4828,10 @@ test.describe("la soirée", () => {
     await porte(tels[0], lieu);
     await tels[1].locator(".modes button").nth(["Alcool", "Joint", "À l’eau"].indexOf(mode)).tap();
     for (const t of tels) await t.getByRole("button", { name: "On est prêts" }).tap();
-    // The investigation has a house of its own; what is drunk there was chosen here.
+    // The investigation is a page inside this one; what is drunk there was chosen here.
     if (lieu === "L’enquête") {
-      await wall.waitForURL(/\/manoir/, { timeout: 40000 }), await wall.waitForFunction(() => (window as any).manoir?.ecran === "salon", null, { timeout: 40000 }); expect(await manoir(wall, "m.table.boire")).toBe({ Alcool: "verre", Joint: "nuage", "À l’eau": "rien" }[mode]);
-      for (const t of tels) await expect(t.locator(".six")).toBeVisible({ timeout: 30000 }); return;
+      await salon(wall), expect(await manoir(wall, "m.table.boire")).toBe({ Alcool: "verre", Joint: "nuage", "À l’eau": "rien" }[mode]);
+      for (const t of tels) await expect(la(t).locator(".six")).toBeVisible({ timeout: 30000 }); return;
     }
     // He speaks, he stops, and something else comes: an evening once stayed on its first line for ever.
     await wall.waitForFunction(() => (window as any).soiree.jeu.sono.parole, null, { timeout: 20000 });
@@ -5168,6 +5174,7 @@ test.describe("la soirée", () => {
     n = -1;
     m = 0;
     vus: string[] = [];
+    /** What the manor told this one. */ corbelune: VueTel | null = null;
     images = 0;
     bat?: ReturnType<typeof setInterval>;
     constructor(readonly salle: string, readonly id: string, readonly nom: string, readonly fait: (v: any, c: Convive) => object | null = () => null) {
@@ -5190,6 +5197,7 @@ test.describe("la soirée", () => {
       if (m === "!+") return this.ws.send(JSON.stringify({ r: "moi", qui: `Convive${this.id}`.slice(0, 12), v: PAROLE, look: null, n: -1 }));
       const o = m[0] === "!" ? {} : JSON.parse(m);
       if (o.image) this.images++;
+      if (o.manoir?.v) (this.corbelune = o.manoir.v), this.vus.push(`manoir:${o.manoir.v.e}`);
       if (!o.v) return;
       const neuf = o.n !== this.n || o.v.t !== this.v?.t;
       (this.n = o.n), (this.v = o.v), this.vus.push(o.v.t + (o.v.ph ? `:${o.v.ph}` : ""));
@@ -5259,6 +5267,30 @@ test.describe("la soirée", () => {
     for (const [i, t] of trois.entries()) await t.locator(".choix button").nth(i === 2 ? 1 : 0).tap({ timeout: 30000 });
     await expect.poll(() => etat(wall, "s.p.fete.gens.map((c) => c.scene !== undefined)")).toEqual([true, true, true]);
     await expect(lea.getByText("Vous pariez ?")).toBeHidden();
+  });
+  test("en bande : l’enquête à neuf, deux par personnage, quelqu’un arrive en retard, la page se recharge, et la bande retrouve sa table", async ({ browser }) => {
+    test.setTimeout(170000);
+    const { wall, tels, salle } = await ouvre(browser, { prepare: leste }); await tels[0].getByRole("button", { name: "La Loutre" }).tap(), await tels[1].getByRole("button", { name: "L'Ours" }).tap(), await porteBande(tels[0]);
+    const l = NOMS_B.slice(2, 9).map(([id, nom]) => new Convive(salle, id, nom)); await expect.poll(() => etat(wall, "j.gens.filter((t) => t.id && t.vue.t === 'bande').length"), { timeout: 20000 }).toBe(9);
+    // The one who invites chooses where it happens, and everybody follows without typing anything.
+    await tels[0].getByRole("button", { name: "L’enquête" }).tap(), await expect.poll(() => etat(wall, "s.p.fete.lieu")).toBe("manoir"), await tels[0].getByRole("button", { name: "On commence à 9" }).tap({ timeout: 20000 });
+    await salon(wall), await invite(tels[0], 0), await invite(tels[1], 1); await expect.poll(() => l.filter((c) => c.corbelune?.e === "salon").length, { timeout: 20000 }).toBe(7);
+    for (const [i, c] of l.entries()) c.dis({ r: "manoir", d: { a: "perso", s: (i + 2) % 6 } });
+    await expect.poll(() => manoir(wall, "m.table.joueurs.map((j) => j.s)"), { timeout: 15000 }).toEqual([0, 1, 2, 3, 4, 5, 0, 1, 2]); expect(await manoir(wall, "m.table.joueurs.map((j) => j.nom).slice(2)")).toEqual(NOMS_B.slice(2, 9).map((x) => x[1]));
+    // The small code on the wall is for somebody else than them.
+    await expect(wall.frameLocator("iframe.manoir").locator(".tard")).toBeVisible();
+    await la(tels[0]).getByRole("button", { name: /Commencer/ }).tap(), await la(tels[0]).getByText("Passer").tap({ timeout: 30000 }); await expect.poll(() => manoir(wall, "m.table.etat && !m.table.occupe && m.table.sieges.map((p) => p.l.length)"), { timeout: 30000 }).toEqual([2, 2, 2, 1, 1, 1]);
+    // Two on one character hold the same cards, and nobody else does.
+    const mains = () => manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), avant = JSON.parse(await mains()) as string[][];
+    await expect.poll(() => [l[4], l[5], l[6], l[1]].map((c) => c.corbelune?.p?.main), { timeout: 15000 }).toEqual([avant[0], avant[1], avant[2], avant[3]]); expect(await manoir(tels[0], "m.v.p.main")).toEqual(avant[0]);
+    // The tenth takes the free half of a chair.
+    let parti = false; const lou = new Convive(salle, "requin", "Lou", (v) => (parti && v.t === "tete" ? { r: "bat" } : null)); l.push(lou); await expect.poll(() => lou.corbelune?.e, { timeout: 20000 }).toBe("plein"), lou.dis({ r: "manoir", d: { a: "avec", q: 4 } }); await expect.poll(() => lou.corbelune?.p?.main, { timeout: 15000 }).toEqual(avant[4]);
+    // The wall starts again: the same case, the same cards, the same people.
+    await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 45000 }); expect(JSON.parse(await mains())).toEqual(avant); await expect.poll(() => manoir(wall, "m.table.joueurs.filter((j) => j.lettre).length"), { timeout: 30000 }).toBe(10);
+    // The host has had enough: back to the chairs, still ten of them; a guest who leaves only takes themselves away.
+    (parti = true), lou.dis({ r: "quitte" }); await expect.poll(() => manoir(wall, "m.table.joueurs.filter((j) => j.lettre).length"), { timeout: 20000 }).toBe(9);
+    await tels[0].getByRole("button", { name: "Menu" }).tap(), await tels[0].getByRole("button", { name: "Tout arrêter" }).tap(); await expect(wall.locator("iframe.manoir")).toHaveCount(0, { timeout: 30000 });
+    await expect(tels[0].getByRole("button", { name: /On commence à 9/ })).toBeVisible({ timeout: 30000 }); for (const c of l) c.part();
   });
   test("en bande : une soirée entière à cinq, du premier vote à l’affiche", async ({ browser }) => {
     test.setTimeout(170000);

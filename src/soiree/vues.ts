@@ -1,4 +1,5 @@
 // What the wall asks a phone to show, and what the phone answers. A phone decides nothing.
+import type { Demande as DemandeC, Dit as DitC } from "./corbelune/table";
 import type { Occupant } from "./vice";
 import type { Maison } from "./vice-plan";
 import type { Coup, Outil, Place } from "./cartouches";
@@ -31,6 +32,8 @@ import type { Mode, Ronde, Tete } from "./textes";
 export type Camp = "marcel" | "melange" | "duel";
 /** The cabaret, or what is behind it. */
 export type Lieu = "soiree" | "bande" | "salle" | "horreurs" | "manoir" | "abri" | "chezvous" | "recre" | "carte";
+/** Where one may go when there are more than two. */
+export type LieuB = "soiree" | "manoir";
 export interface Ecrit { dit: string; barre?: true; neuf?: true }
 
 export interface Bouteille {
@@ -45,7 +48,7 @@ export interface Armoire { quand: number; mode: Mode; duree: number; epice: bool
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 10;
+export const PAROLE = 11;
 export type Vue =
   | { t: "attente"; mot: string }
   /** Both seats are taken: whose are you? */
@@ -162,7 +165,7 @@ export type Vue =
   | { t: "pension"; ph: "mur" | "manette" | "comptoir"; mot: string; dit?: string; passe?: boolean; pret?: boolean; ici?: 0 | 1; msg?: string; msgDe?: number; plats?: [number, number][]; salle?: { c: [number, number, number, number][]; p: [number, number, 0 | 1, 0 | 1][]; a: [number, number][] }; sous?: number; sac?: [number, number, number]; patins?: boolean; doit?: string; doitDe?: number }
   | { t: "bobine"; ph: "mur" | "service" | "poste"; mot: string; dit?: string; passe?: boolean; pret?: boolean; nuit?: number; role?: 0 | 1; ici?: 0 | 1; plans?: Plan2[]; gens?: Monstre[]; cout?: string; doit?: string; doitDe?: number }
   /** More than two: one telephone each, and everybody at the same table. `gens`: who, and what they are called. */
-  | { t: "bande"; ph: "salle"; gens: [Tete, string][]; hote: boolean; mode: Mode; duree: number; epice: boolean; gages: boolean; min: number; /** It has begun: one comes in with the next round. */ attend?: true }
+  | { t: "bande"; ph: "salle"; gens: [Tete, string][]; hote: boolean; lieu: LieuB; mode: Mode; duree: number; epice: boolean; gages: boolean; min: number; /** It has begun: one comes in with the next round. */ attend?: true }
   /** Heads to touch: one, or as many as there are sips to give. `pris`: already chosen. */
   | { t: "bande"; ph: "vote"; dit: string; gens: [number, Tete, string][]; pris?: number; reste?: number; moi?: number }
   | { t: "bande"; ph: "donne"; dit: string; gens: [number, Tete, string][]; n: number; mode: Mode; reste: number }
@@ -273,6 +276,8 @@ export type Vue =
   | { t: "trinque"; non: string }
   /** The court: the one who lies, the one who listens, then the one who guesses. */
   | { t: "proces"; role: "accuse" | "procureur" | "soupcon"; dit: string; mots: string[]; places: boolean[]; n: number }
+  /** The investigation: another page, inside this one. */
+  | { t: "manoir" }
   | { t: "mur"; mot: string; ok?: string; non?: string }
   | { t: "fin"; image: boolean; /** Something else comes after. */ suite?: boolean };
 /** From the wall: a view to show from now on, or a sign that lasts a moment. */
@@ -281,8 +286,8 @@ export type Ordre = { v: Vue; n: number; qui?: Tete; ton: Mode; leger?: boolean;
   | { recu: number }
   /** What is happening on the table, eight times a second: who is where (six numbers each), how the towers stand, what is left to spend, and what has just happened (kind, camp, x, y). Lost, it is no matter. */
   | { film: number[]; tours: number[]; mousse: number; faits: [string, number, number, number][] }
-  /** The wall is next door: go there. */
-  | { va: "manoir" }
+  /** From the manor, to the page that is open inside this one. */
+  | { manoir: DitC }
   | { recharge: true } | { prepare: ("visage" | "mains" | "corps")[] };
 /** From a phone: `n` is the view it answers. */
 export type Reponse =
@@ -408,7 +413,7 @@ export type Reponse =
   | { r: "recre"; n: number; a: string; v?: number; x?: number; y?: number; s?: string }
   | { r: "logis"; n: number; a: string; c?: number; p?: number }
   /** From somebody among many. `l`: whom one gives to; `s`: what they want to be called. */
-  | { r: "salle"; n: number; mode?: Mode; duree?: number; epice?: boolean; gages?: boolean; part?: true; deux?: true }
+  | { r: "salle"; n: number; lieu?: LieuB; mode?: Mode; duree?: number; epice?: boolean; gages?: boolean; part?: true; deux?: true }
   | { r: "bande"; n: number; a: "vote" | "donne" | "nombre" | "pari" | "jette" | "tour" | "passe" | "pas" | "saute" | "tire" | "va" | "dit" | "nom"; v?: number; l?: number[]; s?: string }
   /** A picture of the room, in pieces: which one, how the telephone was held (nine numbers), how wide its lens is. */
   | { r: "vue360"; n: number; g: "coin" | "tour" | "bas"; i: number; k: number; sur: number; d: string; m: number[] }
@@ -428,6 +433,9 @@ export type Reponse =
   | { r: "crevette"; n: number }
   | { r: "passe"; n: number }
   | { r: "capteurs"; n: number; ok: boolean }
+  /** To the manor; or only: is there anything new over there? */
+  | { r: "manoir"; n: number; d: DemandeC }
+  | { r: "guette"; n: number }
   | { r: "quitte"; n: number }
   /** `qui`: the same from one visit to the next, whatever the relay calls it. `v`: what it speaks. */
   | { r: "moi"; n: number; qui: string; v: number; look?: Look | null }

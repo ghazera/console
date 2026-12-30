@@ -8,7 +8,8 @@ import { gobelet, joint } from "../mises";
 import { traits } from "../objets";
 import { tete } from "../tetes";
 import type { Mode, Tete } from "../textes";
-import type { Vue } from "../vues";
+import { affiche } from "../lieux";
+import type { LieuB, Vue } from "../vues";
 import { cocotte } from "./jeux-corps-dessin";
 import { JETS, peinsJet } from "./gradin-dessin";
 
@@ -38,22 +39,23 @@ function salle(k: Main, v0: P<"salle">): Enfants {
   nom.value = kept("soiree.prenom") ?? "";
   const dit = () => { const s = nom.value.trim(); keep("soiree.prenom", s || null), (presente = s), k.dis({ r: "bande", a: "nom", s }); };
   nom.addEventListener("change", dit), nom.addEventListener("keydown", (e) => e.key === "Enter" && nom.blur());
-  const regle = (r: Partial<{ mode: Mode; duree: number; epice: boolean; gages: boolean; part: true; deux: true }>) => (k.vibre(12), k.dis({ r: "salle", ...r }));
+  const regle = (r: Partial<{ lieu: LieuB; mode: Mode; duree: number; epice: boolean; gages: boolean; part: true; deux: true }>) => (k.vibre(12), k.dis({ r: "salle", ...r }));
   const modes = MODES.map((m) => el("button", { onclick: () => regle({ mode: m }) }, k.toile((g, w) => dessineMode(g, m, w / 2, w / 2, w * 0.42, 0.4)), NOMS[m][0]));
   const durees = [5, 10, 16, 24].map((d) => el("button", { onclick: () => regle({ duree: d }) }, el("b", {}, String(d)), { 5: "Courte", 10: "Normale", 16: "Longue", 24: "Folle" }[d]!));
+  const lieux = (["soiree", "manoir"] as const).map((l) => el("button", { onclick: () => regle({ lieu: l }) }, k.toile((g, w, h) => affiche(g, l, w, h, 0.4)), el("span", {}, l === "soiree" ? "La soirée" : "L’enquête"))), rangD = el("div", { class: "rang" }, ...durees);
   const inter = (s: string, act: () => void) => el("button", { class: "epice", onclick: act }, el("span", {}, s), el("i"));
   const epice = inter("Un peu épicé", () => regle({ epice: !v.epice })), gages = inter("Gages", () => regle({ gages: !v.gages })), part = el("button", { class: "gros vert", onclick: () => regle({ part: true }) }), deux = el("button", { class: "petit", onclick: () => regle({ deux: true }) }, "Finalement, on est deux");
-  const hote = el("div", { style: "display:flex;flex-direction:column;gap:10px" }, el("div", { class: "modes" }, ...modes), el("div", { class: "rang" }, ...durees), epice, gages);
+  const hote = el("div", { style: "display:flex;flex-direction:column;gap:10px" }, el("div", { class: "b-lieux" }, ...lieux), el("div", { class: "modes" }, ...modes), rangD, epice, gages);
   const pose = (x: typeof v) => {
     v = x;
     const s = JSON.stringify(x.gens);
     // Heads are only drawn again when somebody comes, goes, or changes.
-    if (s !== sig) (sig = s), gens.replaceChildren(...x.gens.map(([id, n]) => el("div", { class: id === k.moi() ? "moi" : "" }, visage(k, id), el("span", {}, n || " "))));
+    if (s !== sig) (sig = s), gens.classList.toggle("foule", x.gens.length > 6), gens.replaceChildren(...x.gens.map(([id, n]) => el("div", { class: id === k.moi() ? "moi" : "" }, visage(k, id), el("span", {}, n || " "))));
     titre.textContent = x.attend ? "Vous entrez au prochain tour" : x.gens.length < x.min ? `Encore ${x.min - x.gens.length}…` : `${x.gens.length} à table`;
     hote.hidden = part.hidden = deux.hidden = !x.hote || !!x.attend;
-    note.textContent = x.attend ? "Une chaise arrive." : !x.hote ? "On commence dès que tout le monde est là." : x.mode === "eau" ? "Aucun alcool, aucun joint : seulement des gages." : "Entre adultes. On peut toujours dire non.";
+    note.textContent = x.attend ? "Une chaise arrive." : !x.hote ? "On commence dès que tout le monde est là." : x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : "Aucun alcool, aucun joint : seulement des gages.") : "Entre adultes. On peut toujours dire non.";
     modes.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i] === x.mode))), durees.forEach((b, i) => b.setAttribute("aria-pressed", String([5, 10, 16, 24][i] === x.duree)));
-    epice.setAttribute("aria-pressed", String(x.epice)), gages.setAttribute("aria-pressed", String(x.gages)), (gages.hidden = x.mode === "eau");
+    epice.setAttribute("aria-pressed", String(x.epice)), gages.setAttribute("aria-pressed", String(x.gages)), (gages.hidden = x.mode === "eau" || x.lieu === "manoir"), (rangD.hidden = epice.hidden = x.lieu === "manoir"), lieux.forEach((b, i) => b.setAttribute("aria-pressed", String((i ? "manoir" : "soiree") === x.lieu)));
     part.textContent = x.gens.length < x.min ? `Il manque ${x.min - x.gens.length} ${x.min - x.gens.length > 1 ? "personnes" : "personne"}` : `On commence à ${x.gens.length}`, ((part as HTMLButtonElement).disabled = x.gens.length < x.min);
   };
   pose(v0), suis(k, "salle", pose);

@@ -12,7 +12,7 @@ export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
   { id: "bande", nom: "En bande", dit: "De trois à douze. Chacun son téléphone." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
-  { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. De deux à six." },
+  { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. Marcel raconte." },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
   { id: "recre", nom: "La Récré", dit: "Cent cirés jaunes, des jeux d’enfants. Ça finit mal." },

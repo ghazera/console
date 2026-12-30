@@ -1180,3 +1180,10 @@ header.tete:has(+ .v-pension) { position: relative; z-index: 2; }
 .pe-long { min-height: 62px; font-size: 20px; }
 .pe-pad .pe-rend { background: #7a2f28; }
 @media (max-height: 640px) { .pe-pad { gap: 8px; padding: 10px; } .pe-pad > .pe-lcd { min-height: 92px; } .pe-bas { height: 186px; } .pe-col { gap: 8px; } .pe-sac { min-height: 40px; } }
+
+/* --- L’enquête : une page dans la page, sous la tête de chacun. --- */
+header.tete:has(+ .v-manoir) { position: relative; z-index: 2; pointer-events: none; }
+header.tete:has(+ .v-manoir) > * { pointer-events: auto; }
+.v-manoir { flex: 0 0 0; min-height: 0; padding: 0; animation: none; }
+.v-manoir iframe { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: #0d0910; }
+#bords { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }

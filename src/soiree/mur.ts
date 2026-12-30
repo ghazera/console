@@ -20,10 +20,6 @@ fil = new Fil(`salle=${salle}&cle=${cle}`, (m) => {
   const cut = m.indexOf("|"), who = m.slice(0, cut), text = m.slice(cut + 1);
   entendu = Date.now();
   if (text === "?" && who === "!") echo = true;
-  // This page is about to leave: whoever arrives next door waits there, whoever stayed is told again.
-  else if (jeu.ailleurs) who !== "!" && text.slice(0, 5) !== '{"a":' && fil?.say(`${who}|{"va":"manoir"}`);
-  // A telephone that stayed next door: the evening is here again.
-  else if (who !== "!" && text.slice(0, 5) === '{"a":') fil?.say(`${who}|{"va":"soiree"}`);
   else if (who !== "!") soiree.recoit(who, text);
   else if (text[0] === "+") soiree.arrive(text.slice(1));
   else soiree.part(text.slice(1));
@@ -53,9 +49,12 @@ jeu.sono.charge();
 const wake = () => !document.hidden && void (navigator as { wakeLock?: { request(k: "screen"): Promise<unknown> } }).wakeLock?.request("screen").catch(() => 0);
 document.addEventListener("visibilitychange", () => (wake(), refused !== 4409 && jeu.sono.dort(document.hidden)));
 wake();
+/** What is wrong with the thread, if anything: said here, or by whatever covers this page. */
+const souci = () => (!open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : jeu.sono.arrive.perime || soiree.vieux ? "Nouvelle version : rechargez la page" : "");
+soiree.souci = souci;
 jeu.enPlus = (g) => {
   const son = jeu.sono.arrive;
-  const say = !open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : son.perime || soiree.vieux ? "Nouvelle version : rechargez la page" : !jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "";
+  const say = souci() || (!jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "");
   if (!say) return;
   // Without that key there is no sound at all: this one is not whispered.
   const muet = say.indexOf("OK") > 0, size = muet ? 32 : 26;
@@ -105,7 +104,8 @@ const loop = (now: number) => {
   const ms = now - last;
   last = now;
   // Before the picture, never after: a canvas that changes size is black until it is painted again.
-  if (cadence.vu(ms)) keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: cadence.moitie, s: cadence.plafond, le: Date.now() })), regle();
+  // What covers it has a clock of its own.
+  if (!jeu.cache && cadence.vu(ms)) keep("soiree.finesse", JSON.stringify({ r: cadence.rang, m: cadence.moitie, s: cadence.plafond, le: Date.now() })), regle();
   jeu.tic(pas.lisse(ms));
 };
 void Promise.all([document.fonts.load("60px Shrikhand"), document.fonts.load(`600 30px ${TEXTE}`)]).catch(() => 0).then(() => {

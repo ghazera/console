@@ -7,7 +7,7 @@ import type { Mode } from "./textes";
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
 export type Geste = "salue" | "boit" | "tire" | "eau" | "montre" | "rit" | "hoquet" | "secoue" | "applaudit" | "tombe" | "pete" | "phone" | "tousse" | "danse" | "rote" | "vomit";
 /** Dressed for a number. */
-export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre";
+export type Tenue = "lunettes" | "roule" | "bleu" | "casse" | "gilet" | "pharaon" | "canne" | "cowboy" | "arbitre" | "limier";
 const DURE: Record<Geste, number> = { rote: 1.5, vomit: 4.2, salue: 1.8, boit: 3.4, tire: 4.6, eau: 3.4, montre: 1.6, rit: 1.8, hoquet: 0.6, secoue: 0.8, applaudit: 1.8, tombe: 1e9, pete: 1.5, phone: 600, tousse: 1.9, danse: 600 };
 const ROSE = "#ff7d9f", VIF = "#ff5480", PALE = "#ffc2cf", OMBRE = "#d8406f", ENCRE = "#2b1230";
 interface Fumee {
@@ -833,6 +833,15 @@ export class Marcel {
       g.restore();
     }
     if (tenue === "cowboy") g.save(), g.translate(-6, -48 - (1 - k) * 160), g.rotate(-0.14), g.scale(pop, pop), chapeau(g, 0, 0, 78, "#c98a4a"), g.restore();
+    if (tenue === "limier") {
+      // Two peaks, two flaps tied on top, and checks: he has solved nothing yet, but he is dressed for it.
+      g.save(), g.translate(-4, -42 - (1 - k) * 160), g.rotate(-0.1), g.scale(pop, pop);
+      g.fillStyle = "#6d4f33", g.beginPath(), g.moveTo(-46, -2), g.quadraticCurveTo(-92, 2, -100, 22), g.quadraticCurveTo(-60, 14, -30, 8), g.fill(), g.beginPath(), g.moveTo(44, -4), g.quadraticCurveTo(92, -6, 106, 18), g.quadraticCurveTo(66, 14, 26, 8), g.fill();
+      g.save(), g.beginPath(), g.moveTo(-54, 6), g.bezierCurveTo(-60, -66, 60, -68, 54, 6), g.quadraticCurveTo(0, 16, -54, 6), g.closePath(), (g.fillStyle = "#b08a5b"), g.fill(), g.clip();
+      g.strokeStyle = "rgba(92,60,34,.55)", (g.lineWidth = 7); for (let i = -3; i < 4; i++) g.beginPath(), g.moveTo(i * 22, -70), g.lineTo(i * 26, 20), g.stroke(), g.beginPath(), g.moveTo(-70, i * 20 - 24), g.quadraticCurveTo(0, i * 20 - 12, 70, i * 20 - 24), g.stroke();
+      g.restore(), (g.fillStyle = "#6d4f33"), g.beginPath(), g.moveTo(-2, -48), g.quadraticCurveTo(-38, -66, -34, -36), g.quadraticCurveTo(-16, -38, -2, -48), g.quadraticCurveTo(34, -66, 32, -36), g.quadraticCurveTo(14, -38, -2, -48), g.fill(), (g.fillStyle = "#d9b47e"), disc(g, -2, -48, 6), g.fill();
+      g.restore();
+    }
     if (tenue === "arbitre") {
       // A visor, and the authority that comes with it.
       g.save();

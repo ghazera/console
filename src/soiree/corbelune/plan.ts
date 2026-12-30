@@ -56,7 +56,7 @@ export function voisins(c: Case): Case[] {
   for (const d of PORTES) if (d.dehors[0] === x && d.dehors[1] === y) l.push(SALLE + d.p);
   return l;
 }
-/** Everywhere one can stop with so many steps, and the way there. Nobody is walked through, walls are walls, a room ends the walk, and one does not go back in the room one has just left. */
+/** Everywhere one can stop with so many steps, and the way there. In front of a door, one goes in: the threshold is not a step. Nobody is walked through, walls are walls, a room ends the walk, and one does not go back in the room one has just left. */
 export function chemins(de: Case, pas: number, pris: ReadonlySet<Case>): Map<Case, Case[]> {
   const vu = new Map<Case, Case[]>([[de, []]]); let bord = [de];
   for (let k = 0; k < pas && bord.length; k++) {
@@ -67,6 +67,7 @@ export function chemins(de: Case, pas: number, pris: ReadonlySet<Case>): Map<Cas
     }
     bord = suite;
   }
+  for (const c of bord) if (!estSalle(c)) for (const v of voisins(c)) if (estSalle(v) && !vu.has(v)) vu.set(v, [...vu.get(c)!, v]);
   vu.delete(de);
   return vu;
 }

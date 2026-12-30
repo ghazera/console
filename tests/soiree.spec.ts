@@ -340,7 +340,7 @@ test("l’enquête : le manoir se tient : on marche case par case, par les porte
       expect(l.slice(0, -1).some(cp.estSalle)).toBe(false);
     }
     // Never further than the dice, and never over somebody.
-    for (const n of [2, 5, 9]) for (const l of cp.chemins(d, n, new Set()).values()) expect(l.length).toBeLessThanOrEqual(n);
+    for (const n of [2, 5, 9]) for (const [c, l] of cp.chemins(d, n, new Set())) expect(l.length).toBeLessThanOrEqual(n + +cp.estSalle(c));
     const gene = cp.voisins(d)[0]; for (const l of cp.chemins(d, 12, new Set([gene])).values()) expect(l).not.toContain(gene);
   }
   // The passages join the corners, both ways.
@@ -4092,6 +4092,14 @@ test.describe("la soirée", () => {
       const ou = async (p: Page) => manoir<string>(p, "JSON.stringify([m.v && m.v.p && { ph: m.v.p.phase, q: m.v.p.q, doit: m.v.p.doit, montree: !!m.v.p.montree, peut: m.v.p.peut }, m.regarde, m.v && m.v.don, document.querySelector('.v-manoir iframe').contentDocument.body.innerText.slice(0, 160)])"), bon = await manoir(wall, lis);
       expect(bon, bon ? lis : `${lis} — ${await manoir<string>(wall, "JSON.stringify({ tour: m.table.etat.tour, q: m.table.etat.q, phase: m.table.etat.phase, occupe: m.table.occupe })")} — ${await ou(tels[0])} — ${await ou(tels[1])}`).toBeTruthy(); };
     await jusqua("m.table.etat.tour > 1", 40000);
+    // Reading the notebook while the other one plays: nothing moves, nothing goes back to the top.
+    await jusqua("m.table.etat.q === m.table.siege(0) && m.table.etat.phase === 'des' && !m.table.occupe", 45000);
+    const lit = la(tels[1]).locator(".corps"); await la(tels[1]).locator("nav button").nth(2).tap(), await lit.evaluate((e) => { (e.scrollTop = 260), ((e.firstElementChild as any).marque = 1); }); const avantLu = await manoir<number>(wall, "m.table.etat.tour");
+    for (const fin = Date.now() + 30000; Date.now() < fin && (await manoir(wall, `m.table.etat.phase === 'des' && m.table.etat.tour === ${avantLu}`)); ) await joue(tels[0]), await wall.waitForTimeout(150);
+    await expect.poll(() => manoir(tels[1], "m.v.p.phase !== 'des' || m.v.p.tour > " + avantLu), { timeout: 15000 }).toBe(true); await tels[1].waitForTimeout(400);
+    expect(await lit.evaluate((e) => [Math.round(e.scrollTop), e.querySelectorAll(".lignes").length])).toEqual([260, 3]);
+    // A line that is touched stays under the finger too.
+    await lit.locator(".lignes button:not([disabled])").last().tap(), expect(await lit.evaluate((e) => e.scrollTop)).toBeGreaterThan(200); await la(tels[1]).locator("nav button").nth(0).tap();
     // The page of the wall starts again: everybody finds their cards.
     const mains = await manoir<string>(wall, "JSON.stringify(m.table.etat.sieges.map((s) => s.main))"), tour = await manoir<number>(wall, "m.table.etat.tour");
     await wall.reload(), await wall.waitForFunction(() => (window as any).manoir?.table?.etat, null, { timeout: 40000 }), await rapide(wall);

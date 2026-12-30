@@ -58,7 +58,7 @@ export class Scene {
   mode: Mode = "verre";
   /** Where Marcel stands, and how big. */
   place = { x: 300, y: 812, k: 0.98 };
-  private at = { ...this.place };
+  at = { ...this.place };
   /** What he has had, and how much it takes to lay him down. 0: nothing is being counted. */
   bu = 0;
   but = 0;
@@ -134,9 +134,12 @@ export class Scene {
   step(dt: number) {
     this.t += dt;
     const { at, place } = this, k = 1 - exp(-dt * 4.5);
-    at.x = lerp(at.x, place.x, k);
+    const { x, y } = at, bout = 1250 * dt;
+    // He walks there: quickly, but on his feet.
+    at.x += clamp(lerp(at.x, place.x, k) - at.x, -bout, bout);
     at.y = lerp(at.y, place.y, k);
     at.k = lerp(at.k, place.k, k);
+    this.marcel.marche((at.x - x) / at.k, (at.y - y) / at.k, dt);
     this.dim = lerp(this.dim, this.sombre, 1 - exp(-dt * 5));
     for (const c of ["x", "y", "k"] as const) this.oeil[c] = lerp(this.oeil[c], this.vise[c], 1 - exp(-dt * 3.4));
     this.shown = this.bu > this.shown ? min(this.bu, this.shown + dt * 4) : this.bu;

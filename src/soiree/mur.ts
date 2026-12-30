@@ -3,6 +3,7 @@ import "@fontsource/shrikhand";
 import "@fontsource-variable/archivo";
 import { Fil, kept, keep, secret } from "./fil";
 import { Jeu } from "./jeu";
+import { Lever } from "./lever";
 import { MANCHES } from "./manches";
 import { decide } from "./maison";
 import { quitte } from "./quitte";
@@ -46,6 +47,9 @@ setInterval(() => {
 for (const kind of ["keydown", "pointerdown", "click"]) addEventListener(kind, () => jeu.sono.start());
 jeu.sono.start();
 jeu.sono.charge();
+/** Every evening starts behind a curtain; the phones do not wait for it. */
+const lever = new Lever(jeu.sono, () => !jeu.marcel.occupe && jeu.marcel.fait("salue"));
+for (const kind of ["keydown", "pointerdown"]) addEventListener(kind, () => lever.passe());
 const wake = () => !document.hidden && void (navigator as { wakeLock?: { request(k: "screen"): Promise<unknown> } }).wakeLock?.request("screen").catch(() => 0);
 document.addEventListener("visibilitychange", () => (wake(), refused !== 4409 && jeu.sono.dort(document.hidden)));
 wake();
@@ -53,6 +57,7 @@ wake();
 const souci = () => (!open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : jeu.sono.arrive.perime || soiree.vieux ? "Nouvelle version : rechargez la page" : "");
 soiree.souci = souci;
 jeu.enPlus = (g) => {
+  if (!lever.fini) lever.draw(g);
   const son = jeu.sono.arrive;
   const say = souci() || (!jeu.sono.entend ? "Appuyez sur OK pour le son" : son.attend ? `${son.rates > 3 ? "Connexion lente…" : "Le son arrive…"} ${Math.floor(son.part * 100)} %` : "");
   if (!say) return;

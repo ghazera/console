@@ -1,5 +1,5 @@
 // What becomes of a flamingo who smokes: a shoot, leaves, then a pot. And what comes out of one who drinks.
-import { box, clamp, cos, disc, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
+import { box, clamp, cos, disc, hypot, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
 
 const VERTS = ["#2f9e5b", "#46b86c", "#237a48", "#6ccf7d"];
 /** One leaf, from its stem, with its veins. `o`: how open. */
@@ -60,34 +60,66 @@ export function pot(g: G, p: number, t: number, sec: number) {
 /** Down it goes: drops with what he had for lunch. */
 export class Rejet {
   private l: { x: number; y: number; vx: number; vy: number; r: number; k: number; a: number }[] = [];
-  /** What is on the floor; it dries. */
+  /** The stream, from the floor up to the beak; `neuf`: where it was cut. */
+  private flot: { x: number; y: number; vx: number; vy: number; w: number; neuf: boolean }[] = [];
+  /** What is on the floor, and where; it dries. */
   private flaque = 0;
+  private ou = 0;
+  private coule = false;
   private de = 0;
-  jette(x: number, y: number, force: number) {
-    if (this.l.length > 160) return;
-    for (let i = 0; i < 5; i++) this.l.push({ x: x + random() * 10, y: y + random() * 10, vx: force * (0.7 + 0.5 * random()), vy: 60 + random() * 190, r: 6 + random() * 15, k: random() < 0.07 ? 2 : random() < 0.2 ? 1 : 0, a: random() * TAU });
-  }
   get vide() {
-    return !this.l.length && this.flaque < 0.02;
+    return !this.l.length && !this.flot.length && this.flaque < 0.02;
   }
-  step(dt: number) {
+  /** The floor does not follow him. */
+  decale(x: number, y: number) {
+    for (const p of this.l) (p.x += x), (p.y += y);
+    for (const p of this.flot) (p.x += x), (p.y += y);
+    this.ou += x;
+  }
+  private tombe(x: number, w: number) {
+    this.ou = this.flaque < 0.02 ? x : lerp(this.ou, x, 0.04), (this.flaque = min(1, this.flaque + w));
+  }
+  /** `jet`: how much comes out, now, at `x`, `y`. */
+  step(dt: number, jet: number, x: number, y: number, force: number) {
     this.de += dt;
+    for (const p of this.flot) (p.vy += 1500 * dt), (p.x += p.vx * dt), (p.y += p.vy * dt);
+    while (this.flot.length && this.flot[0].y > 0) {
+      const p = this.flot.shift()!; this.tombe(p.x, 0.013);
+      if (this.l.length < 90) for (let i = 0; i < 2; i++) this.l.push({ x: p.x, y: -4, vx: 60 + (random() - 0.5) * 420, vy: -90 - random() * 240, r: 3 + random() * 7, k: random() < 0.2 ? 1 : 0, a: 0 });
+    }
+    if (jet > 0) {
+      this.flot.push({ x, y, vx: force, vy: 90, w: 11 + 13 * jet, neuf: !this.coule });
+      if (random() < dt * 38 && this.l.length < 90) this.l.push({ x, y, vx: force * (0.8 + 0.7 * random()), vy: 20 + random() * 120, r: 5 + random() * 9, k: random() < 0.3 ? 2 : random() < 0.4 ? 1 : 0, a: random() * TAU });
+    }
+    this.coule = jet > 0;
     for (let i = this.l.length; i--; ) {
       const p = this.l[i];
       (p.vy += 1500 * dt), (p.x += p.vx * dt), (p.y += p.vy * dt), (p.a += dt * 5);
-      if (p.y > -8) this.l.splice(i, 1), (this.flaque = min(1, this.flaque + 0.013));
+      if (p.y > 0 && p.vy > 0) this.l.splice(i, 1), this.flaque > 0.02 && this.tombe(this.ou, 0.002);
     }
-    if (!this.l.length) this.flaque = max(0, this.flaque - dt / 14);
+    if (!this.flot.length) this.flaque = max(0, this.flaque - dt / 14);
   }
-  draw(g: G, x: number) {
+  draw(g: G) {
+    const x = this.ou;
     if (this.flaque > 0.02) {
-      const f = this.flaque;
-      for (const [c, k, o] of [["#7f9e2a", 1, 0], ["#b9d14c", 0.93, -3], ["rgba(240,250,180,.6)", 0.34, -7]] as const) g.fillStyle = c, disc(g, x, o, 190 * f * k, 25 * f * k), g.fill(), disc(g, x - 110 * f, 3 + o, 70 * f * k, 13 * f * k), g.fill(), disc(g, x + 140 * f, 2 + o, 50 * f * k, 10 * f * k), g.fill();
+      const f = this.flaque ** 0.7;
+      for (const [c, k, o] of [["#7f9e2a", 1, 0], ["#b9d14c", 0.93, -3], ["rgba(240,250,180,.6)", 0.34, -7]] as const) g.fillStyle = c, disc(g, x, o, 170 * f * k, 23 * f * k), g.fill(), disc(g, x - 100 * f, 3 + o, 64 * f * k, 12 * f * k), g.fill(), disc(g, x + 126 * f, 2 + o, 46 * f * k, 9 * f * k), g.fill();
       if (f > 0.3) crevette(g, x - 40, -10, 15, 0.3, this.de), crevette(g, x + 70, -6, 13, 2.6, this.de);
+    }
+    // One stream, as thick as it is slow, in three greens.
+    const F = this.flot;
+    for (let i = 0; i < F.length; ) {
+      let j = i + 1; while (j < F.length && !F[j].neuf) j++;
+      if (j - i > 2) for (const [c, k, d] of [["#8fae30", 1, 0], ["#b4ce48", 0.78, -0.1], ["#e6ef9a", 0.2, -0.34]] as const) {
+        const a: [number, number][] = [], b: [number, number][] = [];
+        for (let q = i; q < j; q++) { const p = F[q], v = hypot(p.vx, p.vy) || 1, w = p.w * k * (0.86 + 0.16 * sin(q * 0.9 + this.de * 9)) * (q - i < 4 ? 0.4 + 0.15 * (q - i) : 1), X = p.x - (p.vy / v) * p.w * d, Y = p.y + (p.vx / v) * p.w * d; a.push([X - (p.vy / v) * w, Y + (p.vx / v) * w]), b.push([X + (p.vy / v) * w, Y - (p.vx / v) * w]); }
+        g.fillStyle = c, g.beginPath(), a.forEach(([u, v], q) => (q ? g.lineTo(u, v) : g.moveTo(u, v))); for (let q = b.length; q--; ) g.lineTo(b[q][0], b[q][1]); g.closePath(), g.fill();
+      }
+      i = j;
     }
     for (const p of this.l) {
       if (p.k === 2) { crevette(g, p.x, p.y, 14, p.a, this.de); continue; }
-      g.fillStyle = p.k ? "#e9e07a" : p.r > 13 ? "#a4c23c" : "#c3d95e", disc(g, p.x, p.y, p.r, p.r * 1.25, p.a), g.fill();
+      g.fillStyle = p.k ? "#e9e07a" : p.r > 8 ? "#a4c23c" : "#c3d95e", disc(g, p.x, p.y, p.r, p.r * 1.25, p.a), g.fill();
     }
   }
 }

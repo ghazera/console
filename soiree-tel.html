@@ -14,9 +14,34 @@
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦩</text></svg>" />
     <title>La Nuit du Flamant</title>
+    <style>
+      /* Opening the app: the sign of the house, before anything else is ready. Nothing waits for it, nothing is under it for long. */
+      html { background: #1d0a22; }
+      #lever { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 99; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, #4a1540, #1d0a22 62%); animation: lever-part .5s 1.75s cubic-bezier(.6, 0, .8, .4) both; }
+      #lever svg { width: 46vmin; height: 64vmin; overflow: visible; animation: lever-saute .5s 1.2s ease-in-out both; }
+      #lever path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1.02; animation: lever-trace .85s .05s cubic-bezier(.5, 0, .3, 1) forwards; }
+      #lever path.b { animation-duration: .3s; animation-delay: .7s; }
+      #lever .halo { stroke: #ff2f6d; stroke-width: 18; opacity: .2; }
+      #lever .tube { stroke: #ff5f8f; stroke-width: 7.5; }
+      #lever .vif { stroke: #ffe3ea; stroke-width: 2.6; }
+      #lever circle { fill: #fff; opacity: 0; animation: lever-oeil .4s 1s steps(1) forwards; }
+      #lever b { margin-top: 5vmin; color: #fff1d6; font: 400 9vmin/1 Shrikhand, Georgia, serif; opacity: 0; animation: lever-nom .4s 1s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+      .deja #lever { display: none; }
+      @keyframes lever-trace { to { stroke-dashoffset: 0; } }
+      @keyframes lever-oeil { 0% { opacity: 1; } 30% { opacity: 0; } 50% { opacity: 1; } 65% { opacity: .2; } 80%, 100% { opacity: 1; } }
+      @keyframes lever-nom { from { opacity: 0; transform: translateY(5vmin) scale(.8); } to { opacity: 1; transform: none; } }
+      @keyframes lever-saute { 0%, 100% { transform: none; } 45% { transform: translateY(-3vmin) rotate(-4deg); } }
+      @keyframes lever-part { to { opacity: 0; transform: scale(1.35); visibility: hidden; } }
+      @media (prefers-reduced-motion: reduce) { #lever { display: none; } }
+    </style>
+    <script>
+      // Once for each launch: a page that reloads in the middle of a round has better things to do.
+      try { if (sessionStorage.getItem("lever")) document.documentElement.className = "deja"; sessionStorage.setItem("lever", "1"); } catch (e) { /* Private: it plays each time. */ }
+    </script>
   </head>
   <body data-ton="verre">
     <main id="tel"></main>
+    <div id="lever" aria-hidden="true"><svg viewBox="10 20 150 260"><g class="halo"><path pathLength="1" d="M152 92 C157 72 146 57 131 52 C128 30 104 22 91 37 C80 51 90 67 97 82 C106 106 134 116 135 145 C136 178 108 193 84 191 C56 189 33 172 20 148 C44 156 60 140 84 136 C99 134 110 138 116 146" /><path pathLength="1" class=b d="M152 92 C141 86 138 74 121 74 C110 74 103 71 99 64" /><path pathLength="1" class=b d="M50 160 C68 180 96 178 107 158" /><path pathLength="1" class=b d="M90 191 L95 230 L89 270 L113 270" /><path pathLength="1" class=b d="M74 190 L54 214 L88 226" /></g><g class="tube"><path pathLength="1" d="M152 92 C157 72 146 57 131 52 C128 30 104 22 91 37 C80 51 90 67 97 82 C106 106 134 116 135 145 C136 178 108 193 84 191 C56 189 33 172 20 148 C44 156 60 140 84 136 C99 134 110 138 116 146" /><path pathLength="1" class=b d="M152 92 C141 86 138 74 121 74 C110 74 103 71 99 64" /><path pathLength="1" class=b d="M50 160 C68 180 96 178 107 158" /><path pathLength="1" class=b d="M90 191 L95 230 L89 270 L113 270" /><path pathLength="1" class=b d="M74 190 L54 214 L88 226" /></g><g class="vif"><path pathLength="1" d="M152 92 C157 72 146 57 131 52 C128 30 104 22 91 37 C80 51 90 67 97 82 C106 106 134 116 135 145 C136 178 108 193 84 191 C56 189 33 172 20 148 C44 156 60 140 84 136 C99 134 110 138 116 146" /><path pathLength="1" class=b d="M152 92 C141 86 138 74 121 74 C110 74 103 71 99 64" /><path pathLength="1" class=b d="M50 160 C68 180 96 178 107 158" /><path pathLength="1" class=b d="M90 191 L95 230 L89 270 L113 270" /><path pathLength="1" class=b d="M74 190 L54 214 L88 226" /></g><circle cx="114" cy="47" r="4.6" /></svg><b>La Nuit du Flamant</b></div>
     <script type="module" src="/src/soiree/tel.ts"></script>
   </body>
 </html>

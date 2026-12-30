@@ -353,9 +353,13 @@ export class Jeu {
     void this.sono.dire(id, effet, avec).then(() => (over = true));
     await this.jusqua(() => over);
   }
+  /** From where he stands, for the ears. */
+  get cote() {
+    return max(-0.6, min(0.6, ((this.scene.at.x - W / 2) / W) * 0.9));
+  }
   /** Marcel, too, is only a bird. */
   pete(p: Pet | "court", qui: "marcel" | "mino" = "marcel", vol = 1) {
-    this.sono.jouer(`pet_${p}`, { vol, pan: qui === "marcel" ? -0.35 : 0.2 });
+    this.sono.jouer(`pet_${p}`, { vol, pan: qui === "marcel" ? this.cote : 0.2 });
     if (qui === "marcel") this.marcel.fait("pete");
     this.scene.petDe(qui);
   }

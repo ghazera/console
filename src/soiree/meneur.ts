@@ -1330,7 +1330,7 @@ export class Soiree {
         // Counted at once: a wall that is switched off must not forget.
         p.marcel++;
         this.score();
-        j.sono.jouer(fume ? "bouffee" : "gorgee", { pan: -0.3, rate: 0.96 + 0.04 * bu });
+        j.sono.jouer(fume ? "bouffee" : "gorgee", { pan: j.cote, rate: 0.96 + 0.04 * bu });
         j.sono.jouer("pop", { vol: 0.4, rate: 0.9 + bu * 0.09 });
         await j.attendre(pas);
       }
@@ -1339,13 +1339,13 @@ export class Soiree {
       await j.attendre(fume ? 1.6 : 0.75);
     }
     j.sono.jouer("carte");
-    scene.eclat(478, 760, j.tons.or, 12, 260);
+    scene.eclat(scene.at.x + 178 * scene.at.k, 760, j.tons.or, 12, 260);
     await j.attendre(0.5);
     j.tableau(null);
     // It went down the wrong way.
     if (fume && random() < 0.55) {
       j.marcel.fait("tousse");
-      j.sono.jouer("toux", { pan: -0.3 });
+      j.sono.jouer("toux", { pan: j.cote });
       await j.attendre(1.7);
       await j.dire(j.une("toux"), "tendre");
     }
@@ -1370,10 +1370,10 @@ export class Soiree {
     if (n > 0.55 && (x < 0.3 || !p.vomi)) {
       p.vomi = true;
       await j.dire(j.une("vomi_avant"), "choc");
-      m.fait("vomit"), j.sono.jouer("vomit", { apres: 1.2, pan: -0.2 }), j.sono.jouer("splatch", { apres: 1.9, vol: 0.8 }), j.sono.jouer("splatch", { apres: 2.4, vol: 0.6, rate: 0.8 });
+      m.fait("vomit"), j.sono.jouer("vomit", { apres: 1.2, pan: j.cote }), j.sono.jouer("splatch", { apres: 1.9, vol: 0.8, pan: j.cote }), j.sono.jouer("splatch", { apres: 2.4, vol: 0.6, rate: 0.8, pan: j.cote });
       await j.attendre(4.3);
       await j.dire(j.une("vomi"), "tendre");
-    } else if (n > 0.16 && x < 0.5) m.fait("rote"), j.sono.jouer(n > 0.6 ? "rot_geant" : "rot", { apres: 0.4, pan: -0.2 }), (j.scene.secousse = n > 0.6 ? 0.7 : 0.3), await j.attendre(1.7), await j.dire(j.une("rote"), "tendre");
+    } else if (n > 0.16 && x < 0.5) m.fait("rote"), j.sono.jouer(n > 0.6 ? "rot_geant" : "rot", { apres: 0.4, pan: j.cote }), (j.scene.secousse = n > 0.6 ? 0.7 : 0.3), await j.attendre(1.7), await j.dire(j.une("rote"), "tendre");
     else if (n > 0.35 && x < 0.8) await j.dire(j.une("bu_loin"), "doute");
   }
   /** The pot. He stays there for a moment; somebody waters him. */
@@ -1388,7 +1388,7 @@ export class Soiree {
     j.tous({ t: "mur", mot: "Il se passe quelque chose…" });
     (m.sec = 1), (m.verdit = 1), j.sono.jouer("pousse"), j.sono.jouer("pousse", { apres: 0.9, rate: 0.8 });
     await j.attendre(2.6);
-    scene.eclat(300, 760, "#46b86c", 26, 420);
+    scene.eclat(scene.at.x, 760, "#46b86c", 26, 420);
     await j.dire(premiere ? "larve.0" : j.une("larve"), "tendre");
     j.tous({ t: "touches", dit: "Arrosez Marcel", l: [["Arroser", "#5cc9ff"]] });
     let n = 0;
@@ -1397,7 +1397,7 @@ export class Soiree {
     j.ecoute = null, (m.sec = 0), regardezLeMur(j);
     j.sono.jouer("verse");
     await j.attendre(2.2);
-    m.verdit = -1, j.sono.jouer("pop"), scene.eclat(300, 640, "#6ccf7d", 40, 520);
+    m.verdit = -1, j.sono.jouer("pop"), scene.eclat(scene.at.x, 640, "#6ccf7d", 40, 520);
     await j.attendre(0.8);
     j.tableau(null);
     await j.dire(j.une("larve_apres"), "tendre");

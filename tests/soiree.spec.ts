@@ -815,6 +815,19 @@ test("chaque étage du labyrinthe a une issue, et le plan ne ment pas", () => {
     }
   }
 });
+test("Marcel : il raccroche pour de bon, son corps n’attend pas la fin de l’appel, et ce qui est par terre y reste", async () => {
+  const { Marcel } = await import("../src/soiree/marcel.ts"), passe = (m: any, s: number) => { for (let i = 0; i < s * 60; i++) m.step(1 / 60); };
+  // The call came while he was clapping: hanging up must hang up.
+  const m = new Marcel() as any; m.fait("applaudit"), m.fait("phone"), passe(m, 0.3), m.raccroche(), passe(m, 3), expect(m.occupe).toBeNull();
+  // On the phone, the noises and the body go together; then the call goes on.
+  for (const g of ["tousse", "rote", "vomit", "hoquet"] as const) { m.fait("phone"), passe(m, 1), m.fait(g), expect(m.occupe).toBe(g), passe(m, 0.5); const [x, y] = m.hand, h = m.head; if (g !== "hoquet") expect(Math.hypot(x - h.x, y - h.y)).toBeGreaterThan(130); passe(m, 5), expect(m.occupe).toBe("phone"), m.raccroche(); }
+  // At the ear, it is at the ear.
+  m.fait("phone"), passe(m, 1.5); { const [x, y] = m.hand, h = m.head; expect(Math.hypot(x - h.x, y - h.y)).toBeLessThan(45); } m.raccroche();
+  // It falls in front of him, and does not follow him.
+  m.fait("vomit"), passe(m, 2.6); const ou = m.rejet.ou; expect(ou).toBeGreaterThan(150), expect(ou).toBeLessThan(420), m.marche(-200, 0, 1 / 60), expect(m.rejet.ou).toBeCloseTo(ou + 200);
+  // No limb longer than it should, whatever he does.
+  for (const g of ["salue", "boit", "tire", "eau", "montre", "rit", "secoue", "applaudit", "pete", "danse"] as const) { m.releve(), m.fait(g); for (let i = 0; i < 90; i++) { m.step(1 / 60); const [x, y] = m.hand, [a, b] = m.epaule("b"); expect(Number.isFinite(x + y) && Math.hypot(x - a, y - b)).toBeLessThan(420); } }
+});
 test("les autres tables : le 421 compte juste, le 21 pourri se termine, et le dernier du tiercé garde ses chances", () => {
   const bat = (a: number[], b: number[]) => pese421(a).n > pese421(b).n;
   expect(pese421([2, 4, 1])).toMatchObject({ nom: "421 !", paie: 3 });
@@ -1695,6 +1708,16 @@ test.describe("la soirée", () => {
     await expect(tels[0].getByRole("heading", { name: "On va où ?" })).toBeVisible();
     // He is back on his feet, sober; he may already be pointing at the doors.
     expect(await etat(wall, "[j.marcel.occupe === \"tombe\", j.scene.bu, j.niveau]")).toEqual([false, 0, 0]);
+  });
+  test("le lancement : un rideau, un néon, puis la scène ; il ne retient personne, et ne revient pas au milieu du jeu", async ({ browser }) => {
+    const wall = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), rouge = () => wall.evaluate(() => { const c = document.getElementById("mur") as HTMLCanvasElement, d = c.getContext("2d")!.getImageData(c.width * 0.45, c.height * 0.5, 40, 40).data; let r = 0, v = 0; for (let i = 0; i < d.length; i += 4) (r += d[i]), (v += d[i + 1]); return r / (v + 1); });
+    await wall.goto(`http://${base}/soiree/`), await wall.waitForFunction(() => (window as any).soiree);
+    await expect.poll(rouge).toBeGreaterThan(3), await expect.poll(rouge, { timeout: 25000 }).toBeLessThan(2.4);
+    const salle = await wall.evaluate(() => (window as any).soiree.salle), t = await (await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })).newPage();
+    await t.goto(`http://${base}/soiree/t#${salle}`), await expect(t.locator("#lever")).toHaveCount(1);
+    // What is under it can be touched already.
+    await t.getByRole("button", { name: "La Loutre" }).tap({ timeout: 8000 }), await expect(t.locator("#lever")).toBeHidden({ timeout: 8000 });
+    await t.reload(), await expect(t.locator("#lever")).toBeHidden({ timeout: 300 });
   });
   test("raté : on trinque en cognant les téléphones, ou on préfère un gage", async ({ browser }) => {
     test.setTimeout(100000);

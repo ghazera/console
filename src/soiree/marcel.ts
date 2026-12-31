@@ -2,8 +2,9 @@
 import { roule, volutes } from "./joint";
 import { aile, bec, boule, buste, cou, noeud, OMBRE, patte, peintCou, queue, VIF, visage, type P, type Tete } from "./marcel-corps";
 import { coiffe, micro, pull, ronde } from "./marcel-habits";
-import { abs, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, random, Ressort, sin, smooth, TAU, type G } from "./pinceau";
-import { pot, pousse, Rejet, tige } from "./plante";
+import { abs, back, box, clamp, cos, disc, exp, floor, hypot, lerp, max, min, PI, random, Ressort, sin, smooth, TAU, type G } from "./pinceau";
+import { pot, potFond, pousse, Rejet, tige } from "./plante";
+import { Mue, MUE, RETOUR } from "./mue";
 import type { Mode } from "./textes";
 
 export type Humeur = "calme" | "joie" | "choc" | "doute" | "tendre" | "fier" | "dort";
@@ -62,6 +63,11 @@ export class Marcel {
   /** Forced for a while, whatever he has smoked; below zero, he decides. */
   verdit = -1;
   sec = 0;
+  private mue = new Mue();
+  /** How thirsty the leaves are, how open the flower is, and where the joint was when he let go of it. */
+  private soif = 0;
+  private fleur = 0;
+  private lance: P = [0, 0];
   private rejet = new Rejet();
   private mis = 0;
   private bleu = 0;
@@ -117,7 +123,7 @@ export class Marcel {
   marche(dx: number, dy: number, dt: number) {
     this.va = dt > 0 ? dx / dt : 0;
     this.pas += abs(dx) / 210;
-    this.rejet.decale(-dx, -dy);
+    this.rejet.decale(-dx, -dy), this.mue.decale(-dx, -dy);
     for (const f of this.smoke) (f.x -= dx), (f.y -= dy);
   }
   /** The tie ends up where everybody's tie ends up. */
@@ -232,11 +238,32 @@ export class Marcel {
     s.fall.to = ge === "tombe" ? 1 : 0;
     if (ge === "tombe") [lid, smile, headY, headR, brow, ax, ay, bx, by, leg] = [1, 0.5, 60, 0.35, 0, 130, 40, -130, 60, 0];
     // Smoke makes him greener, little by little; then there is no more flamingo.
-    this.vert = lerp(this.vert, this.verdit >= 0 ? this.verdit : this.mode === "nuage" ? clamp((n - 0.16) * 0.95, 0, 0.66) : 0, 1 - exp(-dt * (this.verdit >= 0 ? 1.1 : 0.5)));
-    if (this.vert > 0.72 && ge !== "tombe") {
-      const k = smooth((this.vert - 0.72) / 0.2);
-      [lean, headX, headR, hipY, bx, by, ax, ay, leg] = [lerp(lean, 0.05 * sin(t * 0.8), k), lerp(headX, 10 * sin(t * 0.8), k), lerp(headR, 0.08 * sin(t * 0.8 + 1), k), lerp(hipY, 10, k), lerp(bx, -150, k), lerp(by, -70 + 8 * sin(t), k), lerp(ax, 150, k), lerp(ay, -90 + 8 * sin(t + 1), k), 0];
-      if (!this.voix) (lid = lerp(lid, 0.62, k)), (smile = lerp(smile, 1, k));
+    this.vert = lerp(this.vert, this.mode === "nuage" ? clamp((n - 0.16) * 0.95, 0, 0.66) : 0, 1 - exp(-dt * 0.5));
+    const q = this.mue, avant = q.a, rend = q.r;
+    q.step(dt, this.verdit >= 0);
+    if (avant < 2.05 && q.a >= 2.05) this.lance = [this.hand[0], this.hand[1] - 40];
+    if (rend < RETOUR.casse && q.r >= RETOUR.casse) this.vert = 0;
+    this.soif = lerp(this.soif, q.empote && this.sec > 0.5 ? smooth((q.a - 3.9) / 1.6) : 0, 1 - exp(-dt * 5)), (this.fleur = q.empote && this.sec < 0.5 && q.a > MUE.pose ? min(1.4, this.fleur + dt * 1.3) : 0);
+    if (q.a >= 0 && ge !== "tombe") {
+      const { a, r } = q;
+      leg = colle = 0;
+      // It pulls. He looks up: something is wrong with the ceiling.
+      if (r < 0 && a < MUE.vert) [lid, brow, wide, smile, headR, headY, bx, by] = [0, 18, 0.7, -0.5, -0.26 + sin(t * 40) * 0.03, headY + (a < 0.42 ? -8 : 26 * exp(-60 * (a - 0.5) * (a - 0.5))), -150, 10];
+      // It is coming up, and he holds it in.
+      else if (r < 0 && a < MUE.jaillit) { const k = (a - MUE.vert) / (MUE.jaillit - MUE.vert); [lean, headX, headR, headY, lid, brow, smile, puff, wide, hipY, bx, by, ax, ay] = [-0.05, sin(t * 47) * 7 * k, sin(t * 39) * 0.07 * k, -30 * k, 0.02, 20, -1, 0.3 + 1.5 * k, 0.6 + k, -8 * k + sin(t * 53) * 5 * k, -166, -30 - 50 * k, 168, -40 - 60 * k]; }
+      else if (r < 0 && a < MUE.saute) [headX, headY, headR, lid, brow, smile, wide, hipY, bx, by, ax, ay] = [0, a < 2.24 ? -46 : 34, a < 2.24 ? -0.2 : 0.1, 0, 20, a < 2.24 ? 0.2 : -0.6, 1.4, a < 2.24 ? -8 : 34, a < 2.24 ? -170 : -110, a < 2.24 ? -110 : 60, a < 2.24 ? 170 : 104, a < 2.24 ? -120 : 30];
+      else if (r < 0 && a < MUE.pose) [headY, headR, lid, brow, smile, wide, hipY, bx, by, ax, ay] = [-24, -0.12, 0, 20, 0.6, 1.4, -6, -170, -120, 168, -130];
+      // There. He sways, and is told nothing any more.
+      else if (r < 0) {
+        const k = smooth((a - MUE.pose) / 0.5), so = this.soif;
+        [lean, headX, headR, headY, hipY, bx, by, ax, ay] = [0.05 * sin(t * 0.8) - 0.05, 10 * sin(t * 0.8) + 14 * so, 0.08 * sin(t * 0.8 + 1) + 0.16 * so, lerp(44, headY + 50 * so, k), -14, -150, -96 + 8 * sin(t) + 70 * so, 150, -90 + 8 * sin(t + 1)];
+        if (!this.voix) (lid = lerp(0, this.fleur ? 0.36 : 0.62, k)), (smile = this.fleur ? 1 : lerp(0.2, 1 - 0.8 * so, k)), (brow = lerp(16, 2, k));
+      }
+      // Something wants out.
+      else if (r < RETOUR.casse) [headX, headR, headY, lid, brow, smile, puff, wide, bx, by, ax, ay] = [sin(t * 50) * 9 * r, sin(t * 43) * 0.12 * r, 30, 0, 20, -0.9, 1.5 * r / RETOUR.casse, 1, -130, 0, 130, -20];
+      else if (r < RETOUR.pose) [headY, headR, lid, brow, smile, wide, bx, by, ax, ay] = [-30, -0.2, 0, 18, 1, 1.5, -172, -110, 168, -130];
+      // Off it comes, to the last leaf.
+      else { const k = 1 - (r - RETOUR.pose) / (RETOUR.fini - RETOUR.pose); [headR, headX, hipY, lid, smile, wide] = [sin(r * 40) * 0.38 * k, sin(r * 40) * 26 * k, 14 * k + sin(r * 48) * 5 * k, 0.8 * k, 0.8, 1.3 * k]; }
     }
     // Being moved: he trots, and leans where he goes.
     const vite = clamp((abs(this.va) - 40) / 260), sens = this.va < 0 ? -1 : 1;
@@ -252,13 +279,13 @@ export class Marcel {
     s.px.to = clamp(dx / far, -1, 1) * 7 + sin(saut * 12.9) * 1.6 + sin(t * 1.7) * 3 * n, (s.py.to = clamp(dy / far, -1, 1) * 6 + sin(saut * 7.3) * 1.2 + cos(t * 1.3) * 3 * n);
     const but = { hipY, lean, headX, headY, headR, lid, brow, leg, smile, ax, ay, bx, by, puff, wide, colle };
     for (const k in but) s[k as keyof typeof but].to = but[k as keyof typeof but];
-    s.beak.to = this.voix * 1.15 + (ge === "rit" ? 0.5 + sin(u * 26) * 0.3 : 0) + (this.humeur === "choc" ? 0.4 : 0) + (ge === "tire" && u > 2.8 && u < 4.1 ? 0.35 : 0) + (ge === "tousse" && u < 1.56 ? exp(-(u % 0.52) * 7) : 0) + (ge === "rote" && u > 0.42 && u < 1.15 ? 1 : 0) + (ge === "vomit" && u > 1.3 && u < 2.8 ? 1.25 : 0) + (boit && u > 0.6 && u < 2.2 ? 0.12 : 0);
+    s.beak.to = this.voix * 1.15 + (ge === "rit" ? 0.5 + sin(u * 26) * 0.3 : 0) + (this.humeur === "choc" ? 0.4 : 0) + (ge === "tire" && u > 2.8 && u < 4.1 ? 0.35 : 0) + (ge === "tousse" && u < 1.56 ? exp(-(u % 0.52) * 7) : 0) + (ge === "rote" && u > 0.42 && u < 1.15 ? 1 : 0) + (ge === "vomit" && u > 1.3 && u < 2.8 ? 1.25 : 0) + (q.vert && q.a < 2.24 ? 1.2 : 0) + (q.r > RETOUR.casse && q.r < RETOUR.pose ? 0.9 : 0) + (boit && u > 0.6 && u < 2.2 ? 0.12 : 0);
     // What follows, follows late.
     s.huppe.to = clamp(-s.headY.v * 0.0011 - s.headR.v * 0.14 + s.wide.x * 0.1, -0.5, 0.5), (s.queue.to = clamp(s.hipY.v * 0.0014 + s.lean.v * 0.3 + sin(this.pas * TAU) * 0.2 * this.bouge, -0.5, 0.5));
     (s.ta.to = clamp(-s.ax.v * 0.0014, -0.9, 0.9)), (s.tb.to = clamp(-s.bx.v * 0.0014, -0.9, 0.9)), (s.noeud.to = clamp((s.headY.v + s.hipY.v) * 0.0016, -0.6, 0.6));
     for (const r of Object.values(s)) r.step(dt);
     // From one thing to another: it goes, then the other comes.
-    const veut: Objet = ge === "applaudit" ? null : this.tel && !boit && ge !== "tire" ? "tel" : "verre";
+    const veut: Objet = ge === "applaudit" || (this.mue.a > 2.05 && this.mue.r < RETOUR.pose) ? null : this.tel && !boit && ge !== "tire" ? "tel" : "verre";
     if (this.tient !== veut) (this.present -= dt * 9) <= 0 && ((this.tient = veut), (this.present = 0));
     else this.present = min(1, this.present + dt * 6);
     const m = this.mouth;
@@ -318,6 +345,29 @@ export class Marcel {
     return [lerp(lx, cx, k), lerp(ly, cy, k)];
   }
   draw(g: G) {
+    const { mue } = this, y = mue.onde, e = mue.tasse;
+    g.save(), g.scale(1 + e, 1 - e), g.translate(0, mue.saut), mue.tourne(g, false);
+    if (y === null) (this.feuillu = mue.vert), this.corps(g);
+    else for (const bas of [false, true]) {
+      // Pink above, green below, and nothing brown in between.
+      const vague = (x: number) => y + 9 * sin(x * 0.05 + this.t * 11) + 5 * sin(x * 0.11 - this.t * 7);
+      g.save(), g.beginPath(), g.moveTo(-420, vague(-420));
+      for (let x = -400; x <= 420; x += 20) g.lineTo(x, vague(x));
+      g.lineTo(420, bas ? 90 : -1000), g.lineTo(-420, bas ? 90 : -1000), g.closePath(), g.clip(), (this.feuillu = bas), this.corps(g), g.restore();
+    }
+    mue.tourne(g, true), this.plantoir(g), g.restore();
+    this.reste(g), mue.draw(g);
+  }
+  /** What he was smoking turns twice in the air, and ends up planted next to him. */
+  private plantoir(g: G) {
+    const { a, r } = this.mue;
+    if (this.mode !== "nuage" || a < 2.05 || r >= RETOUR.casse) return;
+    const q = clamp((a - 2.05) / 1.3), [x0, y0] = this.lance, x = lerp(x0, -34, q), y = lerp(y0, -212, q) - 4 * 210 * q * (1 - q) - this.mue.saut, v = a - 3.35, rot = q < 1 ? lerp(-0.95, -1.75 + TAU * 2, q) : -1.75 + 0.3 * exp(-7 * v) * sin(26 * v);
+    g.save(), g.translate(x, y), g.rotate(rot), roule(g, JOINT * 0.84, 5.6, 10, { t: this.t, chaud: 0 }), g.restore();
+    if (q === 1) volutes(g, x + cos(rot) * 102, y + sin(rot) * 102 - 4, 90, this.t, 0.8);
+  }
+  private feuillu = false;
+  private corps(g: G) {
     const c = this.teinte, { s, t } = this, n = this.niveau, fall = s.fall.x, hy = s.hipY.x, eau = this.mode === "eau";
     g.save();
     // Asleep on his side.
@@ -325,8 +375,10 @@ export class Marcel {
     g.rotate(-fall * 1.32);
     g.lineCap = g.lineJoin = "round";
     // --- Legs ----------------------------------------------------------------------------------
-    const up = s.leg.x, hip = -196 + hy, empote = clamp((this.vert - 0.74) / 0.16), b = this.bouge, trot = (d: number): P => { const q = (this.pas + d) % 1, a = q < 0.5 ? 1 - q * 4 : (q - 0.5) * 4 - 1; return [a * 52 * b * (this.va < 0 ? -1 : 1), q < 0.5 ? 0 : -58 * sin((q - 0.5) * TAU) * b]; };
-    if (empote < 1) { const l = trot(0.5), r = trot(0); patte(g, -16, hip, lerp(-24, 2, up) + l[0], lerp(0, -108, up) + l[1], up + clamp(-l[1] / 80), c("#a92a56"), c(OMBRE)), patte(g, 14, hip, 12 + r[0], r[1], clamp(-r[1] / 80), c("#c93a68"), c("#f2638a")); }
+    const up = s.leg.x, hip = -196 + hy, vole = clamp(-this.mue.saut / 90), b = this.bouge, trot = (d: number): P => { const q = (this.pas + d) % 1, a = q < 0.5 ? 1 - q * 4 : (q - 0.5) * 4 - 1; return [a * 52 * b * (this.va < 0 ? -1 : 1), q < 0.5 ? 0 : -58 * sin((q - 0.5) * TAU) * b]; };
+    const la = this.mue.pot, vase = (f: () => void) => la && (g.save(), g.translate(la[0], -this.mue.saut), g.rotate(la[1]), f(), g.restore());
+    vase(() => potFond(g));
+    if (!this.mue.empote) { const l = trot(0.5), r = trot(0); patte(g, -16, hip, lerp(-24, 2, up) + l[0], lerp(0, -108, up) + l[1] - 62 * vole, up + 0.5 * vole + clamp(-l[1] / 80), c("#a92a56"), c(OMBRE)), patte(g, 14, hip, 12 + r[0], r[1] - 74 * vole, 0.6 * vole + clamp(-r[1] / 80), c("#c93a68"), c("#f2638a")); }
     // --- Far wing, tail, body ------------------------------------------------------------------
     const [bx, by] = this.epaule("b"), [hx, hby] = this.hand, front = this.tient === "tel" && s.colle.x > 0.3, loin = { x: bx, y: by, hx, hy: hby, l: 122, cote: hx > bx + 60 && this.tient !== "tel" ? 1 : -1, traine: s.tb.x, c: [c(OMBRE), c("#c93565"), c("#a92a56"), c("#ee6b92")] as const, t }, tenu = (x: number, y: number) => this.objet(g, x, y);
     g.save(), g.translate(0, -250 + hy), g.rotate(s.lean.x * 0.6), queue(g, c, t, s.wide.x, s.queue.x), g.restore();
@@ -338,12 +390,12 @@ export class Marcel {
     const jaune = this.tenue === "casse" || this.tenue === "gilet", gris = this.mode === "nuage";
     buste(g, c, { gilet: jaune ? "#dff02e" : gris ? "#234f63" : eau ? "#1c7fa6" : "#3b1c5a", revers: jaune ? "#f6ff8f" : gris ? "#397a8f" : eau ? "#35a5cf" : "#623295", paillette: gris ? "#4fa3a0" : "#c58bff", t });
     g.restore();
-    pot(g, empote, t, this.sec);
+    vase(() => pot(g, t, this.sec, back((this.mue.a - MUE.pose) * 5), back((this.mue.a - MUE.plante) * 4), clamp(this.fleur * 2)));
     // --- Neck, with whatever is going down it, or up ---------------------------------------------
     const h = this.head, u = this.depuis, boit = this.geste === "boit" || this.geste === "eau", r = s.lean.x * 0.6, nx = 56 * cos(r) + 54 * sin(r), ny = -250 + hy + 56 * sin(r) - 54 * cos(r);
     const neck = cou(nx, ny, h.x, h.y, s.headR.x, (q) => s.puff.x * 15 * sin(q * PI) + (boit ? boule(q, u - 0.85) : this.geste === "vomit" ? boule(q, u - 0.35, true) + (u > 1.3 && u < 2.8 ? 7 * sin(q * 9 - u * 24) : 0) : this.geste === "rote" ? boule(q, u + 0.1, true) : 0)), { gauche, droite } = neck;
     peintCou(g, c, neck);
-    tige(g, gauche, droite, this.vert, t);
+    tige(g, gauche, droite, this.vert * this.mue.garde, t, (i) => this.mue.cou(i), this.soif);
     const laine = this.tenue === "roule" ? clamp((t - this.mis) / 5) : 0;
     if (laine) pull(g, gauche, droite, laine);
     // --- Bow tie: straight at first ------------------------------------------------------------
@@ -366,6 +418,10 @@ export class Marcel {
       }
     }
     g.restore();
+  }
+  /** What does not move with him. */
+  private reste(g: G) {
+    const eau = this.mode === "eau";
     if (!this.rejet.vide) this.rejet.draw(g);
     // --- Smoke stays where it is ---------------------------------------------------------------
     for (const f of this.smoke) {
@@ -397,7 +453,7 @@ export class Marcel {
   /** His colours, and those of a flamingo well done. */
   private teinte = (color: string) => {
     const u = clamp(this.suie * 2.4) * 0.84;
-    const nausee = this.geste === "vomit" ? clamp(this.depuis * 1.2) * clamp(3.6 - this.depuis) * 0.72 : 0, vert = max(smooth((this.vert - 0.67) / 0.12) * 0.84, nausee);
+    const nausee = this.geste === "vomit" ? clamp(this.depuis * 1.2) * clamp(3.6 - this.depuis) * 0.72 : 0, vert = max(this.feuillu ? 0.86 : 0, nausee);
     if (u < 0.02 && !this.bleu && vert < 0.02) return color;
     let n = parseInt(color.slice(1), 16);
     if (vert) {
@@ -459,8 +515,12 @@ export class Marcel {
     g.translate(x, y);
     g.rotate(s.headR.x);
     const f: Tete = { t, n, mode, coup, ouvert: clamp(s.beak.x), sourire: s.smile.x, joues: clamp(s.puff.x), lid: [max(clamp(s.lid.x) + n * 0.12, this.cil), this.tard], sourcil: s.brow.x, vers: [s.px.x, s.py.x], large: s.wide.x, huppe: s.huppe.x };
+    const f0 = this.mue.garde * this.vert, b = this.mue.buisson, tr = this.mue.a >= 0 && this.mue.a < 0.6 ? 5 * sin(t * 60) : 0;
+    // Sucked in: behind the face, not across it.
+    if (f0 > 0.03 && this.mue.garde < 1) pousse(g, -4 + tr, -44 + 60 * (1 - this.mue.garde), f0, t);
     visage(g, this.teinte, f);
-    pousse(g, -4, -44, this.vert, t);
+    if (f0 > 0.03 && this.mue.garde === 1) pousse(g, -4 + tr, -44 + 60 * (1 - this.mue.garde), f0, t);
+    if (b > 0.02) g.save(), g.translate(-4, -44), g.scale(b, b), pousse(g, 0, 0, 1, t, this.soif, back(this.fleur - 0.1)), g.restore();
     coiffe(g, porte);
     bec(g, f);
     g.restore();

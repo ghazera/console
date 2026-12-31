@@ -1,5 +1,5 @@
 // What becomes of a flamingo who smokes: a shoot, leaves, then a pot. And what comes out of one who drinks.
-import { box, clamp, cos, disc, hypot, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
+import { back, box, clamp, cos, disc, hypot, lerp, max, min, PI, random, sin, smooth, TAU, write, type G } from "./pinceau";
 
 const VERTS = ["#2f9e5b", "#46b86c", "#237a48", "#6ccf7d"];
 /** One leaf, from its stem, with its veins. `o`: how open. */
@@ -13,48 +13,73 @@ export function feuille(g: G, x: number, y: number, l: number, a: number, k: num
   for (let i = 1; i < 5; i++) { const q = (l * i) / 5.6; g.moveTo(q, 0), g.lineTo(q + l * 0.13, -w * 0.62 * sin((i / 5) * PI)), g.moveTo(q, 0), g.lineTo(q + l * 0.13, w * 0.62 * sin((i / 5) * PI)); }
   g.stroke(), g.restore();
 }
-/** On the head: first one shoot, then a whole bush. */
-export function pousse(g: G, x: number, y: number, p: number, t: number) {
+/** On the head: first one shoot, then a whole bush. `soif`: how much it hangs; `fleur`: what comes when somebody waters it. */
+export function pousse(g: G, x: number, y: number, p: number, t: number, soif = 0, fleur = 0) {
   if (p < 0.03) return;
-  const h = 70 * smooth(p * 2.6);
+  const h = 70 * smooth(p * 2.6), n = 2 + Math.floor(clamp((p - 0.2) * 1.4) * 7);
   g.strokeStyle = "#2f9e5b", (g.lineWidth = 8), (g.lineCap = "round"), g.beginPath(), g.moveTo(x, y), g.quadraticCurveTo(x - 8, y - h * 0.6, x + 6 * sin(t * 1.3), y - h), g.stroke();
-  const n = 2 + Math.floor(clamp((p - 0.2) * 1.4) * 7);
-  for (let i = 0; i < n; i++) {
-    const nee = clamp(p * 9 - i * 0.9), s = i % 2 ? 1 : -1, q = 1 - Math.floor(i / 2) * 0.2;
-    feuille(g, x + 5 * sin(t * 1.3) * q, y - h * max(0.2, q), (44 + 56 * p) * nee * (0.8 + 0.2 * q), -PI / 2 + s * (0.55 + i * 0.17) + 0.07 * sin(t * 1.7 + i), i);
+  for (let i = n; i--; ) {
+    const nee = back(p * 9 - i * 0.9), s = i % 2 ? 1 : -1, q = 1 - Math.floor(i / 2) * 0.2;
+    feuille(g, x + 5 * sin(t * 1.3) * q, y - h * max(0.2, q), (44 + 56 * p) * nee * (0.8 + 0.2 * q), -PI / 2 + s * (0.55 + i * 0.17) * (1 + 0.32 * soif) + (0.07 - 0.03 * soif) * sin(t * 1.7 + i), i, 1 - 0.3 * soif);
   }
+  if (fleur > 0.02) eclot(g, x + 6 * sin(t * 1.3), y - h - 34 * fleur, fleur, t);
 }
-/** Along the neck. `pts`: both edges of it. */
-export function tige(g: G, gauche: [number, number][], droite: [number, number][], p: number, t: number) {
-  if (p < 0.24) return;
-  for (let i = 0; i < 9; i++) {
-    const nee = smooth((p - 0.24) * 3.4 - i * 0.16);
-    if (nee <= 0) continue;
-    const k = 5 + i * 2, l = i % 2 === 0, [x, y] = (l ? gauche : droite)[min(k, gauche.length - 1)];
-    feuille(g, x, y, (54 + 40 * p) * nee, (l ? PI + 0.5 : -0.5) + 0.09 * sin(t * 1.4 + i * 1.3), i + 1);
-  }
-}
-/** What he stands in, in the end. `p`: 0..1; the legs go in, and are not seen again. */
-export function pot(g: G, p: number, t: number, sec: number) {
-  if (p <= 0) return;
-  const k = smooth(p), h = 236;
-  g.save(), g.translate(0, 14 + (1 - k) * 60), g.scale(lerp(0.6, 1, k), k);
-  g.fillStyle = "rgba(0,0,0,.3)", disc(g, 6, 0, 168, 22), g.fill();
-  const l = g.createLinearGradient(-150, 0, 150, 0);
-  l.addColorStop(0, "#a34a26"), l.addColorStop(0.35, "#d9713f"), l.addColorStop(1, "#8a3b1e");
-  g.fillStyle = l, g.beginPath(), g.moveTo(-134, -h + 40), g.lineTo(-104, 0), g.quadraticCurveTo(0, 14, 104, 0), g.lineTo(134, -h + 40), g.fill();
-  g.fillStyle = "#c9602f", box(g, -152, -h, 304, 50, 12), g.fill();
-  g.fillStyle = "rgba(255,255,255,.2)", box(g, -140, -h + 7, 280, 9, 5), g.fill();
-  // Earth, and what is stuck in it.
-  g.fillStyle = "#3a2218", disc(g, 0, -h + 2, 140, 17), g.fill();
-  for (let i = 0; i < 9; i++) (g.fillStyle = i % 2 ? "#5a3826" : "#24130c"), disc(g, -110 + i * 27, -h + 1 + 6 * sin(i * 2.3), 8, 4), g.fill();
-  g.save(), g.translate(-6, -66), g.rotate(-0.04);
-  g.fillStyle = "rgba(0,0,0,.25)", box(g, -82, -64, 172, 72, 8), g.fill(), (g.fillStyle = "#e9d7b0"), box(g, -86, -70, 172, 72, 8), g.fill();
-  write(g, "FLAMANTUS", 0, -48, { size: 27, color: "#4a2a18" }), write(g, sec > 0.5 ? "à arroser" : "larvus vulgaris", 0, -18, { size: 24, color: sec > 0.5 ? "#c2263c" : "#4a2a18" });
+/** Pink, all the same. */
+function eclot(g: G, x: number, y: number, k: number, t: number) {
+  g.strokeStyle = "#2f9e5b", (g.lineWidth = 7), g.beginPath(), g.moveTo(x, y + 40 * k), g.lineTo(x, y), g.stroke();
+  g.save(), g.translate(x, y), g.rotate(0.12 * sin(t * 1.5) + (1 - k) * 1.6), g.scale(k, k);
+  for (const [c, n, l, w, d] of [["#e23d70", 7, 46, 17, 0], ["#ff7d9f", 7, 37, 14, 0.45]] as const) for (let i = 0; i < n; i++) { const a = d + (i / n) * TAU; g.fillStyle = c, disc(g, cos(a) * l * 0.62, sin(a) * l * 0.62, l * 0.5, w, a), g.fill(); }
+  g.fillStyle = "#ffd23f", disc(g, 0, 0, 14), g.fill(), (g.fillStyle = "#e89a1c");
+  for (let i = 0; i < 6; i++) disc(g, 7 * cos(i * 1.05), 7 * sin(i * 1.05), 2.2), g.fill();
   g.restore();
-  // A ladybird, going round: nobody knows where.
-  const a = t * 0.35, q = 130 * cos(a);
-  if (sin(a) > 0) g.fillStyle = "#e2343f", disc(g, q, -h + 24, 11, 9), g.fill(), (g.fillStyle = "#1d0a22"), disc(g, q + 9 * (sin(a) > 0 ? -1 : 1), -h + 24, 5), g.fill(), disc(g, q - 3, -h + 21, 2), g.fill(), disc(g, q + 2, -h + 27, 2), g.fill();
+}
+/** Along the neck. `pts`: both edges of it; `nee`: how much each leaf is there. */
+export function tige(g: G, gauche: [number, number][], droite: [number, number][], p: number, t: number, nee: (i: number) => number, soif = 0) {
+  for (let i = 0; i < 9; i++) {
+    const n = max(back((p - 0.24) * 3.4 - i * 0.16), nee(i));
+    if (n <= 0) continue;
+    const k = 5 + i * 2, l = i % 2 === 0, [x, y] = (l ? gauche : droite)[min(k, gauche.length - 1)];
+    feuille(g, x, y, (54 + 40 * max(p, nee(i))) * n, (l ? PI + 0.5 - 0.95 * soif : -0.5 + 0.95 * soif) + 0.09 * sin(t * 1.4 + i * 1.3), i + 1, 1 - 0.25 * soif);
+  }
+}
+/** The mouth of the pot, seen a little from above: its height, half its width, half its depth. */
+const COL = 236, RX = 154, RY = 33;
+const bord = (g: G, rx: number, ry: number, y: number, a: number, b: number, sens = false) => g.ellipse(0, y, rx, ry, 0, a, b, sens);
+/** What is behind him: the far lip, the dark inside, the earth. He is drawn after it. */
+export function potFond(g: G) {
+  g.save(), g.translate(0, 14 - COL);
+  g.fillStyle = "#b9552b", disc(g, 0, 0, RX, RY), g.fill(), (g.fillStyle = "#e58a58"), g.beginPath(), bord(g, RX, RY, 0, PI, TAU), bord(g, RX - 6, RY - 3, 0, TAU, PI, true), g.fill();
+  g.fillStyle = "#5e2712", disc(g, 0, 1, RX - 13, RY - 7), g.fill(), (g.fillStyle = "#33200f"), g.beginPath(), bord(g, RX - 17, RY - 10, 6, 0, TAU), g.fill();
+  g.fillStyle = "#4b301c"; for (let i = 0; i < 8; i++) disc(g, -104 + i * 30, 2 - 9 * sin((i / 7) * PI) + 2 * sin(i * 2.3), 9, 4), g.fill();
+  g.restore();
+}
+/** What is in front of him: the earth heaped against his belly, the near lip, the side. `tas`: how high the heap; `ecrit`: how much of the label is stuck on; `eau`: how wet it is. */
+export function pot(g: G, t: number, sec: number, tas: number, ecrit: number, eau: number) {
+  const h = COL;
+  g.save(), g.translate(0, 14);
+  g.fillStyle = "rgba(0,0,0,.3)", disc(g, 6, 0, 150, 20), g.fill();
+  // Earth, up to the near lip, and heaped where he went in.
+  const m = 34 * tas;
+  g.fillStyle = "#3f2816", g.beginPath(), g.moveTo(-RX + 15, -h + 5), g.bezierCurveTo(-112, -h + 4 - m * 0.3, -96, -h + 2 - m, -52, -h + 4 - m * 0.72), g.bezierCurveTo(-20, -h + 12 - m * 0.5, 22, -h + 10 - m * 0.55, 50, -h + 4 - m * 0.8), g.bezierCurveTo(92, -h + 2 - m, 112, -h + 4 - m * 0.2, RX - 15, -h + 5), bord(g, RX - 15, RY - 5, -h + 4, 0, PI), g.fill();
+  g.fillStyle = "#5d3d25"; for (let i = 0; i < 13; i++) disc(g, -108 + i * 18, -h + 14 + 5 * sin(i * 2.3) - m * 0.35 * sin((i / 12) * PI) + 5 * sin((i / 12) * PI), 5 + (i % 3) * 2, 3 + (i % 2)), g.fill();
+  if (eau > 0.02) (g.fillStyle = `rgba(150,215,255,${0.45 * eau})`), disc(g, 58, -h + 16, 30, 4), g.fill(), disc(g, -70, -h + 15, 18, 3), g.fill();
+  const l = g.createLinearGradient(-RX, 0, RX, 0);
+  l.addColorStop(0, "#a34a26"), l.addColorStop(0.32, "#de7843"), l.addColorStop(1, "#8a3b1e");
+  // The side, rounder at the bottom.
+  g.fillStyle = l, g.beginPath(), g.moveTo(-134, -h + 36), g.lineTo(-102, -8), g.bezierCurveTo(-96, 16, 96, 16, 102, -8), g.lineTo(134, -h + 36), g.fill();
+  g.fillStyle = "rgba(60,18,8,.35)", g.beginPath(), bord(g, 137, RY, -h + 46, 0, PI), bord(g, 134, RY - 3, -h + 62, PI, 0, true), g.fill();
+  // The near lip goes round him.
+  g.fillStyle = l, g.beginPath(), g.moveTo(-RX, -h), bord(g, RX, RY, -h, PI, 0, true), g.lineTo(RX - 5, -h + 42), bord(g, RX - 5, RY, -h + 42, 0, PI), g.closePath(), g.fill();
+  g.fillStyle = "#ee9763", g.beginPath(), bord(g, RX, RY, -h, 0, PI), bord(g, RX - 13, RY - 7, -h + 1, PI, 0, true), g.fill();
+  if (ecrit > 0.02) {
+  g.save(), g.translate(-6, -48 - (1 - ecrit) * 40), g.rotate(-0.04 + (1 - ecrit) * 0.5), g.scale(ecrit, ecrit);
+  g.fillStyle = "rgba(0,0,0,.25)", box(g, -82, -64, 172, 72, 8), g.fill(), (g.fillStyle = "#e9d7b0"), box(g, -86, -70, 172, 72, 8), g.fill();
+  write(g, "FLAMANTUS", 0, -48, { size: 23, color: "#4a2a18" }), write(g, sec > 0.5 ? "à arroser" : "larvus vulgaris", 0, -18, { size: 24, color: sec > 0.5 ? "#c2263c" : "#4a2a18" });
+  g.restore();
+  }
+  // A ladybird, going round the lip: nobody knows where.
+  const a = t * 0.35, c = cos(a), y = -h - 5 + (RY - 3) * sin(a), q = (RX - 6) * c;
+  if (sin(a) > 0) g.fillStyle = "#e2343f", disc(g, q, y, 11, 9), g.fill(), (g.fillStyle = "#1d0a22"), disc(g, q - 9, y, 5), g.fill(), disc(g, q - 1, y - 3, 2), g.fill(), disc(g, q + 4, y + 3, 2), g.fill();
   g.restore();
 }
 /** Down it goes: drops with what he had for lunch. */

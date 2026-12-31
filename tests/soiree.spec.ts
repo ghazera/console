@@ -828,6 +828,19 @@ test("Marcel : il raccroche pour de bon, son corps n’attend pas la fin de l’
   // No limb longer than it should, whatever he does.
   for (const g of ["salue", "boit", "tire", "eau", "montre", "rit", "secoue", "applaudit", "pete", "danse"] as const) { m.releve(), m.fait(g); for (let i = 0; i < 90; i++) { m.step(1 / 60); const [x, y] = m.hand, [a, b] = m.epaule("b"); expect(Number.isFinite(x + y) && Math.hypot(x - a, y - b)).toBeLessThan(420); } }
 });
+test("Marcel en plante : il va jusqu’au pot, en revient entier, et se ravise si on le rappelle à temps", async () => {
+  const { Marcel } = await import("../src/soiree/marcel.ts"), { MUE, RETOUR } = await import("../src/soiree/mue.ts"), passe = (m: any, s: number) => { for (let i = 0; i < Math.round(s * 60); i++) m.step(1 / 60); };
+  const m = new Marcel() as any; (m.mode = "nuage"), (m.niveau = 0.9), passe(m, 4), (m.sec = 1), (m.verdit = 1), passe(m, 0.4);
+  // Called back at once: nothing happened.
+  (m.verdit = -1), passe(m, 0.1), expect([m.mue.a, m.mue.r]).toEqual([-1, -1]);
+  m.verdit = 1, passe(m, MUE.jaillit + 0.1), expect(m.mue.vert).toBe(true), expect(m.mue.empote).toBe(false);
+  // The pot is under him before he comes down, and above its lip his feet do not touch it.
+  while (m.mue.a < MUE.pose - 0.05) { m.step(1 / 60); const p = m.mue.pot; if (p && Math.abs(p[0]) < 150) expect(m.mue.saut).toBeLessThan(m.mue.a < MUE.pose - 0.15 ? -95 : 0); }
+  expect(m.mue.pot[0]).toBeCloseTo(0), passe(m, 0.2), expect(m.mue.empote).toBe(true), expect(m.tient).toBeNull();
+  passe(m, 4), expect(m.soif).toBeGreaterThan(0.9), expect(m.fleur).toBe(0), (m.sec = 0), passe(m, 1.5), expect(m.fleur).toBeGreaterThan(1);
+  (m.verdit = -1), passe(m, RETOUR.casse + 0.1), expect(m.mue.vert).toBe(false), expect(m.mue.pot).toBeNull(), passe(m, 6);
+  expect([m.mue.a, m.mue.r, m.mue.saut, m.mue.tasse, m.mue.l.length]).toEqual([-1, -1, 0, 0, 0]), expect(m.tient).toBe("verre");
+});
 test("les autres tables : le 421 compte juste, le 21 pourri se termine, et le dernier du tiercé garde ses chances", () => {
   const bat = (a: number[], b: number[]) => pese421(a).n > pese421(b).n;
   expect(pese421([2, 4, 1])).toMatchObject({ nom: "421 !", paie: 3 });

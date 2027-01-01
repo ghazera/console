@@ -21,7 +21,7 @@ import type { Chose } from "./choses";
 import type { Trait } from "./objets";
 import type { Motif } from "./foule";
 import type { Look } from "./garde-robe";
-import type { Geste, Journal, Module } from "./engin";
+import type { Boite, Genre, Geste, Journal, Malice, Module, Piege as Ennui } from "./engin";
 import type { Plan } from "./etages";
 import type { Habitant, Lubie } from "./mots-palais";
 import type { Piege } from "./siege";
@@ -80,8 +80,8 @@ export type Vue =
   | { t: "photo"; dit: string; encore?: number; /** Which face is asked for, when there are several in a row: the camera stays open. */ pose?: number }
   | { t: "tampon"; actif: boolean; dit: string }
   /** The bomb in your hands. `gaz`: seconds before the valve gives way, and how many it had. */
-  | { t: "bombe"; modules: Module[]; fait: boolean[]; fautes: number; gaz?: [number, number]; reste: number }
-  | { t: "journal"; journal: Journal; reste: number }
+  | { t: "bombe"; modele: number; malice: Malice | null; boite: Boite; modules: Module[]; fait: boolean[]; fautes: number; piege?: Ennui; reste: number }
+  | { t: "journal"; journal: Journal; modele: number; faits: Genre[]; reste: number }
   /** The picnic. `postes`: what stands where, and its level; `sup`: seconds before the great idea is ready again. */
   | { t: "siege"; camp: 0 | 1; postes: ([Piege, number] | null)[]; sous: number; assiettes: number; vague: number; sup: number }
   /** It looks at you. Nothing leaves the telephone but a few numbers. */
@@ -104,7 +104,7 @@ export type Vue =
   | { t: "flash"; role: "flash"; dit: string; pile: number; ouvert: boolean }
   | { t: "flash"; role: "jambes"; dit: string; sortie: number; ouvert: boolean }
   /** It listens. `actif`: it is your turn; `cale`: what is just loud enough. */
-  | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; cale?: number; /** Something to press when it is done; it says `toc`. */ bouton?: string }
+  | { t: "micro"; jeu: "moteur" | "note" | "cri"; dit: string; actif: boolean; /** What is sung will be played back at the end: it is said from the start. */ disque?: true; /** Recording, this take; gone when it stops. */ garde?: number; cale?: number; /** Something to press when it is done; it says `toc`. */ bouton?: string }
   /** Cards, face down. `ote`: found already; `pris`, `autre`: yours, and the other one's. */
   | { t: "cartes"; dit: string; n: number; ote: boolean[]; pris: number; autre: number }
   /** A finger that slides: a hop that way. */
@@ -364,7 +364,7 @@ export type Reponse =
   | { r: "vise"; n: number; q: string }
   | { r: "chasse"; n: number; q: string }
   /** Eight thousand points a second, one byte each. */
-  | { r: "voix"; n: number; k: number; sur: number; d: string }
+  | { r: "voix"; n: number; k: number; sur: number; d: string; /** Which take. */ prise?: number }
   /** How far, how fast (in lengths a second), and whether the finger is still there. */
   | { r: "bave"; n: number; x: number; v: number; b: boolean }
   | { r: "des"; n: number; a: "lance" | "stop"; g: boolean[] }

@@ -1,7 +1,10 @@
 // The bomb in one hand, the newspaper in the other: two telephones that must never meet.
-import { horloge, type Geste, type Journal, type Module } from "./engin";
+import { bombeNue, CALME, MODELES } from "./bombes";
+import { horloge, type Module, type Piege } from "./engin";
+import { faceChorale, faceCode, faceCoffre, faceEtoiles, faceFioles, faceMarais, faceMemoire, faceSuspect, type Agis, type Face } from "./facettes";
 import { glyphe, segments, TEINTES } from "./rebus";
-import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, sin, type G } from "./pinceau";
+import { colle, NOMS } from "./trognes";
+import { back, box, clamp, cos, disc, floor, lerp, max, min, PI, random, sin, write, type G } from "./pinceau";
 import type { Tete } from "./textes";
 import type { Ordre, Reponse, Vue } from "./vues";
 
@@ -29,13 +32,8 @@ export interface Main {
   fin: (f: () => void) => void;
 }
 type Bombe = Extract<Vue, { t: "bombe" }>;
-interface Face {
-  node: HTMLElement;
-  /** The same module, a little further. */
-  suit: (m: Module) => void;
-}
-const NOMS = { fils: "Fils", signes: "Signes", bouton: "Bouton", radio: "Radio", mots: "Mots" } as const, now = () => performance.now() / 1000;
-const tourne = (e: HTMLElement, swap: () => void, axe = "Y", origine = "50% 50%", s = 150) => {
+const now = () => performance.now() / 1000;
+export const tourne = (e: HTMLElement, swap: () => void, axe = "Y", origine = "50% 50%", s = 150) => {
   e.style.transformOrigin = origine;
   const a = e.animate([{ transform: `perspective(900px) rotate${axe}(0deg)`, filter: "brightness(1)" }, { transform: `perspective(900px) rotate${axe}(-88deg)`, filter: "brightness(.45)" }], { duration: s, easing: "ease-in" });
   a.onfinish = () => {
@@ -44,8 +42,8 @@ const tourne = (e: HTMLElement, swap: () => void, axe = "Y", origine = "50% 50%"
   };
 };
 
-// --- Five ways to blow up ------------------------------------------------------------------------
-function faceFils(k: Main, mod: Extract<Module, { k: "fils" }>, agis: (a: Geste, v?: number, d?: number) => void): Face {
+// --- The first five ways to blow up ------------------------------------------------------------------------
+function faceFils(k: Main, mod: Extract<Module, { k: "fils" }>, agis: Agis): Face {
   const coupes = new Map<number, number>(mod.coupes.map((i) => [i, -9])), eclats: { x: number; y: number; vx: number; vy: number; t: number }[] = [], n = mod.fils.length;
   const node = k.el("div", { class: "m-fils" }, k.toile((g, w, h) => {
     const T = now(), a = 30, b = w - 30;
@@ -114,35 +112,36 @@ function faceFils(k: Main, mod: Extract<Module, { k: "fils" }>, agis: (a: Geste,
   } })));
   return { node, suit: (m) => m.k === "fils" && m.coupes.forEach((i) => coupes.has(i) || coupes.set(i, now())) };
 }
-function faceSignes(k: Main, mod: Extract<Module, { k: "signes" }>, agis: (a: Geste, v?: number) => void): Face {
+function faceSignes(k: Main, mod: Extract<Module, { k: "signes" }>, agis: Agis): Face {
   const touches = mod.touches.map((s) => {
     const b = k.el("button", { class: mod.ok.includes(s) ? "ok" : "", "data-signe": s, "aria-label": "Un signe", onclick: () => (k.bip(520, 0.06), k.vibre(15), agis("signe", s)) }, k.el("i"), k.toile((g, w, h) => glyphe(g, s, w / 2, h / 2, min(w, h) * 0.4)));
     return b;
   });
   return { node: k.el("div", { class: "m-signes" }, ...touches), suit: (m) => m.k === "signes" && touches.forEach((b, i) => b.classList.toggle("ok", m.ok.includes(m.touches[i]))) };
 }
-function faceBouton(k: Main, mod: Extract<Module, { k: "bouton" }>, agis: (a: Geste, v?: number, d?: number) => void): Face {
+function faceBouton(k: Main, mod: Extract<Module, { k: "bouton" }>, agis: Agis): Face {
   let bande = mod.bande, at = 0, bas = false;
-  const ink = TEINTES[mod.couleur], b = k.el("button", { class: "rond" }, mod.dit), lache = () => {
+  const ink = TEINTES[mod.couleur], b = k.el("button", { class: "rond" }, mod.dit), lache = (e?: Event) => {
     if (!bas) return;
     bas = false;
     b.classList.remove("bas");
     k.bip(300, 0.06, "triangle", 420);
     // What counts is what the clock of this telephone was showing.
-    agis("lache", max(0, Math.ceil(k.reste())), (performance.now() - at) / 1000);
+    agis("lache", max(0, Math.ceil(k.reste())), ((e ? e.timeStamp : performance.now()) - at) / 1000);
   };
   b.style.setProperty("--ink", ink);
   b.addEventListener("pointerdown", (e) => {
     b.setPointerCapture(e.pointerId);
     bas = true;
-    at = performance.now();
+    // When the finger did it, not when the telephone got round to it.
+    at = e.timeStamp;
     b.classList.add("bas");
     k.bip(420, 0.06, "triangle", 260);
     k.vibre(30);
     agis("appuie");
   });
   for (const x of ["pointerup", "pointercancel"]) b.addEventListener(x, lache);
-  k.fin(lache);
+  k.fin(() => lache());
   const lampe = k.toile((g, w, h, t) => {
     const on = bande && bas, c = on ? TEINTES[bande!] : "#3a2f40";
     if (on) {
@@ -166,7 +165,7 @@ function faceBouton(k: Main, mod: Extract<Module, { k: "bouton" }>, agis: (a: Ge
   }, true, "bande");
   return { node: k.el("div", { class: "m-bouton" }, lampe, b), suit: (m) => m.k === "bouton" && void (bande = m.bande) };
 }
-function faceRadio(k: Main, mod: Extract<Module, { k: "radio" }>, agis: (a: Geste, v?: number) => void): Face {
+function faceRadio(k: Main, mod: Extract<Module, { k: "radio" }>, agis: Agis): Face {
   const COURT = 0.17, LONG = 0.62, ENTRE = 0.3, FIN = 1.7;
   // The same tune, again and again: this station only plays one instrument.
   const temps: [number, number][] = [];
@@ -207,7 +206,7 @@ function faceRadio(k: Main, mod: Extract<Module, { k: "radio" }>, agis: (a: Gest
   };
   return { node: k.el("div", { class: "m-radio" }, lampe, k.el("div", { class: "cadran" }, k.el("button", { "aria-label": "Moins", onclick: () => va(-1) }, "−"), k.el("div", {}, k.el("small", {}, "Station"), lu), k.el("button", { "aria-label": "Plus", onclick: () => va(1) }, "+")), k.el("button", { class: "envoie", onclick: () => agis("radio", v) }, "Répondre")), suit: () => 0 };
 }
-function faceMots(k: Main, mod: Extract<Module, { k: "mots" }>, agis: (a: Geste, v?: number) => void): Face {
+function faceMots(k: Main, mod: Extract<Module, { k: "mots" }>, agis: Agis): Face {
   const lu = k.el("output", {}, mod.ecran), leds = k.el("div", { class: "leds" }, k.el("i"), k.el("i")), touches = k.el("div", { class: "quatre" }), peint = (m: typeof mod) => {
     lu.textContent = m.ecran;
     [...leds.children].forEach((x, i) => x.classList.toggle("on", i < m.etape));
@@ -222,142 +221,156 @@ function faceMots(k: Main, mod: Extract<Module, { k: "mots" }>, agis: (a: Geste,
     peint(m);
   } };
 }
-const FACES = (k: Main, m: Module, agis: (a: Geste, v?: number, d?: number) => void): Face => (m.k === "fils" ? faceFils(k, m, agis) : m.k === "signes" ? faceSignes(k, m, agis) : m.k === "bouton" ? faceBouton(k, m, agis) : m.k === "radio" ? faceRadio(k, m, agis) : faceMots(k, m, agis));
+const FACES: { [K in Module["k"]]: (k: Main, m: Extract<Module, { k: K }>, agis: Agis) => Face } = { fils: faceFils, signes: faceSignes, bouton: faceBouton, radio: faceRadio, mots: faceMots, chorale: faceChorale, marais: faceMarais, memoire: faceMemoire, code: faceCode, etoiles: faceEtoiles, coffre: faceCoffre, suspect: faceSuspect, fioles: faceFioles };
+const faceDe = (k: Main, m: Module, agis: Agis) => (FACES[m.k] as (k: Main, m: Module, agis: Agis) => Face)(k, m, agis);
+/** What is written underneath: it matters, and nobody thinks of looking. */
+function dessous(k: Main, { boite: b }: Bombe): Face {
+  return { node: k.el("div", { class: "m-dessous" }, k.el("div", { class: "plaque-b" }, k.el("small", {}, "Numéro de série"), k.el("b", {}, b.serie)), k.el("div", { class: "bas-b" }, k.toile((g, w, h) => {
+    (g.fillStyle = "#17101b"), box(g, 0, 0, w, h, 12), g.fill(), write(g, b.piles ? `${b.piles} pile${b.piles > 1 ? "s" : ""}` : "aucune pile", w / 2, h - 16, { size: 17, color: "#fff6e2", family: "'Archivo Variable', sans-serif", weight: 700 });
+    for (let i = 0; i < 4; i++) {
+      const pw = (w - 30) / 4, x = 9 + i * (pw + 4), y = 12, ph = h - 46;
+      (g.fillStyle = "#2b2231"), box(g, x, y, pw, ph, 7), g.fill();
+      if (i >= b.piles) continue;
+      const l = g.createLinearGradient(x, 0, x + pw, 0);
+      l.addColorStop(0, "#8d5a12"), l.addColorStop(0.35, "#ffd86b"), l.addColorStop(1, "#a8701c"), (g.fillStyle = "#c9ced8"), box(g, x + pw * 0.34, y + 3, pw * 0.32, 9, 2), g.fill(), (g.fillStyle = l), box(g, x + 4, y + 9, pw - 8, ph * 0.3, 4), g.fill(), (g.fillStyle = "#231a2b"), box(g, x + 4, y + 9 + ph * 0.27, pw - 8, ph * 0.73 - 13, 4), g.fill(), write(g, "+", x + pw / 2, y + 12 + ph * 0.14, { size: min(22, pw * 0.7), color: "#5d3a08" });
+    }
+  }), ...b.colles.map((c) => k.el("figure", {}, k.toile((g, w, h) => colle(g, c, w / 2, h / 2, min(w, h) * 0.98)), k.el("figcaption", {}, c))))), suit: () => 0 };
+}
+/** What wants attention while one is busy with something else. */
+function piege(k: Main, p: Piege, purge: (v?: number) => void) {
+  let q = p, fin = now() + p.t[0], cri = false, tenu = 0;
+  const u = () => clamp(1 - (fin - now()) / q.t[1]), crie = () => {
+    if (u() > 0.72 && !cri) (cri = true), k.bip(700, 0.3, "sawtooth", 1100);
+  };
+  const suit = (x: Piege) => ((q = x), (fin = now() + x.t[0]), (cri = u() > 0.72)), couleur = (x: number) => (x > 0.72 ? "#ff3b4e" : x > 0.45 ? "#ffb52e" : "#b6e052");
+  if (p.k === "gaz") return { suit, node: k.el("button", { class: "piege soupape", "aria-label": "Lâcher la pression", onclick: () => (k.pet(0.45), k.vibre(40), purge()) }, k.toile((g, w, h, t) => {
+    const x = u(), cx = h * 0.62 + (x > 0.72 ? 2.4 * sin(t * 60) : 0), cy = h * 0.62, r = h * 0.44, a = PI * (0.9 + 1.2 * x);
+    crie();
+    for (const [c, e] of [["rgba(0,0,0,.45)", 1], [couleur(x), max(0.02, x)]] as const) (g.lineWidth = r * 0.3), (g.lineCap = "round"), (g.strokeStyle = c), g.beginPath(), g.arc(cx, cy, r, PI * 0.9, PI * (0.9 + 1.2 * e)), g.stroke();
+    (g.strokeStyle = "#fff6e2"), (g.lineWidth = 3.4), g.beginPath(), g.moveTo(cx, cy), g.lineTo(cx + cos(a) * r * 0.75, cy + sin(a) * r * 0.75), g.stroke(), write(g, x > 0.72 ? "Pfff, vite !" : x < 0.4 ? "Ça gonfle…" : "Pfff !", w * 0.6, h / 2, { size: 25, color: "#f2ffd0" });
+  }, true)) };
+  if (p.k === "jus") {
+    let bas = 0;
+    const b = k.el("button", { class: "piege jus", "aria-label": "Tenir pour décharger" }, k.toile((g, w, h, t) => {
+      const x = u();
+      crie();
+      if (bas) {
+        tenu = clamp((now() - bas) / 0.9);
+        if (tenu >= 1) (bas = 0), purge(), k.bip(900, 0.35, "sawtooth", 90), k.vibre([30, 30, 60]);
+      } else tenu = max(0, tenu - 0.06);
+      (g.fillStyle = "rgba(0,0,0,.45)"), box(g, 8, 8, w - 16, h - 16, 10), g.fill(), (g.fillStyle = couleur(x)), box(g, 8, 8, max(12, (w - 16) * x * (1 - tenu)), h - 16, 10), g.fill();
+      if (x > 0.4 || tenu) {
+        (g.strokeStyle = "#fff"), (g.lineWidth = 2.4), g.beginPath();
+        for (let i = 0; i <= 14; i++) g.lineTo(8 + ((w - 16) * i) / 14, h / 2 + (i % 2 ? 1 : -1) * (4 + 9 * x) * sin(t * 31 + i * 2.3));
+        (g.globalAlpha = 0.35 + 0.65 * tenu), g.stroke(), (g.globalAlpha = 1);
+      }
+      write(g, x > 0.72 ? "Tenez, vite !" : "Tenir pour décharger", w / 2, h / 2 + 1, { size: 22, color: "#fff", shade: "rgba(0,0,0,.6)" });
+    }, true));
+    b.addEventListener("pointerdown", (e) => (b.setPointerCapture(e.pointerId), (bas = now()), k.vibre(20)));
+    for (const x of ["pointerup", "pointercancel"]) b.addEventListener(x, () => (bas = 0));
+    return { suit, node: b };
+  }
+  const dit = k.el("span", {}), jauge = k.toile((g, w, h) => {
+    if (q.k !== "sonde" || !q.q) return;
+    (g.fillStyle = couleur(u())), g.fillRect(0, 0, w * (1 - u()), h), crie();
+  }, true), rep = [k.el("button", { onclick: () => (k.bip(700, 0.07), purge(1)) }, "Oui"), k.el("button", { onclick: () => (k.bip(420, 0.07), purge(0)) }, "Non")], node = k.el("div", { class: "piege sonde" }, dit, ...rep, jauge);
+  let avant: string | null = null;
+  const peint = (x: Piege) => {
+    const t = x.k === "sonde" ? x.q : null;
+    node.classList.toggle("dort", !t), (dit.textContent = t ?? "La bombe réfléchit…");
+    if (t && t !== avant) k.bip(1100, 0.12, "square"), k.bip(1500, 0.2, "square"), k.vibre([40, 40, 40]), node.animate([{ transform: "scale(.9)" }, { transform: "scale(1.04)" }, { transform: "none" }], 300);
+    avant = t;
+  };
+  peint(p);
+  return { suit: (x: Piege) => (suit(x), peint(x)), node };
+}
 
 export function mallette(k: Main, v: Bombe): Enfant[] {
-  let etat = v, ici = max(0, v.fait.indexOf(false)), face: Face, plein = v.gaz ? v.gaz[1] : 0, fuit = v.gaz ? now() + v.gaz[0] : 0, tic = 0, sorti = false;
-  const cadre = k.el("div", { class: "face" }), caisse = k.el("div", { class: "mallette" });
+  let etat = v, ici = max(0, v.fait.indexOf(false)), vers = ici, face: Face, tic = 0, doigt = false, bouge = now() + 15, dernier = "", quand = -9, saute = 0;
+  const COTE_B = -1, modele = MODELES[v.modele] ?? MODELES[0], t0 = now(), cadre = k.el("div", { class: "face" }), caisse = k.el("div", { class: "mallette", "data-modele": modele.id });
+  modele.tons.forEach((c, i) => caisse.style.setProperty(`--b${i}`, c));
   const pose = (i: number) => {
     ici = i;
-    face = FACES(k, etat.modules[i], (a, val, d) => !etat.fait[ici] && k.dis({ r: "bombe", m: ici, a, v: val, d: d === undefined ? undefined : Math.round(d * 100) / 100 }));
+    // The number of the module goes with its face: a finger that lets go too late still speaks of the right one.
+    face = i === COTE_B ? dessous(k, etat) : faceDe(k, etat.modules[i], (a, val, d) => {
+      const id = `${i}${a}${val}`;
+      // Two taps for one, on a nervous finger: the second is not an answer.
+      if (etat.fait[i] || (id === dernier && a !== "va" && a !== "chante" && now() - quand < 0.35)) return;
+      (dernier = id), (quand = now()), k.dis({ r: "bombe", m: i, a, v: val, d: d === undefined ? undefined : Math.round(d * 100) / 100 });
+    });
     cadre.replaceChildren(face.node, k.el("div", { class: "sceau" }, k.el("b", {}, "OK")));
-    cadre.classList.toggle("ok", etat.fait[i]);
+    cadre.classList.toggle("ok", i !== COTE_B && etat.fait[i]);
     marque();
   };
-  const boutons = v.modules.map((m, i) => k.el("button", { onclick: () => i !== ici && (k.bip(200, 0.08, "triangle", 320), tourne(cadre, () => pose(i))) }, k.el("i"), NOMS[m.k]));
-  const marque = () => boutons.forEach((b, i) => (b.classList.toggle("ici", i === ici), b.classList.toggle("ok", etat.fait[i])));
+  const va = (i: number) => {
+    if (i === vers) return;
+    (vers = i), k.bip(200, 0.08, "triangle", 320);
+    if (saute) clearTimeout(saute), (saute = 0);
+    tourne(cadre, () => ici !== vers && pose(vers), i === COTE_B || ici === COTE_B ? "X" : "Y"), marque();
+  };
+  const boutons: HTMLElement[] = [], onglet = (i: number) => k.el("button", { onclick: () => va(i) }, k.el("i"), i === COTE_B ? "Dessous" : NOMS[etat.modules[i].k]), sous = onglet(COTE_B), barre = k.el("div", { class: "onglets-b" });
+  sous.classList.add("sous-b");
+  const garnit = () => (boutons.splice(0, 9, ...etat.modules.map((_, i) => onglet(i))), barre.replaceChildren(...boutons, sous));
+  const marque = () => (boutons.forEach((b, i) => (b.classList.toggle("ici", i === vers), b.classList.toggle("ok", etat.fait[i]))), sous.classList.toggle("ici", vers === COTE_B));
+  const croix = k.el("div", { class: "croix-b" }, ...[0, 1, 2].map(() => k.el("i", {}, "✕"))), nuit = etat.malice === "noir" ? k.el("div", { class: "nuit-b" }) : null;
+  let la: [number, number] | null = null, eteint = false;
+  // Everything that lives on this clock is moved by it.
   const cadran = k.toile((g, w, h, t) => {
-    const s = max(0, Math.ceil(k.reste())), hot = s < 30, on = s < 10 && t % 0.5 < 0.2 ? "#ffd0d0" : hot ? "#ff3b4e" : "#ffb52e";
+    const s = max(0, Math.ceil(k.reste())), hot = s < 30, on = s < 10 && t % 0.5 < 0.2 ? "#ffd0d0" : hot ? "#ff3b4e" : "#ffb52e", T = now();
     segments(g, horloge(s), w / 2, h / 2, h * 0.62, on, "rgba(255,255,255,.055)");
     if (s !== tic) {
       tic = s;
       if (s < 11) k.bip(s % 2 ? 1500 : 1250, 0.05, "square");
       caisse.classList.toggle("chaud", hot);
     }
-  }, true, "cadran-b"), croix = k.el("div", { class: "croix-b" }, k.el("i", {}, "✕"), k.el("i", {}, "✕"), k.el("i", {}, "✕"));
-  const soupape = v.gaz && k.el("button", { class: "soupape", "aria-label": "Lâcher la pression", onclick: () => (k.pet(0.45), k.vibre(40), k.dis({ r: "bombe", m: -1, a: "purge" })) }, k.toile((g, w, h, t) => {
-    const u = plein ? clamp(1 - (fuit - now()) / plein) : 0, r = min(w, h) * 0.4, x = w / 2 + (u > 0.75 ? 2.4 * sin(t * 60) : 0), y = h / 2;
-    g.lineWidth = r * 0.3;
-    g.lineCap = "round";
-    g.strokeStyle = "rgba(0,0,0,.45)";
-    g.beginPath();
-    g.arc(x, y, r, PI * 0.8, PI * 2.2);
-    g.stroke();
-    g.strokeStyle = u > 0.75 ? "#ff3b4e" : u > 0.45 ? "#ffb52e" : "#b6e052";
-    g.beginPath();
-    g.arc(x, y, r, PI * 0.8, PI * (0.8 + 1.4 * max(0.01, u)));
-    g.stroke();
-    const a = PI * (0.8 + 1.4 * u);
-    g.strokeStyle = "#fff6e2";
-    g.lineWidth = r * 0.12;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + cos(a) * r * 0.7, y + sin(a) * r * 0.7);
-    g.stroke();
-    if (u > 0.75 && !sorti) (sorti = true), k.bip(700, 0.3, "sawtooth", 1100);
-  }, true), k.el("span", {}, "Pfff !"));
+    if (nuit) {
+      // Eleven seconds of light, seven without: there is a torch in the other hand.
+      const noir = T - t0 > 9 && (T - t0 - 9) % 18 < 7;
+      if (noir !== eteint) (eteint = noir), nuit.classList.toggle("on", noir), k.bip(noir ? 300 : 500, 0.25, "sawtooth", noir ? 60 : 900);
+      if (noir) {
+        const [x, y] = la ?? [50 + 26 * sin(T * 0.9), 50 + 26 * cos(T * 0.67)];
+        nuit.style.setProperty("--x", `${x}%`), nuit.style.setProperty("--y", `${y}%`);
+      }
+    }
+    if (etat.malice === "bougeotte") {
+      if (doigt) bouge = max(bouge, T + 4);
+      if (T > bouge) {
+        bouge = T + 13 + random() * 6;
+        const l = etat.fait.flatMap((f, i) => (f || i === vers ? [] : [i])), i = l.length ? l[floor(random() * l.length)] : COTE_B;
+        k.pet(0.3), k.vibre([30, 40, 30]), caisse.animate([{ transform: "none" }, { transform: "translateY(-26px) rotate(-4deg)" }, { transform: "translateY(0) rotate(3deg)" }, { transform: "translateY(-9px) rotate(-1.5deg)" }, { transform: "none" }], 520), va(i);
+      }
+    }
+  }, true, "cadran-b");
+  const suis = (e: PointerEvent) => {
+    const r = cadre.getBoundingClientRect();
+    la = [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
+  };
+  caisse.addEventListener("pointerdown", (e) => ((doigt = true), suis(e)), true), caisse.addEventListener("pointermove", suis, true);
+  for (const x of ["pointerup", "pointercancel"]) caisse.addEventListener(x, () => (doigt = false), true);
   const compte = (n: number) => [...croix.children].forEach((x, i) => x.classList.toggle("on", i < n));
   compte(v.fautes);
-  caisse.append(k.el("div", { class: "haut" }, cadran, croix), cadre);
-  pose(ici);
+  // It arrives shut: one sees what one has been given.
+  const couvercle = k.el("div", { class: "couvercle" }, k.toile((g, w, h, t) => (g.translate(w / 2, h * 0.46), g.scale(min(w / 860, h / 620), min(w / 860, h / 620)), bombeNue(g, modele, { ...CALME, T: t, fait: v.fait.map(() => false) })), true), k.el("b", {}, modele.nom)), ote = setTimeout(() => {
+    k.bip(140, 0.18, "square", 420), (couvercle.animate([{ transform: "perspective(900px) rotateX(0deg)", opacity: 1 }, { transform: "perspective(900px) rotateX(75deg) translateY(-60%)", opacity: 0 }], { duration: 420, easing: "ease-in", fill: "forwards" }).onfinish = () => couvercle.remove());
+  }, 900);
+  k.fin(() => (clearTimeout(ote), clearTimeout(saute)));
+  caisse.append(k.el("div", { class: "haut" }, cadran, croix), k.el("div", { class: "scene-b" }, cadre, nuit), couvercle);
+  garnit(), pose(ici);
+  const casse = v.piege && piege(k, v.piege, (n) => k.dis({ r: "bombe", m: -1, a: "purge", v: n }));
   k.suivre((x) => {
     if (x.t !== "bombe") return;
-    const avant = etat;
+    const avant = etat, faute = x.fautes > avant.fautes;
     etat = x;
-    if (x.gaz) (plein = x.gaz[1]), (fuit = now() + x.gaz[0]), (sorti = x.gaz[0] < x.gaz[1] * 0.25);
-    face.suit(x.modules[ici]);
+    if (x.piege && casse) casse.suit(x.piege);
+    if (ici !== COTE_B) face.suit(x.modules[ici], faute);
     compte(x.fautes);
-    if (x.fautes > avant.fautes) caisse.animate([0, -9, 8, -7, 5, -3, 0].map((d) => ({ transform: `translateX(${d}px) rotate(${d * 0.12}deg)` })), 380);
+    if (faute) caisse.animate([0, -9, 8, -7, 5, -3, 0].map((d) => ({ transform: `translateX(${d}px) rotate(${d * 0.12}deg)` })), 380), k.bip(150, 0.4, "sawtooth", 70);
+    const plus = x.modules.length > avant.modules.length;
+    if (plus) garnit(), caisse.animate([{ transform: "none" }, { transform: "scale(1.03,.94)" }, { transform: "scale(.98,1.04)" }, { transform: "none" }], 420), k.bip(200, 0.3, "square", 800);
     marque();
-    if (x.fait[ici] && !avant.fait[ici]) {
-      cadre.classList.add("ok");
-      const next = x.fait.findIndex((f, i) => !f && i !== ici), was = ici;
-      if (next >= 0) {
-        const id = setTimeout(() => ici === was && tourne(cadre, () => pose(next)), 950);
-        k.fin(() => clearTimeout(id));
-      }
-    }
+    if (ici !== COTE_B && x.fait[ici] && !avant.fait[ici]) cadre.classList.add("ok"), k.bip(700, 0.1, "triangle"), k.bip(1050, 0.22, "triangle");
+    const next = x.fait.indexOf(false);
+    if (next >= 0 && (plus || (ici !== COTE_B && x.fait[ici] && !avant.fait[ici]))) clearTimeout(saute), (saute = window.setTimeout(() => ((saute = 0), (vers === COTE_B || etat.fait[vers]) && va(etat.fait.indexOf(false))), 950));
   });
-  return [caisse, k.el("div", { class: "onglets-b" }, ...boutons, soupape)];
-}
-
-// --- La Gazette du Marais --------------------------------------------------------------------------
-const TITRES = ["Météo", "Astres", "Annonces", "Radio", "Mots"] as const;
-const DESSINS: ((g: G, s: number, t: number) => void)[] = [
-  (g, s, t) => {
-    g.fillStyle = "#e2a23a";
-    disc(g, s * 0.62, s * 0.38, s * 0.2);
-    g.fill();
-    glyphe(g, 10, s * 0.45 + sin(t) * 2, s * 0.6, s * 0.42);
-  },
-  (g, s) => {
-    for (const [x, y, r] of [[0.3, 0.32, 0.17], [0.68, 0.5, 0.24], [0.32, 0.74, 0.12]]) {
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = -PI / 2 + (i * PI) / 5, q = (i % 2 ? 0.42 : 1) * r * s;
-        g.lineTo(x * s + cos(a) * q, y * s + sin(a) * q);
-      }
-      g.fill();
-    }
-  },
-  (g, s) => {
-    g.lineWidth = s * 0.05;
-    disc(g, s * 0.5, s * 0.6, s * 0.34, s * 0.2);
-    g.stroke();
-    disc(g, s * 0.5, s * 0.46, s * 0.24, s * 0.14);
-    g.fill();
-  },
-  (g, s, t) => {
-    g.lineWidth = s * 0.05;
-    box(g, s * 0.14, s * 0.4, s * 0.72, s * 0.42, s * 0.07);
-    g.stroke();
-    disc(g, s * 0.36, s * 0.61, s * 0.12);
-    g.fill();
-    g.beginPath();
-    g.moveTo(s * 0.62, s * 0.4);
-    g.lineTo(s * (0.8 + 0.02 * sin(t * 5)), s * 0.12);
-    g.moveTo(s * 0.58, s * 0.55);
-    g.lineTo(s * 0.76, s * 0.55);
-    g.moveTo(s * 0.58, s * 0.67);
-    g.lineTo(s * 0.76, s * 0.67);
-    g.stroke();
-  },
-  (g, s) => {
-    g.lineWidth = s * 0.04;
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) (x + y * 2) % 4 === 1 ? g.fillRect(s * (0.17 + x * 0.22), s * (0.17 + y * 0.22), s * 0.22, s * 0.22) : g.strokeRect(s * (0.17 + x * 0.22), s * (0.17 + y * 0.22), s * 0.22, s * 0.22);
-  },
-];
-export function gazette(k: Main, { journal: p }: { journal: Journal }): Enfant[] {
-  const { el } = k, dessin = (i: number) => k.toile((g, w, _, t) => ((g.fillStyle = g.strokeStyle = "#2b1f1a"), DESSINS[i](g, w, t))), une = (i: number, titre: string, dit: string, ...corps: Enfant[]) => el("article", { class: `p-${i}` }, el("div", { class: "une" }, dessin(i), el("div", {}, el("h3", {}, titre), el("p", {}, dit))), ...corps, el("i", { class: "pli" }));
-  const regles = (l: [string, string][]) => el("ol", {}, ...l.map(([si, fais]) => el("li", {}, el("span", {}, si), el("b", {}, fais))));
-  const pages: (() => HTMLElement)[] = [
-    () => une(0, "Des fils en baisse", "Du haut vers le bas, la première phrase vraie décide. Coupez :", regles(p.fils), el("small", {}, "Un fil coupé compte encore.")),
-    () => une(1, "Vos quatre signes", "Une seule colonne les contient tous. Appuyez de haut en bas.", el("div", { class: "colonnes" }, ...p.signes.map((c, i) => el("div", {}, el("b", {}, ["Flamant", "Crevette", "Limace"][i]), ...c.map((s) => k.toile((g, w, h) => glyphe(g, s, w / 2, h / 2, min(w, h) * 0.42))))))),
-    () => une(2, "Vends gros bouton", "La première phrase vraie décide.", regles(p.bouton.regles), el("p", { class: "dit" }, "Tenu, il s’allume. Lâchez quand l’horloge montre un…"), el("div", { class: "lumieres" }, ...p.bouton.lumieres.map(([c, n]) => {
-      const b = el("span", {}, el("b", {}, String(n)), c);
-      b.style.background = TEINTES[c];
-      return b;
-    }))),
-    () => une(3, "Ce soir, des prouts", "Quatre notes, courtes ou longues. À chaque air sa station.", el("div", { class: "airs" }, ...p.radio.map(([c, n]) => el("div", {}, el("span", {}, ...c.map((x) => el("i", { class: x ? "long" : "" }))), el("b", {}, String(n)))))),
-    () => une(4, "Mots croisés", "Si l’écran dit le premier, touchez le second. Épelez !", el("div", { class: "couples" }, ...p.mots.map(([a, b]) => el("div", {}, el("span", {}, a), el("b", {}, b))))),
-  ];
-  let ici = 0;
-  const feuille = el("div", { class: "page" }, pages[0]()), onglets = TITRES.map((t, i) => el("button", { "aria-pressed": String(!i), onclick: () => {
-    if (i === ici) return;
-    ici = i;
-    onglets.forEach((b, q) => b.setAttribute("aria-pressed", String(q === i)));
-    k.bip(900, 0.05, "sine", 500);
-    tourne(feuille, () => feuille.replaceChildren(pages[i]()), "Y", "0% 50%", 130);
-  } }, dessin(i), t));
-  return [el("div", { class: "gazette" }, el("header", {}, el("b", {}, "La Gazette du Marais"), el("span", {}, "Édition explosive"), el("span", {}, "0,50 €")), feuille), el("nav", { class: "rubriques" }, ...onglets)];
+  return [caisse, casse && casse.node, barre];
 }

@@ -35,7 +35,10 @@ ONZE = {"marcel": "84VjG6eri3CRkEV9Bjkf", "col": "SOYHLrjzK2X1ezoPC6cr", "mamie"
         # La dernière minute : celle qui vient pour du sel, celui qui a son casque, et celui qui était déjà dans l'armoire.
         "voisine": "5HqvuX4D0bePcwjUpWHu", "kevin": "zODtRxEH7txU3Drclrii", "pyjama": "F9vrTFofk0RxMX7T6t6Z",
         # La maison au bout de la route : la radio, et ceux qui frappent. Personne n'existe.
-        "radio": "KDYDdzksiMtPBiMd8T0r", "nadia": "qslaD3vXnzHOVf5kGRKC", "moussa": "bqfOaWEOySWu1773zNTg", "armand": "M2K2zkvzV3sWPjjDS7BO", "solene": "QhLnYnbZWKCT0S50qGsN", "linh": "1MvyXcoc749d8Ox0Obwe", "yvon": "F9vrTFofk0RxMX7T6t6Z", "odette": "5joNNJStdJX4OPKDo7KM", "ferrand": "HQUr9jkvOdWJIBtgdrZ4", "ingrid": "e8H7CUrcAV0K5JFXRb5G", "bruno": "pZhYA75gxBE4DxAZrwG3"}
+        "radio": "KDYDdzksiMtPBiMd8T0r", "nadia": "qslaD3vXnzHOVf5kGRKC", "moussa": "bqfOaWEOySWu1773zNTg", "armand": "M2K2zkvzV3sWPjjDS7BO", "solene": "QhLnYnbZWKCT0S50qGsN", "linh": "1MvyXcoc749d8Ox0Obwe", "yvon": "F9vrTFofk0RxMX7T6t6Z", "odette": "5joNNJStdJX4OPKDo7KM", "ferrand": "HQUr9jkvOdWJIBtgdrZ4", "ingrid": "e8H7CUrcAV0K5JFXRb5G", "bruno": "pZhYA75gxBE4DxAZrwG3",
+        # « À l'envers » : ceux du village ont laissé un message sur la bande.
+        "vlmamie": "CPWiUqGoikryBNk6tdXJ", "vlvache": "3660ZJapsiEesh3uPKn9", "vlgendarme": "HQUr9jkvOdWJIBtgdrZ4", "vlgamin": "FGY2WhTYpPnrIDTdsKH5", "vlcure": "M2K2zkvzV3sWPjjDS7BO", "vlboulangere": "cgSgspJ2msm6clMCkdW9",
+        "vldocteur": "JBFqnCBsd6RMkjVDRZzb", "vltonton": "F9vrTFofk0RxMX7T6t6Z", "vlcoach": "IKne3meq5aSn9XLyUdCD", "vlpigeon": "N2lVS1w4EtoT3dr4eOWO", "vlmaire": "nPczCjzI2devNBz1zQrb", "vlstagiaire": "QhLnYnbZWKCT0S50qGsN"}
 MODELE = "eleven_v4"
 # Au-delà, on s'arrête : personne ne veut d'une surprise sur la facture.
 PLAFOND = 25000

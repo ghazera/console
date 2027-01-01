@@ -4,7 +4,7 @@ import { abs, clamp, floor, max, min } from "./pinceau";
 export const TAUX = 8000;
 const M = 255, L = Math.log(1 + M);
 /** What was heard, made small. Silence at both ends is left out, and a whisper is brought up. */
-export function serre(bouts: Float32Array[], rate: number, longueur = 3.4): Uint8Array {
+export function serre(bouts: Float32Array[], rate: number, longueur = 3.4, entier = false): Uint8Array {
   const all = bouts.reduce((n, b) => n + b.length, 0), x = new Float32Array(all), r = rate / TAUX;
   let at = 0;
   for (const b of bouts) x.set(b, at), (at += b.length);
@@ -26,10 +26,15 @@ export function serre(bouts: Float32Array[], rate: number, longueur = 3.4): Uint
     return m > seuil;
   };
   let a = 0, b = y.length;
-  while (a < b - 800 && !bruit(a)) a += 80;
-  while (b > a + 800 && !bruit(b - 160)) b -= 80;
-  y = y.slice(max(0, a - 240), min(y.length, max(0, a - 240) + TAUX * longueur, b + 240));
-  const k = top > 0.002 ? 0.92 / top : 0;
+  // Sung in time: the silence before it counts.
+  if (entier) y = y.slice(0, TAUX * longueur);
+  else {
+    while (a < b - 800 && !bruit(a)) a += 80;
+    while (b > a + 800 && !bruit(b - 160)) b -= 80;
+    y = y.slice(max(0, a - 240), min(y.length, max(0, a - 240) + TAUX * longueur, b + 240));
+  }
+  // Somebody who did not sing is not turned into a storm.
+  const k = top > 0.002 ? 0.92 / (entier ? max(top, 0.05) : top) : 0;
   return Uint8Array.from(y, (v) => {
     const q = clamp(abs(v * k));
     return Math.round((Math.log(1 + M * q) / L) * 127) + (v < 0 ? 128 : 0);

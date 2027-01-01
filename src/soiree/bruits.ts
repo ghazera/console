@@ -1,6 +1,7 @@
 // The rounds that listen: an engine for two mouths, and a singing contest nobody wins.
 import { box, clamp, cos, disc, lerp, max, min, PI, random, shuffle, sin, smooth, write, type G } from "./pinceau";
 import { demande, REFUS } from "./demande";
+import { disque, Magneto } from "./disque";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { CX, enonce, pastille, vies } from "./outils";
 import { at, justesse } from "./ouie";
@@ -332,8 +333,8 @@ function fauteuil(g: G, x: number, y: number, k: number, tour: number) {
 }
 export async function chante(j: Jeu) {
   j.sono.musique(null);
-  if (!(await demande(j, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false }))) return REFUS;
-  const o = new Oreilles(j), { scene, marcel } = j, BUT = 2, X0 = 640, X1 = 1500, Y = 440, DEMI = 15.5, notes: [number, number][][] = [[], []], got: (boolean | null)[] = [null, null, null];
+  if (!(await demande(j, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false, disque: true }))) return REFUS;
+  const bande = new Magneto(), o = new Oreilles(j), { scene, marcel } = j, BUT = 2, X0 = 640, X1 = 1500, Y = 440, DEMI = 15.5, notes: [number, number][][] = [[], []], got: (boolean | null)[] = [null, null, null];
   let air = AIRS[0], de = -1, etat: "titre" | "modele" | "chante" | "note" = "titre", tour = 0, cible = 0, avant = j.temps, scores = [0, 0], cales: (number | null)[] = [null, null], total = 0, best = 0;
   scene.pose(300);
   j.tableau((g, u) => {
@@ -390,15 +391,16 @@ export async function chante(j: Jeu) {
       if (chante && z && t - z[0] < 0.3) tete(g, j.nom(i), sx(z[0]) + 34, sy(clamp(z[1] - c, -12.5, 12.5)), 27, { t: j.scene.t, joie: 1 });
     });
     if (joue) write(g, "Écoutez…", CX + 60, 706, { size: 56, color: j.tons.texte });
+    if (chante && t > -0.1 && t < D + 0.2 && u % 1 < 0.6) g.fillStyle = "#ff3b4e", disc(g, X1 + 14, Y - 168, 11), g.fill(), write(g, "REC", X1 - 34, Y - 167, { size: 26, color: "#ff3b4e" });
     if (chante) write(g, t < 0 ? String(Math.ceil(-t)) : "Chantez !", CX + 60, 710, { size: t < 0 ? 110 : 70 + 4 * sin(u * 10), color: j.tons.vif, shade: "rgba(0,0,0,.4)" });
     if (etat === "note") DEUX.forEach((i) => {
       const x = CX + 60 + (i ? 190 : -190), k = smooth((T - total) * 1.4), n = Math.round(scores[i] * 100 * k);
-      tete(g, j.nom(i), x - 96, 712, 48, { t: j.scene.t, joie: scores[i] * 2 - 0.8 });
+      tete(g, j.nom(i), x - 132, 712, 48, { t: j.scene.t, joie: scores[i] * 2 - 0.8 });
       write(g, `${n} %`, x + 34, 716, { size: 76, color: scores[i] >= 0.5 ? j.tons.frais : j.tons.vif, shade: "rgba(0,0,0,.4)" });
     });
     if (cible && tour > 0.9) pastille(g, "Je me retourne !", 330, 120, j.tons.vif, "#fff6e2", 40);
   });
-  j.ecoute = (i, r) => o.lit(i, r);
+  j.ecoute = (i, r) => (r.r === "voix" ? bande.lit(i, r) : o.lit(i, r));
   j.temoin = () => ({ points: air.points, t: etat === "chante" ? j.temps - de : -9, scores });
   const airs = shuffle(AIRS).slice(0, 3);
   let n = 0;
@@ -421,8 +423,12 @@ export async function chante(j: Jeu) {
     etat = "chante";
     de = j.temps + 2.2;
     for (let q = 0; q < 3; q++) j.sono.jouer("tic", { apres: q * 0.7, vol: 0.6 });
-    await j.attendre(2.2 + D + 0.15);
-    DEUX.forEach((i) => j.change(i, { dit: "Écoutez…", actif: false }));
+    // The tape runs from the first note: it will be played back with the others.
+    bande.prises.push({ titre: air.titre, points: air.points, note: 0, voix: [null, null] });
+    await j.attendre(2.15);
+    DEUX.forEach((i) => j.change(i, { garde: k }));
+    await j.attendre(D + 0.2);
+    DEUX.forEach((i) => j.change(i, { dit: "Écoutez…", actif: false, garde: undefined }));
     // Sixteen notes a second, if one never breathes: breathing is allowed.
     scores = DEUX.map((i) => clamp(justesse(notes[i], air.points).part / max(28, max(notes[0].length, notes[1].length, 42) * 0.86)));
     etat = "note";
@@ -431,6 +437,7 @@ export async function chante(j: Jeu) {
     await j.attendre(1.5);
     const moyenne = (scores[0] + scores[1]) / 2, ok = moyenne >= 0.45;
     best = max(best, moyenne);
+    bande.prises[k].note = moyenne;
     got[k] = ok;
     j.joie = [scores[0] * 2 - 0.8, scores[1] * 2 - 0.8];
     if (ok) {
@@ -447,6 +454,8 @@ export async function chante(j: Jeu) {
     }
     await j.attendre(0.5);
   }
+  j.temoin = () => ({ disque: bande.prises.map((p) => p.voix.map((x) => x?.length ?? 0)) });
+  await disque(j, bande, (g) => fauteuil(g, 300, 838, 0.98, tour));
   j.ecoute = null;
   j.tous({ t: "mur", mot: "Merci…" });
   return { ok: n >= BUT, note: clamp(best * (n >= BUT ? 1 : 0.6)) };

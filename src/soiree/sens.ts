@@ -2,6 +2,7 @@
 import type { Main } from "./mallette";
 import { Ouie } from "./ouie";
 import { rodeur } from "./ombre";
+import { enTexte, serre } from "./ondes";
 import { clamp, cos, disc, lerp, max, min, PI, sin, type G } from "./pinceau";
 import type { Vu } from "./signes";
 import { Oeil, type Regard } from "./vision";
@@ -195,7 +196,15 @@ function bec(g: G, x: number, y: number, k: number, turn: number, open: number, 
 export function ecoute(k: Main, v: Extract<Vue, { t: "micro" }>): Enfant[] {
   const { el } = k, ouie = new Ouie(), dit = el("h1", { style: "text-align:center" }, v.dit), aide = el("p", { class: "aide" }, "Dites oui au micro.");
   let ici = v, level = 0, f = 0, ok = false, frame = 0;
-  const waves: number[] = [];
+  const waves: number[] = [], rec = el("i", { class: "rec" }, "REC");
+  let stop: (() => void) | null = null, bouts: Float32Array[] = [], rate = 48000;
+  const envoie = (prise: number) => {
+    stop?.(), (stop = null);
+    if (!bouts.length) return;
+    const s = enTexte(serre(bouts, rate, 6.4, true)), sur = Math.ceil(s.length / 45000);
+    bouts = [];
+    for (let i = 0; i < sur; i++) k.dis({ r: "voix", prise, k: i, sur, d: s.slice(i * 45000, (i + 1) * 45000) });
+  };
   const cercle = k.toile((g, w, h, t) => {
     const R = min(w, h) * 0.2, cx = w / 2, cy = h / 2;
     level = lerp(level, ok ? now.v : 0, 0.35);
@@ -253,13 +262,18 @@ export function ecoute(k: Main, v: Extract<Vue, { t: "micro" }>): Enfant[] {
     cercle.replaceWith(el("div", { class: "milieu" }, ...refus(k, "micro")));
     aide.remove();
   });
-  k.fin(() => (clearInterval(frame), ouie.ferme()));
+  k.fin(() => (clearInterval(frame), stop?.(), ouie.ferme()));
   k.suivre((x) => {
     if (x.t !== "micro") return;
     if (x.dit !== ici.dit) dit.replaceChildren(x.dit);
     if (x.actif && !ici.actif) k.vibre(40);
+    if (x.garde !== ici.garde) {
+      if (stop) envoie(ici.garde!);
+      if (x.garde !== undefined) (bouts = []), (stop = ouie.capte((d, r) => ((rate = r), bouts.push(d))));
+      rec.classList.toggle("on", x.garde !== undefined);
+    }
     ici = x;
   });
   cercle.className = "ouie";
-  return [dit, cercle, aide, ...(v.bouton ? [el("button", { class: "gros rose", onclick: () => (k.vibre(15), k.dis({ r: "toc" })) }, v.bouton)] : []), el("small", { class: "secret" }, "Rien n’est enregistré, rien ne sort de ce téléphone.")];
+  return [dit, cercle, ...(v.disque ? [rec] : []), aide, ...(v.bouton ? [el("button", { class: "gros rose", onclick: () => (k.vibre(15), k.dis({ r: "toc" })) }, v.bouton)] : []), el("small", { class: "secret" }, v.disque ? "Enregistré pour la fin de l’épreuve, puis effacé." : "Rien n’est enregistré, rien ne sort de ce téléphone.")];
 }

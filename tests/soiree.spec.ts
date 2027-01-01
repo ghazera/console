@@ -25,7 +25,7 @@ import { accuse, apres, distribue, doit, flaire, pose, presse, tapis, vivants, v
 import { charge, compte, debout, dresse, NIVEAUX as TABLES, OUTILS, pense, suivant, tire, utilise, type Place } from "../src/soiree/cartouches";
 import { double, PLAFOND, vaut as pese, type Mise } from "../src/soiree/mises";
 import { lisMain, lisMains, vaut, type Point } from "../src/soiree/signes";
-import { agit, engin, horloge, RUBRIQUES, type Engin, type Module } from "../src/soiree/engin";
+import { agit, BOUTONS, chemin as sentier, deplie, engin, horloge, PAGES, plie, RUBRIQUES, SONDES, sort, type Engin, type Genre, type Geste, type Module, type Page as Feuillet, type Regles } from "../src/soiree/engin";
 import { page as recette } from "../src/soiree/recette";
 import { FLAN, LEGENDES, MONSTRES, repliques, TETES } from "../src/soiree/textes";
 import { BILLETS as BILLETS_B, COMBIEN, DESIGNE, DUOS_B, GAGES_B, LOIS, MOUTONS, QUIZ } from "../src/soiree/bande/mots-bande";
@@ -42,6 +42,8 @@ import { DIT_LOOKS } from "../src/soiree/mots-look";
 import { contient, prefere } from "../src/soiree/gouts";
 import { CASES, EPISODES, remplit } from "../src/soiree/mots-episodes";
 import { ACCUSATIONS, OBJECTIONS, SECRETS } from "../src/soiree/mots-proces";
+import { INVERSES, VERLAN } from "../src/soiree/mots-bricoles";
+import { HABITANTS } from "../src/soiree/papier";
 import { PRISES } from "../src/soiree/mots-doublage";
 import { IMPOSES, VANNES } from "../src/soiree/mots-vannes";
 import { degats, ECHELLE, Rot, titre } from "../src/soiree/rots";
@@ -117,6 +119,13 @@ function lit(regles: string[], r: Bouteille[]): number {
   }
   throw new Error("aucune phrase vraie");
 }
+test("à l’envers : douze invités, dix phrases chacun, courtes et jamais les mêmes", () => {
+  const tout = [...VERLAN, ...Object.values(INVERSES).flat()];
+  expect(Object.keys(INVERSES).length).toBe(12);
+  for (const [qui, l] of Object.entries(INVERSES)) expect(l.length, qui).toBe(10), expect(HABITANTS[qui as keyof typeof INVERSES]).toBeTruthy();
+  expect(new Set(tout).size).toBe(tout.length);
+  for (const t of tout) expect(t.length, t).toBeLessThan(36);
+});
 test("la recette du shaker mène toujours à une bouteille, et une seule", () => {
   const seen = [0, 0, 0, 0], long: number[] = [];
   for (let i = 0; i < 4000; i++) {
@@ -132,10 +141,23 @@ test("la recette du shaker mène toujours à une bouteille, et une seule", () =>
   expect(Math.max(...long)).toBeLessThanOrEqual(4);
 });
 /** Two people and a newspaper: only what is written on one side and seen on the other. */
-function desamorce(e: Pick<Engin, "modules" | "journal">, m: number): { a: "coupe" | "signe" | "lache" | "radio" | "mot"; v: number; tenu?: number } {
-  const x = e.modules[m] as Module, { journal: p } = e, vraie = (l: [string, string][], vrai: (si: string) => boolean) => l.find(([si]) => si === "Sinon" || vrai(si))![1];
+/** Plays with nothing but what a player has: the bomb on one side, the words of the paper on the other. `su`: what was pressed before. */
+function desamorce(e: Pick<Engin, "modules" | "journal" | "boite">, m: number, su: [number, number][] = []): { a: Geste; v: number; tenu?: number } {
+  const x = e.modules[m] as Module, b = e.boite, page = <K extends Feuillet["k"]>(k: K) => e.journal.pages.find((p) => p.k === k) as Extract<Feuillet, { k: K }>, seul = <T>(l: T[]) => {
+    if (l.length !== 1) throw new Error(`${l.length} réponses pour ${x.k}`);
+    return l[0];
+  };
+  const cote = (si: string): boolean | null => {
+    let t: RegExpMatchArray | null;
+    if (/pair$/.test(si)) return (Number(b.serie.slice(-1)) % 2 === 1) === /impair$/.test(si);
+    if (/voyelle/.test(si)) return /[AEIOU]/.test(b.serie);
+    if (si === "Aucune pile") return b.piles === 0;
+    if ((t = si.match(/^Au moins (\S+) piles?$/))) return b.piles >= (t[1] === "une" ? 1 : Number(t[1]));
+    if ((t = si.match(/^Autocollant (\S+)$/))) return b.colles.includes(t[1] as never);
+    return null;
+  }, vraie = (l: Regles, vrai: (si: string) => boolean) => l.find(([si]) => si === "Sinon" || (cote(si) ?? vrai(si)))![1];
   if (x.k === "fils") {
-    const n = (c: string) => x.fils.filter((f) => f === c).length, dit = vraie(p.fils, (si) => {
+    const n = (c: string) => x.fils.filter((f) => f === c).length, dit = vraie(page("fils").regles, (si) => {
       let t: RegExpMatchArray | null;
       if ((t = si.match(/^Aucun fil (\S+)$/))) return !n(t[1]);
       if ((t = si.match(/^Au moins deux fils (\S+)s$/))) return n(t[1]) > 1;
@@ -145,37 +167,49 @@ function desamorce(e: Pick<Engin, "modules" | "journal">, m: number): { a: "coup
       if ((t = si.match(/^Plus de (\S+)s que de (\S+)s$/))) return n(t[1]) > n(t[2]);
       throw new Error(`phrase inconnue : ${si}`);
     });
-    const w = dit.replace(/^le /, "").split(" "), rang = ["premier", "deuxième", "troisième", "quatrième", "cinquième"].indexOf(w[0]), at = (c: string) => x.fils.flatMap((f, i) => (f === c ? [i] : []));
+    const w = dit.replace(/^le /, "").split(" "), rang = ["premier", "deuxième", "troisième", "quatrième", "cinquième", "sixième"].indexOf(w[0]), at = (c: string) => x.fils.flatMap((f, i) => (f === c ? [i] : []));
     if (w.length === 2) return { a: "coupe", v: w[0] === "dernier" ? at(w[1]).pop()! : at(w[1])[0] };
     if (w[0] === "dernier") return { a: "coupe", v: x.fils.length - 1 };
     if (rang >= 0) return { a: "coupe", v: rang };
-    if (at(w[0]).length !== 1) throw new Error(`fil ambigu : ${dit}`);
-    return { a: "coupe", v: at(w[0])[0] };
+    return { a: "coupe", v: seul(at(w[0])) };
   }
-  if (x.k === "signes") {
-    const cols = p.signes.filter((c) => x.touches.every((s) => c.includes(s)));
-    if (cols.length !== 1) throw new Error("deux colonnes possibles");
-    return { a: "signe", v: cols[0].filter((s) => x.touches.includes(s) && !x.ok.includes(s))[0] };
-  }
+  if (x.k === "signes") return { a: "signe", v: seul(page("signes").colonnes.filter((c) => x.touches.every((s) => c.includes(s)))).filter((s) => x.touches.includes(s) && !x.ok.includes(s))[0] };
   if (x.k === "bouton") {
-    const dit = vraie(p.bouton.regles, (si) => {
+    const p = page("bouton"), dit = vraie(p.regles, (si) => {
       const c = si.match(/^Bouton (\S+)/)?.[1], d = si.match(/« (.+) »/)?.[1];
+      if (!c && !d) throw new Error(si);
       return (!c || c === x.couleur) && (!d || d === x.dit);
     });
     if (dit === "un petit coup sec") return { a: "lache", v: 0, tenu: 0.1 };
-    const chiffre = String(p.bouton.lumieres.find(([c]) => c === x.bande)?.[1]);
+    const chiffre = String(p.lumieres.find(([c]) => c === x.bande)?.[1]);
     let v = 95;
     while (v && !horloge(v).includes(chiffre)) v--;
     return { a: "lache", v, tenu: 3 };
   }
-  if (x.k === "radio") {
-    const l = p.radio.filter(([c]) => c.join() === x.code.join());
-    if (l.length !== 1) throw new Error("deux stations");
-    return { a: "radio", v: l[0][1] };
+  if (x.k === "radio") return { a: "radio", v: seul(page("radio").airs.filter(([c]) => c.join() === x.code.join()))[1] };
+  if (x.k === "mots") return { a: "mot", v: x.touches.indexOf(seul(page("mots").couples.filter(([w]) => w === x.ecran))[1]) };
+  if (x.k === "chorale") {
+    const p = page("chorale"), vrai = cote(p.si);
+    if (vrai === null) throw new Error(p.si);
+    return { a: "chante", v: BOUTONS.indexOf(seul((vrai ? p.oui : p.non).filter(([c]) => c === x.suite[x.n]))[1]) };
   }
-  const l = p.mots.filter(([w]) => w === x.ecran);
-  if (l.length !== 1) throw new Error("deux mots");
-  return { a: "mot", v: x.touches.indexOf(l[0][1]) };
+  if (x.k === "marais") {
+    // One landmark is enough to know which map.
+    const p = seul(page("marais").plans.filter((q) => q.reperes.includes(x.reperes[0])));
+    if (p.reperes.join() !== x.reperes.join()) throw new Error("repères");
+    return { a: "va", v: sentier(p.murs, x.moi, x.but)[0] };
+  }
+  if (x.k === "memoire") {
+    const dit = page("memoire").etapes[x.etape][x.ecran - 1], ou = ["la première touche", "la deuxième touche", "la troisième touche", "la quatrième touche"].indexOf(dit), n = Number(dit.match(/« (\d) »|étape (\d)$/)?.[1] ?? dit.slice(-1));
+    return { a: "memo", v: ou >= 0 ? ou : /^la touche/.test(dit) ? x.touches.indexOf(n) : /^même place/.test(dit) ? su[n - 1][0] : x.touches.indexOf(su[n - 1][1]) };
+  }
+  if (x.k === "code") return { a: "code", v: [...seul(page("code").mots.filter((w) => [...w].every((l, i) => x.roues[i].includes(l))))].reduce((n, l, i) => n + x.roues[i].indexOf(l) * 5 ** i, 0) };
+  // Backwards one time out of two: both ways are right.
+  if (x.k === "etoiles") return { a: "trace", v: plie(((c) => (e.journal.numero % 2 ? c : [...c].reverse()))(seul(page("etoiles").figures.filter(([n]) => n === x.nom))[1])) };
+  if (x.k === "coffre") return { a: "coffre", v: Number(vraie(page("coffre").regles, (si) => { throw new Error(si); }).split(" · ")[x.etape]) };
+  if (x.k === "suspect") return { a: "suspect", v: x.noms.indexOf(seul(page("suspect").avis.filter(([, t]) => t.join() === x.traits.join()))[0]) };
+  const [c, n] = seul(page("fioles").recettes.filter(([w]) => w === x.nom))[1][x.verse.length];
+  return { a: "verse", v: BOUTONS.indexOf(c) * 11 + n };
 }
 test("le buffet : à deux et avec soin on le sauve, sans rien faire on le perd, et la caisse ne ment pas", () => {
   const nuit = (soin: number | null, pas = 3) => {
@@ -216,28 +250,50 @@ test("le buffet : à deux et avec soin on le sauve, sans rien faire on le perd, 
   for (const k of Object.keys(PIEGES) as Piege[]) expect(PIEGES[k].prix).toBeLessThanOrEqual(new Siege().sous);
 });
 test("la bombe se désamorce toujours en lisant le journal, et jamais au hasard", () => {
-  const rangs = [0, 0, 0, 0, 0], longs = [0, 0];
-  for (let n = 0; n < 1500; n++) {
+  const rangs = [0, 0, 0, 0, 0, 0], longs = [0, 0], sinon = [0, 0], tailles = new Set<string>();
+  for (let n = 0; n < 700; n++) {
     const e = engin([...RUBRIQUES]), cache = JSON.stringify(e.modules);
-    for (let m = 0; m < 5; m++) for (let k = 0; !e.fait[m]; k++) {
-      if (k > 4 || (e.modules[m].k === "bouton" && agit(e, m, "appuie") !== "pas")) throw new Error("bloqué");
-      const { a, v, tenu } = desamorce(e, m);
-      if (a === "coupe") rangs[v]++;
-      if (a === "lache") longs[tenu! > 1 ? 1 : 0]++;
-      if (!/pas|fait/.test(agit(e, m, a, v, tenu))) throw new Error(`${JSON.stringify(e.modules[m])} ${JSON.stringify(e.journal)}`);
+    for (let m = 0; m < e.modules.length; m++) {
+      const su: [number, number][] = [];
+      for (let k = 0; !e.fait[m]; k++) {
+        if (k > 12 || (e.modules[m].k === "bouton" && agit(e, m, "appuie") !== "pas")) throw new Error(`bloqué ${e.modules[m].k}`);
+        const { a, v, tenu } = desamorce(e, m, su), x = e.modules[m];
+        if (a === "coupe") rangs[v]++;
+        if (a === "lache") longs[tenu! > 1 ? 1 : 0]++;
+        if (x.k === "memoire") su.push([v, x.touches[v]]);
+        if (!/pas|fait/.test(agit(e, m, a, v, tenu))) throw new Error(`${a} ${v} ${JSON.stringify(x)} ${JSON.stringify(e.boite)} ${JSON.stringify(e.journal.pages.find((p) => p.k === x.k))}`);
+      }
     }
     // Nothing on the bomb gives the answer away.
-    if (/station|ordre|chiffre|long/.test(cache)) throw new Error(cache);
+    if (/station|ordre|chiffre|long|vers"|bon"|chemin|combinaison|recette|murs/.test(cache)) throw new Error(cache);
+    const p = e.journal.pages.find((q) => q.k === "coffre") as Extract<Feuillet, { k: "coffre" }>;
+    expect(p.regles.length).toBeGreaterThan(2), sinon[p.regles.length === 5 ? 0 : 1]++;
+    expect(new Set(p.regles.map(([si]) => si)).size).toBe(p.regles.length);
   }
-  for (const n of rangs) expect(n).toBeGreaterThan(150);
-  for (const n of longs) expect(n).toBeGreaterThan(200);
-  // Four wrong signs, a wrong wire, a wrong word: each of them is a mistake.
-  const e = engin([...RUBRIQUES]), bon = desamorce(e, 0).v;
-  expect(agit(e, 0, "coupe", (bon + 1) % 5)).toBe("faute");
-  expect(agit(e, 0, "coupe", (bon + 1) % 5)).toBe("rien");
-  expect(agit(e, 0, "coupe", bon)).toBe("fait");
+  for (const n of rangs.slice(0, 5)) expect(n).toBeGreaterThan(50);
+  expect(rangs[5]).toBeGreaterThan(5);
+  for (const n of longs) expect(n).toBeGreaterThan(90);
+  // The paper of a real one: its own pages, among others.
+  for (let n = 0; n < 60; n++) {
+    const g = [...RUBRIQUES].sort(() => Math.random() - 0.5).slice(0, 3 + (n % 2)), e = engin(g);
+    expect(e.journal.pages.length).toBe(PAGES), expect(new Set(e.journal.pages.map((p) => p.k)).size).toBe(PAGES);
+    for (const k of g) expect(e.journal.pages.some((p) => p.k === k)).toBe(true);
+    tailles.add(String(Math.round(JSON.stringify(e.journal).length / 1000)));
+  }
+  for (const t of tailles) expect(Number(t)).toBeLessThan(12);
+  // A wrong wire, a wrong word, a wall: each of them is a mistake, and none closes the way.
+  const e = engin([...RUBRIQUES]), ou = (k: Genre) => RUBRIQUES.indexOf(k), bon = desamorce(e, 0).v, faux = (bon + 1) % (e.modules[0] as { fils: string[] }).fils.length;
+  expect([agit(e, 0, "coupe", faux), agit(e, 0, "coupe", faux), agit(e, 0, "coupe", bon), agit(e, 0, "coupe", bon)]).toEqual(["faute", "rien", "fait", "rien"]);
   expect(agit(e, 1, "signe", (e.modules[1] as { touches: number[] }).touches.find((s) => s !== desamorce(e, 1).v)!)).toBe("faute");
   expect(agit(e, 2, "lache", 10, 3)).toBe("rien");
+  for (const k of ["chorale", "memoire", "coffre", "suspect"] as const) {
+    const m = ou(k), { a, v } = desamorce(e, m);
+    expect(agit(e, m, a, (v + 1) % 4), k).toBe("faute"), expect(e.fait[m]).toBe(false), expect(agit(e, m, a, v), k).toMatch(/pas|fait/);
+  }
+  const m = ou("marais"), marais = e.modules[m] as Extract<Module, { k: "marais" }>, plan = (e.journal.pages.find((p) => p.k === "marais") as Extract<Feuillet, { k: "marais" }>).plans.find((p) => p.reperes[0] === marais.reperes[0])!, moi = marais.moi, mur = [0, 1, 2, 3].find((d) => plan.murs[moi] & (1 << d) && !sort(moi, d));
+  if (mur !== undefined) expect(agit(e, m, "va", mur)).toBe("faute"), expect([marais.moi, marais.mur]).toEqual([moi, [moi, mur]]);
+  // Nothing a broken telephone may send breaks anything.
+  for (const g of ["coupe", "signe", "appuie", "lache", "radio", "mot", "chante", "va", "memo", "code", "trace", "coffre", "suspect", "verse"] as Geste[]) for (const v of [-1, 0, 7, 99, 1e9]) for (let i = 0; i < 14; i++) agit(engin([...RUBRIQUES]), i, g, v);
 });
 test("La Der : aucune carte ne se perd, on ne pose que ce qui va, et la partie finit", () => {
   let tours = 0;
@@ -1831,7 +1887,7 @@ test.describe("la soirée", () => {
       { t: "grille", trouve: [true, false, false, true, false, false, false, false, false, false], vus: [2], actif: true }, { t: "plan", e: palais, ici: palais.depart, but: palais.buts[0], quoi: "papier", cle: false, gens: palais.gens.map((q) => [q.k, q.c, 1]), vue: "", dit: "Rapportez le papier !", pouvoir: 2, reste: 99 }, { t: "fleches", reste: 99 }, { t: "fleches", axe: 0, pouvoir: 1, reste: 99 }, { t: "fleches", dort: true, reste: 99 }, { t: "danse" }, { t: "nombre", dit: "Combien de litres de salive avale-t-on dans une vie ?", max: 90000, unite: "litres" },
       { t: "photo", dit: "Quelqu’un qui a marché dans quelque chose" }, { t: "photo", dit: "Vous tombez amoureux d’un poulet rôti.", pose: 2, encore: 0 }, { t: "foot", c: "#ff5d8f", vers: -1 },
       ...[[6, false, false], [7, true, false], [9, true, true]].flatMap(([m, tourne, donne]) => [-1, 2].map((pris) => ({ t: "bandes", m, pris, tourne, donne, offre: pris < 0 && donne ? 1 : -1, tend: pris < 0, juste: false, autre: "Le Rouge-gorge" }))), { t: "oeil", quoi: "visage", dit: "Votre tête, c’est la manette" }, { t: "oeil", quoi: "mains", dit: "Montrez vos mains" }, { t: "micro", jeu: "moteur", dit: "Vrrrr…", actif: true }, { t: "micro", jeu: "note", dit: "Écoutez…", actif: false }, { t: "tampon", actif: true, dit: "Des endroits où il ne faut pas péter." }, { t: "tampon", actif: false, dit: "Des endroits où il ne faut pas péter." }, { t: "secoue", reste: 14 }, { t: "camp", camp: "Une très bonne chaise", parle: true, reste: 30 }, { t: "gorgees", mode: "nuage", n: 3, bu: 1, non: "Plutôt un gage" }, { t: "gorgees", mode: "verre", n: 6, bu: 0, non: "Plutôt un gage" }, { t: "stop" }, { t: "cartes", dit: "Où est la chaussette ?", n: 12, ote: Array.from({ length: 12 }, (_, i) => i === 3), pris: 2, autre: 5 }, { t: "saute" }, { t: "lifting", part: 0, p: Array(16).fill(0.3), dit: "", reste: 22 }, { t: "lifting", part: 1, p: Array(16).fill(-0.7), dit: "", reste: 22 }, { t: "broche", reste: 30 }, { t: "levier" }, { t: "lance" },
-      ...["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "tourne", "boulettes", "chips"].map((k) => ({ t: "ordre", k, n: k === "coups" ? 5 : 0, s: 60, moi: true })), { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, { t: "bombe", modules: e.modules, fait: e.fait, fautes: 1, gaz: [9, 14], reste: 94 }, { t: "journal", journal: e.journal, reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
+      ...["secoue", "statue", "retourne", "debout", "coups", "rien", "feuille", "roule", "tourne", "boulettes", "chips"].map((k) => ({ t: "ordre", k, n: k === "coups" ? 5 : 0, s: 60, moi: true })), { t: "siege", camp: 0, postes: [...["tapette", "ventilo"].map((k, i) => [k, i]), ...Array(8).fill(null)], sous: 115, assiettes: 8, vague: 0, sup: 13 }, ...RUBRIQUES.map((_, i) => ({ t: "bombe", modele: i % 8, malice: ["gaz", "jus", "sonde", "noir", "bougeotte", null][i % 6], boite: e.boite, modules: [0, 1, 2, 3].map((n) => e.modules[(i + n) % 13]), fait: [false, false, true, false], fautes: i % 3, reste: 94, ...[{ piege: { k: "gaz", t: [9, 14] } }, { piege: { k: "jus", t: [9, 14] } }, { piege: { k: "sonde", q: SONDES[i % SONDES.length][0], t: [6, 9] } }, {}, {}, {}][i % 6] })), { t: "journal", journal: engin(["fils", "mots", "fioles"]).journal, modele: 2, faits: ["fils", "mots"], reste: 94 }, { t: "trinque", non: "Plutôt un gage" }, { t: "mur", mot: "Un verre d’eau", ok: "C’est bu", non: "Un autre" }, { t: "fin", image: false },
       { t: "reglages", choisi: true, jeux: RAYON, mode: "verre", duree: 10, epice: true, camp: "duel", prets: [false, true], moi: 0 }, { t: "degaine", dit: "Pouce sur l’étui !", pret: true }, { t: "colle", graine: 0.4, niveau: 2, actif: true }, { t: "vole", role: "main" }, { t: "vole", role: "tape" },
       { t: "boites", dit: "Laquelle ?" }, { t: "boites", dit: "Baratinez !", dedans: ["slip", "crevette"] }, { t: "patate", moi: true, dit: "Des excuses pour ne pas faire la vaisselle.", jokers: 2 }, { t: "patate", moi: false, dit: "Des mots doux qui ne sont pas « chéri ».", jokers: 0 },
       ...["gorgee", "taffe", "gage"].flatMap((quoi) => ["lance", "pare", "attend"].map((role) => ({ t: "envoi", role, quoi }))),
@@ -2774,66 +2830,108 @@ test.describe("la soirée", () => {
     expect(await paie({ k: "marcel", n: 3 })).toEqual([3, [2, 1]]);
     expect(await paie({ k: "double" })).toEqual([3, [2, 2]]);
   });
-  test("la bombe : au doigt, sur les deux téléphones, une erreur se voit et les deux se désamorcent", async ({ browser }) => {
-    test.setTimeout(110000);
+  // Every face there is, pressed by a finger, and every trick.
+  for (const [nom, genres, malice] of [
+    ["fils, signes, bouton, radio, mots, chorale", [["fils", "signes", "bouton"], ["radio", "mots", "chorale", "fils"]], [null, "gaz"]],
+    ["marais, mémoire, lettres, étoiles, coffre, suspect, fioles", [["marais", "memoire", "code"], ["etoiles", "coffre", "suspect", "fioles"]], ["sonde", "fond"]],
+  ] as [string, Genre[][], (string | null)[]][]) test(`la bombe : au doigt, sur les deux téléphones, tout se désamorce (${nom})`, async ({ browser }) => {
+    test.setTimeout(140000);
     const { wall, tels } = await ouvre(browser);
+    await wall.evaluate((d) => localStorage.setItem("soiree.bombe", d), JSON.stringify({ genres, malice, modele: genres[0][0] === "fils" ? 1 : 5 }));
     await juge(wall, ["bombe"]);
     await commence(wall, tels, "Alcool", ["bombe"]);
     await prets(tels);
     const vues = () => etat<any[]>(wall, "j.tels.map((t) => t.vue)");
-    let bombes = 0, rate = false;
-    for (let avant = -1; bombes < 2; bombes++) {
+    let rate = false;
+    for (let n = 0, avant = -1; n < 2; n++) {
       await wall.waitForFunction((q) => (window as any).soiree.jeu.tels.some((t: any, i: number) => t.vue.t === "bombe" && i !== q), avant, { timeout: 30000 });
-      const v0 = await vues(), q = v0.findIndex((v) => v.t === "bombe"), T = tels[q];
+      const v0 = await vues(), q = v0.findIndex((v) => v.t === "bombe"), T = tels[q], P = tels[1 - q], journal = v0[1 - q].journal, su: [number, number][] = [];
       avant = q;
-      const journal = v0[1 - q].journal;
-      // Nothing lies on the paper: every page is all there, down to the last line.
-      for (let p = 0; p < 5; p++) {
-        await tels[1 - q].locator(".rubriques button").nth(p).tap();
-        await expect(tels[1 - q].locator(`.p-${p}`)).toBeVisible();
-        const reste = await tels[1 - q].locator(`.p-${p}`).evaluate((a) => ({ autres: [...a.querySelectorAll("*")].some((e) => /repeating/.test(getComputedStyle(e).backgroundImage)), depasse: a.scrollHeight - a.clientHeight }));
-        expect(reste.autres).toBe(false);
-        expect(reste.depasse).toBeLessThan(3);
+      expect(journal.pages.length).toBe(8);
+      // Every page opens, and is all there down to the last line.
+      for (const x of journal.pages) {
+        await P.locator(`[data-rubrique="${x.k}"]`).tap();
+        await expect(P.locator(`.p-${x.k}`)).toBeVisible();
+        expect(await P.locator(`.p-${x.k}`).evaluate((a) => a.scrollHeight - a.clientHeight), x.k).toBeLessThan(3);
+        await P.getByRole("button", { name: "Sommaire", exact: true }).tap();
+        await expect(P.locator(".p-une")).toBeVisible();
       }
-      for (let m = 0; m < v0[q].modules.length; m++) for (let k = 0; k < 8; k++) {
-        const v = (await vues())[q];
+      const lu = () => vues().then((l) => l[q]);
+      // Something is always breaking while one thinks: it is seen to first.
+      const soigne = async () => {
+        const v = await lu();
+        if (v.t !== "bombe" || !v.piege) return;
+        if (v.piege.k === "gaz" && v.piege.t[0] < v.piege.t[1] * 0.6) await T.locator(".piege").tap();
+        if (v.piege.k === "sonde" && v.piege.q) await T.locator(".piege.sonde button").nth(SONDES.find(([d]) => d === v.piege.q)![1] ? 0 : 1).tap(), await expect.poll(async () => (await lu()).piege?.q).not.toBe(v.piege.q);
+      };
+      for (let m = 0; m < genres[n].length; m++) for (let k = 0; k < 12; k++) {
+        await soigne();
+        const v = await lu();
         if (v.t !== "bombe" || v.fait[m]) break;
-        const mod = v.modules[m];
+        const mod = v.modules[m], face = T.locator(`.m-${mod.k}`);
         await T.locator(".onglets-b button").nth(m).tap();
-        await expect(T.locator(`.m-${mod.k}`)).toBeVisible();
+        await expect(face).toBeVisible();
         // Nobody presses a face that is still turning over.
         await expect.poll(() => T.locator(".mallette .face").evaluate((e) => e.getAnimations().length)).toBe(0);
-        const lu = () => vues().then((l) => l[q]), change = async (a: any) => expect.poll(async () => JSON.stringify([(await lu()).modules, (await lu()).fait, (await lu()).fautes, (await lu()).t])).not.toBe(JSON.stringify([a.modules, a.fait, a.fautes, a.t]));
-        if (mod.k === "bouton") {
-          const b = (await T.locator(".m-bouton .rond").boundingBox())!, d = desamorce({ modules: v.modules, journal }, m);
-          if (d.tenu! < 1) await T.locator(".m-bouton .rond").tap();
+        const photo = (x: any) => JSON.stringify([x.modules, x.fait, x.fautes, x.t]), d = desamorce({ modules: v.modules, journal, boite: v.boite }, m, su);
+        // The same key twice within a third of a second is a trembling thumb: nobody reads the next number that fast.
+        if (d.a === "memo" || d.a === "mot") await wall.waitForTimeout(400);
+        if (mod.k === "fils" && !rate) (rate = true), await face.locator("button").nth((d.v + 1) % mod.fils.length).tap(), await expect.poll(async () => (await lu()).fautes).toBe(1), await expect(T.locator(".croix-b .on")).toHaveCount(1), await face.locator("button").nth(d.v).tap();
+        else if (d.a === "coupe") await face.locator("button").nth(d.v).tap();
+        if (d.a === "signe") await face.locator(`[data-signe="${d.v}"]`).tap();
+        if (d.a === "mot" || d.a === "chante" || d.a === "suspect") await face.locator("button").nth(d.v).tap();
+        if (d.a === "memo") su.push([d.v, mod.touches[d.v]]), await face.locator(".quatre-m button").nth(d.v).tap();
+        if (d.a === "va") await face.locator(`[data-case="${mod.moi + [-5, 1, 5, -1][d.v]}"]`).tap();
+        if (d.a === "radio") {
+          for (let z = 0; z < 9 && (await face.locator("output").textContent()) !== String(d.v); z++) await T.getByRole("button", { name: "Plus" }).tap();
+          await T.getByRole("button", { name: "Répondre" }).tap();
+        }
+        if (d.a === "code") {
+          for (let i = 0; i < 5; i++) for (let z = 0; z < ((Math.floor(d.v / 5 ** i) % 5) - mod.debut[i] + 5) % 5; z++) await T.getByRole("button", { name: `Lettre ${i + 1}, suivante` }).tap();
+          await T.getByRole("button", { name: "C’est ce mot" }).tap();
+        }
+        const souris = async (l: [number, number][]) => {
+          await T.mouse.move(...l[0]), await T.mouse.down();
+          for (const p of l.slice(1)) await T.mouse.move(...p, { steps: 5 });
+        };
+        if (d.a === "trace") {
+          const z = (await face.locator("canvas").boundingBox())!, s = Math.min(z.width, z.height) * 0.98;
+          await souris(deplie(d.v).map((i) => [z.x + (z.width - s) / 2 + (((i % 4) + 0.5) * s) / 4, z.y + (z.height - s) / 2 + ((Math.floor(i / 4) + 0.5) * s) / 4]));
+          await T.mouse.up();
+        }
+        if (d.a === "coffre") {
+          const z = (await face.locator("canvas").boundingBox())!, x = z.x + z.width / 2, y = z.y + z.height / 2 + 5, r = Math.min(z.width, z.height) * 0.35, ici = async () => Number(await face.locator("canvas").getAttribute("data-lu"));
+          const pas = ((((await ici()) - d.v) % 12) + 12) % 12;
+          if (pas) await souris(Array.from({ length: pas * 2 + 1 }, (_, i) => [x + r * Math.cos((i / 24) * 2 * Math.PI), y + r * Math.sin((i / 24) * 2 * Math.PI)])), await T.mouse.up();
+          expect(await ici()).toBe(d.v);
+          await T.mouse.click(x, y);
+        }
+        if (d.a === "verse") {
+          const z = (await face.locator(`[data-robinet="${BOUTONS[Math.floor(d.v / 11)]}"]`).boundingBox())!, n = d.v % 11;
+          await T.mouse.move(z.x + z.width / 2, z.y + z.height / 2), await T.mouse.down();
+          await T.waitForFunction((n) => Number(document.querySelector(".m-fioles .enseigne")!.lastElementChild!.textContent) >= n, n, { polling: 15 });
+          await T.mouse.up();
+        }
+        if (d.a === "lache") {
+          if (d.tenu! < 1) await face.locator(".rond").tap();
           else {
-            await T.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-            await T.mouse.down();
+            const z = (await face.locator(".rond").boundingBox())!;
+            await T.mouse.move(z.x + z.width / 2, z.y + z.height / 2), await T.mouse.down();
             await expect.poll(async () => (await lu()).modules?.[m].bande).toBeTruthy();
-            const x = (await lu()) as any, c = String(journal.bouton.lumieres.find(([l]: [string]) => l === x.modules[m].bande)[1]);
-            // The clock is brought to where it should be let go: a test has no minute to spare.
-            await wall.evaluate((c) => { const j = (window as any).soiree.jeu; const dit = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`.includes(c); for (let k = 0; k < 90 && !(dit(Math.ceil(j.reste)) && dit(Math.ceil(j.reste) - 1)); k++) j.chrono.fin -= 1; j.renvoie(j.tels.findIndex((t: any) => t.vue.t === "bombe")); }, c);
+            const x = (await lu()) as any, c = String(journal.pages.find((p: Feuillet) => p.k === "bouton").lumieres.find(([l]: [string]) => l === x.modules[m].bande)[1]);
+            // The clock is brought to where it should be let go: a test has no minute to spare. By more than two seconds, or the wall believes what the telephone was showing.
+            await wall.evaluate((c) => { const j = (window as any).soiree.jeu, but = Number(c) * 10 + 8, d = but - j.reste; j.chrono.fin += Math.abs(d) > 4 ? d : d - 4.5; }, c);
             await T.waitForTimeout(700);
             await T.mouse.up();
           }
-        } else {
-          const { a, v: ou } = desamorce({ modules: v.modules, journal }, m);
-          if (a === "coupe" && !rate) (rate = true), await T.locator(".m-fils button").nth((ou + 1) % 5).tap(), await expect.poll(async () => (await lu()).fautes).toBe(1), await expect(T.locator(".croix-b .on")).toHaveCount(1);
-          if (a === "coupe") await T.locator(".m-fils button").nth(ou).tap();
-          if (a === "signe") await T.locator(`.m-signes [data-signe="${ou}"]`).tap();
-          if (a === "mot") await T.locator(".m-mots .quatre button").nth(ou).tap();
-          if (a === "radio") {
-            for (let n = 0; n < 9 && (await T.locator(".m-radio output").textContent()) !== String(ou); n++) await T.getByRole("button", { name: "Plus" }).tap();
-            await T.getByRole("button", { name: "Répondre" }).tap();
-          }
         }
-        await change(v);
+        await expect.poll(async () => photo(await lu()), { timeout: 6000, message: `${mod.k} ${d.a} ${d.v}` }).not.toBe(photo(v));
+        const ap = await lu();
+        if (ap.t === "bombe") expect(ap.fautes, `${mod.k} ${d.a} ${d.v} ${JSON.stringify(mod)} ${d.tenu} ${await etat(wall, "JSON.stringify(j.temoin?.())")}`).toBeLessThanOrEqual(rate && !n ? 1 : 0);
       }
     }
     await wall.waitForFunction(() => (window as any).issues?.bombe, null, { timeout: 30000 });
     expect(await issue(wall, "bombe")).toMatchObject({ ok: true, fois: 2 });
-    expect(rate).toBe(true);
   });
   test("la voix reste coincée : la musique joue, la soirée avance, et rien ne se recharge deux fois", async ({ browser }) => {
     const c = await browser.newContext({ viewport: { width: 640, height: 360 } }), wall = await c.newPage(), demandes: string[] = [];
@@ -3193,6 +3291,38 @@ test.describe("la soirée", () => {
     }
     expect(dits.size).toBe(8);
     expect(await issue(wall, "doublage")).toMatchObject({ ok: true, duel: 1 });
+  });
+  test("la grosse voix : ce qui est chanté revient sur un disque, à deux, puis n’existe plus", async ({ browser }) => {
+    test.setTimeout(110000);
+    const { wall, tels } = await ouvre(browser);
+    // Two throats: a saw that wavers, one higher than the other.
+    for (const [i, t] of tels.entries()) await t.evaluate((i) => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const a = new AudioContext(), o = a.createOscillator(), v = a.createOscillator(), k = a.createGain(), d = a.createMediaStreamDestination();
+        o.type = "sawtooth", (o.frequency.value = i ? 330 : 200), (v.frequency.value = 3), (k.gain.value = 30), v.connect(k), k.connect(o.frequency), o.connect(d), o.start(), v.start(), void a.resume();
+        return d.stream;
+      };
+    }, i);
+    await wall.evaluate(() => {
+      const s = (window as any).soiree.jeu.sono, p = s.passe.bind(s);
+      (window as any).joues = [];
+      s.passe = (x: Float32Array, r: number, e = false, v = 1) => ((window as any).joues.push([x.length / r, e, v, Math.sqrt(x.reduce((n, y) => n + y * y, 0) / x.length)]), p(x, r, e, v));
+    });
+    await juge(wall, ["chante"]);
+    await commence(wall, tels, "Alcool", ["chante"]);
+    await prets(tels);
+    await expect(tels[0].getByText("Enregistré pour la fin de l’épreuve, puis effacé.")).toBeVisible({ timeout: 15000 });
+    await expect(tels[0].locator(".rec.on")).toBeVisible({ timeout: 30000 });
+    await expect(tels[0].locator(".rec.on")).toHaveCount(0, { timeout: 15000 });
+    // The takes, both voices at once; then one more way, and another only if it is asked for.
+    await tels[1].getByRole("button", { name: "Encore !" }).tap({ timeout: 70000 });
+    await wall.waitForFunction(() => (window as any).issues?.chante, null, { timeout: 30000 });
+    const joues = await wall.evaluate(() => (window as any).joues) as [number, boolean, number, number][], francs = joues.filter(([, e, v]) => !e && v === 1);
+    expect(francs.length).toBeGreaterThanOrEqual(4);
+    expect(francs.length % 2).toBe(0);
+    for (const [d, , , fort] of francs) expect(d).toBeGreaterThan(5), expect(d).toBeLessThan(6.5), expect(fort).toBeGreaterThan(0.1);
+    expect(joues.length - francs.length).toBe(4);
+    expect(await wall.evaluate(() => JSON.stringify({ ...localStorage }).length)).toBeLessThan(60000);
   });
   test("au comptoir : on verse à la goutte près, on sert sans renverser, chacun contre l’autre", async ({ browser }) => {
     test.setTimeout(140000);

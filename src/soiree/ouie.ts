@@ -70,6 +70,7 @@ export class Ouie {
     this.an ??= a.createAnalyser();
     this.an.fftSize = 4096;
     this.source.connect(this.an);
+    for (const c of this.prises) this.prend(c);
     this.bouge = this.refait = performance.now();
   }
   /** Four times a second: does it still hear? If not, woken; and if that is not enough, another ear altogether. */
@@ -114,16 +115,31 @@ export class Ouie {
     const v = clamp((db - this.fond - 8) / 46, 0, 1.2);
     return { v, f: note && v > 0.1 ? hauteur(x, a.sampleRate) : 0 };
   }
-  /** Hands over the sound itself, piece after piece, until told to stop. */
+  /** Hands over the sound itself, piece after piece, until told to stop; through a new ear too, if the old one went deaf meanwhile. */
   capte(f: (x: Float32Array, rate: number) => void): () => void {
-    const { a, source } = this;
-    if (!a || !source) return () => 0;
+    const c = { f, stop: () => {} };
+    this.prises.add(c), this.prend(c);
+    return () => (this.prises.delete(c), c.stop());
+  }
+  private prises = new Set<{ f: (x: Float32Array, rate: number) => void; stop: () => void }>();
+  private prend(c: { f: (x: Float32Array, rate: number) => void; stop: () => void }) {
+    const { source } = this, a = source?.context as AudioContext | undefined;
+    c.stop();
+    if (!a || !source) return;
     // Old, but every telephone has it.
     const p = a.createScriptProcessor(2048, 1, 1), muet = a.createGain();
     muet.gain.value = 0;
-    p.onaudioprocess = (e) => f(new Float32Array(e.inputBuffer.getChannelData(0)), a.sampleRate);
+    p.onaudioprocess = (e) => c.f(new Float32Array(e.inputBuffer.getChannelData(0)), a.sampleRate);
     source.connect(p), p.connect(muet), muet.connect(a.destination);
-    return () => ((p.onaudioprocess = null), source.disconnect(p), p.disconnect(), muet.disconnect());
+    c.stop = () => {
+      (p.onaudioprocess = null), p.disconnect(), muet.disconnect(), (c.stop = () => {});
+      // The ear itself may have been unplugged already.
+      try {
+        source.disconnect(p);
+      } catch {
+        return;
+      }
+    };
   }
   ferme() {
     this.fini = true;

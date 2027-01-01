@@ -301,6 +301,12 @@ FAMILLES["[grave, dry, slow]"] = "wh_marshal wh_rencontre wh_patience wh_revolte
 FAMILLES["[loud, cheerful host]"] += " wh_gagne"
 # « La pièce » : ce qui arrive sans qu'on l'ait demandé.
 FAMILLES["[deadpan, dry, surgeon in the middle of an operation]"] = "piece_ev_vent piece_ev_souffle piece_ev_miroir piece_ev_mouche piece_ev_grillee piece_ev_posee piece_ev_poudre piece_ev_meche piece_ev_mains piece_ev_pari"
+# « À l'envers » : une voix chacun, et beaucoup de caractère, puisqu'il faut l'imiter.
+for ton, noms in {"[bossy, mischievous, high-pitched]": "vlmamie_mot", "[bored, very slow, low]": "vlvache_mot", "[barking orders, self-important]": "vlgendarme_mot", "[whiny, bratty little kid, high-pitched]": "vlgamin_mot", "[sing-song, church chant, solemn]": "vlcure_mot", "[strong Marseille accent, loud, cheerful]": "vlboulangere_mot",
+                  "[strong posh British accent, cheerful]": "vldocteur_mot", "[tipsy, jovial, laughing]": "vltonton_mot", "[overexcited fitness coach, shouting]": "vlcoach_mot", "[nervous, cooing, fast, shady]": "vlpigeon_mot", "[pompous politician, slow, grand speech]": "vlmaire_mot", "[shy, panicked, apologetic]": "vlstagiaire_mot",
+                  "[dry, amused]": "verlan_invite chante_remix", "[theatrical, warm game show host]": "bombe_tire", "[mock solemn, proud]": "chante_disque", "[deadpan, dry]": "chante_adieu bombe_colis bombe_gateau bombe_cocotte bombe_canard bombe_jukebox bombe_nain bombe_grille",
+                  "[conspiratorial, dry]": "bombe_gaz bombe_jus bombe_sonde bombe_noir bombe_bougeotte bombe_fond", "[startled, excited]": "bombe_tiroir"}.items():
+    FAMILLES[ton] = " ".join(filter(None, (FAMILLES.get(ton), noms)))
 DE = {famille: dit for dit, noms in FAMILLES.items() for famille in noms.split()}
 
 

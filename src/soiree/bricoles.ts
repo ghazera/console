@@ -2,10 +2,11 @@
 import { demande, REFUS } from "./demande";
 import { DEUX, type Jeu, type Qui } from "./jeu";
 import { CAMP, Joute } from "./joute";
-import { FIGURES, OU_BISOU, VERLAN } from "./mots-bricoles";
+import { FIGURES, INVERSES, OU_BISOU, VERLAN, type Inverse } from "./mots-bricoles";
 import { desserre, enOctets, relief, semblable, TAUX } from "./ondes";
 import { autre, choisir, CX, maj, nomDe, points, reponses, revele, son, type Manche } from "./outils";
 import { abs, back, box, clamp, cos, disc, floor, hypot, lerp, max, min, PI, random, shuffle, sin, smooth, TAU, write, type G } from "./pinceau";
+import { habitant, HABITANTS } from "./papier";
 import { Poussin } from "./poussin";
 import { tete } from "./tetes";
 import { echange, est } from "./versions";
@@ -26,13 +27,17 @@ function courbe(g: G, l: number[], x: number, y: number, w: number, h: number, c
   });
   g.globalAlpha = 1;
 }
+/** Whoever is on the tape, leaning on the machine. */
+const invite = (g: G, j: Jeu, qui: Inverse, u: number) => habitant(g, qui, 1484, 842 + 260 * (1 - back(u * 3)), 1.34, j.scene.t, { parle: j.invite > 0.06, joie: 0.6, tourne: true });
 export const verlan: Manche["joue"] = async (j) => {
   j.sono.musique(null);
   if (!(await demande(j, { t: "micro", jeu: "cri", dit: "Dites « bla »", actif: true }))) return REFUS;
   const TOURS = 4, got: (boolean | null)[] = Array<null>(TOURS).fill(null);
   let somme = 0;
+  // Three out of four are somebody else: a voice to imitate, not only words.
+  const gens = Object.keys(INVERSES) as Inverse[], sien_ = floor(random() * TOURS);
   for (let n = 0; n < TOURS; n++) {
-    const i = (n % 2) as Qui, k = j.tire("verlan", VERLAN), id = `verlan_mot.${k}`, modele = await j.sono.onde(id), vrai = modele ? relief(modele.x) : Array.from({ length: 48 }, (_, q) => 0.2 + 0.7 * abs(sin(q * 0.7 + k)));
+    const qui = n === sien_ ? null : gens[j.tire("verlan.qui", gens)], phrases: readonly string[] = qui ? INVERSES[qui] : VERLAN, i = (n % 2) as Qui, k = j.tire(qui ? `verlan.${qui}` : "verlan", phrases), id = qui ? `vl${qui}_mot.${k}` : `verlan_mot.${k}`, modele = await j.sono.onde(id), vrai = modele ? relief(modele.x) : Array.from({ length: 48 }, (_, q) => 0.2 + 0.7 * abs(sin(q * 0.7 + k)));
     let etat = 0, quand = j.temps, dure = 1, sien: number[] | null = null, voix: Float32Array | null = null, passe = false;
     const va = (e: number, d = 1) => ((etat = e), (quand = j.temps), (dure = d));
     j.tableau((g, u) => {
@@ -40,7 +45,8 @@ export const verlan: Manche["joue"] = async (j) => {
       points(g, j, got, 790);
       g.fillStyle = "rgba(0,0,0,.35)", box(g, CX - 414, 128, 836, 580, 44), g.fill(), (g.fillStyle = j.tons.carte), box(g, CX - 420, 116, 840, 580, 44), g.fill();
       bobine(g, CX - 250, 240, 88, tourne, "#ff5d8f"), bobine(g, CX + 250, 240, 88, tourne, "#5cc9ff");
-      write(g, ["", "Écoutez bien…", `À ${nomDe(j, i)}`.replace("À le ", "Au "), "", "À l’endroit !", "Ça disait quoi ?"][etat] || "…", CX, 240, { size: 50, w: 300, rows: 2, color: j.tons.or });
+      if (qui) invite(g, j, qui, u);
+      write(g, ["", qui ? HABITANTS[qui].nom : "Écoutez bien…", `À ${nomDe(j, i)}`.replace("À le ", "Au "), "", "À l’endroit !", "Ça disait quoi ?"][etat] || "…", CX, 240, { size: 50, w: 300, rows: 2, color: j.tons.or });
       // Marcel's, then theirs, which will be turned round.
       courbe(g, vrai, CX, 430, 720, 100, etat === 1 ? j.tons.or : "rgba(255,255,255,.28)", etat === 1 ? 1 - clamp(v / dure) : -1);
       if (etat === 1 && v < dure) (g.fillStyle = "#fff"), g.fillRect(CX + 360 - 720 * clamp(v / dure), 366, 5, 128);
@@ -53,7 +59,8 @@ export const verlan: Manche["joue"] = async (j) => {
     });
     const joue = async () => (va(1, j.sono.duree(id) + 0.1), await j.dire(id as never, "calme", "montre", "envers"));
     j.tous({ t: "mur", mot: "Écoutez…" });
-    await j.attendre(0.5);
+    if (qui) j.sono.jouer("pop"), await j.dire(j.une("verlan_invite"), "doute", "montre");
+    await j.attendre(0.4);
     await joue();
     await j.attendre(0.35);
     await joue();
@@ -76,7 +83,7 @@ export const verlan: Manche["joue"] = async (j) => {
       voix = desserre(o);
       j.change(i, { recu: true });
     };
-    j.temoin = () => ({ quoi: "verlan", bon: VERLAN[k], qui: i });
+    j.temoin = () => ({ quoi: "verlan", bon: phrases[k], qui: i, voix: qui });
     j.compte(40);
     const fin = j.temps + 40;
     while (!voix && !passe && j.temps < fin) {
@@ -105,7 +112,7 @@ export const verlan: Manche["joue"] = async (j) => {
     };
     await passe2();
     va(5);
-    const faux = shuffle(VERLAN.filter((_, q) => q !== k)).slice(0, 3), opt = shuffle([VERLAN[k], ...faux]), ok = opt.indexOf(VERLAN[k]);
+    const faux = shuffle(phrases.filter((_, q) => q !== k)).slice(0, 3), opt = shuffle([phrases[k], ...faux]), ok = opt.indexOf(phrases[k]);
     let vu: [number, number] | null = null, de = 0;
     const debut = j.temps;
     j.tableau((g, u) => {
@@ -114,6 +121,7 @@ export const verlan: Manche["joue"] = async (j) => {
       const l = sien!, v = (j.temps - debut) % (x.length / TAUX + 2.6);
       g.save(), g.translate(CX, 268), g.scale(-1, 1), courbe(g, l, 0, 0, 620, 74, CAMP[i], -1), g.restore();
       void v;
+      if (qui) invite(g, j, qui, u);
       reponses(g, j, opt, u, vu, de, (q) => q === ok, 420);
     });
     void (async () => {

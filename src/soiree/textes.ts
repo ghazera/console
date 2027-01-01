@@ -298,6 +298,26 @@ export const DIT = {
   echange: ["On échange ! Et celle-ci est plus grosse.", "Deuxième colis ! Changez de place. Moi, je garde mon rideau."],
   faute: ["Non ! Pas ça !", "Ça a fait bip. Ça ne devait pas faire bip.", "Moins dix secondes ! Bravo.", "Je crois que c'était important, ça."],
   presse: ["Trente secondes ! Je ne dis pas ça pour vous presser. Si.", "Ça va sauter ! Je tiens à mes plumes !", "Trente secondes ! Respirez ! Mais vite !"],
+  // The draw, what hangs on the hook, and what is wrong with it.
+  bombe_tire: ["On ne choisit pas sa bombe. C'est elle.", "Messieurs-dames, les bombes ! Elles sont toutes fraîches.", "Le tapis tourne. Je ne regarde pas.", "Arrivage du jour !"],
+  bombe_colis: ["Un colis. Il n'y a pas d'expéditeur. Il y a un tic.", "Livraison ! Signez ici. Courez là."],
+  bombe_gateau: ["Un gâteau ! Ne soufflez surtout pas.", "Joyeux anniversaire. À qui ? On ne saura jamais."],
+  bombe_cocotte: ["La cocotte. Ça mijote depuis mardi.", "Une cocotte-minute. Il vous reste un peu plus d'une minute."],
+  bombe_canard: ["Le canard. Il a l'air gentil. C'est tout le problème.", "Un canard de bain. Dedans, ce n'est pas du savon."],
+  bombe_jukebox: ["Le juke-box ! Il ne connaît qu'un morceau. C'est le dernier.", "Un juke-box. Ne mettez pas de pièce."],
+  bombe_nain: ["Un nain de jardin. Il me fixe depuis tout à l'heure.", "Le nain. Il a tué un parterre de tulipes."],
+  bombe_grille: ["Un grille-pain. Position huit.", "Le grille-pain. Les tartines sont au courant de tout."],
+  bombe_gaz: ["Et elle gonfle. Comme moi à Noël. Lâchez la pression !", "Elle a du gaz. Je ne juge pas."],
+  bombe_jus: ["Elle fait de l'électricité. Gardez le doigt dessus, parfois.", "Celle-ci pique. Déchargez-la, ou c'est elle qui vous décharge."],
+  bombe_sonde: ["Elle pose des questions. Lisez bien avant de dire oui.", "Elle est bavarde. Et elle ne supporte pas qu'on l'ignore."],
+  bombe_noir: ["Elle n'a pas de lumière. Cherchez avec le doigt.", "On n'y voit rien. Comme dans ma loge."],
+  bombe_bougeotte: ["Elle ne tient pas en place. Je lui ai parlé, rien à faire.", "Elle a la bougeotte. Visez bien."],
+  bombe_fond: ["Elle a un double fond. Je dis ça, je n'ai rien dit.", "Il y a autre chose dedans. Il y a toujours autre chose dedans."],
+  bombe_tiroir: ["Un tiroir ! Je le savais. Je ne l'ai pas dit.", "Elle en avait gardé une pour la fin !", "Surprise ! Ce n'était pas fini."],
+  // The record, at the end of the song.
+  chante_disque: ["J'ai tout enregistré. Ne me remerciez pas.", "Et maintenant, le disque ! Pressé cette nuit, regretté demain.", "Silence, on écoute. Ce que vous allez entendre est vraiment sorti de vous.", "J'avais laissé le micro ouvert. Exprès."],
+  chante_remix: ["Et voici la version pour la radio.", "J'ai fait un petit arrangement. Je n'ai pas le diplôme.", "Attendez, j'ai mieux. J'ai touché aux boutons."],
+  chante_adieu: ["Le disque est brûlé. Il n'en reste aucune trace. Merci qui ?", "Je l'aurais bien gardé. Le voisin a préféré que non.", "Je n'ai rien à ajouter. Mes oreilles non plus."],
   desamorce: ["Un drapeau ? J'ai eu peur d'un drapeau ? Bravo !", "Désamorcée ! Je peux rouvrir les yeux ?", "Elle ne fait plus tic. Elle ne fait plus tac. Vous êtes des génies !"],
   saute: ["J'ai perdu mes sourcils. J'en avais, des sourcils ?", "Voilà. Je suis cuit. À point.", "Tout va bien. Ça sent juste un peu le poulet."],
   gros: ["Oh non. Il a senti la pizza.", "Cachez le fromage ! C'est lui !", "Astérion ! On avait dit : pas ce soir !"],
@@ -681,7 +701,7 @@ export const estMino = (id: string) => id.startsWith("mino_");
 /** So has the colonel. */
 export const estColonel = (id: string) => id.startsWith("col_");
 /** Somebody passing by: the man upstairs, the one with the pizza, a mother. */
-const INVITES = new RegExp(`^(voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|speaker|sourire|soleil|defunte|defunt|autre|tenancier|groom|rang|double|comm|broy|affiche|${GENS.join("|")})_(?!table$)`);
+const INVITES = new RegExp(`^(vl[a-z]+|voisin|livreur|maman|mamie|gps|vache|nain|fantome|radio|speaker|sourire|soleil|defunte|defunt|autre|tenancier|groom|rang|double|comm|broy|affiche|${GENS.join("|")})_(?!table$)`);
 export const estInvite = (id: string) => INVITES.test(id);
 /** Every line that is read aloud: its name, and its words. */
 export function repliques(): Record<string, string> {

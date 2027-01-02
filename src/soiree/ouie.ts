@@ -30,10 +30,24 @@ export function hauteur(x: Float32Array, rate: number): number {
   }
   return 0;
 }
+/** The microphone, kept between two screens of the same evening: an iPhone that is asked again and again ends up giving a silent one. */
+let garde: { flux: MediaStream; id: number } | null = null;
+const vivant = (f: MediaStream | null) => !!f && f.getAudioTracks().some((t) => t.readyState === "live" && !t.muted), eteint = (f: MediaStream | null) => f?.getTracks().forEach((t) => t.stop());
+const lache = () => {
+  if (garde) clearTimeout(garde.id), eteint(garde.flux), (garde = null);
+};
+const emprunte = async () => {
+  const g = garde;
+  if (g && vivant(g.flux)) return clearTimeout(g.id), (garde = null), g.flux;
+  lache();
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+};
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.hidden && lache());
 export class Ouie {
   private flux: MediaStream | null = null;
   private a: AudioContext | null = null;
-  private mien = false;
+  /** The page's own, made in a tap: used only if a new one refuses to start. */
+  private secours: AudioContext | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private an: AnalyserNode | null = null;
   private x = new Float32Array(4096);
@@ -45,61 +59,75 @@ export class Ouie {
   private trace = 0;
   private ronde = 0;
   private refait = 0;
+  private reveils = 0;
+  /** One at a time: asking again before the answer came would start everything over, forever. */
+  private attend = false;
   get vit() {
     return !!this.an && performance.now() - this.bouge < 1300;
   }
+  /** There is a microphone, even if what listens to it is asleep. */
+  get branchee() {
+    return !this.attend && vivant(this.flux);
+  }
   async ouvre(a: AudioContext | null) {
     if (!(navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia) throw new Error("no microphone");
-    this.mien = !a;
-    this.a = a;
+    this.secours = a;
     await this.branche();
-    if (!this.fini) this.ronde = window.setInterval(() => this.tate(), 250);
-    if (!this.fini) document.addEventListener("visibilitychange", this.retour);
+    if (this.fini) return;
+    this.ronde = window.setInterval(() => this.tate(), 250);
+    document.addEventListener("visibilitychange", this.retour), document.addEventListener("pointerdown", this.touche, true);
   }
   private async branche() {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
-    if (this.fini) return s.getTracks().forEach((t) => t.stop());
-    this.source?.disconnect();
-    this.flux?.getTracks().forEach((t) => t.stop());
-    this.flux = s;
-    const a = (this.a ??= new AudioContext());
-    // Outside a tap an iPhone may never answer: we do not wait for it.
-    if (a.state !== "running") await Promise.race([a.resume().catch(() => 0), new Promise((r) => setTimeout(r, 500))]);
-    if (this.fini) return s.getTracks().forEach((t) => t.stop());
-    this.source = a.createMediaStreamSource(s);
-    this.an ??= a.createAnalyser();
-    this.an.fftSize = 4096;
-    this.source.connect(this.an);
-    for (const c of this.prises) this.prend(c);
-    this.bouge = this.refait = performance.now();
+    if (this.attend) return;
+    this.attend = true;
+    try {
+      if (!vivant(this.flux)) eteint(this.flux), (this.flux = null);
+      const s = this.flux ?? (await emprunte());
+      if (this.fini) return eteint(s);
+      this.flux = s;
+      // Made after the microphone: an iPhone gives nothing to what was there before it.
+      const neuf = new AudioContext();
+      // Outside a tap it may never answer: we do not wait for it.
+      await Promise.race([neuf.resume().catch(() => 0), new Promise((r) => setTimeout(r, 500))]);
+      if (this.fini) return void neuf.close();
+      const a = neuf.state !== "running" && this.secours?.state === "running" ? this.secours : neuf, vieux = this.a;
+      if (a !== neuf) void neuf.close();
+      this.source?.disconnect();
+      this.a = a;
+      this.source = a.createMediaStreamSource(s);
+      this.an = a.createAnalyser();
+      this.an.fftSize = 4096;
+      this.source.connect(this.an);
+      for (const c of this.prises) this.prend(c);
+      if (vieux && vieux !== a && vieux !== this.secours) void vieux.close();
+      this.bouge = performance.now();
+    } finally {
+      (this.attend = false), (this.refait = performance.now());
+    }
   }
   /** Four times a second: does it still hear? If not, woken; and if that is not enough, another ear altogether. */
   private tate() {
     const { an, a, x } = this;
-    if (!an || !a || document.hidden) return;
+    if (!an || !a || document.hidden || this.attend) return;
     const t = performance.now();
     if (a.state !== "running") void a.resume().catch(() => 0);
     an.getFloatTimeDomainData(x);
     let s = 0;
     for (let i = 0; i < x.length; i += 7) s += x[i] * (1 + (i % 13));
-    if (s !== this.trace && a.state === "running") (this.trace = s), (this.bouge = t);
-    if (t - this.bouge > 3000 && t - this.refait > 4000) this.reveille();
+    if (s !== this.trace && a.state === "running") (this.trace = s), (this.bouge = t), (this.reveils = 0);
+    if (t - this.bouge > 2000) this.reveille();
   }
-  /** Best called in a tap. */
+  /** Best called in a tap. Another ear first; then another microphone too. */
   reveille() {
-    if (this.fini || performance.now() - this.refait < 900) return;
-    this.refait = performance.now();
-    const vieux = this.mien ? this.a : null;
-    this.a = new AudioContext();
-    this.mien = true;
-    this.an = null;
-    void this.a.resume().catch(() => 0);
-    void this.branche().then(() => vieux?.close(), () => 0).catch(() => 0);
+    if (this.fini || this.attend || performance.now() - this.refait < 2500) return;
+    if (++this.reveils % 2 === 0) eteint(this.flux), (this.flux = null);
+    void this.branche().catch(() => 0);
   }
+  private touche = () => void (this.a && this.a.state !== "running" && this.a.resume().catch(() => 0));
   /** A telephone that slept comes back deaf. */
   private retour = () => {
     if (document.hidden || this.fini) return;
-    if (this.flux?.getTracks().every((t) => t.readyState === "live" && !t.muted)) void this.a?.resume().catch(() => 0);
+    if (vivant(this.flux)) void this.a?.resume().catch(() => 0);
     else void this.branche().catch(() => 0);
   };
   /** `v`: 0 for the noise of the room, 1 for a shout. `f`: the note, or 0. */
@@ -141,13 +169,38 @@ export class Ouie {
       }
     };
   }
+  /** The telephone's own recorder, beside the ear: it works even when the ear is asleep. Gives back what it heard. */
+  enregistre(): () => Promise<{ x: Float32Array; rate: number } | null> {
+    const { flux } = this, rien = async () => null;
+    if (!flux || typeof MediaRecorder === "undefined") return rien;
+    try {
+      const m = new MediaRecorder(flux), l: Blob[] = [], fin = new Promise<void>((ok) => (m.onstop = m.onerror = () => ok()));
+      m.ondataavailable = (e) => l.push(e.data), m.start();
+      return async () => {
+        try {
+          if (m.state !== "inactive") m.stop();
+          await Promise.race([fin, new Promise((r) => setTimeout(r, 1500))]);
+          const o = await new Blob(l, { type: m.mimeType }).arrayBuffer(), a = this.a ?? this.secours ?? new AudioContext();
+          const b = await new Promise<AudioBuffer>((ok, non) => void a.decodeAudioData(o, ok, non)?.catch(non));
+          return { x: b.getChannelData(0), rate: b.sampleRate };
+        } catch {
+          return null;
+        }
+      };
+    } catch {
+      return rien;
+    }
+  }
   ferme() {
     this.fini = true;
     clearInterval(this.ronde);
-    document.removeEventListener("visibilitychange", this.retour);
+    document.removeEventListener("visibilitychange", this.retour), document.removeEventListener("pointerdown", this.touche, true);
     this.source?.disconnect();
-    this.flux?.getTracks().forEach((t) => t.stop());
-    if (this.mien) void this.a?.close();
+    if (this.a && this.a !== this.secours) void this.a.close();
+    // Kept a minute and a half for the next screen that listens, then let go.
+    if (vivant(this.flux) && !document.hidden) lache(), (garde = { flux: this.flux!, id: window.setTimeout(lache, 90000) });
+    else eteint(this.flux);
+    this.flux = null;
     this.an = null;
   }
 }

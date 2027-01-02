@@ -20,19 +20,23 @@ const ou = (z: HTMLElement, e: PointerEvent) => {
 // --- Three seconds of a voice ------------------------------------------------------------------------------
 export function voix(k: Main, v: Dit<"voix">): Enfants {
   const ouie = new Ouie(), LONG = 3.4, aide = k.el("p", { class: "aide" }, "Maintenez, répétez, lâchez.");
-  let etat: "ouvre" | "pret" | "part" | "perdu" | "recu" | "refus" = "ouvre", depuis = now(), tenu = 0, bouts: Float32Array[] = [], rate = 48000, stop: (() => void) | null = null, niveau = 0, lot: string[] = [], fois = 0;
+  let vivante = true, etat: "ouvre" | "pret" | "part" | "perdu" | "recu" | "refus" = "ouvre", depuis = now(), tenu = 0, bouts: Float32Array[] = [], rate = 48000, stop: (() => void) | null = null, niveau = 0, lot: string[] = [], fois = 0;
   const encore = k.el("button", { class: "gros rose cache", onclick: () => ((fois = 0), envoie()) }, "Renvoyer"), va = (e: typeof etat, mot: string) => ((etat = e), (depuis = now()), (aide.textContent = mot), encore.classList.toggle("cache", e !== "perdu"));
   const envoie = () => (va("part", "Ça part au mur…"), lot.forEach((d, i) => k.dis({ r: "voix", k: i, sur: lot.length, d })));
-  const lache = () => {
+  let coffre: ReturnType<Ouie["enregistre"]> | null = null;
+  const lache = async () => {
     if (!tenu) return;
-    const d = now() - tenu, long = bouts.reduce((n, b) => n + b.length, 0) / rate;
-    tenu = 0;
+    const d = now() - tenu, l = bouts, rouvre = coffre;
+    (tenu = 0), (coffre = null), (bouts = []);
     stop?.(), (stop = null);
-    if (d < 0.45) return void (aide.textContent = "Restez appuyé pendant que vous parlez.");
-    // Pressed long enough, and nothing in it: the ear was asleep, and it must say so.
-    if (long < 0.3) return ouie.reveille(), void (aide.textContent = "Le micro dormait. Encore une fois ?");
-    const o = serre(bouts, rate, LONG);
-    if (o.length < 1500) return void (aide.textContent = "Je n’ai rien entendu. Plus fort, plus près !");
+    if (d < 0.45) return void (rouvre?.(), (aide.textContent = "Restez appuyé pendant que vous parlez."));
+    va("part", "Ça part au mur…"), (lot = []);
+    let o = l.length ? serre(l, rate, LONG) : new Uint8Array(0);
+    // Nothing in it: the ear was asleep, but the telephone's own recorder was not.
+    const b = await rouvre?.();
+    if (o.length < 1500 && b) o = serre([b.x], b.rate, LONG);
+    if (!vivante) return;
+    if (o.length < 1500) return ouie.vit || ouie.reveille(), va("pret", ouie.vit ? "Je n’ai rien entendu. Plus fort, plus près !" : "Le micro dormait. Encore une fois ?");
     const s = enTexte(o);
     lot = Array.from({ length: Math.ceil(s.length / 45000) }, (_, i) => s.slice(i * 45000, (i + 1) * 45000));
     fois = 0;
@@ -40,9 +44,9 @@ export function voix(k: Main, v: Dit<"voix">): Enfants {
     envoie();
   };
   const z = k.el("div", { class: "pave" }, k.toile((g, w, h, t) => {
-    const r = min(w, h) * 0.3, x = w / 2, y = h / 2, q = tenu ? clamp((now() - tenu) / LONG) : 0, parti = etat === "part" || etat === "recu", dort = etat === "ouvre" || (etat === "pret" && !ouie.vit), T = now() - depuis;
+    const r = min(w, h) * 0.3, x = w / 2, y = h / 2, q = tenu ? clamp((now() - tenu) / LONG) : 0, parti = etat === "part" || etat === "recu", dort = etat === "ouvre" || (etat === "pret" && !ouie.vit && !ouie.branchee), T = now() - depuis;
     niveau = lerp(niveau, tenu ? ouie.lis(false).v : 0, 0.4);
-    if (q >= 1) lache();
+    if (q >= 1) void lache();
     // Sent, and not a word from the wall: once more by itself, then it is up to you.
     if (etat === "part" && T > 5) fois++ ? va("perdu", "Le mur n’a rien reçu.") : envoie(), (depuis = now());
     for (let i = 3; i > 0; i--) (g.fillStyle = `rgba(255,93,143,${0.16 * niveau})`), disc(g, x, y, r * (1.05 + i * 0.22 * niveau)), g.fill();
@@ -59,12 +63,12 @@ export function voix(k: Main, v: Dit<"voix">): Enfants {
   surZone(k, z, { bas: () => {
     if (etat === "part" || etat === "recu" || etat === "refus" || tenu) return;
     if (etat === "ouvre") return void (aide.textContent = "Dites oui au micro.");
-    if (!ouie.vit) return ouie.reveille(), void (aide.textContent = "Je réveille le micro… une seconde.");
+    if (!ouie.vit && !ouie.branchee) return ouie.reveille(), void (aide.textContent = "Je réveille le micro… une seconde.");
     encore.classList.add("cache"), (etat = "pret"), (tenu = now()), (bouts = []), k.vibre(30);
     aide.textContent = "J’écoute…";
-    stop = ouie.capte((x, r) => ((rate = r), bouts.push(x)));
-  }, haut: lache });
-  k.fin(() => (stop?.(), ouie.ferme()));
+    (stop = ouie.capte((x, r) => ((rate = r), bouts.push(x)))), (coffre = ouie.enregistre());
+  }, haut: () => void lache() });
+  k.fin(() => ((vivante = false), stop?.(), ouie.ferme()));
   const dit = titre(k, v.dit), ton = k.el("b", { class: `ton ${v.ton ? "" : "cache"}` }, v.ton ?? "");
   let n = v.encore ?? 0;
   k.suivre((x) => {

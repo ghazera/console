@@ -24,6 +24,10 @@ Trois jeux originaux Xeeron sont dans la bibliothèque dès l’installation, av
 
 **Western Heist** (dans Furamingo, Marcel au sifflet) : on braque un train à vapeur en cinq manches, de deux joueurs avec deux bandits chacun à douze qui les partagent. On programme ses cartes ensemble, puis la pile se rejoue et rien ne se passe comme prévu. Sept bandits, un marshal, sept paysages ; les cartes restent sur les téléphones. Sept façons de jouer : classique, express, duel, chaos, deux équipes, tous ensemble contre les gardes, ou trois trains à la suite. Suivi : `src/soiree/heist/SUIVI.md`.
 
+**Se faire la belle** (dans Furamingo, Marcel sur le haut-parleur de la cour) : s’évader de la prison de Morne-Butte en quelques jours, de deux à douze. On choisit sur le téléphone où aller, le détenu marche tout seul ; il faut trouver, cacher et monter les quatre étapes d’un plan parmi cinq, sous le nez des gardes, puis traverser la cour dans le noir. Huit détenus et leur talent, douze mini-jeux, quarante-quatre événements, des objectifs secrets, trois modes : tous ensemble, chacun pour soi, ou avec une balance parmi vous. Suivi : `src/soiree/taule/SUIVI.md`.
+
+L’enquête, Western Heist, Se faire la belle et Les Oubliettes sont derrière une même porte, « Les grandes aventures ».
+
 **Le Fil** : deux lumières reliées par un fil, six chapitres et trois gardiens, à deux manettes, au clavier ou seul avec deux sticks. [Voir le jeu](docs/media/le-fil.jpg)
 
 **Mortes-Eaux** : un jeu d’horreur en 3D et en écran partagé. À marée basse, ce que la mer avait pris refait surface : deux scaphandriers le pillent dans le noir et doivent rejoindre le bateau avant qu’elle ne le reprenne. Avant chaque sortie, la carte marine propose quatre lieux, un hôtel, un paquebot coupé en deux, un sanatorium et une fête foraine, chacun avec ses pièces, ses habitants, sa météo et son prix. Neuf créatures, une marchande, cinq nuits puis des nuits sans fin, à deux manettes, au clavier ou seul. Chaque joueur voit les boutons de sa propre manette, PlayStation, Xbox ou Nintendo. Les modèles se reconstruisent avec `tools/mortes-eaux`. [Voir le jeu](docs/media/mortes-eaux.jpg)

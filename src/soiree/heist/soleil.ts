@@ -37,9 +37,9 @@ void main(){
  z+=lueur*(.10+.9*smoothstep(.35,.6,fr))+choc*(.35+.65*max(0.,dot(n,v)));
  z=z*1.24/(1.+z*.42);z=mix(z,fc*(1.-.9*ob),1.-exp(-max(0.,d-fd.y)*fd.x));
  vec2 q=gl_FragCoord.xy/ec-.5;z*=1.-.34*smoothstep(.20,.62,dot(q,q)*1.35);z*=.965+.07*texture(tn,gl_FragCoord.xy/256.).a;o=vec4(z,1.);}`;
-const FSE = `#version 300 es
+export const FSE = `#version 300 es
 precision mediump float;uniform vec4 encre;uniform vec3 fc,e;uniform vec2 fd;in vec3 P;out vec4 o;void main(){float d=distance(e,P);o=vec4(mix(encre.rgb,fc,1.-exp(-max(0.,d-fd.y)*fd.x)),1.);}`;
-const FSO = `#version 300 es
+export const FSO = `#version 300 es
 precision lowp float;out vec4 o;void main(){o=vec4(1.);}`;
 /** The ground: sand, gravel, sleepers, rails; it runs backwards under the train, and the train casts its shadow on it. */
 const VSS = `#version 300 es
@@ -78,7 +78,7 @@ void main(){vec3 v=normalize(f+d*U.x*kx*ec.x/ec.y+h*U.y*kx);float y=v.y;
  if(v.z<-.02)for(int i=2;i>=0;i--){float D=i==2?230.:i==1?135.:80.,q=D/-v.z;float x=e.x+v.x*q+df*(i==2?.55:i==1?.75:1.),Hh=e.y+v.y*q,c=crete(x,float(i))*(i==2?1.55:i==1?1.12:.62);float w=fwidth(Hh)+.02;float a=smoothstep(w,-w,Hh-c);if(a>0.){vec3 m=mix(m0,m1,float(i)*.5);float st=texture(tn,vec2(x*.006,Hh*.11)).r;m*=forme<.5?.90+.22*smoothstep(.48,.52,st):1.;m=mix(m,m*1.18+solc*.05,smoothstep(.50,.53,texture(tn,vec2(x*.018+Hh*.01,Hh*.03+.4)).g)*.8);if(neige>0.)m=mix(m,vec3(.94,.96,1.)*mix(1.,.72,nuit),neige*smoothstep(.35,.42,Hh/max(c,.1)+(st-.5)*.7));m=mix(m,m0*.42,smoothstep(w*2.6,w*1.2,abs(Hh-c))*.75);m=mix(m,c0,smoothstep(7.,-1.,Hh)*.45);z=mix(z,m,a);}}
  vec2 q=U*.5;z*=1.-.34*smoothstep(.20,.62,dot(q,q)*1.35);z*=.965+.07*texture(tn,gl_FragCoord.xy/256.).a;o=vec4(z,1.);}`;
 /** Smoke in two tones, stars of a blow, the flash of a gun, coins, dust, snow. */
-const FSX = `#version 300 es
+export const FSX = `#version 300 es
 precision highp float;in vec2 U;in vec4 C;flat in vec2 G;out vec4 o;uniform sampler2D tn;uniform float temps;uniform vec3 lum;
 void main(){int k=int(G.x+.5);float g=G.y,r=length(U),a=0.,add=0.;vec3 c=C.rgb;float an=atan(U.y,U.x);
  if(k==0){a=max(0.,1.-r);a=a*a;add=1.;}

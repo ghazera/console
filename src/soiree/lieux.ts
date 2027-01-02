@@ -7,19 +7,23 @@ import { box, cos, disc, floor, max, PI, sin, TAU, type G } from "./pinceau";
 import { TEINTES, tete } from "./tetes";
 import type { Lieu } from "./vues";
 
-export const PLACES: { id: Lieu; nom: string; dit: string }[] = [
+export const PLACES: { id: Lieu; nom: string; dit: string; /** One of the long ones: behind the same door. */ grande?: true }[] = [
   { id: "soiree", nom: "La soirée", dit: "Des épreuves à deux, face à Marcel ou face à face." },
   { id: "bande", nom: "En bande", dit: "De trois à douze. Chacun son téléphone." },
   { id: "salle", nom: "L’arrière-salle", dit: "Trois chaises, des cartes, des dés, un tromblon." },
   { id: "horreurs", nom: "La salle des horreurs", dit: "Quinze portes. Derrière chacune, quelqu’un." },
-  { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. Marcel raconte." },
-  { id: "train", nom: "Western Heist", dit: "Un train, un marshal, vos cartes. De deux à douze." },
-  { id: "donjon", nom: "Les Oubliettes", dit: "Un château, des dés, un gardien. Seul, ou jusqu’à douze." },
+  { id: "manoir", nom: "L’enquête", dit: "Un manoir, six invités, un mort. Marcel raconte.", grande: true },
+  { id: "train", nom: "Western Heist", dit: "Un train, un marshal, vos cartes. De deux à douze.", grande: true },
+  { id: "taule", nom: "Se faire la belle", dit: "Une prison, un plan, quatre jours. De deux à douze.", grande: true },
+  { id: "donjon", nom: "Les Oubliettes", dit: "Un château, des dés, un gardien. Seul, ou jusqu’à douze.", grande: true },
   { id: "abri", nom: "La dernière minute", dit: "Une minute pour tout sauver. Des jours pour le regretter." },
   { id: "chezvous", nom: "Chez vous", dit: "Votre salon en 3D. Et du monde dedans." },
   { id: "recre", nom: "La Récré", dit: "Cent cirés jaunes, des jeux d’enfants. Ça finit mal." },
   { id: "carte", nom: "À la carte", dit: "Vous choisissez les jeux, un par un." },
 ];
+/** What one sees first: the long ones share a door. */
+export const AVENTURES = { id: "aventures" as const, nom: "Les grandes aventures", dit: "Un manoir, un train, une prison, un château." };
+export const DEVANT: { id: Lieu | "aventures"; nom: string; dit: string }[] = PLACES.flatMap((p): { id: Lieu | "aventures"; nom: string; dit: string }[] => (p.id === "manoir" ? [AVENTURES] : p.grande ? [] : [p]));
 /** Days in the cellar, for each length of evening. */
 export const JOURS_M: Record<number, number> = { 5: 8, 10: 12, 16: 16, 24: 20 };
 /** Games of the big break, for each length of evening. */
@@ -30,6 +34,7 @@ type Dessin = (g: G, t: number, L: number) => void;
 let plan: HTMLImageElement | null = null;
 /** Fetched the first time the poster is hung. */
 let voie: HTMLImageElement | null = null;
+let taule: HTMLImageElement | null = null; const cour = () => { if (!taule) (taule = new Image()), (taule.src = new URL("./taule/images/affiche.webp", import.meta.url).href); return taule.complete && taule.naturalWidth ? taule : null; };
 const convoi = () => { if (!voie) (voie = new Image()), (voie.src = new URL("./heist/images/affiche.webp", import.meta.url).href); return voie.complete && voie.naturalWidth ? voie : null; };
 const manoir = () => { if (!plan) (plan = new Image()), (plan.src = new URL("./images/affiche-manoir.webp", import.meta.url).href); return plan.complete && plan.naturalWidth ? plan : null; };
 const poly = (g: G, c: string | CanvasGradient, ...p: number[]) => {
@@ -63,7 +68,7 @@ export function flamant(g: G, x: number, y: number, k: number, t: number) {
   g.restore();
 }
 /** Four of the doors of the house of horrors have a poster of their own. */
-export type Affiche = Lieu | "pension" | "vice" | "bobine" | "cave" | "maison";
+export type Affiche = Lieu | "aventures" | "pension" | "vice" | "bobine" | "cave" | "maison";
 const SCENES: Record<Affiche, Dessin> = {
   horreurs: (g, t, L) => {
     pave(g, haut(g, [[0, "#1a0508"], [0.5, "#6a0f1c"], [1, "#16060a"]]), -L, -100, 2 * L, 200);
@@ -162,6 +167,17 @@ const SCENES: Record<Affiche, Dessin> = {
     pave(g, haut(g, [[0, "#f4874a"], [1, "#a8452e"]]), -L, -100, 2 * L, 200); const im = convoi(), w = 2 * (L + 14), H = max((w * 9) / 16, 212), W = (H * 16) / 9, k = 0.5 * sin(t * 13); if (im) g.drawImage(im, -W / 2 + 4 * sin(t * 0.23), -H / 2 + k, W, H);
     if (im) { const x = 0.223 * W + 4 * sin(t * 0.23), y = -0.012 * H + k, v = 0.5 + 0.12 * sin(t * 9); (g.globalCompositeOperation = "lighter"), rond(g, lueur(g, x, y, 34, `rgba(255,214,120,${v})`, "rgba(255,190,90,0)"), x, y, 34), (g.globalCompositeOperation = "source-over"); }
     pave(g, haut(g, [[0, "rgba(60,16,8,.35)"], [0.3, "rgba(60,16,8,0)"], [0.72, "rgba(40,10,6,0)"], [1, "rgba(40,10,6,.72)"]]), -L, -100, 2 * L, 200);
+  },
+  taule: (g, t, L) => {
+    // The roll call, at the end of the day; the big lamp goes by, and everybody is very good.
+    pave(g, haut(g, [[0, "#3c2c3a"], [1, "#171118"]]), -L, -100, 2 * L, 200); const im = cour(), w = 2 * (L + 14), H = max((w * 9) / 16, 214), W = (H * 16) / 9; if (im) g.drawImage(im, -W / 2 - 0.02 * W + 4 * sin(t * 0.22), -H / 2 - 2, W, H);
+    const x = 1.15 * L * sin(t * 0.7); (g.globalCompositeOperation = "lighter"), g.save(), g.scale(1, 0.42), rond(g, lueur(g, x, 40, 74, "rgba(255,226,150,.5)", "rgba(255,210,120,0)"), x, 40, 74), g.restore(), poly(g, "rgba(255,226,150,.10)", -L * 0.66, -112, -L * 0.6, -112, x + 62, 18, x - 62, 18), (g.globalCompositeOperation = "source-over");
+    pave(g, haut(g, [[0, "rgba(18,12,22,.35)"], [0.3, "rgba(18,12,22,0)"], [0.72, "rgba(10,8,14,0)"], [1, "rgba(10,8,14,.75)"]]), -L, -100, 2 * L, 200);
+  },
+  aventures: (g, t, L) => {
+    // Four of them, side by side, like the posters of a cinema.
+    const l = ["manoir", "train", "taule", "donjon"] as const, e = (2 * L) / 4, p = 15; l.forEach((id, i) => { const a = -L + i * e, k = [0, 12, -6, 18][i]; g.save(), g.beginPath(), g.moveTo(i ? a + p : a - 2, -101), g.lineTo(i < 3 ? a + e + p : L + 2, -101), g.lineTo(i < 3 ? a + e - p : L + 2, 101), g.lineTo(i ? a - p : a - 2, 101), g.closePath(), g.clip(), g.translate(a + e / 2 + k, 0), SCENES[id](g, t, L), g.restore(); });
+    for (let i = 1; i < 4; i++) { const a = -L + i * e; trait(g, "#12060f", 7, a + p, -102, a - p, 102), trait(g, "#ffc94d", 2.6, a + p, -102, a - p, 102); }
   },
   donjon: (g, t, L) => {
     // The tower, the storm; one window is lit, and somebody goes by with a lantern.

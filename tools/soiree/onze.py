@@ -80,6 +80,10 @@ MUSIQUES = {
     "ouest": (60, 0.105, "Original spaghetti western main theme: lone human whistle melody, galloping nylon guitar, twangy tremolo baritone electric guitar, whip cracks, church bell, jaw harp, a wordless harmonica answer, snare brushes like a train on rails. 116 bpm, D minor, epic, dusty and slightly mocking."),
     "braquage": (60, 0.12, "Original western train robbery chase: galloping banjo and acoustic guitar, train rhythm on snare and washboard, tuba, twangy electric guitar riff, harmonica stabs, castanets, trumpet mariachi bursts, funny and tense. 152 bpm, E minor."),
     "calcul": (45, 0.085, "Original western poker table tension: ticking pocket watch, slow muted nylon guitar arpeggio, low harmonica drone, jaw harp, rattlesnake shaker, distant whistle, everybody is hiding something, sly humour, sparse. 84 bpm, A minor."),
+    "tl_titre": (60, 0.11, "Original prison comedy heist main theme, 1970s French crime comedy: slinky electric bass riff, muted trumpet melody, clavinet, dry drums with brushes, baritone sax answers, chain rattle and spoon percussion, sly and proud. 100 bpm, D minor."),
+    "tl_jour": (60, 0.08, "Everyday life in a shabby prison, deadpan comedy underscore: walking double bass, metal cup and spoon percussion, bass clarinet, lazy jaw harp, soft tremolo guitar, patient and a bit suspicious. 92 bpm, G minor."),
+    "tl_nuit": (60, 0.075, "Night sneaking in a prison, suspense comedy: tiptoe pizzicato, ticking hi-hat, low vibraphone, distant bowed saw, a muted bass note now and then, lots of space. 84 bpm, C minor."),
+    "tl_fuite": (60, 0.125, "Prison escape chase finale: driving bongos and tight drums, urgent electric bass ostinato, wah-wah guitar, brass stabs, racing strings, breathless and heroic with a wink. 152 bpm, E minor."),
 }
 # (secondes, ce qu'on veut entendre)
 BRUITS = json.loads((pathlib.Path(__file__).parent / "bruits.json").read_text())

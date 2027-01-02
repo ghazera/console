@@ -1,7 +1,7 @@
 // The way in: which door, then what one does behind it. Everything is moved in place: a button is never taken away from under a finger.
 import { adresse, lisLien, MAX_CLIPS, type Clip } from "./clips";
 import { keep, kept } from "./fil";
-import { affiche, JEUX_M, JOURS_M, place, PLACES } from "./lieux";
+import { affiche, AVENTURES, DEVANT, JEUX_M, JOURS_M, place, PLACES } from "./lieux";
 import type { Main } from "./mallette";
 import { MAX_MENU } from "./menu";
 import { dessineMode, NOMS } from "./modes";
@@ -35,9 +35,12 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
   const regle = (r: Partial<Omit<Extract<import("./vues").Reponse, { r: "regle" }>, "r" | "n">>) => dis({ r: "regle", ...r });
 
   // --- The doors ---------------------------------------------------------------------------------------
-  const portes = PLACES.map((p) => el("button", { class: "porte", "aria-label": p.nom, onclick: tap(() => regle({ lieu: p.id })) }, k.toile((g, w, h) => affiche(g, p.id, w, h, 2.2)), el("span", {}, p.nom)));
-  suit.push((x) => portes.forEach((b, i) => b.setAttribute("aria-pressed", String(PLACES[i].id === (x.lieu ?? "soiree")))));
-  const page0 = el("div", { class: "portes" }, el("h1", {}, "On va où ?"), el("div", { class: "affiches" }, ...portes));
+  const portes: [string, HTMLElement][] = [], ouverte = (p: { id: (typeof DEVANT)[number]["id"]; nom: string }, f: () => void) => { const b = el("button", { class: "porte", "aria-label": p.nom, onclick: tap(f) }, k.toile((g, w, h) => affiche(g, p.id, w, h, 2.2), p.id === "aventures"), el("span", {}, p.nom)); portes.push([p.id, b]); return b; };
+  // The long ones have a landing of their own; which one is open is nobody else’s business.
+  const grandes = el("div", { class: "affiches grandes", hidden: true }, ...PLACES.filter((p) => p.grande).map((p) => ouverte(p, () => regle({ lieu: p.id })))), devant = el("div", { class: "affiches" }, ...DEVANT.map((p) => ouverte(p, () => (p.id === "aventures" ? palier(true) : regle({ lieu: p.id }))))), titre0 = el("h1", {}, "On va où ?"), revient = el("button", { class: "petit", hidden: true, onclick: tap(() => palier(false)) }, "Les autres lieux");
+  const palier = (la: boolean) => { (grandes.hidden = revient.hidden = !la), (devant.hidden = la), (titre0.textContent = la ? AVENTURES.nom : "On va où ?"), scrollTo(0, 0); };
+  suit.push((x) => portes.forEach(([id, b]) => b.setAttribute("aria-pressed", String(id === (x.lieu ?? "soiree") || (id === "aventures" && !!place(x.lieu ?? "soiree").grande)))));
+  const page0 = el("div", { class: "portes" }, titre0, devant, grandes, revient); if (place(v0.lieu ?? "soiree").grande) palier(true);
 
   // --- Behind the door --------------------------------------------------------------------------------------
   const nom = el("b", {}), dit = el("small", {}), bandeau = el("button", { class: "bandeau", "aria-label": "Changer de lieu", onclick: tap(() => regle({ retour: true })) }, k.toile((g, w, h, t) => page1.hidden || affiche(g, v.lieu ?? "soiree", w, h, t), true), el("span", { class: "titre-b" }, nom, dit), el("em", {}, "Changer"));
@@ -55,14 +58,14 @@ export function accueil(k: Main, v0: Dit): (Node | string | null)[] {
     const l = x.lieu ?? "soiree", s = l === "soiree", c = l === "carte", jours = l === "abri", recre = l === "recre";
     (rangD.hidden = !s && !jours && !recre), (rangC.hidden = !s), (duo.hidden = !(s || c)), (jeux.hidden = c), (carte.hidden = !c);
     durees.forEach(([d, b]) => (b.setAttribute("aria-pressed", String(d === x.duree)), (b.firstChild!.textContent = String(jours ? JOURS_M[d] : recre ? JEUX_M[d] : d)), (b.lastChild!.textContent = jours ? "jours" : MOTS_D[d]))), camps.forEach(([q, b]) => b.setAttribute("aria-pressed", String(q === (x.camp ?? "melange"))));
-    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "donjon" || l === "train" || l === "chezvous" || recre || jours), (epice.b.hidden = l === "manoir" || l === "donjon" || l === "train" || l === "horreurs" || l === "chezvous" || recre || jours);
+    epice.b.setAttribute("aria-pressed", String(x.epice)), gages.b.setAttribute("aria-pressed", String(x.gages !== false)), (gages.b.hidden = x.mode === "eau" || l === "manoir" || l === "donjon" || l === "train" || l === "taule" || l === "chezvous" || recre || jours), (epice.b.hidden = l === "manoir" || l === "donjon" || l === "train" || l === "taule" || l === "horreurs" || l === "chezvous" || recre || jours);
     gages.s.textContent = x.gages === false ? (x.mode === "nuage" ? "Aucun : on perd, on fume." : "Aucun : on perd, on boit.") : `Parfois, à la place d’une ${x.mode === "nuage" ? "taffe" : "gorgée"}`;
     const on = (x.jeux ?? []).filter((j) => j[2] !== 2 && !(x.sans ?? []).includes(j[0])).length, m = x.menu ?? [];
     (nJeux.textContent = String(on)), (nClips.textContent = x.clips?.length ? `${x.clips.length} / ${MAX_CLIPS}` : "＋"), (nMenu.textContent = m.length ? String(m.length) : "");
     liste.replaceChildren(...m.map((id, i) => el("button", { "aria-label": `Enlever ${x.jeux?.find((j) => j[0] === id)?.[1] ?? id}`, onclick: () => regle({ menu: m.filter((_, q) => q !== i) }) }, el("i", {}, String(i + 1)), x.jeux?.find((j) => j[0] === id)?.[1] ?? id, el("u", {}, "✕"))));
   });
   const note = el("small", { class: "note-m" }), page1 = el("div", { class: "derriere" }, bandeau, el("div", { class: "modes" }, ...modes), rangD, rangC, carte, epice.b, gages.b, duo, note);
-  suit.push((x) => (note.textContent = x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : x.lieu === "donjon" ? "Rien à boire, rien à fumer. Il fait froid, c’est tout." : x.lieu === "train" ? "Rien à boire, rien à fumer. Du plomb, en revanche." : "Aucun alcool, aucun joint : seulement des gages.") : "Réservé aux majeurs. On peut toujours passer son tour."));
+  suit.push((x) => (note.textContent = x.mode === "eau" ? (x.lieu === "manoir" ? "Rien à boire, rien à fumer : seulement un mort." : x.lieu === "donjon" ? "Rien à boire, rien à fumer. Il fait froid, c’est tout." : x.lieu === "train" ? "Rien à boire, rien à fumer. Du plomb, en revanche." : x.lieu === "taule" ? "Rien à boire, rien à fumer. C’est le règlement." : "Aucun alcool, aucun joint : seulement des gages.") : "Réservé aux majeurs. On peut toujours passer son tour."));
 
   // --- Ready -------------------------------------------------------------------------------------------------
   let quand = 0;

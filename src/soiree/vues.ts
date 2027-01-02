@@ -51,7 +51,7 @@ export interface Armoire { quand: number; mode: Mode; duree: number; epice: bool
 /** What the colonel may ask of a telephone. */
 export type Consigne = "secoue" | "statue" | "retourne" | "debout" | "coups" | "rien" | "feuille" | "roule" | "tourne" | "boulettes" | "chips";
 /** One more each time a wall and a telephone would no longer understand each other: the older page loads itself again. */
-export const PAROLE = 12;
+export const PAROLE = 13;
 export type Vue =
   | { t: "attente"; mot: string; /** Nobody else is coming: there is one place where one goes alone. */ seul?: true }
   /** Both seats are taken: whose are you? */

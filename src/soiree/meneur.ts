@@ -194,6 +194,9 @@ export class Soiree {
   private lus = new Map<string, { s: number; m: number; vu: number; bat: boolean; qui: string | null; look: Look | null }>();
   /** The page of the wall is older than that of a telephone. */
   vieux = false;
+  get enJeu() {
+    return !!this.p;
+  }
   arrive(lettre: string) {
     const i = this.j.gens.findIndex((t) => t.lettre === lettre), l = this.lus.get(lettre);
     // What it said last is remembered: it may say it again.

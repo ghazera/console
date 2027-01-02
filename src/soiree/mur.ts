@@ -56,6 +56,11 @@ wake();
 /** What is wrong with the thread, if anything: said here, or by whatever covers this page. */
 const souci = () => (!open ? (refused === 4409 ? "Ouvert sur un autre écran" : refused === 4403 ? "Rechargez la page" : "Connexion…") : jeu.sono.arrive.perime || soiree.vieux ? "Nouvelle version : rechargez la page" : "");
 soiree.souci = souci;
+// A telephone newer than this page: between two evenings, the page goes and fetches itself again, once.
+setInterval(() => {
+  if (!soiree.vieux || soiree.enJeu || Date.now() - Number(kept("soiree.recharge.mur") ?? 0) < 120000) return;
+  keep("soiree.recharge.mur", String(Date.now())), location.reload();
+}, 1500);
 jeu.enPlus = (g) => {
   if (!lever.fini) lever.draw(g);
   const son = jeu.sono.arrive;
